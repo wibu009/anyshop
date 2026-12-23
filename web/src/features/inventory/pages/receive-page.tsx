@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { LocationSelect } from '../location-select'
 import type { Location, Supplier } from '../types'
+import { can, useUser } from '../../account/user-context'
 import { useCatalog } from '../../catalog/use-catalog'
 import { useLoad } from '../../../shared/hooks/use-load'
 import { useSafeSubmit } from '../../../shared/hooks/use-safe-submit'
@@ -29,6 +30,7 @@ interface Row {
 const emptyRow = (id: number): Row => ({ id, variantId: '', quantity: '', serials: '', unitCost: '', price: '' })
 
 export function ReceivePage() {
+  const user = useUser()
   const catalog = useCatalog()
   const locations = useLoad<Location[]>('/locations')
   const suppliers = useLoad<Supplier[]>('/suppliers')
@@ -133,7 +135,7 @@ export function ReceivePage() {
               <Field label="Cost per piece" error={fieldError(receipt.error, `lines.${index}.unitCost`)}>
                 <MoneyInput value={row.unitCost} onChange={(unitCost) => change(row.id, { unitCost })} required />
               </Field>
-              {item?.hasSerials && (
+              {item?.hasSerials && can(user, 'ManageProducts') && (
                 <Field label="Own selling price (optional)" error={fieldError(receipt.error, `lines.${index}.price`)}>
                   <MoneyInput value={row.price} onChange={(price) => change(row.id, { price })} />
                 </Field>

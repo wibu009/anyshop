@@ -12,5 +12,5 @@ export const permissionNames: Record<string, string> = {
   ManageProducts: 'Add products, change prices and barcodes',
   PrepareConfiguration: 'Prepare changes of the configuration',
   PublishConfiguration: 'Approve and publish the configuration',
-  ViewAuditLog: 'See the audit log',
+  ViewAuditLog: 'See the audit log of the whole shop, also of other locations',
 }

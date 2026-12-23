@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import type { AiAssistant } from '../types'
+import { useSensitiveAction } from '../use-sensitive-action'
 import type { Configuration } from '../../configuration/types'
 import { api } from '../../../shared/api/client'
-import { useAction } from '../../../shared/hooks/use-action'
 import { useLoad } from '../../../shared/hooks/use-load'
 import { formatTime } from '../../../shared/lib/format'
 import { ErrorBox } from '../../../shared/ui/error-box'
@@ -14,7 +14,7 @@ const state = (assistant: AiAssistant) =>
 export function AiAssistantsPage() {
   const assistants = useLoad<AiAssistant[]>('/ai-assistants')
   const configuration = useLoad<Configuration>('/configuration')
-  const { busy, error, run } = useAction()
+  const { busy, error, run, dialog } = useSensitiveAction()
   const [name, setName] = useState('')
   const [daysValid, setDaysValid] = useState('30')
   const [created, setCreated] = useState<{ name: string; key: string }>()
@@ -54,6 +54,7 @@ export function AiAssistantsPage() {
         <button disabled={busy}>Create key</button>
         <ErrorBox error={error} />
       </form>
+      {dialog}
       {created && (
         <div className="success" role="status">
           <p>

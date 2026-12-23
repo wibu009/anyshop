@@ -31,7 +31,7 @@ import { ReceiptPage } from './features/orders/pages/receipt-page'
 import { SellPage } from './features/orders/pages/sell-page'
 import { CashPage } from './features/payments/pages/cash-page'
 import { ShiftPage } from './features/payments/pages/shift-page'
-import { api, ApiError, signedOutEvent } from './shared/api/client'
+import { accountChangedEvent, api, ApiError, signedOutEvent } from './shared/api/client'
 import { setShopFormat, shopName, type Shop } from './shared/lib/format'
 import { UserIdContext } from './shared/hooks/use-safe-submit'
 import { ErrorBoundary } from './shared/ui/error-boundary'
@@ -131,19 +131,34 @@ function Page({ path, onAccountChanged }: { path: string[]; onAccountChanged: ()
   }
 }
 
-/** undefined while loading, null when nobody is signed in. */
-function useSession() {
+/**
+ * undefined while loading, null when nobody is signed in. Read again on every page, because the owner may have changed
+ * the role, or a passkey was added on another device.
+ */
+function useSession(page: string) {
   const [user, setUser] = useState<User | null>()
   const [error, setError] = useState<unknown>()
-  const reload = useCallback(async () => setUser(await api.get<User>('/auth/me')), [])
+  const reload = useCallback(async () => {
+    setUser(await api.get<User>('/auth/me'))
+    setError(undefined)
+  }, [])
+  const refresh = useCallback(
+    () =>
+      void reload().catch((e: unknown) => {
+        if (!(e instanceof ApiError && e.status === 401)) setError(e)
+      }),
+    [reload],
+  )
   useEffect(() => {
     const signedOut = () => setUser(null)
     window.addEventListener(signedOutEvent, signedOut)
-    reload().catch((e: unknown) => {
-      if (!(e instanceof ApiError && e.status === 401)) setError(e)
-    })
-    return () => window.removeEventListener(signedOutEvent, signedOut)
-  }, [reload])
+    window.addEventListener(accountChangedEvent, refresh)
+    return () => {
+      window.removeEventListener(signedOutEvent, signedOut)
+      window.removeEventListener(accountChangedEvent, refresh)
+    }
+  }, [refresh])
+  useEffect(refresh, [refresh, page])
   return { user, setUser, reload, error }
 }
 
@@ -164,9 +179,9 @@ function useShop(isSignedIn: boolean, page: string) {
 
 export function App() {
   const path = usePath()
-  const { user, setUser, reload, error } = useSession()
+  const { user, setUser, reload, error } = useSession(path.join('/'))
   const shop = useShop(Boolean(user), path.join('/'))
-  if (path[0] === 'cancel-change') return <CancelChangePage token={path[1] ?? ''} />
+  if (path[0] === 'cancel-change') return <CancelChangePage key={path[1]} token={path[1] ?? ''} />
   if (user === null) return <SignInPage onSignedIn={reload} />
   if (!user || !shop.isReady) {
     const failure = error ?? shop.error

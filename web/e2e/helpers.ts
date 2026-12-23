@@ -68,6 +68,13 @@ export async function addFixedDevice(page: Page, account: { email: string; passw
   })
 }
 
+/** Sensitive changes ask for the password again, unless that happened a moment ago. */
+export async function confirmWithPassword(page: Page, password: string) {
+  const dialog = page.getByRole('dialog', { name: 'Confirm that it is you' })
+  await dialog.getByLabel('Your password').fill(password)
+  await dialog.getByRole('button', { name: 'Confirm' }).click()
+}
+
 /** Waits for the new page, so the next step cannot act on a field of the old one. */
 export async function open(page: Page, name: string) {
   const link = page.getByRole('navigation').getByRole('link', { name, exact: true })

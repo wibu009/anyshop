@@ -21,6 +21,13 @@ test('the owner creates a cashier, who gets in with a passkey and sees only thei
   await dialog.getByLabel('Your password').fill('not the password')
   await dialog.getByRole('button', { name: 'Confirm' }).click()
   await expect(dialog.getByRole('alert')).toContainText('wrong')
+  // The keyboard stays in the dialog, and Escape closes it without saving anything.
+  for (let i = 0; i < 6; i++) await page.keyboard.press('Tab')
+  expect(await page.evaluate(() => document.activeElement === document.body || !!document.activeElement?.closest('dialog'))).toBe(true)
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByRole('row', { name: role })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Create role' }).click()
   await dialog.getByLabel('Your password').fill(owner.password)
   await dialog.getByRole('button', { name: 'Confirm' }).click()
   await expect(page.getByRole('row', { name: role })).toContainText('10%')
@@ -69,10 +76,23 @@ test('the owner creates a cashier, who gets in with a passkey and sees only thei
   await open(till, 'Stock')
   await expect(till.getByRole('button', { name: /Change price/ })).toHaveCount(0)
 
+  // Without the permission, nobody is sent to a page that refuses them.
+  await expect(till.getByRole('link', { name: 'Open one' })).toHaveCount(0)
+
+  // The owner gives the role more to do. The till shows it with the next page, without signing in again.
+  await open(page, 'Roles')
+  await page.getByRole('button', { name: `Edit ${role}` }).click()
+  await page.getByLabel('See the stock ledger').check()
+  await page.getByRole('button', { name: 'Save role' }).click()
+  await expect(page.getByRole('row', { name: role })).toContainText('ledger')
+  await open(till, 'Orders')
+  await expect(till.getByRole('link', { name: 'Stock ledger', exact: true })).toBeVisible()
+  await open(page, 'Staff')
+
   // The owner closes the account, and the open session ends with the next click.
   await page.getByRole('button', { name: `Close the account of ${name}` }).click()
   await expect(page.getByRole('row', { name })).toContainText('Closed')
-  await till.getByRole('navigation').getByRole('link', { name: 'Orders', exact: true }).click()
+  await till.getByRole('navigation').getByRole('link', { name: 'Stock', exact: true }).click()
   await expect(till.getByRole('heading', { name: 'Sign in to AnyShop' })).toBeVisible()
 })
 

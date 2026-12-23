@@ -52,7 +52,7 @@ function RoleForm({ initial, permissions, onSaved }: { initial?: Role; permissio
         <Field label="Largest discount on one sale, in percent" error={fieldError(error, 'maxDiscountPercent')}>
           <input value={maxDiscountPercent} onChange={(e) => setMaxDiscountPercent(e.target.value)} required inputMode="decimal" />
         </Field>
-        <Field label="Most cash to pay back for one return (empty for no limit)" error={fieldError(error, 'maxRefund')}>
+        <Field label="Most cash to pay back for one order (empty for no limit)" error={fieldError(error, 'maxRefund')}>
           <MoneyInput value={maxRefund} onChange={setMaxRefund} />
         </Field>
         <button disabled={busy}>{initial ? 'Save role' : 'Create role'}</button>

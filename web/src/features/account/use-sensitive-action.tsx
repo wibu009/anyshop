@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { confirmWithPasskey } from './passkeys'
 import { useUser } from './user-context'
 import { api, ApiError } from '../../shared/api/client'
@@ -46,6 +46,11 @@ function ConfirmDialog({ onConfirmed, onCancel }: { onConfirmed: () => void; onC
   const user = useUser()
   const [password, setPassword] = useState('')
   const { busy, error, run } = useAction()
+  // A native dialog keeps the keyboard inside and closes with Escape.
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    if (!dialog.current?.open) dialog.current?.showModal()
+  }, [])
   const confirm = () =>
     void run(async () => {
       if (user.hasPasskey) await confirmWithPasskey()
@@ -53,16 +58,10 @@ function ConfirmDialog({ onConfirmed, onCancel }: { onConfirmed: () => void; onC
       onConfirmed()
     })
   return (
-    <div className="overlay">
+    <dialog ref={dialog} aria-label="Confirm that it is you" onClose={onCancel}>
       <form
-        className="card"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Confirm that it is you"
         onSubmit={(e) => {
-          // The dialog can sit inside another form.
           e.preventDefault()
-          e.stopPropagation()
           confirm()
         }}
       >
@@ -80,12 +79,14 @@ function ConfirmDialog({ onConfirmed, onCancel }: { onConfirmed: () => void; onC
             />
           </Field>
         )}
-        <button disabled={busy}>{user.hasPasskey ? 'Use my passkey' : 'Confirm'}</button>{' '}
+        <button disabled={busy} autoFocus={user.hasPasskey}>
+          {user.hasPasskey ? 'Use my passkey' : 'Confirm'}
+        </button>{' '}
         <button type="button" className="secondary" onClick={onCancel}>
           Cancel
         </button>
         <ErrorBox error={error} />
       </form>
-    </div>
+    </dialog>
   )
 }

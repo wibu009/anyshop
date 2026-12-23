@@ -69,7 +69,8 @@ export function StockPage() {
     <>
       <h1>Stock</h1>
       <ErrorBox error={catalog.error ?? locations.error ?? levels.error} />
-      {catalog.products?.length === 0 && (
+      {catalog.products?.length === 0 && !can(user, 'PrepareConfiguration') && <p>There are no products yet.</p>}
+      {catalog.products?.length === 0 && can(user, 'PrepareConfiguration') && (
         <p>
           There are no products yet. Set the shop up with a <a href="#/quick-start">quick start</a>, or start with a{' '}
           <a href="#/product-types">product type</a> of your own.

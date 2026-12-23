@@ -15,16 +15,17 @@ export function SecurityPage() {
   const user = useUser()
   const { data: security, error: loadError, reload } = useLoad<Security>('/security')
   const { busy, error, run, dialog } = useSensitiveAction()
-  const [limit, setLimit] = useState('')
+  const [typedLimit, setLimit] = useState<string>()
   const [email, setEmail] = useState('')
   const [outcome, setOutcome] = useState<ChangeOutcome>()
   if (!security) return <ErrorBox error={loadError} />
+  const limit = typedLimit ?? security.dailyRefundLimit ?? ''
 
   const change = (path: string, body: object) => {
     setOutcome(undefined)
     void run(async () => {
       setOutcome(await api.put<ChangeOutcome>(path, body))
-      setLimit('')
+      setLimit(undefined)
       setEmail('')
       await reload()
     })
@@ -35,8 +36,9 @@ export function SecurityPage() {
     <>
       <h1>Security</h1>
       <p className="muted">
-        These settings are what a thief would change first. A change needs your passkey, and it waits 24 hours once the shop has
-        made its first sale. You get a message with a link that stops it, even if you cannot sign in any more.
+        These settings are what a thief would change first. A change needs your passkey, and once the shop has made its first sale,
+        it waits 24 hours from the moment you get the message about it. A link in the message stops the change, even if you
+        cannot sign in any more.
       </p>
       {!user.hasPasskey && (
         <p className="warning">
@@ -90,6 +92,7 @@ export function SecurityPage() {
         className="card"
         onSubmit={(e) => {
           e.preventDefault()
+          if (!limit && security.dailyRefundLimit && !confirm('Remove the limit for refunds?')) return
           change('/security/daily-refund-limit', { limit: limit || null })
         }}
       >
