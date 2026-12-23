@@ -1,10 +1,12 @@
-using System.Reflection;
 using AnyShop.Common.Application;
-using AnyShop.Modules.Orders.Application.CounterSales;
-using AnyShop.Modules.Orders.Application.Orders;
-using AnyShop.Modules.Orders.Application.Returns;
 using AnyShop.Modules.Identity.Contracts;
+using AnyShop.Modules.Orders.Application.CounterSales;
+using AnyShop.Modules.Orders.Application.Online;
+using AnyShop.Modules.Orders.Application.Orders;
+using AnyShop.Modules.Orders.Application.Orders.GetOrder;
+using AnyShop.Modules.Orders.Application.Returns;
 using Microsoft.Extensions.DependencyInjection;
+using System.Reflection;
 
 namespace AnyShop.Modules.Orders.Application;
 
@@ -12,7 +14,8 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddOrdersApplication(this IServiceCollection services)
     {
-        foreach (var setting in OrderSettings.All)
+        services.AddSingleton(WebShop.Feature);
+        foreach (var setting in OrderSettings.All.Concat(WebShop.Settings))
         {
             services.AddSingleton(setting);
         }
@@ -21,6 +24,12 @@ public static class DependencyInjection
             .AddHandlers(typeof(DependencyInjection).Assembly)
             .AddScoped<CounterSeller>()
             .AddScoped<ReturnDesk>()
+            .AddScoped<OnlineSeller>()
+            .AddScoped<OnlineDesk>()
+            .AddScoped<OnlineOrderReader>()
+            .AddScoped<OrderDebt>()
+            .AddScoped<OwedCash>()
+            .AddScoped<IOrderWorker, OrderWorker>()
             .AddScoped<IShopActivity, ShopActivity>()
             .AddScoped<IStartupTask, OrderCurrencyCheck>();
     }

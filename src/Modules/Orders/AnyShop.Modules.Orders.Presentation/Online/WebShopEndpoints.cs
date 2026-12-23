@@ -1,0 +1,45 @@
+using AnyShop.Common.Application.Idempotency;
+using AnyShop.Common.Application.Messaging;
+using AnyShop.Common.Presentation.Endpoints;
+using AnyShop.Common.Presentation.Results;
+using AnyShop.Modules.Orders.Application.Online.CancelByCustomer;
+using AnyShop.Modules.Orders.Application.Online.FindTracking;
+using AnyShop.Modules.Orders.Application.Online.PlaceOrder;
+using AnyShop.Modules.Orders.Application.Online.QuoteCart;
+using AnyShop.Modules.Orders.Application.Online.TrackOrder;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Routing;
+
+namespace AnyShop.Modules.Orders.Presentation.Online;
+
+/// <summary>What visitors without an account can do. Every one of them has a limit for bots.</summary>
+internal sealed class WebShopEndpoints : IEndpoint
+{
+    public void Map(IEndpointRouteBuilder api)
+    {
+        var shop = api.MapGroup("/web-shop").AllowAnonymous();
+        shop.MapPost("/cart", async (QuoteCartQuery query, IQueryHandler<QuoteCartQuery, CartResponse> handler, CancellationToken ct) =>
+            (await handler.HandleAsync(query, ct)).ToOk())
+            .RequireRateLimiting(RateLimits.Read);
+        shop.MapPost("/orders", async (
+            PlaceOrderCommand command, ICommandHandler<PlaceOrderCommand, SaveOutcome> handler,
+            IQueryHandler<TrackOrderQuery, TrackedOrderResponse> orders, CancellationToken ct) =>
+            await (await handler.HandleAsync(command, ct)).ToSavedAsync(
+                () => orders.HandleAsync(new TrackOrderQuery(command.TrackingToken), ct), "/api/web-shop/orders/track"))
+            .RequireRateLimiting(RateLimits.Order);
+
+        // The secret is in the body, so it never reaches a log of addresses.
+        shop.MapPost("/orders/track", async (
+            TrackOrderQuery query, IQueryHandler<TrackOrderQuery, TrackedOrderResponse> handler, CancellationToken ct) =>
+            (await handler.HandleAsync(query, ct)).ToOk())
+            .RequireRateLimiting(RateLimits.Read);
+        shop.MapPost("/orders/find", async (
+            FindTrackingCommand command, ICommandHandler<FindTrackingCommand, string> handler, CancellationToken ct) =>
+            (await handler.HandleAsync(command, ct)).ToNoContent())
+            .RequireRateLimiting(RateLimits.Guess);
+        shop.MapPost("/orders/cancel", async (
+            CancelByCustomerCommand command, ICommandHandler<CancelByCustomerCommand, string> handler, CancellationToken ct) =>
+            (await handler.HandleAsync(command, ct)).ToNoContent())
+            .RequireRateLimiting(RateLimits.Order);
+    }
+}

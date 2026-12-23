@@ -2,6 +2,7 @@ using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Idempotency;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain.Results;
+using AnyShop.Modules.Orders.Domain.Online;
 using AnyShop.Modules.Orders.Domain.Orders;
 using AnyShop.Modules.Orders.Domain.Returns;
 using AnyShop.Modules.Payments.Contracts;
@@ -15,7 +16,7 @@ internal sealed class ReturnGoodsCommandHandler(IReturnRepository returns, IOrde
     public async Task<Result<SaveOutcome>> HandleAsync(ReturnGoodsCommand command, CancellationToken ct)
     {
         var items = ReturnLineInput.ToItems(command.Lines!);
-        var fingerprint = RequestFingerprint.Of(new { command.OrderId, Lines = items, command.CashShiftId });
+        var fingerprint = RequestFingerprint.Of(new { command.OrderId, Lines = items, command.CashShiftId, RefundLater = command.RefundLater ? true : (bool?)null });
         if (await returns.FindAsync(command.Id, ct) is { } existing)
         {
             return RequestFingerprint.Compare(existing.Fingerprint, fingerprint);
@@ -31,6 +32,11 @@ internal sealed class ReturnGoodsCommandHandler(IReturnRepository returns, IOrde
         if (!taken.IsSuccess)
         {
             return taken.Error;
+        }
+
+        if (command.RefundLater)
+        {
+            return order.Channel == OrderChannel.Online ? SaveOutcome.Created : OnlineOrderErrors.NotOnline;
         }
 
         var refund = await payments.RefundAsync(

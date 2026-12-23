@@ -87,6 +87,20 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("jsonb")
                         .HasColumnName("attributes");
 
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("description");
+
+                    b.PrimitiveCollection<Guid[]>("ImageIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("image_ids");
+
+                    b.Property<bool>("IsOnline")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_online");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -674,6 +688,22 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("character varying(254)")
                         .HasColumnName("notification_email");
 
+                    b.Property<string>("PayoutAccountNumber")
+                        .HasColumnType("text")
+                        .HasColumnName("payout_account_number");
+
+                    b.Property<string>("PayoutBankCode")
+                        .HasColumnType("text")
+                        .HasColumnName("payout_bank_code");
+
+                    b.Property<string>("PayoutBankName")
+                        .HasColumnType("text")
+                        .HasColumnName("payout_bank_name");
+
+                    b.Property<string>("PayoutHolder")
+                        .HasColumnType("text")
+                        .HasColumnName("payout_holder");
+
                     b.HasKey("Id")
                         .HasName("pk_shop_security");
 
@@ -987,12 +1017,21 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("name");
 
+                    b.Property<bool>("SellsOnline")
+                        .HasColumnType("boolean")
+                        .HasColumnName("sells_online");
+
                     b.HasKey("Id")
                         .HasName("pk_locations");
 
                     b.HasIndex("Name")
                         .IsUnique()
                         .HasDatabaseName("ix_locations_name");
+
+                    b.HasIndex("SellsOnline")
+                        .IsUnique()
+                        .HasDatabaseName("ix_locations_sells_online")
+                        .HasFilter("sells_online");
 
                     b.ToTable("locations", (string)null);
                 });
@@ -1011,6 +1050,11 @@ namespace AnyShop.Api.Migrations
                         .HasPrecision(28, 4)
                         .HasColumnType("numeric(28,4)")
                         .HasColumnName("on_hand");
+
+                    b.Property<decimal>("Reserved")
+                        .HasPrecision(28, 4)
+                        .HasColumnType("numeric(28,4)")
+                        .HasColumnName("reserved");
 
                     b.Property<uint>("xmin")
                         .IsConcurrencyToken()
@@ -1104,6 +1148,60 @@ namespace AnyShop.Api.Migrations
                         .HasDatabaseName("ix_stock_movements_variant_id_id");
 
                     b.ToTable("stock_movements", (string)null);
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Inventory.Domain.Stock.StockReservation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("LocationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("location_id");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_id");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(28, 4)
+                        .HasColumnType("numeric(28,4)")
+                        .HasColumnName("quantity");
+
+                    b.Property<Guid?>("UnitId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("unit_id");
+
+                    b.Property<Guid>("VariantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("variant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_stock_reservations");
+
+                    b.HasIndex("LocationId")
+                        .HasDatabaseName("ix_stock_reservations_location_id");
+
+                    b.HasIndex("OrderId")
+                        .HasDatabaseName("ix_stock_reservations_order_id");
+
+                    b.HasIndex("UnitId")
+                        .HasDatabaseName("ix_stock_reservations_unit_id");
+
+                    b.HasIndex("VariantId")
+                        .HasDatabaseName("ix_stock_reservations_variant_id")
+                        .HasFilter("closed_at IS NULL");
+
+                    b.ToTable("stock_reservations", (string)null);
                 });
 
             modelBuilder.Entity("AnyShop.Modules.Inventory.Domain.Stock.StockUnit", b =>
@@ -1311,11 +1409,140 @@ namespace AnyShop.Api.Migrations
                     b.ToTable("stock_write_off_lines", (string)null);
                 });
 
+            modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Online.OrderContact", b =>
+                {
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_id");
+
+                    b.Property<string>("Address")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("address");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("email");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<string>("Phone")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("phone");
+
+                    b.Property<string>("PhoneKey")
+                        .IsRequired()
+                        .HasMaxLength(9)
+                        .HasColumnType("character varying(9)")
+                        .HasColumnName("phone_key");
+
+                    b.Property<DateTimeOffset?>("RemovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("removed_at");
+
+                    b.HasKey("OrderId")
+                        .HasName("pk_order_contacts");
+
+                    b.HasIndex("PhoneKey")
+                        .HasDatabaseName("ix_order_contacts_phone_key");
+
+                    b.ToTable("order_contacts", (string)null);
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Online.Shipment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Carrier")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("carrier");
+
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<string>("FailureReason")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("failure_reason");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_id");
+
+                    b.Property<DateTimeOffset>("SentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sent_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("TrackingCode")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("tracking_code");
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Actor", "AnyShop.Modules.Orders.Domain.Online.Shipment.Actor#Actor", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<Guid>("Id")
+                                .HasColumnType("uuid")
+                                .HasColumnName("actor_id");
+
+                            b1.Property<Guid?>("OnBehalfOfId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("actor_on_behalf_of_id");
+
+                            b1.Property<string>("Type")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("actor_type");
+                        });
+
+                    b.HasKey("Id")
+                        .HasName("pk_shipments");
+
+                    b.HasIndex("OrderId")
+                        .HasDatabaseName("ix_shipments_order_id");
+
+                    b.ToTable("shipments", (string)null);
+                });
+
             modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Orders.Order", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
                         .HasColumnName("id");
+
+                    b.Property<string>("CancelReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("cancel_reason");
+
+                    b.Property<DateTimeOffset?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
 
                     b.Property<string>("Channel")
                         .IsRequired()
@@ -1332,6 +1559,16 @@ namespace AnyShop.Api.Migrations
                         .HasMaxLength(3)
                         .HasColumnType("character varying(3)")
                         .HasColumnName("currency");
+
+                    b.Property<string>("Delivery")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("delivery");
+
+                    b.Property<decimal>("DeliveryFee")
+                        .HasPrecision(28, 4)
+                        .HasColumnType("numeric(28,4)")
+                        .HasColumnName("delivery_fee");
 
                     b.Property<string>("DiscountReason")
                         .HasMaxLength(200)
@@ -1354,6 +1591,10 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("fulfillment_status");
 
+                    b.Property<bool>("IsOnTheWay")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_on_the_way");
+
                     b.Property<Guid>("LocationId")
                         .HasColumnType("uuid")
                         .HasColumnName("location_id");
@@ -1364,6 +1605,15 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("number");
 
+                    b.Property<DateTimeOffset?>("PayBefore")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("pay_before");
+
+                    b.Property<string>("PaymentChoice")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("payment_choice");
+
                     b.Property<string>("PaymentStatus")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -1373,6 +1623,10 @@ namespace AnyShop.Api.Migrations
                     b.Property<bool>("PricesIncludeTax")
                         .HasColumnType("boolean")
                         .HasColumnName("prices_include_tax");
+
+                    b.Property<int>("ReturnDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("return_days");
 
                     b.Property<DateTimeOffset?>("ReturnableUntil")
                         .HasColumnType("timestamp with time zone")
@@ -1388,6 +1642,11 @@ namespace AnyShop.Api.Migrations
                         .HasPrecision(28, 4)
                         .HasColumnType("numeric(28,4)")
                         .HasColumnName("total");
+
+                    b.Property<string>("TrackingHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("tracking_hash");
 
                     b.ComplexProperty(typeof(Dictionary<string, object>), "Actor", "AnyShop.Modules.Orders.Domain.Orders.Order.Actor#Actor", b1 =>
                         {
@@ -1421,6 +1680,14 @@ namespace AnyShop.Api.Migrations
                     b.HasIndex("Number")
                         .IsUnique()
                         .HasDatabaseName("ix_orders_number");
+
+                    b.HasIndex("PayBefore")
+                        .HasDatabaseName("ix_orders_pay_before")
+                        .HasFilter("pay_before IS NOT NULL");
+
+                    b.HasIndex("TrackingHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_orders_tracking_hash");
 
                     b.ToTable("orders", (string)null);
                 });
@@ -1772,6 +2039,62 @@ namespace AnyShop.Api.Migrations
                     b.ToTable("cash_shifts", (string)null);
                 });
 
+            modelBuilder.Entity("AnyShop.Modules.Payments.Domain.DeliverySettlement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<decimal>("Expected")
+                        .HasPrecision(28, 4)
+                        .HasColumnType("numeric(28,4)")
+                        .HasColumnName("expected");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("fingerprint");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("note");
+
+                    b.Property<decimal>("Received")
+                        .HasPrecision(28, 4)
+                        .HasColumnType("numeric(28,4)")
+                        .HasColumnName("received");
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Actor", "AnyShop.Modules.Payments.Domain.DeliverySettlement.Actor#Actor", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<Guid>("Id")
+                                .HasColumnType("uuid")
+                                .HasColumnName("actor_id");
+
+                            b1.Property<Guid?>("OnBehalfOfId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("actor_on_behalf_of_id");
+
+                            b1.Property<string>("Type")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("actor_type");
+                        });
+
+                    b.HasKey("Id")
+                        .HasName("pk_delivery_settlements");
+
+                    b.ToTable("delivery_settlements", (string)null);
+                });
+
             modelBuilder.Entity("AnyShop.Modules.Payments.Domain.Payment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1805,6 +2128,11 @@ namespace AnyShop.Api.Migrations
                     b.Property<Guid>("OrderId")
                         .HasColumnType("uuid")
                         .HasColumnName("order_id");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("reference");
 
                     b.ComplexProperty(typeof(Dictionary<string, object>), "Actor", "AnyShop.Modules.Payments.Domain.Payment.Actor#Actor", b1 =>
                         {
@@ -1899,6 +2227,105 @@ namespace AnyShop.Api.Migrations
                         .HasDatabaseName("ix_refunds_order_id");
 
                     b.ToTable("refunds", (string)null);
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Payments.Domain.RefundRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(28, 4)
+                        .HasColumnType("numeric(28,4)")
+                        .HasColumnName("amount");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<string>("Destination")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("destination");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_id");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "DecidedBy", "AnyShop.Modules.Payments.Domain.RefundRequest.DecidedBy#Actor", b1 =>
+                        {
+                            b1.Property<Guid>("Id")
+                                .HasColumnType("uuid")
+                                .HasColumnName("decided_by_id");
+
+                            b1.Property<Guid?>("OnBehalfOfId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("decided_by_on_behalf_of_id");
+
+                            b1.Property<string>("Type")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("decided_by_type");
+                        });
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "RequestedBy", "AnyShop.Modules.Payments.Domain.RefundRequest.RequestedBy#Actor", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<Guid>("Id")
+                                .HasColumnType("uuid")
+                                .HasColumnName("requested_by_id");
+
+                            b1.Property<Guid?>("OnBehalfOfId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("requested_by_on_behalf_of_id");
+
+                            b1.Property<string>("Type")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("requested_by_type");
+                        });
+
+                    b.HasKey("Id")
+                        .HasName("pk_refund_requests");
+
+                    b.HasIndex("OrderId")
+                        .HasDatabaseName("ix_refund_requests_order_id");
+
+                    b.ToTable("refund_requests", (string)null);
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Payments.Domain.SettledPayment", b =>
+                {
+                    b.Property<Guid>("PaymentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("payment_id");
+
+                    b.Property<Guid>("SettlementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("settlement_id");
+
+                    b.HasKey("PaymentId")
+                        .HasName("pk_delivery_settlement_payments");
+
+                    b.HasIndex("SettlementId")
+                        .HasDatabaseName("ix_delivery_settlement_payments_settlement_id");
+
+                    b.ToTable("delivery_settlement_payments", (string)null);
                 });
 
             modelBuilder.Entity("AnyShop.Modules.Catalog.Domain.Products.Product", b =>
@@ -2044,6 +2471,22 @@ namespace AnyShop.Api.Migrations
                         .HasConstraintName("fk_stock_movements_stock_unit_unit_id");
                 });
 
+            modelBuilder.Entity("AnyShop.Modules.Inventory.Domain.Stock.StockReservation", b =>
+                {
+                    b.HasOne("AnyShop.Modules.Inventory.Domain.Locations.Location", null)
+                        .WithMany()
+                        .HasForeignKey("LocationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_stock_reservations_locations_location_id");
+
+                    b.HasOne("AnyShop.Modules.Inventory.Domain.Stock.StockUnit", null)
+                        .WithMany()
+                        .HasForeignKey("UnitId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_stock_reservations_stock_unit_unit_id");
+                });
+
             modelBuilder.Entity("AnyShop.Modules.Inventory.Domain.Stock.StockUnit", b =>
                 {
                     b.HasOne("AnyShop.Modules.Inventory.Domain.GoodsReceipts.GoodsReceipt", null)
@@ -2085,6 +2528,26 @@ namespace AnyShop.Api.Migrations
                         .HasForeignKey("UnitId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_stock_write_off_lines_stock_units_unit_id");
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Online.OrderContact", b =>
+                {
+                    b.HasOne("AnyShop.Modules.Orders.Domain.Orders.Order", null)
+                        .WithOne()
+                        .HasForeignKey("AnyShop.Modules.Orders.Domain.Online.OrderContact", "OrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_order_contacts_order_order_id");
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Online.Shipment", b =>
+                {
+                    b.HasOne("AnyShop.Modules.Orders.Domain.Orders.Order", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_shipments_order_order_id");
                 });
 
             modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Orders.Order", b =>
@@ -2161,6 +2624,23 @@ namespace AnyShop.Api.Migrations
                         .HasConstraintName("fk_refunds_cash_shifts_cash_shift_id");
                 });
 
+            modelBuilder.Entity("AnyShop.Modules.Payments.Domain.SettledPayment", b =>
+                {
+                    b.HasOne("AnyShop.Modules.Payments.Domain.Payment", null)
+                        .WithOne()
+                        .HasForeignKey("AnyShop.Modules.Payments.Domain.SettledPayment", "PaymentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_delivery_settlement_payments_payment_payment_id");
+
+                    b.HasOne("AnyShop.Modules.Payments.Domain.DeliverySettlement", null)
+                        .WithMany("Payments")
+                        .HasForeignKey("SettlementId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_delivery_settlement_payments_delivery_settlements_settlemen");
+                });
+
             modelBuilder.Entity("AnyShop.Modules.Catalog.Domain.Products.Product", b =>
                 {
                     b.Navigation("Variants");
@@ -2189,6 +2669,11 @@ namespace AnyShop.Api.Migrations
             modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Returns.Return", b =>
                 {
                     b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Payments.Domain.DeliverySettlement", b =>
+                {
+                    b.Navigation("Payments");
                 });
 #pragma warning restore 612, 618
         }

@@ -21,6 +21,9 @@ public static class OrderErrors
     public static Error TooLate(DateTimeOffset until) =>
         Error.Conflict("return_too_late", $"Goods of this order could come back until {until.UtcDateTime:yyyy-MM-dd HH:mm} UTC. Allow a late return to make an exception.");
 
+    public static Error NotEnough(string productName, decimal left) => Error.Conflict("insufficient_stock",
+        left > 0 ? $"Only {DecimalText.Format(left)} of \"{productName}\" are left." : $"\"{productName}\" is sold out.");
+
     public static Error TotalChanged(decimal total, decimal expected, string currency) =>
         Error.Conflict("total_changed",
             $"The total is now {DecimalText.Format(total)} {currency}, not {DecimalText.Format(expected)}. "

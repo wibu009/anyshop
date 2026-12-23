@@ -5,10 +5,14 @@ using AnyShop.Common.Application.Messaging;
 namespace AnyShop.Modules.Orders.Application.Returns.ReturnGoods;
 
 /// <param name="Id">Chosen by the client, so it can repeat the command safely (rule 5.9).</param>
+/// <param name="RefundLater">
+/// Take the goods now and pay nothing yet (rule 7.3). The order then shows what the shop owes, for example to send it to a
+/// bank account.
+/// </param>
 /// <param name="AllowLate">Accept the goods although the time to return them is over.</param>
 [Requires(Permission.TakeReturns)]
 public sealed record ReturnGoodsCommand(
-    Guid Id, Guid OrderId, List<ReturnLineInput>? Lines, Guid? CashShiftId = null, bool AllowLate = false)
+    Guid Id, Guid OrderId, List<ReturnLineInput>? Lines, Guid? CashShiftId = null, bool AllowLate = false, bool RefundLater = false)
     : ICommand<SaveOutcome>, ITransactionalCommand
 {
     string ITransactionalCommand.LockKey => $"return:{Id}";

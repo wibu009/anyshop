@@ -1,0 +1,82 @@
+using System.Collections.ObjectModel;
+using AnyShop.Common.Application.Access;
+using AnyShop.Common.Domain.Results;
+using AnyShop.Modules.Catalog.Contracts;
+using AnyShop.Modules.Inventory.Contracts;
+using AnyShop.Modules.Orders.Domain.Online;
+using AnyShop.Modules.Orders.Domain.Orders;
+using AnyShop.Modules.Payments.Contracts;
+
+namespace AnyShop.Modules.Orders.Application.Online;
+
+/// <summary>The steps that several commands for online orders have in common.</summary>
+internal sealed class OnlineDesk(
+    IOrderRepository orders, IOnlineOrderRepository online, ICatalog catalog, IInventory inventory, IPayments payments, ICurrentAccess access,
+    TimeProvider clock)
+{
+    /// <summary>Locks an online order that the current account may work on.</summary>
+    public async Task<Result<Order>> LockAsync(Guid orderId, CancellationToken ct)
+    {
+        if (await orders.LockAsync(orderId, ct) is not { } order || !access.Get().CanUse(order.LocationId))
+        {
+            return OrderErrors.NotFound;
+        }
+
+        return order.Channel == OrderChannel.Online ? order : OnlineOrderErrors.NotOnline;
+    }
+
+    /// <summary>Locks the order of a shipment, and then loads the shipment.</summary>
+    public async Task<Result<(Order Order, Shipment Shipment)>> LockShipmentAsync(Guid shipmentId, CancellationToken ct)
+    {
+        if (await online.FindShipmentAsync(shipmentId, ct) is not { } shipment)
+        {
+            return OnlineOrderErrors.ShipmentNotFound;
+        }
+
+        var order = await LockAsync(shipment.OrderId, ct);
+        if (!order.IsSuccess)
+        {
+            return OnlineOrderErrors.ShipmentNotFound;
+        }
+
+        // It may have changed while this waited for the order.
+        await online.ReloadAsync(shipment, ct);
+        return (order.Value, shipment);
+    }
+
+    /// <summary>Cancels the order and makes its goods available again. The order must be locked.</summary>
+    public async Task<Result> CancelAsync(Order order, string reason, CancellationToken ct)
+    {
+        var cancelled = order.Cancel(reason, clock.GetUtcNow());
+        if (!cancelled.IsSuccess)
+        {
+            return cancelled;
+        }
+
+        var variants = await LockVariantsAsync(order, ct);
+        if (!variants.IsSuccess)
+        {
+            return variants.Error;
+        }
+
+        await inventory.ReleaseAsync(order.Id, ct);
+        return Result.Success;
+    }
+
+    /// <summary>Takes the reserved goods out of stock (rule 5.3). The order must be locked.</summary>
+    public async Task<Result> TakeOutAsync(Order order, CancellationToken ct)
+    {
+        var variants = await LockVariantsAsync(order, ct);
+        return variants.IsSuccess
+            ? await inventory.IssueReservedAsync(order.Id, order.LocationId,
+                [.. order.Lines.Select(l => new StockLine(variants.Value[l.VariantId], l.Quantity, l.UnitCost, l.UnitId))], ct)
+            : variants.Error;
+    }
+
+    /// <summary>What the customer still has to pay.</summary>
+    public async Task<decimal> GetDueAsync(Order order, CancellationToken ct) =>
+        Math.Max(0, order.Total - (await payments.GetBalanceAsync(order.Id, ct)).Paid);
+
+    private Task<Result<IReadOnlyDictionary<Guid, VariantInfo>>> LockVariantsAsync(Order order, CancellationToken ct) =>
+        catalog.LockVariantsAsync([.. order.Lines.Select(l => l.VariantId).Distinct()], ct);
+}

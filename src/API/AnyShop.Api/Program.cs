@@ -48,6 +48,7 @@ builder.Services
     .AddIdentityModule(identity, builder.Configuration.GetSection("Mail").Get<MailSettings>() ?? new MailSettings(), webUrl,
         allowHttpCookies: builder.Environment.IsDevelopment());
 
+builder.Services.AddRateLimits(builder.Configuration);
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ErrorHandler>();
 // Unreadable requests also go through ErrorHandler, in every environment.
@@ -72,8 +73,10 @@ if (args is ["recover-owner"])
     return;
 }
 
+app.UseForwardedHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 

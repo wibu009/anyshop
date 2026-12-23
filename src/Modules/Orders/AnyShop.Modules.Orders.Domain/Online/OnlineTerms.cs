@@ -1,0 +1,9 @@
+namespace AnyShop.Modules.Orders.Domain.Online;
+
+/// <summary>What the customer agreed to when placing an online order. Later settings do not change it (rule 9.2).</summary>
+/// <param name="PayBefore">Only for payment in advance.</param>
+/// <param name="ReturnDays">Counted from the day the customer gets the goods. 0 means they can always come back.</param>
+/// <param name="TrackingHash">The hash of the secret in the customer's link (rule 10.1).</param>
+public sealed record OnlineTerms(
+    DeliveryMethod Delivery, PaymentChoice Payment, decimal DeliveryFee, bool PricesIncludeTax, DateTimeOffset? PayBefore, int ReturnDays,
+    string TrackingHash);

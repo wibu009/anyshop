@@ -1,0 +1,26 @@
+using AnyShop.Common.Domain;
+using AnyShop.Common.Domain.Results;
+
+namespace AnyShop.Modules.Orders.Application.Online;
+
+internal static class WebShopErrors
+{
+    public static readonly Error Closed = Error.NotFound("This web shop is closed at the moment.");
+
+    public static readonly Error TooManyOpen = Error.Conflict(
+        "too_many_open_orders", "This phone number already has several open orders. Wait until they are done, or call the shop.");
+
+    public static readonly Error DeliveryNotOffered = Error.InvalidField("delivery", "The shop does not offer this at the moment. Choose again.");
+
+    public static readonly Error PaymentNotOffered = Error.InvalidField("payment", "The shop does not offer this at the moment. Choose again.");
+
+    public static readonly Error TrackingNotFound = Error.NotFound("We found no order. Check the link, or the number and the phone number.");
+
+    public static readonly Error CannotCancel = Error.Conflict(
+        "cannot_cancel", "This order can no longer be cancelled here. Please contact the shop.");
+
+    public static Error NotForSale(string product) => Error.Conflict("not_for_sale", $"\"{product}\" is not for sale any more. Remove it from the cart.");
+
+    public static Error TooManyPieces(string product, decimal most) =>
+        Error.Conflict("too_many_pieces", $"You can order at most {DecimalText.Format(most)} of \"{product}\" at once.");
+}
