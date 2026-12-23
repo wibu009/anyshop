@@ -2,6 +2,7 @@ using System.Net;
 using AnyShop.IntegrationTests.Abstractions;
 using AnyShop.Modules.Catalog.Application.ProductTypes;
 using AnyShop.Modules.Catalog.Application.Products;
+using AnyShop.Modules.Configuration.Application.Presets;
 using AnyShop.Modules.Configuration.Application.Drafts.GetDraft;
 using AnyShop.Modules.Configuration.Application.Presets.GetPresets;
 using AnyShop.Modules.Configuration.Application.Settings.GetSettings;
@@ -58,7 +59,8 @@ public sealed class PresetTests
     public async Task Presets_are_listed_and_unknown_ones_are_refused()
     {
         await using var shop = await Shop.StartAsync();
-        Assert.Equal(["Book shop", "Clothing shop", "Phone shop"], (await shop.GetAsync<List<PresetResponse>>("/api/configuration/presets")).Select(p => p.Name));
+        Assert.Equal(["Book shop", "Clothing shop", "Phone shop"], (await shop.GetAsync<List<PresetResponse>>("/api/configuration/presets"))
+            .Where(p => p.Kind == PresetKind.Shop).Select(p => p.Name));
         Assert.Equal(HttpStatusCode.NotFound, (await shop.PostAsync("/api/configuration/presets/bakery/draft", new { })).Status);
     }
 

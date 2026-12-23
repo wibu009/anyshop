@@ -1,10 +1,11 @@
-using System.Net;
-using System.Security.Cryptography;
 using AnyShop.IntegrationTests.Identity;
 using AnyShop.Modules.Orders.Application.Online;
 using AnyShop.Modules.Orders.Application.Online.TrackOrder;
 using AnyShop.Modules.Orders.Application.Orders.GetOrder;
+using AnyShop.Modules.Storefront.Application;
 using Microsoft.Extensions.DependencyInjection;
+using System.Net;
+using System.Security.Cryptography;
 
 namespace AnyShop.IntegrationTests.Abstractions;
 
@@ -28,7 +29,7 @@ public static class WebShopClient
             Assert.True(changed.Status == HttpStatusCode.OK, changed.Body);
         }
 
-        await shop.Owner.PublishAsync(new Change("features", WebShop.FeatureKey, new { enabled = true }));
+        await shop.Owner.PublishAsync(new Change("features", WebShopFeature.Key, new { enabled = true }));
         return device;
     }
 

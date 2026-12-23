@@ -39,7 +39,7 @@ public sealed class ShopFactory(string connectionString) : WebApplicationFactory
         builder.UseEnvironment(EnvironmentName);
         builder.UseSetting("ConnectionStrings:AnyShop", connectionString);
         builder.UseSetting("SampleData:AiAgentAccounts", "false");
-        foreach (var limit in new[] { "Read", "Order", "Guess", "SignIn" })
+        foreach (var limit in new[] { "Read", "Picture", "Order", "Guess", "SignIn" })
         {
             // All tests come from the same address. The test for the limits sets its own.
             builder.UseSetting($"RateLimits:{limit}", "1000000");
