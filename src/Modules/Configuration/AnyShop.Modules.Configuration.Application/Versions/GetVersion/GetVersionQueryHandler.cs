@@ -25,7 +25,7 @@ internal sealed class GetVersionQueryHandler(IReadDb db, ConfigurationEngine eng
         var names = await actorNames.LoadAsync([version.PublishedBy], ct);
         return new VersionResponse(version.Number, current.Number, version.Source.ToString(), version.DraftId, version.RestoredVersion,
             version.PublishedAt, names[version.PublishedBy],
-            DifferenceResponse.Between(previous?.Snapshot ?? ConfigurationSnapshot.Create([]), version.Snapshot),
-            DifferenceResponse.Between(current.Snapshot, version.Snapshot), await engine.ValidateAsync(version.Snapshot, ct));
+            await engine.DescribeAsync(previous?.Snapshot ?? ConfigurationSnapshot.Create([]), version.Snapshot, isPending: false, ct),
+            await engine.DescribeAsync(current.Snapshot, version.Snapshot, isPending: true, ct), await engine.ValidateAsync(version.Snapshot, ct));
     }
 }

@@ -1,3 +1,4 @@
+using AnyShop.Modules.Configuration.Domain;
 using AnyShop.Common.Application;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain;
@@ -22,8 +23,14 @@ internal sealed class CreateDraftCommandHandler(
             return changes.Error;
         }
 
+        var actor = currentActor.Get();
+        if (!actor.IsHuman && await drafts.CountOpenAsync(actor.Id, ct) >= DraftLimits.MaxOpenDraftsPerAi)
+        {
+            return ConfigurationErrors.TooManyDrafts(DraftLimits.MaxOpenDraftsPerAi);
+        }
+
         var current = await versions.GetCurrentAsync(ct);
-        var draft = Draft.Create(title, changes.Value, current.Number, currentActor.Get(), clock.GetUtcNow());
+        var draft = Draft.Create(title, changes.Value, current.Number, actor, clock.GetUtcNow());
         drafts.Add(draft);
         audit.Record(DraftAudit.For(draft, "created", "Created") with { After = DraftAudit.Content(draft) });
         return draft.Id;

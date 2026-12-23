@@ -30,6 +30,9 @@ public static class ConfigurationErrors
     public static readonly Error NothingToRollBack = Error.Conflict(
         "nothing_to_roll_back", "That version has the same content as the published one.");
 
+    public static Error TooManyDrafts(int max) => Error.Conflict(
+        "too_many_drafts", $"You already have {max} open drafts. Update one of them, or ask the owner to publish or discard some.");
+
     public static Error Closed(DraftStatus status) => Error.Conflict(
         "draft_closed", $"This draft is already {(status == DraftStatus.Published ? "published" : "discarded")}.");
 

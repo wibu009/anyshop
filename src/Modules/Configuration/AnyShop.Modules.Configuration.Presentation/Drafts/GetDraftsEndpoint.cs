@@ -11,6 +11,6 @@ internal sealed class GetDraftsEndpoint : IEndpoint
 {
     public void Map(IEndpointRouteBuilder api) =>
         api.MapGet("/configuration/drafts", async (
-            IQueryHandler<GetDraftsQuery, IReadOnlyList<DraftSummaryResponse>> handler, CancellationToken ct) =>
-            (await handler.HandleAsync(new GetDraftsQuery(), ct)).ToOk());
+            bool isOpen, Guid? before, IQueryHandler<GetDraftsQuery, IReadOnlyList<DraftSummaryResponse>> handler, CancellationToken ct) =>
+            (await handler.HandleAsync(new GetDraftsQuery(isOpen, before), ct)).ToOk());
 }

@@ -43,6 +43,8 @@ A valid key proves which account is calling, not that the caller is really an AI
 - **Access:** it can read and change only what its job needs. Refunds, price changes and cancellations are suggestions for a person to approve.
 - **Limits:** each job has limits on speed, records read and records changed. Exceeding them locks the worker and notifies the owner, even with a valid key.
 
+Every request above 1 MB is refused before it is read, and a draft can have at most 100 changes and 200,000 characters.
+
 Outside bots that prove their identity may read public products within limits. Unknown clients get stricter limits. Public prices can still be copied slowly; customer data, orders and costs are never public.
 
 ## Pages and plugins

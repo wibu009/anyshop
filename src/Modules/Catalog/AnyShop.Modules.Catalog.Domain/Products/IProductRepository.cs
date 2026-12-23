@@ -5,6 +5,8 @@ public interface IProductRepository
     void Add(Product product);
     Task<Variant?> FindVariantAsync(Guid variantId, CancellationToken ct);
 
+    Task<int> CountByTypeAsync(Guid productTypeId, CancellationToken ct);
+
     /// <summary>Whether a product of the type has a value for the attribute.</summary>
     Task<bool> AnyWithAttributeAsync(Guid productTypeId, string attributeKey, CancellationToken ct);
 

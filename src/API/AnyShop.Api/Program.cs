@@ -15,6 +15,9 @@ using AnyShop.Modules.Payments.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// No request needs more yet, and a small limit keeps one caller from filling the memory.
+builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 1_000_000);
+
 var identity = new IdentitySettings
 {
     AiAgentAccounts = builder.Configuration.GetValue<bool>(AiAgentAccounts.Setting),

@@ -17,6 +17,7 @@ internal sealed class DraftConfiguration : IEntityTypeConfiguration<Draft>
         builder.Property(d => d.Title).HasMaxLength(200);
         builder.Property(d => d.Status).HasConversion<string>().HasMaxLength(20);
         builder.HasActor(d => d.CreatedBy);
+        builder.HasActor(d => d.UpdatedBy, "updated_by");
         builder.Property(d => d.Changes).HasColumnType("jsonb").HasConversion(
             v => JsonSerializer.Serialize(v, JsonSerializerOptions.Web),
             v => JsonSerializer.Deserialize<List<ConfigurationChange>>(v, JsonSerializerOptions.Web)!,

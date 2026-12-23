@@ -1,5 +1,8 @@
 using System.Net;
+using AnyShop.Common.Domain;
 using AnyShop.IntegrationTests.Abstractions;
+using AnyShop.Modules.Configuration.Application.Drafts.GetDrafts;
+using AnyShop.Modules.Identity.Application.Auditing.GetAuditValues;
 using AnyShop.Modules.Catalog.Application.Products;
 using AnyShop.Modules.Catalog.Application.ProductTypes;
 using AnyShop.Modules.Configuration.Application.Drafts.GetDraft;
@@ -186,7 +189,17 @@ public sealed class DraftTests : IAsyncLifetime
 
     [Theory]
     [InlineData("""{"name":"","attributes":[]}""", "name")]
-    [InlineData("""{"name":"book","attributes":[]}""", "name")]
+    [InlineData("""{"name":"Book","attributes":[]}""", "name")]
+    [InlineData("""{"name":"X"}""", "attributes")]
+    [InlineData("""{"name":"X","attributes":null}""", "attributes")]
+    [InlineData("""{"name":"X","attributes":[null]}""", "attributes")]
+    [InlineData("""{"name":"X","attributes":[{"key":"a","name":"A"}]}""", "attributes.0")]
+    [InlineData("""{"name":"X","attributes":[{"key":"a","name":"A","kind":"Text","choices":["B"]}]}""", "attributes.0")]
+    [InlineData("""{"name":"X","attributes":[{"key":"a","name":"A","Kind":"Text"}]}""", "")]
+    [InlineData("""{"name":"X","attributes":[{"key":"a","name":"A","kind":"text"}]}""", "")]
+    [InlineData("""{"name":"X","attributes":[{"key":"a","name":"A","kind":"Text, Number"}]}""", "")]
+    [InlineData("""{"name":"X","attributes":[{"key":"a","name":"A","kind":"Text","Required":true}]}""", "")]
+    [InlineData("""{"name":"X","Name":"Y","attributes":[]}""", "")]
     [InlineData("""{"name":"X","attributes":[{"key":"Bad Key","name":"A","kind":"Text"}]}""", "attributes.0")]
     [InlineData("""{"name":"X","attributes":[{"key":"a","name":"A","kind":"Text"},{"key":"a","name":"B","kind":"Text"}]}""", "attributes.1")]
     [InlineData("""{"name":"X","attributes":[{"key":"a","name":"A","kind":"Choice"}]}""", "attributes.0")]
@@ -199,6 +212,110 @@ public sealed class DraftTests : IAsyncLifetime
 
         Assert.Equal(("productTypes", field), (draft.Problems[0].Section, draft.Problems[0].Field));
         Assert.Equal("configuration_invalid", (await Owner.DraftActionAsync(draft, "approve")).ErrorCode);
+    }
+
+    [Fact]
+    public async Task The_preview_shows_what_will_be_published_including_what_is_easy_to_miss()
+    {
+        await Owner.PublishAsync(Comic());
+        var type = (await FindTypeAsync("comic"))!;
+        Assert.Equal(HttpStatusCode.Created, (await _shop.PostAsync("/api/products", Product(type.Id))).Status);
+
+        // The same name with another key looks like nothing, but products lose the attribute.
+        var renamedKey = await Owner.CreateDraftAsync(new Change("productTypes", "comic", new
+        {
+            name = "Comic", attributes = new[] { new { key = "page-count", name = "Pages", kind = "Number", required = true } },
+        }));
+        Assert.Equal(
+            [
+                ("Name", "Comic", "Comic"),
+                ("Attribute pages", "Pages: Number, optional", "Archived: existing products keep their value, new ones do not have it"),
+                ("Attribute cover", "Cover: Choice, required, choices: Hard / Soft", "Archived: existing products keep their value, new ones do not have it"),
+                ("Attribute page-count", null, "Pages: Number, required"),
+            ],
+            renamedKey.Preview.Single().Lines.Select(l => (l.Label, l.Before, l.After)));
+
+        // Reusing the key of an archived type turns its products into something else.
+        await Owner.PublishAsync(new Change("productTypes", "comic", null));
+        Assert.Contains((await GetConfigurationAsync()).RetiredKeys, r => (r.Section, r.Key, r.Name) == ("productTypes", "comic", "Comic"));
+        var socks = await Owner.CreateDraftAsync(new Change("productTypes", "comic", new
+        {
+            name = "Socks", attributes = new[] { new { key = "pages", name = "Shoe size", kind = "Number" } },
+        }));
+        var preview = socks.Preview.Single();
+        Assert.Contains("archived product type \"Comic\"", Assert.Single(preview.Warnings));
+        Assert.Contains("1 existing products become products of \"Socks\"", preview.Warnings[0]);
+        Assert.Contains(preview.Lines, l => (l.Before, l.After) == ("Pages: Number, optional", "Shoe size: Number, optional"));
+    }
+
+    [Fact]
+    public async Task Bringing_back_an_archived_attribute_is_announced()
+    {
+        await Owner.PublishAsync(Comic());
+        await Owner.PublishAsync(new Change("productTypes", "comic", new { name = "Comic", attributes = Array.Empty<object>() }));
+        Assert.Contains((await GetConfigurationAsync()).RetiredKeys, r => r.Key == "comic/pages");
+
+        var draft = await Owner.CreateDraftAsync(Comic());
+
+        Assert.Equal(2, draft.Preview.Single().Warnings.Count);
+        Assert.Contains("archived attribute \"Pages\"", draft.Preview.Single().Warnings[0]);
+    }
+
+    [Fact]
+    public async Task Oversized_drafts_are_refused_before_they_cost_anything()
+    {
+        var many = await Owner.SendAsync(HttpMethod.Post, "/api/configuration/drafts", new { title = "X", changes = new object[50_000] });
+        var empty = await Owner.SendAsync(HttpMethod.Post, "/api/configuration/drafts",
+            new { title = "X", changes = Enumerable.Repeat(new { }, 50_000) });
+        var large = await Owner.SendAsync(HttpMethod.Post, "/api/configuration/drafts",
+            new { title = "X", changes = new[] { new Change("productTypes", "x", new { name = new string('x', 250_000) }) } });
+        var lines = await _shop.PostAsync("/api/counter-sales/quote", new { lines = Enumerable.Range(0, 5_000).Select(_ => new { variantId = Guid.NewGuid() }) });
+
+        Assert.All([many, empty, large, lines], reply =>
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, reply.Status);
+            Assert.True(reply.Body.Length < 20_000, $"The answer has {reply.Body.Length} characters.");
+        });
+    }
+
+    [Fact]
+    public async Task Price_changes_at_the_same_time_are_logged_in_the_order_they_happened()
+    {
+        var book = await _shop.AddBookAsync();
+
+        await _shop.Database.OverlapAsync($"SELECT 1 FROM variants WHERE id = '{book}' FOR UPDATE",
+            [.. new[] { 100m, 200m, 300m }.Select(price => (Func<Task<bool>>)(async () =>
+            {
+                await _shop.ChangePriceAsync(book, price);
+                return true;
+            }))]);
+
+        var log = (await _shop.GetAsync<List<AuditEntryResponse>>("/api/audit-log")).Where(e => e.Action == "price.changed").Reverse().ToList();
+        var last = "80000";
+        foreach (var entry in log)
+        {
+            var values = await GetValuesAsync(entry.Id);
+            Assert.Equal(last, values.Before!["price"]!.GetValue<string>());
+            last = values.After!["price"]!.GetValue<string>();
+        }
+
+        Assert.Equal(3, log.Count);
+        Assert.Equal(last, DecimalText.Format((await _shop.GetVariantAsync(book)).Price));
+    }
+
+    [Fact]
+    public async Task Drafts_are_listed_page_by_page_and_open_ones_are_never_buried()
+    {
+        var first = await Owner.CreateDraftAsync();
+        for (var i = 0; i < 101; i++)
+        {
+            await Owner.CreateDraftAsync();
+        }
+
+        var page = await _shop.GetAsync<List<DraftSummaryResponse>>("/api/configuration/drafts?isOpen=true");
+        var next = await _shop.GetAsync<List<DraftSummaryResponse>>($"/api/configuration/drafts?isOpen=true&before={page[^1].Id}");
+        Assert.Equal((100, 2, first.Id), (page.Count, next.Count, next[^1].Id));
+        Assert.Single(await _shop.GetAsync<List<DraftSummaryResponse>>("/api/configuration/drafts?isOpen=false"));
     }
 
     [Fact]
@@ -259,8 +376,10 @@ public sealed class DraftTests : IAsyncLifetime
             ["price.changed", "draft.discarded", "draft.created", "configuration.rolled-back", "configuration.published", "draft.approved", "draft.edited", "draft.created"],
             log.Take(8).Select(e => e.Action));
         Assert.All(log, e => Assert.Equal(("Human", ShopFactory.OwnerEmail), (e.Actor.Type, e.Actor.Name)));
-        Assert.Equal(("80000", "90000"), (log[0].Before!["price"]!.GetValue<string>(), log[0].After!["price"]!.GetValue<string>()));
-        Assert.Equal("Manga", log[4].After![0]!["value"]!["name"]!.GetValue<string>());
+        var price = await GetValuesAsync(log[0].Id);
+        Assert.Equal(("80000", "90000"), (price.Before!["price"]!.GetValue<string>(), price.After!["price"]!.GetValue<string>()));
+        Assert.Equal("Manga", (await GetValuesAsync(log[4].Id)).After![0]!["value"]!["name"]!.GetValue<string>());
+        Assert.False(log[5].HasValues);
         Assert.DoesNotContain(ShopFactory.OwnerPassword, await _shop.Database.QueryAsync<string>("SELECT string_agg(e::text, '') FROM audit_entries e"));
     }
 
@@ -297,6 +416,8 @@ public sealed class DraftTests : IAsyncLifetime
 
     private async Task<ProductTypeResponse?> FindTypeAsync(string key) =>
         (await _shop.GetAsync<List<ProductTypeResponse>>("/api/product-types")).SingleOrDefault(t => t.Key == key);
+
+    private Task<AuditValuesResponse> GetValuesAsync(long id) => _shop.GetAsync<AuditValuesResponse>($"/api/audit-log/{id}/values");
 
     private Task<ConfigurationResponse> GetConfigurationAsync() => _shop.GetAsync<ConfigurationResponse>("/api/configuration");
 }

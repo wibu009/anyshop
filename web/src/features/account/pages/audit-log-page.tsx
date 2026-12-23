@@ -1,9 +1,27 @@
+import { useState } from 'react'
 import type { AuditEntry } from '../types'
+import { useLoad } from '../../../shared/hooks/use-load'
 import { usePages } from '../../../shared/hooks/use-pages'
 import { formatTime } from '../../../shared/lib/format'
 import { ActorName } from '../../../shared/ui/actor-name'
 import { ErrorBox } from '../../../shared/ui/error-box'
 import { OlderButton } from '../../../shared/ui/older-button'
+
+/** Loads the values only when someone asks for them. */
+function EntryValues({ id }: { id: number }) {
+  const [isOpen, setIsOpen] = useState(false)
+  return (
+    <details onToggle={(e) => setIsOpen(e.currentTarget.open)}>
+      <summary>Before and after</summary>
+      {isOpen && <LoadedValues id={id} />}
+    </details>
+  )
+}
+
+function LoadedValues({ id }: { id: number }) {
+  const { data, error } = useLoad<{ before: unknown; after: unknown }>(`/audit-log/${id}/values`)
+  return error ? <ErrorBox error={error} /> : <pre>{data ? JSON.stringify(data, null, 2) : 'Loading…'}</pre>
+}
 
 export function AuditLogPage() {
   const entries = usePages<AuditEntry>('/audit-log', (e) => e.id)
@@ -34,12 +52,7 @@ export function AuditLogPage() {
                 </td>
                 <td>{entry.summary}</td>
                 <td>
-                  {(entry.before !== null || entry.after !== null) && (
-                    <details>
-                      <summary>Before and after</summary>
-                      <pre>{JSON.stringify({ before: entry.before, after: entry.after }, null, 2)}</pre>
-                    </details>
-                  )}
+                  {entry.hasValues && <EntryValues id={entry.id} />}
                 </td>
               </tr>
             ))}

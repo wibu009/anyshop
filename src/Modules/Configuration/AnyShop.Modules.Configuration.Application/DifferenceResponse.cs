@@ -1,10 +1,10 @@
 using System.Text.Json.Nodes;
-using AnyShop.Modules.Configuration.Domain;
+using AnyShop.Modules.Configuration.Contracts;
 
 namespace AnyShop.Modules.Configuration.Application;
 
-public sealed record DifferenceResponse(string Section, string Key, string Kind, JsonObject? Before, JsonObject? After)
-{
-    internal static IReadOnlyList<DifferenceResponse> Between(ConfigurationSnapshot before, ConfigurationSnapshot after) =>
-        [.. before.DifferencesTo(after).Select(d => new DifferenceResponse(d.Section, d.Key, d.Kind.ToString(), d.Before, d.After))];
-}
+/// <param name="Before">The exact value, for people who want to check the description against it.</param>
+/// <param name="After">The exact value.</param>
+public sealed record DifferenceResponse(
+    string Section, string Key, string Kind, string Title, IReadOnlyList<DescriptionLine> Lines, IReadOnlyList<string> Warnings,
+    JsonObject? Before, JsonObject? After);

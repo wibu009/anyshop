@@ -201,6 +201,25 @@ namespace AnyShop.Api.Migrations
                                 .HasColumnName("actor_type");
                         });
 
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "UpdatedBy", "AnyShop.Modules.Configuration.Domain.Drafts.Draft.UpdatedBy#Actor", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<Guid>("Id")
+                                .HasColumnType("uuid")
+                                .HasColumnName("updated_by_id");
+
+                            b1.Property<Guid?>("OnBehalfOfId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("updated_by_on_behalf_of_id");
+
+                            b1.Property<string>("Type")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("updated_by_type");
+                        });
+
                     b.HasKey("Id")
                         .HasName("pk_configuration_drafts");
 

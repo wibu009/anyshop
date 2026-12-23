@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using AnyShop.Common.Application.Serialization;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Catalog.Domain.ProductTypes;
 using AnyShop.Modules.Catalog.Domain.Products;
@@ -13,7 +14,9 @@ internal sealed class ProductTypesSection(IProductTypeRepository types, IProduct
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
-        Converters = { new JsonStringEnumConverter(allowIntegerValues: false) },
+        // Strict on purpose: a field that is almost right must be a problem, not a different meaning.
+        PropertyNameCaseInsensitive = false,
+        Converters = { new ExactEnumConverter<AttributeKind>(), new ExactEnumConverter<TrackingMode>() },
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
     };
 
@@ -72,7 +75,9 @@ internal sealed class ProductTypesSection(IProductTypeRepository types, IProduct
     {
         var problems = new List<ConfigurationProblem>();
         var existing = (await types.GetAllAsync(ct)).ToDictionary(t => t.Key);
-        var names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        
+        // Exact names, as before there were versions: a shop may have both "Book" and "book".
+        var names = new Dictionary<string, string>();
         foreach (var (key, value) in items)
         {
             var definition = Read(key, value);
@@ -85,7 +90,7 @@ internal sealed class ProductTypesSection(IProductTypeRepository types, IProduct
             if (!names.TryAdd(definition.Value.Name, key))
             {
                 problems.Add(new ConfigurationProblem(Name, key, "name",
-                    $"The product types \"{names[definition.Value.Name]}\" and \"{key}\" have the same name, \"{definition.Value.Name}\"."));
+                    $"Two product types are named \"{definition.Value.Name}\": \"{names[definition.Value.Name]}\" and \"{key}\"."));
             }
 
             if (existing.TryGetValue(key, out var type))
@@ -96,6 +101,60 @@ internal sealed class ProductTypesSection(IProductTypeRepository types, IProduct
 
         return problems;
     }
+
+    public async Task<ItemDescription> DescribeAsync(
+        string key, JsonObject? before, JsonObject? after, bool isPending, CancellationToken ct)
+    {
+        var (old, current) = (ReadOrNull(key, before), ReadOrNull(key, after));
+        if ((before is not null && old is null) || (after is not null && current is null))
+        {
+            return new ItemDescription($"Product type \"{key}\"", [], []);
+        }
+
+        var type = isPending ? (await types.GetAllAsync(ct)).SingleOrDefault(t => t.Key == key) : null;
+        var count = type is null ? 0 : await products.CountByTypeAsync(type.Id, ct);
+        var warnings = new List<string>();
+        if (type is { IsArchived: true } && current is not null)
+        {
+            warnings.Add($"This key belongs to the archived product type \"{type.Name}\", so publishing brings that type back. "
+                + $"Its {count} existing products become products of \"{current.Name}\".");
+            old = type.ToDefinition();
+        }
+
+        if (current is null)
+        {
+            warnings.Add($"The type is archived. Its {(isPending ? $"{count} " : "")}existing products can still be sold, but no new ones can be added.");
+        }
+
+        var lines = new List<DescriptionLine> { new("Name", old?.Name, current?.Name) };
+        var keys = (old?.Attributes ?? []).Concat(current?.Attributes ?? []).Select(a => a.Key).Distinct();
+        foreach (var attributeKey in keys)
+        {
+            var (oldAttribute, newAttribute) = (Find(old, attributeKey), Find(current, attributeKey));
+            lines.Add(new DescriptionLine($"Attribute {attributeKey}", Describe(oldAttribute),
+                newAttribute is null && current is not null ? "Archived: existing products keep their value, new ones do not have it" : Describe(newAttribute)));
+            if (oldAttribute is null && type?.Attributes.FirstOrDefault(a => a.IsArchived && a.Key == attributeKey) is { } archived)
+            {
+                warnings.Add($"The key \"{attributeKey}\" belongs to the archived attribute \"{archived.Name}\", so publishing brings it back with the values that products already have.");
+            }
+        }
+
+        return new ItemDescription($"Product type \"{(current ?? old)!.Name}\"", lines, warnings);
+
+        static AttributeDefinition? Find(ProductTypeDefinition? definition, string attributeKey) =>
+            definition?.Attributes.FirstOrDefault(a => a.Key == attributeKey);
+
+        static string? Describe(AttributeDefinition? a) => a is null
+            ? null
+            : $"{a.Name}: {a.Kind}, {(a.Required ? "required" : "optional")}{(a.Choices.Count > 0 ? $", choices: {string.Join(" / ", a.Choices)}" : "")}";
+    }
+
+    public async Task<IReadOnlyList<RetiredKey>> GetRetiredKeysAsync(CancellationToken ct) =>
+    [
+        .. (await types.GetAllAsync(ct)).OrderBy(t => t.Key, StringComparer.Ordinal).SelectMany(t => t.IsArchived
+            ? [new RetiredKey(t.Key, t.Name)]
+            : t.Attributes.Where(a => a.IsArchived).Select(a => new RetiredKey($"{t.Key}/{a.Key}", a.Name))),
+    ];
 
     public async Task ApplyAsync(IReadOnlyDictionary<string, JsonObject> items, CancellationToken ct)
     {
@@ -147,6 +206,9 @@ internal sealed class ProductTypesSection(IProductTypeRepository types, IProduct
             }
         }
     }
+
+    private static ProductTypeDefinition? ReadOrNull(string key, JsonObject? value) =>
+        value is not null && Read(key, value) is { IsSuccess: true } definition ? definition.Value : null;
 
     private static Result<ProductTypeDefinition> Read(string key, JsonObject value)
     {

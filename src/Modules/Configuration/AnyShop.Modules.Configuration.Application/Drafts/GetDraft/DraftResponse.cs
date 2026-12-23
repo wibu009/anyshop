@@ -15,4 +15,4 @@ public sealed record ApprovalResponse(ActorResponse By, DateTimeOffset At);
 public sealed record DraftResponse(
     Guid Id, string Title, string Status, int Revision, int BaseVersion, int CurrentVersion, bool IsOutdated,
     IReadOnlyList<ChangeResponse> Changes, IReadOnlyList<DifferenceResponse> Preview, IReadOnlyList<ConfigurationProblem> Problems,
-    ApprovalResponse? Approval, int? PublishedVersion, ActorResponse CreatedBy, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
+    ApprovalResponse? Approval, int? PublishedVersion, ActorResponse CreatedBy, DateTimeOffset CreatedAt, ActorResponse UpdatedBy, DateTimeOffset UpdatedAt);

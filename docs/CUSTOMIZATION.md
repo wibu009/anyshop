@@ -12,6 +12,8 @@ The shop has one chain of numbered versions. Each version holds the complete con
 
 Configuration covers product types, attributes, feature toggles, themes and pages. Orders, payments and stock are business records, so rolling back configuration never changes them. Validation rejects a rollback that would break existing records.
 
+The preview is written by the module that applies the item, from the same reading of it. So a person never approves something that means something else to the server. An item that is almost right, such as a field with a wrong capital letter, is a problem and not a guess. The preview also warns about consequences that are easy to miss: using the key of an archived type or attribute brings it back together with its products.
+
 Approval applies to one exact version of a draft. Editing it afterwards cancels the approval.
 
 ## Three levels
@@ -38,6 +40,6 @@ The MCP server lets an owner's AI assistant configure the shop. It is a thin ada
 
 Tools: `describe_shop`, `get_configuration_schema`, `create_draft`, `update_draft`, `validate_draft`, `preview_draft`. There is no tool to approve, publish or roll back, and the commands behind those refuse an AI as well.
 
-The server is at `/api/mcp`. It is off until the owner turns on the feature "AI assistant". The owner creates a key for each assistant on the page "AI assistants". The key opens only the MCP server, expires after at most 90 days, and can be revoked at once.
+The server is at `/api/mcp`. It is off until the owner turns on the feature "AI assistant". The owner creates a key for each assistant on the page "AI assistants". The key opens only the MCP server, expires after at most 90 days, and can be revoked at once. An assistant can have at most 20 open drafts.
 
 An AI assistant connects with its own identity and never signs in as the owner, so the audit log shows which changes came from AI. Its tokens are scoped, expire and can be revoked. Tool results mark customer-written text, such as reviews, as untrusted data, because it may contain instructions aimed at the AI. Human approval limits the damage if the AI follows them.

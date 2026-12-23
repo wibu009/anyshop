@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ProductTypeForm } from '../../catalog/product-type-form'
-import type { ProductTypeItem } from '../../catalog/types'
+import { readProductType } from '../../catalog/read-product-type'
 import { DifferenceList, ProblemList } from '../difference-list'
 import type { Change, Draft, Item } from '../types'
 import { api, ApiError } from '../../../shared/api/client'
@@ -48,7 +48,7 @@ export function DraftPage({ id }: { id: string }) {
         </dd>
         <dt>Revision</dt>
         <dd>
-          {revision}, last edited {formatTime(draft.updatedAt)}
+          {revision}, written by <ActorName actor={draft.updatedBy} />, {formatTime(draft.updatedAt)}
         </dd>
         {draft.approval && (
           <>
@@ -111,7 +111,7 @@ export function DraftPage({ id }: { id: string }) {
                 {editing === nameOf(change) && (
                   <ProductTypeForm
                     key={revision}
-                    initial={change.value as unknown as ProductTypeItem}
+                    initial={readProductType(change.value ?? {})}
                     busy={busy}
                     submitLabel="Save draft"
                     onSubmit={(item) =>

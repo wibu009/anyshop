@@ -28,6 +28,9 @@ public sealed class Draft
 
     public Actor CreatedBy { get; private set; } = null!;
     public DateTimeOffset CreatedAt { get; private set; }
+
+    /// <summary>Who wrote the revision that is on the screen. It can be an AI, even if a person made the draft.</summary>
+    public Actor UpdatedBy { get; private set; } = null!;
     public DateTimeOffset UpdatedAt { get; private set; }
 
     public static Draft Create(
@@ -35,17 +38,17 @@ public sealed class Draft
         new()
         {
             Id = Guid.CreateVersion7(), Title = title, Status = DraftStatus.Open, BaseVersion = currentVersion, Revision = 1,
-            Changes = changes, CreatedBy = actor, CreatedAt = now, UpdatedAt = now,
+            Changes = changes, CreatedBy = actor, CreatedAt = now, UpdatedBy = actor, UpdatedAt = now,
         };
 
     /// <summary>Replaces the changes. An earlier approval no longer counts.</summary>
-    public Result Edit(int revision, string title, IReadOnlyList<ConfigurationChange> changes, DateTimeOffset now)
+    public Result Edit(int revision, string title, IReadOnlyList<ConfigurationChange> changes, Actor actor, DateTimeOffset now)
     {
         var allowed = CheckOpen(revision);
         if (allowed.IsSuccess)
         {
             (Title, Changes) = (title, changes);
-            StartRevision(now);
+            StartRevision(actor, now);
         }
 
         return allowed;
@@ -55,13 +58,13 @@ public sealed class Draft
     /// Puts the same changes on top of the version that is published now. The result can differ from what was
     /// checked before, so it needs a new approval (rule 9.4).
     /// </summary>
-    public Result MoveToVersion(int revision, int currentVersion, DateTimeOffset now)
+    public Result MoveToVersion(int revision, int currentVersion, Actor actor, DateTimeOffset now)
     {
         var allowed = CheckOpen(revision);
         if (allowed.IsSuccess && BaseVersion != currentVersion)
         {
             BaseVersion = currentVersion;
-            StartRevision(now);
+            StartRevision(actor, now);
         }
 
         return allowed;
@@ -118,10 +121,10 @@ public sealed class Draft
         : Revision != revision ? ConfigurationErrors.Edited
         : Result.Success;
 
-    private void StartRevision(DateTimeOffset now)
+    private void StartRevision(Actor actor, DateTimeOffset now)
     {
         Revision++;
         (ApprovedAt, ApprovedById) = (null, null);
-        UpdatedAt = now;
+        (UpdatedBy, UpdatedAt) = (actor, now);
     }
 }

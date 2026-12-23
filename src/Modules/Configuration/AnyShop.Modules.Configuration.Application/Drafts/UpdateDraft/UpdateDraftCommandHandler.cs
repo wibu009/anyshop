@@ -1,3 +1,4 @@
+using AnyShop.Common.Application;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
@@ -8,7 +9,7 @@ using AnyShop.Modules.Identity.Contracts;
 namespace AnyShop.Modules.Configuration.Application.Drafts.UpdateDraft;
 
 internal sealed class UpdateDraftCommandHandler(
-    IDraftRepository drafts, ConfigurationEngine engine, IAuditLog audit, TimeProvider clock) : ICommandHandler<UpdateDraftCommand, Guid>
+    IDraftRepository drafts, ConfigurationEngine engine, IAuditLog audit, ICurrentActor currentActor, TimeProvider clock) : ICommandHandler<UpdateDraftCommand, Guid>
 {
     public async Task<Result<Guid>> HandleAsync(UpdateDraftCommand command, CancellationToken ct)
     {
@@ -26,7 +27,7 @@ internal sealed class UpdateDraftCommandHandler(
         }
 
         var before = DraftAudit.Content(draft);
-        var edited = draft.Edit(command.Revision, title, changes.Value, clock.GetUtcNow());
+        var edited = draft.Edit(command.Revision, title, changes.Value, currentActor.Get(), clock.GetUtcNow());
         if (!edited.IsSuccess)
         {
             return edited.Error;

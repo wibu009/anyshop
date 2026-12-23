@@ -23,12 +23,14 @@ interface Row {
 /** Edits a product type of the configuration. Existing attributes keep their key, so products keep their values. */
 export function ProductTypeForm(props: {
   initial?: ProductTypeItem
+  /** Keys of archived attributes. A new attribute must not bring one back by accident. */
+  retiredKeys?: string[]
   busy: boolean
   submitLabel: string
   onSubmit: (item: ProductTypeItem) => void
   children?: ReactNode
 }) {
-  const { initial, busy, submitLabel, onSubmit, children } = props
+  const { initial, retiredKeys = [], busy, submitLabel, onSubmit, children } = props
   const [name, setName] = useState(initial?.name ?? '')
   const [rows, setRows] = useState<Row[]>(
     () =>
@@ -46,7 +48,7 @@ export function ProductTypeForm(props: {
     setRows((all) => all.map((row) => (row.id === id ? { ...row, ...patch } : row)))
 
   const submit = () => {
-    const keys = rows.map((row) => row.key).filter(Boolean)
+    const keys = [...rows.map((row) => row.key).filter(Boolean), ...retiredKeys]
     onSubmit({
       ...initial,
       name,

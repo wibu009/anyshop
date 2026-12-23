@@ -51,7 +51,7 @@ export async function publishType(browser: Browser, type: string) {
   await page.getByLabel('Attribute name').fill('Author')
   await page.getByLabel('Required').check()
   await page.getByRole('button', { name: 'Save as draft' }).click()
-  await expect(page.getByRole('heading', { name: `New: Product type` })).toBeVisible()
+  await expect(page.getByRole('heading', { name: `New: Product type "${type}"` })).toBeVisible()
   await expect(page.getByRole('group', { name: /Preview of the/ }).getByLabel('Author')).toBeVisible()
   await approveAndPublish(page)
   await page.context().close()

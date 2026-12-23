@@ -14,6 +14,7 @@ public sealed record ProductTypeDefinition(string Name, TrackingMode TrackingMod
     {
         var checks = new InputChecks();
         var typeName = checks.Text(name, "name", "Name", 100);
+        checks.That(attributes is not null, "attributes", "The attributes are missing. Use an empty list for a type without attributes.");
         var inputs = checks.Items(attributes, "attributes");
         checks.That(inputs.Count <= MaxAttributes, "attributes", $"A product type can have at most {MaxAttributes} attributes.");
 
@@ -45,6 +46,7 @@ public sealed record ProductTypeDefinition(string Name, TrackingMode TrackingMod
         var choices = input.Kind == AttributeKind.Choice
             ? (input.Choices ?? []).Select(c => c?.Trim() ?? "").Where(c => c.Length > 0).Distinct().ToList()
             : [];
+        checks.That(input.Kind == AttributeKind.Choice || input.Choices is null or { Count: 0 }, field, $"Only an attribute of the kind Choice has choices, not \"{name}\".");
         checks.That(input.Kind != AttributeKind.Choice || choices.Count > 0, field, $"Add at least one choice for \"{name}\".");
         checks.That(choices.Count <= MaxChoices && choices.All(c => c.Length <= 100), field,
             $"An attribute can have at most {MaxChoices} choices of 100 characters each.");

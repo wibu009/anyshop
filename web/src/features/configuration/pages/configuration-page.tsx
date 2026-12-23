@@ -10,9 +10,45 @@ import { OlderButton } from '../../../shared/ui/older-button'
 
 const sources = { Initial: 'First version', Draft: 'Draft', RollBack: 'Rollback' }
 
+function DraftTable({ isOpen }: { isOpen: boolean }) {
+  const drafts = usePages<DraftSummary>(`/configuration/drafts?isOpen=${isOpen}`, (d) => d.id)
+  if (drafts.items?.length === 0) return <p>There are none.</p>
+  return (
+    <>
+      <ErrorBox error={drafts.error} />
+      <div className="table">
+        <table>
+          <thead>
+            <tr>
+              <th>Title</th>
+              <th>Status</th>
+              <th>Last edited by</th>
+              <th>Last change</th>
+            </tr>
+          </thead>
+          <tbody>
+            {drafts.items?.map((draft) => (
+              <tr key={draft.id}>
+                <td>
+                  <a href={`#/configuration/drafts/${draft.id}`}>{draft.title}</a>
+                </td>
+                <td>{draft.status === 'Open' ? (draft.isApproved ? 'Approved' : 'Needs approval') : draft.status}</td>
+                <td>
+                  <ActorName actor={draft.updatedBy} />
+                </td>
+                <td>{formatTime(draft.updatedAt)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <OlderButton list={drafts} />
+    </>
+  )
+}
+
 export function ConfigurationPage() {
   const configuration = useLoad<Configuration>('/configuration')
-  const drafts = useLoad<DraftSummary[]>('/configuration/drafts')
   const versions = usePages<VersionSummary>('/configuration/versions', (v) => v.number)
   const { busy, error, run } = useAction()
 
@@ -22,7 +58,7 @@ export function ConfigurationPage() {
       <p className="muted">
         Changes start as a draft. You see a preview, approve it and publish it. You can always go back to an earlier version.
       </p>
-      <ErrorBox error={configuration.error ?? drafts.error ?? versions.error} />
+      <ErrorBox error={configuration.error ?? versions.error} />
 
       <h2>Features</h2>
       <ul>
@@ -52,34 +88,8 @@ export function ConfigurationPage() {
         <a href="#/product-types">Product types</a> have their own page.
       </p>
 
-      <h2>Drafts</h2>
-      {drafts.data?.length === 0 && <p>There are no drafts.</p>}
-      <div className="table">
-        <table>
-          <thead>
-            <tr>
-              <th>Title</th>
-              <th>Status</th>
-              <th>Prepared by</th>
-              <th>Last change</th>
-            </tr>
-          </thead>
-          <tbody>
-            {drafts.data?.map((draft) => (
-              <tr key={draft.id}>
-                <td>
-                  <a href={`#/configuration/drafts/${draft.id}`}>{draft.title}</a>
-                </td>
-                <td>{draft.status === 'Open' ? (draft.isApproved ? 'Approved' : 'Needs approval') : draft.status}</td>
-                <td>
-                  <ActorName actor={draft.createdBy} />
-                </td>
-                <td>{formatTime(draft.updatedAt)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <h2>Open drafts</h2>
+      <DraftTable isOpen />
 
       <h2>Published versions</h2>
       <div className="table">
@@ -113,6 +123,9 @@ export function ConfigurationPage() {
         </table>
       </div>
       <OlderButton list={versions} />
+
+      <h2>Published and discarded drafts</h2>
+      <DraftTable isOpen={false} />
     </>
   )
 }

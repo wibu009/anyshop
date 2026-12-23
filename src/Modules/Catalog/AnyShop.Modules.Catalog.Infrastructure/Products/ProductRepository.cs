@@ -11,6 +11,9 @@ internal sealed class ProductRepository(AnyShopDbContext db) : IProductRepositor
     public async Task<Variant?> FindVariantAsync(Guid variantId, CancellationToken ct) =>
         await db.Set<Variant>().FindAsync([variantId], ct);
 
+    public Task<int> CountByTypeAsync(Guid productTypeId, CancellationToken ct) =>
+        db.Set<Product>().CountAsync(p => p.ProductTypeId == productTypeId, ct);
+
     // LINQ cannot look inside the JSON of a converted column.
     public Task<bool> AnyWithAttributeAsync(Guid productTypeId, string attributeKey, CancellationToken ct) =>
         db.Database.SqlQuery<bool>(

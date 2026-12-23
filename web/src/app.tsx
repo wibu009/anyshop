@@ -16,6 +16,7 @@ import { OrdersPage } from './features/orders/pages/orders-page'
 import { SellPage } from './features/orders/pages/sell-page'
 import { api, ApiError, signedOutEvent } from './shared/api/client'
 import { UserIdContext } from './shared/hooks/use-safe-submit'
+import { ErrorBoundary } from './shared/ui/error-boundary'
 import { ErrorBox } from './shared/ui/error-box'
 
 const pages = [
@@ -117,7 +118,9 @@ export function App() {
       </header>
       <main>
         <UserIdContext value={user.id}>
-          <Page key={user.id} path={path} />
+          <ErrorBoundary key={path.join('/')}>
+            <Page key={user.id} path={path} />
+          </ErrorBoundary>
         </UserIdContext>
       </main>
     </>

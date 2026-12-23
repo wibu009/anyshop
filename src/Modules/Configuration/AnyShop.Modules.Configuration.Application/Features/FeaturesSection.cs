@@ -52,6 +52,18 @@ internal sealed class FeaturesSection(IEnumerable<FeatureDefinition> features) :
         return Task.FromResult<IReadOnlyList<ConfigurationProblem>>(problems);
     }
 
+    public Task<ItemDescription> DescribeAsync(string key, JsonObject? before, JsonObject? after, bool isPending, CancellationToken ct)
+    {
+        var feature = features.FirstOrDefault(f => f.Key == key);
+        return Task.FromResult(new ItemDescription($"Feature \"{feature?.Name ?? key}\"", [new DescriptionLine("State", State(before), State(after))], []));
+
+        string State(JsonObject? item) =>
+            item is null ? $"{(feature?.EnabledByDefault == true ? "On" : "Off")} by default"
+            : item[Enabled]?.GetValueKind() switch { JsonValueKind.True => "On", JsonValueKind.False => "Off", _ => "Not readable" };
+    }
+
+    public Task<IReadOnlyList<RetiredKey>> GetRetiredKeysAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<RetiredKey>>([]);
+
     /// <summary>Nothing to copy: features are read from the published version.</summary>
     public Task ApplyAsync(IReadOnlyDictionary<string, JsonObject> items, CancellationToken ct) => Task.CompletedTask;
 }

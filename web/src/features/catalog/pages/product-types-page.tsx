@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { createDraft } from '../../configuration/create-draft'
 import type { Configuration, Item } from '../../configuration/types'
 import { kindNames, ProductTypeForm } from '../product-type-form'
+import { readProductType } from '../read-product-type'
 import type { ProductType, ProductTypeItem } from '../types'
 import { useAction } from '../../../shared/hooks/use-action'
 import { useLoad } from '../../../shared/hooks/use-load'
@@ -92,7 +93,8 @@ export function ProductTypesPage() {
       {configuration.data && types.data && (
         <ProductTypeForm
           key={editing?.key ?? ''}
-          initial={editing && (published[editing.key] as unknown as ProductTypeItem)}
+          initial={editing && readProductType(published[editing.key] ?? {})}
+          retiredKeys={editing?.attributes.filter((a) => a.isArchived).map((a) => a.key)}
           busy={busy}
           submitLabel="Save as draft"
           onSubmit={(item) => void save(item)}

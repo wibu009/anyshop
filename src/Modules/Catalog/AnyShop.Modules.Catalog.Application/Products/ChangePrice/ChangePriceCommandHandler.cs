@@ -12,7 +12,8 @@ internal sealed class ChangePriceCommandHandler(IProductRepository products, IAu
 {
     public async Task<Result<VariantResponse>> HandleAsync(ChangePriceCommand command, CancellationToken ct)
     {
-        if (await products.FindVariantAsync(command.VariantId, ct) is not { } variant)
+        // Locked, so the audit log shows the price that this change really replaced.
+        if ((await products.LockVariantsAsync([command.VariantId], ct)).SingleOrDefault() is not { } variant)
         {
             return ProductErrors.VariantNotFound;
         }

@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using AnyShop.Common.Application.Data;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain.Results;
@@ -21,11 +20,14 @@ internal sealed class GetAuditLogQueryHandler(IReadDb db, IActorNames actorNames
             entries = entries.Where(e => e.Id < before);
         }
 
-        var page = await entries.OrderByDescending(e => e.Id).Take(PageSize).ToListAsync(ct);
+        var page = await entries.OrderByDescending(e => e.Id).Take(PageSize)
+            .Select(e => new
+            {
+                e.Id, e.CreatedAt, e.Actor, e.Action, e.SubjectType, e.SubjectId, e.Summary, HasValues = e.Before != null || e.After != null,
+            })
+            .ToListAsync(ct);
         var names = await actorNames.LoadAsync(page.Select(e => e.Actor), ct);
         return page.ConvertAll(e => new AuditEntryResponse(e.Id, e.CreatedAt, names[e.Actor], e.Action, e.SubjectType, e.SubjectId,
-            e.Summary, Parse(e.Before), Parse(e.After)));
+            e.Summary, e.HasValues));
     }
-
-    private static JsonNode? Parse(string? json) => json is null ? null : JsonNode.Parse(json);
 }

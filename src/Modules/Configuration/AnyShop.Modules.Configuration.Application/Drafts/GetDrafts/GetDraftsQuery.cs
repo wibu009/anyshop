@@ -3,7 +3,10 @@ using AnyShop.Modules.Identity.Contracts;
 
 namespace AnyShop.Modules.Configuration.Application.Drafts.GetDrafts;
 
-public sealed record GetDraftsQuery : IQuery<IReadOnlyList<DraftSummaryResponse>>;
+/// <param name="IsOpen">Drafts that wait for a decision, or the ones that are published or discarded.</param>
+/// <param name="Before">The last draft of the previous page; the next page continues after it.</param>
+public sealed record GetDraftsQuery(bool IsOpen, Guid? Before) : IQuery<IReadOnlyList<DraftSummaryResponse>>;
 
 public sealed record DraftSummaryResponse(
-    Guid Id, string Title, string Status, int Revision, bool IsApproved, ActorResponse CreatedBy, DateTimeOffset UpdatedAt);
+    Guid Id, string Title, string Status, int Revision, bool IsApproved, ActorResponse CreatedBy, ActorResponse UpdatedBy,
+    DateTimeOffset UpdatedAt);

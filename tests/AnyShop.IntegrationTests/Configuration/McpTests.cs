@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using AnyShop.IntegrationTests.Abstractions;
 using AnyShop.Modules.Catalog.Application.ProductTypes;
 using AnyShop.Modules.Configuration.Application.Drafts.GetDraft;
+using AnyShop.Modules.Configuration.Application.Drafts.GetDrafts;
 using AnyShop.Modules.Identity.Application.Accounts;
 using AnyShop.Modules.Identity.Application.Assistants;
 using AnyShop.Modules.Identity.Application.Assistants.CreateAiAssistant;
@@ -80,6 +81,53 @@ public sealed class McpTests(Shop shop) : IClassFixture<Shop>
 
         Assert.True(result.IsError);
         Assert.Contains("The section must be one of: features, productTypes.", Text(result));
+    }
+
+    [Fact]
+    public async Task An_assistant_that_rewrites_the_owners_draft_is_named_on_it_and_cannot_flood_the_list()
+    {
+        await TurnOnAsync();
+        await using var assistant = await ConnectAsync(await CreateKeyAsync("Busy helper"));
+        var changes = new[] { new { section = "productTypes", key = "zine", value = Comic } };
+        var draft = await shop.Owner.CreateDraftAsync(new Change("productTypes", "zine", Comic));
+
+        Json(await assistant.CallToolAsync("update_draft", new Dictionary<string, object?>
+        {
+            ["id"] = draft.Id, ["revision"] = 1, ["title"] = "Mine now", ["changes"] = changes,
+        }));
+        var edited = await shop.GetAsync<DraftResponse>($"/api/configuration/drafts/{draft.Id}");
+        Assert.Equal(("Human", "Busy helper"), (edited.CreatedBy.Type, edited.UpdatedBy.Name));
+
+        var create = new Dictionary<string, object?> { ["title"] = "Again", ["changes"] = changes };
+        for (var i = 0; i < 20; i++)
+        {
+            Json(await assistant.CallToolAsync("create_draft", create));
+        }
+
+        Assert.Contains("already have 20 open drafts", Text(await assistant.CallToolAsync("create_draft", create)));
+        var nul = await assistant.CallToolAsync("create_draft", new Dictionary<string, object?> { ["title"] = "a\0b", ["changes"] = changes });
+        Assert.Contains("NUL character", Text(nul));
+    }
+
+    [Fact]
+    public async Task A_cookie_and_a_key_together_act_as_the_assistant_and_never_as_the_owner()
+    {
+        await TurnOnAsync();
+        var both = await shop.Factory.SignInAsync();
+        var key = new AuthenticationHeaderValue("Bearer", await CreateKeyAsync("Confused helper"));
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/mcp");
+        request.Headers.Authorization = key;
+        request.Headers.Accept.ParseAdd("application/json, text/event-stream");
+        request.Content = JsonContent.Create(new
+        {
+            jsonrpc = "2.0", id = 1, method = "tools/call",
+            @params = new { name = "create_draft", arguments = new { title = "Who am I", changes = Array.Empty<object>() } },
+        });
+
+        Assert.Equal(HttpStatusCode.OK, (await both.SendAsync(request)).StatusCode);
+
+        var draft = (await shop.GetAsync<List<DraftSummaryResponse>>("/api/configuration/drafts?isOpen=true")).Single(d => d.Title == "Who am I");
+        Assert.Equal(("AiAgent", "Confused helper"), (draft.CreatedBy.Type, draft.CreatedBy.Name));
     }
 
     [Fact]

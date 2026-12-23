@@ -1,11 +1,10 @@
 import { useState } from 'react'
 import { AttributeFields, type Values } from '../catalog/attribute-fields'
-import { kindNames } from '../catalog/product-type-form'
+import { readProductType } from '../catalog/read-product-type'
 import type { AttributeDefinition, ProductTypeItem } from '../catalog/types'
-import type { Difference, Item, Problem } from './types'
+import type { Difference, Problem } from './types'
 
 const kindLabels = { Added: 'New', Changed: 'Changed', Removed: 'Removed' }
-const sectionLabels: Record<string, string> = { productTypes: 'Product type', features: 'Feature' }
 
 /** The form people will get when they add a product of this type. */
 function ProductTypePreview({ item }: { item: ProductTypeItem }) {
@@ -25,57 +24,56 @@ function ProductTypePreview({ item }: { item: ProductTypeItem }) {
   )
 }
 
-function describe(section: string, item: Item | null): string[] {
-  if (!item) return ['—']
-  if (section === 'features') return [item.enabled === true ? 'On' : 'Off']
-  if (section === 'productTypes' && Array.isArray(item.attributes)) {
-    const type = item as unknown as ProductTypeItem
-    return [
-      `Name: ${type.name}`,
-      ...type.attributes.map(
-        (a) =>
-          `${a.name}: ${(kindNames[a.kind] ?? a.kind).toLowerCase()}${a.required ? ', required' : ''}${a.choices?.length ? `, choices ${a.choices.join(' / ')}` : ''}`,
-      ),
-    ]
-  }
-  return [JSON.stringify(item)]
-}
-
-/** Shows every changed item before and after. The exact values are always one click away. */
+/**
+ * Shows every changed item before and after. The server writes the description from the same data that it
+ * publishes; this page does not interpret the values itself.
+ */
 export function DifferenceList(props: { differences: Difference[]; problems?: Problem[]; preview?: boolean }) {
   const { differences, problems = [], preview = false } = props
   if (differences.length === 0) return <p>Nothing changes.</p>
   return differences.map((d) => {
-    const own = problems.filter((p) => p.section === d.section && p.key === d.key)
-    const type = d.after as unknown as ProductTypeItem | null
+    const isBroken = problems.some((p) => p.section === d.section && p.key === d.key)
     return (
       <section className="card wide difference" key={`${d.section}/${d.key}`}>
         <h3>
-          {kindLabels[d.kind]}: {sectionLabels[d.section] ?? d.section} <code>{d.key}</code>
+          {kindLabels[d.kind]}: {d.title}
         </h3>
-        {d.kind === 'Removed' && d.section === 'productTypes' && (
-          <p>The type is archived. Its products can still be sold, but no new ones can be added.</p>
+        <p className="muted">
+          Key <code>{d.key}</code>
+        </p>
+        {d.warnings.map((warning) => (
+          <p className="warning" key={warning}>
+            {warning}
+          </p>
+        ))}
+        {d.lines.length > 0 ? (
+          <div className="table">
+            <table>
+              <thead>
+                <tr>
+                  <th />
+                  <th>Now</th>
+                  <th>After</th>
+                </tr>
+              </thead>
+              <tbody>
+                {d.lines.map((line) => (
+                  <tr key={line.label} className={line.before === line.after ? 'muted' : undefined}>
+                    <td>{line.label}</td>
+                    <td>{line.before ?? '—'}</td>
+                    <td>{line.after ?? '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p>This item has mistakes, so it cannot be described. Look at the exact values.</p>
         )}
-        <div className="columns">
-          <div>
-            <h4>Now</h4>
-            <ul>
-              {describe(d.section, d.before).map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
-          </div>
-          <div>
-            <h4>After</h4>
-            <ul>
-              {describe(d.section, d.after).map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
-          </div>
-        </div>
-        {preview && own.length === 0 && d.section === 'productTypes' && type && <ProductTypePreview item={type} />}
-        <details>
+        {preview && !isBroken && d.section === 'productTypes' && d.after && (
+          <ProductTypePreview item={readProductType(d.after)} />
+        )}
+        <details open={d.lines.length === 0}>
           <summary>Exact values</summary>
           <pre>{JSON.stringify({ now: d.before, after: d.after }, null, 2)}</pre>
         </details>

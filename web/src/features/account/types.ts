@@ -17,8 +17,7 @@ export interface AuditEntry {
   subjectType: string
   subjectId: string
   summary: string
-  before: unknown
-  after: unknown
+  hasValues: boolean
 }
 
 export interface User {

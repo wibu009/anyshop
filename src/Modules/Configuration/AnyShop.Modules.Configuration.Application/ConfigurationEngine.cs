@@ -11,9 +11,6 @@ namespace AnyShop.Modules.Configuration.Application;
 /// <summary>Runs a configuration through the sections that the modules registered.</summary>
 internal sealed class ConfigurationEngine(IEnumerable<IConfigurationSection> sections)
 {
-    private const int MaxChanges = 100;
-    private const int MaxJsonLength = 200_000;
-
     private readonly Dictionary<string, IConfigurationSection> _sections = sections.ToDictionary(s => s.Name);
 
     public IEnumerable<IConfigurationSection> Sections => _sections.Values.OrderBy(s => s.Name, StringComparer.Ordinal);
@@ -24,7 +21,6 @@ internal sealed class ConfigurationEngine(IEnumerable<IConfigurationSection> sec
     public Result<IReadOnlyList<ConfigurationChange>> ReadChanges(IReadOnlyList<ChangeInput>? inputs, InputChecks checks)
     {
         var changes = checks.Items(inputs, "changes");
-        checks.That(changes.Count <= MaxChanges, "changes", $"A draft can have at most {MaxChanges} changes.");
         checks.That(changes.DistinctBy(c => (c.Section, c.Key)).Count() == changes.Count, "changes", "An item appears twice.");
         var result = new List<ConfigurationChange>();
         foreach (var (index, change) in changes.Index())
@@ -34,11 +30,10 @@ internal sealed class ConfigurationEngine(IEnumerable<IConfigurationSection> sec
             checks.That(ConfigurationKey.IsValid(change.Key), $"changes.{index}.key", ConfigurationKey.Requirement);
             JsonObject? value = null;
             checks.That(change.Value is null or { ValueKind: JsonValueKind.Null } || DraftValue.TryRead(change.Value.Value, out value),
-                $"changes.{index}.value", "The value must be a valid JSON object without repeated fields, or null to remove the item.");
+                $"changes.{index}.value", "The value must be a plain JSON object, or null to remove the item. It cannot repeat a field, nest deeply or hold huge numbers.");
             result.Add(new ConfigurationChange(change.Section ?? "", change.Key ?? "", value));
         }
 
-        checks.That(changes.Sum(c => c.Value?.GetRawText().Length ?? 0) <= MaxJsonLength, "changes", "The draft is too large.");
         return checks.Error is { } error ? error : Result.From<IReadOnlyList<ConfigurationChange>>(result);
     }
 
@@ -51,6 +46,24 @@ internal sealed class ConfigurationEngine(IEnumerable<IConfigurationSection> sec
         }
 
         return problems;
+    }
+
+    /// <summary>What a person has to know about every changed item.</summary>
+    /// <param name="isPending">Whether the change can still happen, or is history.</param>
+    public async Task<IReadOnlyList<DifferenceResponse>> DescribeAsync(
+        ConfigurationSnapshot before, ConfigurationSnapshot after, bool isPending, CancellationToken ct)
+    {
+        var differences = new List<DifferenceResponse>();
+        foreach (var d in before.DifferencesTo(after))
+        {
+            var description = _sections.TryGetValue(d.Section, out var section)
+                ? await section.DescribeAsync(d.Key, d.Before, d.After, isPending, ct)
+                : new ItemDescription($"{d.Section} {d.Key}", [], []);
+            differences.Add(new DifferenceResponse(d.Section, d.Key, d.Kind.ToString(), description.Title, description.Lines,
+                description.Warnings, d.Before, d.After));
+        }
+
+        return differences;
     }
 
     /// <summary>Checks the candidate against the latest records and puts it into use. Must run in the publishing transaction.</summary>

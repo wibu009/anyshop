@@ -13,7 +13,7 @@ export function usePages<T>(path: string, cursor: (item: T) => string | number) 
     (shown: T[]) =>
       run(async () => {
         const last = shown.at(-1)
-        const page = await api.get<T[]>(last ? `${path}?before=${cursorOf.current(last)}` : path)
+        const page = await api.get<T[]>(last ? `${path}${path.includes('?') ? '&' : '?'}before=${cursorOf.current(last)}` : path)
         setItems([...shown, ...page])
         setHasOlder(page.length === 100)
       }),

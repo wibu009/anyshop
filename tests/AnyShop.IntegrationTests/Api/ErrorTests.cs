@@ -20,6 +20,8 @@ public sealed class ErrorTests(Shop shop) : IClassFixture<Shop>
     [InlineData("/api/configuration/drafts", """{"title":"x","changes":[{"section":"productTypes","key":"x","value":{"name":"a","name":"b"}}]}""")]
     [InlineData("/api/configuration/drafts", """{"title":"x","changes":[{"section":"productTypes","key":"x","value":{"name":"\ud800"}}]}""")]
     [InlineData("/api/configuration/drafts", """{"title":"\ud800","changes":[]}""")]
+    [InlineData("/api/configuration/drafts", """{"title":"x","changes":[{"section":"productTypes","key":"x","value":{"name":1e400000}}]}""")]
+    [InlineData("/api/configuration/drafts", """{"title":"x","changes":[{"section":"productTypes","key":"x","value":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":1}}}}}}}}}}}]}""")]
     [InlineData("/api/auth/sign-in", """{"email":"x\u0000","password":"x"}""")]
     [InlineData("/api/counter-sales", "null")]
     [InlineData("/api/counter-sales", "{")]

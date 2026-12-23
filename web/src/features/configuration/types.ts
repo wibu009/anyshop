@@ -13,6 +13,9 @@ export interface Difference {
   section: string
   key: string
   kind: 'Added' | 'Changed' | 'Removed'
+  title: string
+  lines: { label: string; before: string | null; after: string | null }[]
+  warnings: string[]
   before: Item | null
   after: Item | null
 }
@@ -35,6 +38,7 @@ export interface Configuration {
   version: number
   sections: Record<string, Record<string, Item>>
   features: Feature[]
+  retiredKeys: { section: string; key: string; name: string }[]
 }
 
 export interface DraftSummary {
@@ -44,6 +48,7 @@ export interface DraftSummary {
   revision: number
   isApproved: boolean
   createdBy: Actor
+  updatedBy: Actor
   updatedAt: string
 }
 
@@ -62,6 +67,7 @@ export interface Draft {
   publishedVersion: number | null
   createdBy: Actor
   createdAt: string
+  updatedBy: Actor
   updatedAt: string
 }
 

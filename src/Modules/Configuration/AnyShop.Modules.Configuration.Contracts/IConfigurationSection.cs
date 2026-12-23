@@ -28,6 +28,18 @@ public interface IConfigurationSection
     Task<IReadOnlyList<ConfigurationProblem>> ValidateAsync(IReadOnlyDictionary<string, JsonObject> items, CancellationToken ct);
 
     /// <summary>
+    /// Describes a change for the person who approves it. It must come from the same reading of the item that
+    /// <see cref="ApplyAsync"/> uses, so the person never sees something else than what is published.
+    /// </summary>
+    /// <param name="isPending">
+    /// Whether the change can still happen. Only then it is compared with the records that exist now.
+    /// </param>
+    Task<ItemDescription> DescribeAsync(string key, JsonObject? before, JsonObject? after, bool isPending, CancellationToken ct);
+
+    /// <summary>Keys that were used before. Using one again brings the old item back.</summary>
+    Task<IReadOnlyList<RetiredKey>> GetRetiredKeysAsync(CancellationToken ct);
+
+    /// <summary>
     /// Puts valid items into use. Items that are gone stop being offered, but records that use them keep working.
     /// The caller saves the changes.
     /// </summary>

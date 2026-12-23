@@ -73,7 +73,7 @@ test('an AI drafts a product type, the owner publishes it and rolls it back', as
   await page.getByRole('link', { name: `Sell ${type}` }).click()
   const version = Number((await page.getByRole('link', { name: /^version \d+$/ }).innerText()).split(' ')[1])
   await page.goto(`/#/configuration/versions/${version - 1}`)
-  await expect(page.getByRole('heading', { name: `Removed: Product type ${key}` })).toBeVisible()
+  await expect(page.getByRole('heading', { name: `Removed: Product type "${type}"` })).toBeVisible()
   await page.getByRole('button', { name: `Roll back to version ${version - 1}` }).click()
   await expect(page.getByText(`Rolled back to version ${version - 1}.`)).toBeVisible()
 
@@ -97,6 +97,33 @@ test('an AI account can prepare a draft but not approve it', async ({ page }) =>
   await page.getByRole('button', { name: 'Save as draft' }).click()
   await page.getByRole('button', { name: 'Approve this revision' }).click()
   await expect(page.getByRole('alert')).toContainText('Only a person can approve')
+  await page.getByRole('button', { name: 'Discard draft' }).click()
+  await expect(page.getByText('Discarded')).toBeVisible()
+})
+
+test('a draft with any mistake can still be reviewed and discarded', async ({ browser }) => {
+  const page = await openAsOwner(browser)
+  const id = Date.now().toString(36)
+  const broken: [string, unknown][] = [
+    ['no-kind', { name: 'A', attributes: [{ key: 'a', name: 'A' }] }],
+    ['null-attribute', { name: 'A', attributes: [null] }],
+    ['null-attributes', { name: 'A', attributes: null }],
+    ['text-choices', { name: 'A', attributes: [{ key: 'a', name: 'A', kind: 'Choice', choices: 'abc' }] }],
+    ['wrong-case', { name: 'A', attributes: [{ key: 'a', name: 'A', Kind: 'Number', Required: true }] }],
+    ['nonsense', { attributes: { name: 5 }, name: ['x'] }],
+  ]
+  const response = await page.request.post('/api/configuration/drafts', {
+    data: { title: `Broken ${id}`, changes: broken.map(([key, value]) => ({ section: 'productTypes', key: `${key}-${id}`, value })) },
+  })
+  await page.goto(`/#/configuration/drafts/${((await response.json()) as { id: string }).id}`)
+
+  await expect(page.getByRole('alert')).toContainText('Fix this first')
+  for (const [key] of broken) {
+    await expect(page.getByRole('heading', { name: `New: Product type "${key}-${id}"` })).toBeVisible()
+    await page.getByRole('button', { name: `Edit ${key}-${id}` }).click()
+    await expect(page.getByRole('button', { name: 'Save draft' })).toBeVisible()
+  }
+  await expect(page.getByRole('button', { name: 'Approve this revision' })).toBeDisabled()
   await page.getByRole('button', { name: 'Discard draft' }).click()
   await expect(page.getByText('Discarded')).toBeVisible()
 })
