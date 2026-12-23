@@ -1,0 +1,107 @@
+import { useState } from 'react'
+import type { Supplier } from '../types'
+import { api } from '../../../shared/api/client'
+import { useAction } from '../../../shared/hooks/use-action'
+import { useLoad } from '../../../shared/hooks/use-load'
+import { ErrorBox } from '../../../shared/ui/error-box'
+import { Field, fieldError } from '../../../shared/ui/field'
+
+function SupplierForm({ initial, onSaved }: { initial?: Supplier; onSaved: () => Promise<void> }) {
+  const [name, setName] = useState(initial?.name ?? '')
+  const [phone, setPhone] = useState(initial?.phone ?? '')
+  const [note, setNote] = useState(initial?.note ?? '')
+  const { busy, error, run } = useAction()
+  return (
+    <form
+      className="card"
+      onSubmit={(e) => {
+        e.preventDefault()
+        void run(async () => {
+          if (initial) await api.put(`/suppliers/${initial.id}`, { name, phone, note, isArchived: initial.isArchived })
+          else await api.post('/suppliers', { name, phone, note })
+          setName('')
+          setPhone('')
+          setNote('')
+          await onSaved()
+        })
+      }}
+    >
+      <Field label="Name" error={fieldError(error, 'name')}>
+        <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={200} />
+      </Field>
+      <Field label="Phone (optional)" error={fieldError(error, 'phone')}>
+        <input value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={50} />
+      </Field>
+      <Field label="Note (optional)" error={fieldError(error, 'note')}>
+        <textarea value={note} rows={3} onChange={(e) => setNote(e.target.value)} maxLength={1000} />
+      </Field>
+      <button disabled={busy}>{initial ? 'Save supplier' : 'Add supplier'}</button>
+      <ErrorBox error={error} />
+    </form>
+  )
+}
+
+export function SuppliersPage() {
+  const suppliers = useLoad<Supplier[]>('/suppliers')
+  const [editing, setEditing] = useState<Supplier>()
+  const { busy, error, run } = useAction()
+  return (
+    <>
+      <h1>Suppliers</h1>
+      <ErrorBox error={suppliers.error ?? error} />
+      {suppliers.data?.length === 0 && <p>There are no suppliers yet. You can also receive goods without one.</p>}
+      <div className="table">
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Phone</th>
+              <th>Note</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {suppliers.data?.map((s) => (
+              <tr key={s.id}>
+                <td>
+                  {s.name}
+                  {s.isArchived && <div className="muted">Archived: not offered for new receipts</div>}
+                </td>
+                <td>{s.phone}</td>
+                <td>{s.note}</td>
+                <td>
+                  <button type="button" className="secondary" aria-label={`Edit ${s.name}`} onClick={() => setEditing(s)}>
+                    Edit
+                  </button>{' '}
+                  <button
+                    type="button"
+                    className="secondary"
+                    aria-label={`${s.isArchived ? 'Bring back' : 'Archive'} ${s.name}`}
+                    disabled={busy}
+                    onClick={() =>
+                      void run(async () => {
+                        await api.put(`/suppliers/${s.id}`, { ...s, isArchived: !s.isArchived })
+                        await suppliers.reload()
+                      })
+                    }
+                  >
+                    {s.isArchived ? 'Bring back' : 'Archive'}
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <h2>{editing ? `Edit ${editing.name}` : 'New supplier'}</h2>
+      <SupplierForm
+        key={editing?.id ?? ''}
+        initial={editing}
+        onSaved={async () => {
+          setEditing(undefined)
+          await suppliers.reload()
+        }}
+      />
+    </>
+  )
+}

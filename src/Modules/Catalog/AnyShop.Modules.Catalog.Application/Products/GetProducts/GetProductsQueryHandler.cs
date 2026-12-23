@@ -12,6 +12,7 @@ internal sealed class GetProductsQueryHandler(IReadDb db) : IQueryHandler<GetPro
         await db.Query<Product>()
             .OrderBy(p => p.Name).ThenBy(p => p.Id)
             .Select(p => new ProductResponse(p.Id, p.ProductTypeId, p.Name, p.Attributes,
-                p.Variants.Select(v => new VariantResponse(v.Id, v.Sku, v.Price, v.AverageCost)).ToList()))
+                p.Variants.OrderBy(v => v.Id)
+                    .Select(v => new VariantResponse(v.Id, v.Sku, v.Price, v.AverageCost, v.OptionValues, v.Barcode, v.IsArchived)).ToList()))
             .ToListAsync(ct);
 }

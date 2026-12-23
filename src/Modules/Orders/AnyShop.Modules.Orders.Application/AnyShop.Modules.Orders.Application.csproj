@@ -6,5 +6,6 @@
     <ProjectReference Include="../../Identity/AnyShop.Modules.Identity.Contracts/AnyShop.Modules.Identity.Contracts.csproj" />
     <ProjectReference Include="../../Inventory/AnyShop.Modules.Inventory.Contracts/AnyShop.Modules.Inventory.Contracts.csproj" />
     <ProjectReference Include="../../Payments/AnyShop.Modules.Payments.Contracts/AnyShop.Modules.Payments.Contracts.csproj" />
+    <ProjectReference Include="../../Configuration/AnyShop.Modules.Configuration.Contracts/AnyShop.Modules.Configuration.Contracts.csproj" />
   </ItemGroup>
 </Project>

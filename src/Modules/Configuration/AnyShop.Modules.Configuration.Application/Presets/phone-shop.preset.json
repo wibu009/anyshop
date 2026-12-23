@@ -1,0 +1,44 @@
+{
+  "key": "phone-shop",
+  "name": "Phone shop",
+  "description": "New and used phones with a serial number (IMEI) and cost for every piece, plus accessories. Goods can come back for 14 days, and a discount needs a reason. Prices include tax; set your tax rate on each product type.",
+  "changes": [
+    {
+      "section": "productTypes",
+      "key": "phone",
+      "value": {
+        "name": "Phone",
+        "trackingMode": "Serial",
+        "attributes": [
+          { "key": "brand", "name": "Brand", "kind": "Text", "required": true },
+          { "key": "model", "name": "Model", "kind": "Text" },
+          { "key": "chip", "name": "Chip", "kind": "Text" },
+          { "key": "screen", "name": "Screen size (inches)", "kind": "Number" },
+          { "key": "dual-sim", "name": "Dual SIM", "kind": "YesNo" },
+          { "key": "warranty", "name": "Warranty (months)", "kind": "Number" }
+        ],
+        "options": [
+          { "key": "storage", "name": "Storage", "values": ["128 GB", "256 GB", "512 GB", "1 TB"] },
+          { "key": "color", "name": "Color", "values": ["Black", "White", "Blue"] },
+          { "key": "condition", "name": "Condition", "values": ["New", "Like new", "Used"] }
+        ]
+      }
+    },
+    {
+      "section": "productTypes",
+      "key": "phone-accessory",
+      "value": {
+        "name": "Phone accessory",
+        "trackingMode": "Quantity",
+        "attributes": [
+          { "key": "brand", "name": "Brand", "kind": "Text" },
+          { "key": "fits", "name": "Fits", "kind": "Text" }
+        ],
+        "options": [{ "key": "color", "name": "Color", "values": ["Black", "White", "Clear"] }]
+      }
+    },
+    { "section": "settings", "key": "return-days", "value": { "value": 14 } },
+    { "section": "settings", "key": "discount-reason-required", "value": { "value": true } },
+    { "section": "settings", "key": "receipt-footer", "value": { "value": "Thank you! Keep this receipt with the serial number for returns and the warranty." } }
+  ]
+}

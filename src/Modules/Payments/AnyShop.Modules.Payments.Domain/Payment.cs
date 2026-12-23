@@ -13,12 +13,26 @@ public sealed class Payment
     public Guid OrderId { get; private set; }
     public PaymentMethod Method { get; private set; }
     public decimal Amount { get; private set; }
+
+    /// <summary>What the customer handed over, before change. Only for the receipt.</summary>
+    public decimal? CashReceived { get; private set; }
+
+    /// <summary>The drawer that got the cash.</summary>
+    public Guid? CashShiftId { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
     public Actor Actor { get; private set; } = null!;
 
-    public static Payment Cash(Guid orderId, decimal amount, Actor actor, DateTimeOffset now) =>
+    public static Payment Cash(
+        Guid orderId, decimal amount, decimal? cashReceived, Guid? cashShiftId, Actor actor, DateTimeOffset now) =>
         new()
         {
-            Id = Guid.CreateVersion7(), OrderId = orderId, Method = PaymentMethod.Cash, Amount = amount, Actor = actor, CreatedAt = now,
+            Id = Guid.CreateVersion7(), OrderId = orderId, Method = PaymentMethod.Cash, Amount = amount, CashReceived = cashReceived,
+            CashShiftId = cashShiftId, Actor = actor, CreatedAt = now,
+        };
+
+    public static Payment Exchange(Guid orderId, decimal amount, Actor actor, DateTimeOffset now) =>
+        new()
+        {
+            Id = Guid.CreateVersion7(), OrderId = orderId, Method = PaymentMethod.Exchange, Amount = amount, Actor = actor, CreatedAt = now,
         };
 }

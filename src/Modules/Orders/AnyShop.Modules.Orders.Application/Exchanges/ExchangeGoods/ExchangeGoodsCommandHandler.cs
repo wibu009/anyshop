@@ -1,0 +1,95 @@
+using AnyShop.Common.Application.Idempotency;
+using AnyShop.Common.Application.Messaging;
+using AnyShop.Common.Domain;
+using AnyShop.Common.Domain.Results;
+using AnyShop.Modules.Catalog.Contracts;
+using AnyShop.Modules.Orders.Application.CounterSales;
+using AnyShop.Modules.Orders.Application.Returns;
+using AnyShop.Modules.Orders.Domain.Orders;
+using AnyShop.Modules.Orders.Domain.Returns;
+using AnyShop.Modules.Payments.Contracts;
+
+namespace AnyShop.Modules.Orders.Application.Exchanges.ExchangeGoods;
+
+/// <summary>Saves both halves of an exchange together, or nothing at all.</summary>
+internal sealed class ExchangeGoodsCommandHandler(
+    IOrderRepository orders, IReturnRepository returns, ReturnDesk desk, CounterSeller seller, ICatalog catalog, IPayments payments,
+    Currency currency) : ICommandHandler<ExchangeGoodsCommand, SaveOutcome>
+{
+    public async Task<Result<SaveOutcome>> HandleAsync(ExchangeGoodsCommand command, CancellationToken ct)
+    {
+        var items = ReturnLineInput.ToItems(command.ReturnedLines!);
+        var sale = SaleContent.Create(command.Lines!, command.Discount, command.DiscountReason);
+        var fingerprint = RequestFingerprint.Of(new
+        {
+            Exchange = command.OrderId, Returned = items, Lines = sale.SortedLines, command.ExpectedDifference, sale.Discount, sale.DiscountReason,
+            command.CashShiftId, command.CashReceived,
+        });
+        if ((await orders.FindAsync(command.Id, ct))?.Fingerprint is { } existing)
+        {
+            return RequestFingerprint.Compare(existing, fingerprint);
+        }
+
+        if (await returns.FindAsync(command.Id, ct) is { } otherReturn)
+        {
+            return RequestFingerprint.Compare(otherReturn.Fingerprint, fingerprint);
+        }
+
+        if (await orders.LockAsync(command.OrderId, ct) is not { } oldOrder)
+        {
+            return OrderErrors.NotFound;
+        }
+
+        var taken = await desk.TakeBackAsync(oldOrder, command.Id, items, command.AllowLate, fingerprint, sale.VariantIds, ct);
+        if (!taken.IsSuccess)
+        {
+            return taken.Error;
+        }
+
+        // They are locked already. This reads the average cost again, because the returned goods may have changed it.
+        var variants = await catalog.LockVariantsAsync(sale.VariantIds, ct);
+        if (!variants.IsSuccess)
+        {
+            return variants.Error;
+        }
+
+        var ordered = await seller.TakeOrderAsync(command.Id, oldOrder.LocationId, sale, variants.Value, taken.Value.Id, fingerprint, ct);
+        if (!ordered.IsSuccess)
+        {
+            return ordered.Error;
+        }
+
+        var (newOrder, returned) = (ordered.Value, taken.Value.Amount);
+        if (newOrder.Total - returned != command.ExpectedDifference)
+        {
+            return OrderErrors.TotalChanged(newOrder.Total - returned, command.ExpectedDifference!.Value, currency.Code);
+        }
+
+        var handedOver = await seller.HandOverAsync(newOrder, variants.Value, ct);
+        return handedOver.IsSuccess ? await SettleAsync(command, oldOrder, newOrder, returned, ct) : handedOver.Error;
+    }
+
+    /// <summary>The returned goods pay for the new ones as far as they go. Only the difference moves as cash.</summary>
+    private async Task<Result<SaveOutcome>> SettleAsync(
+        ExchangeGoodsCommand command, Order oldOrder, Order newOrder, decimal returned, CancellationToken ct)
+    {
+        var credit = Math.Min(returned, newOrder.Total);
+        var refund = await payments.RefundAsync(
+            new ReturnRefund(oldOrder.Id, command.Id, oldOrder.LocationId, command.CashShiftId, returned - credit, credit), ct);
+        if (!refund.IsSuccess)
+        {
+            return refund.Error;
+        }
+
+        oldOrder.UpdatePaymentStatus(refund.Value.Paid, refund.Value.Refunded);
+        var payment = await payments.RecordSaleAsync(new SalePayment(
+            newOrder.Id, newOrder.LocationId, command.CashShiftId, newOrder.Total - credit, credit, command.CashReceived), ct);
+        if (!payment.IsSuccess)
+        {
+            return payment.Error;
+        }
+
+        newOrder.UpdatePaymentStatus(payment.Value.Paid, payment.Value.Refunded);
+        return SaveOutcome.Created;
+    }
+}

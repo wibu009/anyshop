@@ -1,0 +1,82 @@
+using AnyShop.Common.Application;
+using AnyShop.Common.Application.Data;
+using AnyShop.Common.Application.Idempotency;
+using AnyShop.Common.Domain;
+using AnyShop.Common.Domain.Results;
+using AnyShop.Modules.Catalog.Contracts;
+using AnyShop.Modules.Identity.Contracts;
+using AnyShop.Modules.Inventory.Contracts;
+using AnyShop.Modules.Orders.Domain.Orders;
+using AnyShop.Modules.Orders.Domain.Returns;
+using Microsoft.EntityFrameworkCore;
+
+namespace AnyShop.Modules.Orders.Application.Returns;
+
+/// <summary>The steps that a return and an exchange have in common.</summary>
+internal sealed class ReturnDesk(
+    IReturnRepository returns, ICatalog catalog, IInventory inventory, IAuditLog audit, IUnitOfWork unitOfWork, ICurrentActor currentActor, Currency currency,
+    TimeProvider clock)
+{
+    /// <summary>Calculates a return without saving it.</summary>
+    public async Task<Result<Return>> PrepareAsync(
+        Order order, Guid returnId, IReadOnlyList<ReturnedItem> items, bool allowLate, string fingerprint, CancellationToken ct) =>
+        order.TakeBack(returnId, items, await returns.GetReturnedQuantitiesAsync(order.Id, ct), allowLate, currency, currentActor.Get(),
+            fingerprint, clock.GetUtcNow());
+
+    /// <summary>Saves the return and puts resellable goods back into stock. The order must be locked.</summary>
+    /// <param name="alsoLock">Variants that the caller needs later. All are locked at once, in a fixed order (rule 3.5).</param>
+    public async Task<Result<Return>> TakeBackAsync(
+        Order order, Guid returnId, IReadOnlyList<ReturnedItem> items, bool allowLate, string fingerprint, IEnumerable<Guid> alsoLock,
+        CancellationToken ct)
+    {
+        var prepared = await PrepareAsync(order, returnId, items, allowLate, fingerprint, ct);
+        if (!prepared.IsSuccess)
+        {
+            return prepared;
+        }
+
+        var goodsReturn = prepared.Value;
+        if (goodsReturn.CreatedAt > order.ReturnableUntil)
+        {
+            if (!goodsReturn.Actor.IsHuman)
+            {
+                return OrderErrors.LateReturnNeedsPerson;
+            }
+
+            audit.Record(new AuditEvent("return.late", "Order", order.Id.ToString(), $"Took goods of order {order.Number} back after the time to return them")
+            {
+                After = new { order.ReturnableUntil, goodsReturn.Amount },
+            });
+        }
+
+        returns.Add(goodsReturn);
+        try
+        {
+            await unitOfWork.SaveChangesAsync(ct);
+        }
+        catch (UniqueConstraintException e) when (e.Constraint == UniqueConstraints.ReturnId)
+        {
+            // A return and an exchange with the same ID arrived at the same moment.
+            return RequestFingerprint.Reused;
+        }
+
+        var sold = order.Lines.ToDictionary(l => l.Id);
+        var variants = await catalog.LockVariantsAsync(
+            [.. goodsReturn.Lines.Select(l => sold[l.OrderLineId].VariantId).Concat(alsoLock).Distinct()], ct);
+        if (!variants.IsSuccess)
+        {
+            return variants.Error;
+        }
+
+        var stocked = await inventory.TakeBackAsync(goodsReturn.Id, order.Id, goodsReturn.LocationId,
+        [
+            .. goodsReturn.Lines.Select(l =>
+            {
+                var line = sold[l.OrderLineId];
+                return new TakenBackLine(
+                    new StockLine(variants.Value[line.VariantId], l.Quantity, line.UnitCost, line.UnitId), l.Condition == ReturnCondition.Resellable);
+            }),
+        ], ct);
+        return stocked.IsSuccess ? goodsReturn : stocked.Error;
+    }
+}

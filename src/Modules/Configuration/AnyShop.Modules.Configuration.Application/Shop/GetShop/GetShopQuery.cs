@@ -1,0 +1,10 @@
+using AnyShop.Common.Application.Messaging;
+using AnyShop.Common.Domain;
+
+namespace AnyShop.Modules.Configuration.Application.Shop.GetShop;
+
+public sealed record GetShopQuery : IQuery<ShopResponse>;
+
+/// <summary>What every page needs to show amounts the way this shop writes them.</summary>
+/// <param name="CurrencyDecimals">The decimal places of the smallest unit: 0 for VND, 2 for USD.</param>
+public sealed record ShopResponse(string Name, string Currency, int CurrencyDecimals, string NumberFormat, string CurrencyDisplay);

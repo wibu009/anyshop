@@ -42,6 +42,18 @@ public sealed class CatalogTests(Shop shop) : IClassFixture<Shop>
             System.Text.RegularExpressions.Regex.Unescape(saved.Attributes.ToJsonString()));
     }
 
+    [Theory]
+    [InlineData("\\ud800")]
+    [InlineData("\\u0000")]
+    public async Task Text_that_cannot_be_stored_is_a_mistake_and_not_an_error(string text)
+    {
+        var typeId = (await shop.GetAsync<List<ProductTypeResponse>>("/api/product-types")).Single(t => t.Key == "book").Id;
+        var body = $$"""{"productTypeId":"{{typeId}}","name":"Dune","sku":"U-1","price":1,"attributes":{"a1":"{{text}}"} }""";
+        using var response = await shop.Owner.PostAsync(
+            "/api/products", new StringContent(body, System.Text.Encoding.UTF8, "application/json"), TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
     [Fact]
     public async Task A_sku_is_unique_even_when_two_requests_race()
     {

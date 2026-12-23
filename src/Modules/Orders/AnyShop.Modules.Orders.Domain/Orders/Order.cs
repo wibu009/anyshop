@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Orders.Domain.Returns;
@@ -21,6 +22,12 @@ public sealed class Order
     public FulfillmentStatus FulfillmentStatus { get; private set; }
     public string Currency { get; private set; } = null!;
     public decimal Total { get; private set; }
+    public bool PricesIncludeTax { get; private set; }
+    public string? DiscountReason { get; private set; }
+    public DateTimeOffset? ReturnableUntil { get; private set; }
+
+    /// <summary>The goods that came back in the same exchange (rule 7.4).</summary>
+    public Guid? ExchangeReturnId { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
     public Actor Actor { get; private set; } = null!;
     public string Fingerprint { get; private set; } = null!;
@@ -31,14 +38,15 @@ public sealed class Order
     /// transaction (rule 5.2).
     /// </summary>
     public static Order SellAtCounter(
-        Guid id, string number, Guid locationId, Currency currency, IEnumerable<OrderLine> lines, Actor actor,
-        string fingerprint, DateTimeOffset now)
+        Guid id, string number, Guid locationId, Currency currency, IEnumerable<OrderLine> lines, SaleTerms terms, string? discountReason,
+        Guid? exchangeReturnId, Actor actor, string fingerprint, DateTimeOffset now)
     {
         var order = new Order
         {
             Id = id, Number = number, Channel = OrderChannel.Counter, LocationId = locationId,
             Status = OrderStatus.Completed, PaymentStatus = PaymentStatus.Unpaid, FulfillmentStatus = FulfillmentStatus.Fulfilled,
-            Currency = currency.Code, CreatedAt = now, Actor = actor, Fingerprint = fingerprint,
+            Currency = currency.Code, PricesIncludeTax = terms.PricesIncludeTax, ReturnableUntil = terms.ReturnableUntil,
+            DiscountReason = discountReason, ExchangeReturnId = exchangeReturnId, CreatedAt = now, Actor = actor, Fingerprint = fingerprint,
         };
         order._lines.AddRange(lines);
         order.Total = order._lines.Sum(l => l.LineTotal);
@@ -54,22 +62,41 @@ public sealed class Order
             : PaymentStatus.Unpaid;
 
     /// <summary>
-    /// Takes whole lines back in resellable condition. Nothing can come back twice (rule 7.1). Goods return to
-    /// the location that sold them.
+    /// Takes goods back. Never more than was sold (rule 7.1). Goods return to the location that sold them.
     /// </summary>
-    /// <param name="alreadyReturned">Lines of this order that came back earlier. Lock the order before loading them.</param>
+    /// <param name="alreadyReturned">The quantity of each line that came back earlier. Lock the order before loading it.</param>
+    /// <param name="allowLate">The shop makes an exception for goods that come back too late.</param>
     public Result<Return> TakeBack(
-        Guid returnId, IReadOnlyCollection<Guid> lineIds, IReadOnlyCollection<Guid> alreadyReturned, Actor actor,
-        string fingerprint, DateTimeOffset now)
+        Guid returnId, IReadOnlyList<ReturnedItem> items, IReadOnlyDictionary<Guid, decimal> alreadyReturned, bool allowLate,
+        Currency currency, Actor actor, string fingerprint, DateTimeOffset now)
     {
-        var lines = _lines.Where(l => lineIds.Contains(l.Id)).ToList();
-        if (lines.Count != lineIds.Count)
+        if (!allowLate && now > ReturnableUntil)
         {
-            return OrderErrors.LineNotFound;
+            return OrderErrors.TooLate(ReturnableUntil.Value);
         }
 
-        return lines.FirstOrDefault(l => alreadyReturned.Contains(l.Id)) is { } again
-            ? OrderErrors.AlreadyReturned(again.ProductName)
-            : Return.Create(returnId, Id, LocationId, lines, actor, fingerprint, now);
+        var returned = new Dictionary<Guid, decimal>(alreadyReturned);
+        var lines = new List<ReturnLine>();
+        foreach (var item in items)
+        {
+            if (_lines.SingleOrDefault(l => l.Id == item.OrderLineId) is not { } line)
+            {
+                return OrderErrors.LineNotFound;
+            }
+
+            var before = returned.GetValueOrDefault(line.Id);
+            var after = before + item.Quantity;
+            if (after > line.Quantity)
+            {
+                return before == line.Quantity
+                    ? OrderErrors.AlreadyReturned(line.ProductName)
+                    : OrderErrors.ReturnTooLarge(line.ProductName, line.Quantity - before);
+            }
+
+            returned[line.Id] = after;
+            lines.Add(ReturnLine.Create(line, item, before, currency));
+        }
+
+        return Return.Create(returnId, Id, LocationId, lines, actor, fingerprint, now);
     }
 }

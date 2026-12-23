@@ -1,0 +1,21 @@
+using AnyShop.Common.Application.Data;
+using AnyShop.Common.Application.Messaging;
+using AnyShop.Common.Domain.Results;
+using AnyShop.Modules.Orders.Domain.Orders;
+using Microsoft.EntityFrameworkCore;
+
+namespace AnyShop.Modules.Orders.Application.Returns.QuoteReturn;
+
+internal sealed class QuoteReturnQueryHandler(IReadDb db, ReturnDesk desk) : IQueryHandler<QuoteReturnQuery, ReturnQuoteResponse>
+{
+    public async Task<Result<ReturnQuoteResponse>> HandleAsync(QuoteReturnQuery query, CancellationToken ct)
+    {
+        if (await db.Query<Order>().Include(o => o.Lines).SingleOrDefaultAsync(o => o.Id == query.OrderId, ct) is not { } order)
+        {
+            return OrderErrors.NotFound;
+        }
+
+        var goodsReturn = await desk.PrepareAsync(order, Guid.Empty, ReturnLineInput.ToItems(query.Lines!), allowLate: true, "", ct);
+        return goodsReturn.IsSuccess ? new ReturnQuoteResponse(order.Currency, goodsReturn.Value.Amount) : goodsReturn.Error;
+    }
+}

@@ -136,7 +136,8 @@ public sealed class ReturnTests(Shop shop) : IClassFixture<Shop>
             $"test:{Guid.NewGuid()}",
             async () =>
             {
-                var refund = await payments.RefundCashAsync(orderId, returnId: null, amount, CancellationToken.None);
+                var refund = await payments.RefundAsync(
+                    new ReturnRefund(orderId, ReturnId: null, shop.LocationId, shop.ShiftId, amount), CancellationToken.None);
                 return refund.IsSuccess ? "saved" : refund.Error;
             }, CancellationToken.None);
         return result.IsSuccess ? result.Value : result.Error.Code;

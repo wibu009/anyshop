@@ -1,18 +1,27 @@
+using System.Collections.ObjectModel;
 using AnyShop.Common.Domain.Results;
 
 namespace AnyShop.Modules.Inventory.Contracts;
 
 /// <summary>
-/// What other modules may use from inventory. Callers must have locked the variants first, inside the
-/// transaction that also saves their own part.
+/// What other modules may use from inventory. Before anything that changes stock, callers must have locked the
+/// variants, inside the transaction that also saves their own part.
 /// </summary>
 public interface IInventory
 {
     Task<Result> CheckLocationAsync(Guid locationId, CancellationToken ct);
 
+    /// <summary>The pieces with these serial numbers. Refused if one of them is not in stock at the location.</summary>
+    Task<Result<IReadOnlyDictionary<SerialNumber, UnitInfo>>> FindUnitsAsync(
+        Guid locationId, IReadOnlyCollection<SerialNumber> serials, CancellationToken ct);
+
+    /// <summary>The piece in stock at the location whose serial number was scanned.</summary>
+    Task<UnitInfo?> FindUnitAsync(Guid locationId, string serial, CancellationToken ct);
+
     /// <summary>Takes sold goods out of stock. Refused if there is not enough (rule 3.4).</summary>
     Task<Result> IssueForSaleAsync(Guid orderId, Guid locationId, IReadOnlyCollection<StockLine> lines, CancellationToken ct);
 
-    /// <summary>Puts returned goods in resellable condition back into stock at their original cost (rule 4.4).</summary>
-    Task TakeBackAsync(Guid returnId, Guid locationId, IReadOnlyCollection<StockLine> lines, CancellationToken ct);
+    /// <summary>Puts returned goods back into stock at their original cost, unless they are damaged (rules 4.4 and 7.2).</summary>
+    Task<Result> TakeBackAsync(
+        Guid returnId, Guid orderId, Guid locationId, IReadOnlyCollection<TakenBackLine> lines, CancellationToken ct);
 }

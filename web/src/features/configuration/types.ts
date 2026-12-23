@@ -34,6 +34,24 @@ export interface Feature {
   isEnabled: boolean
 }
 
+export interface Setting {
+  key: string
+  group: string
+  name: string
+  description: string
+  /** What a value must be, in words. */
+  requirement: string
+  value: string | number | boolean
+  default: string | number | boolean
+  choices: string[] | null
+}
+
+export interface Preset {
+  key: string
+  name: string
+  description: string
+}
+
 export interface Configuration {
   version: number
   sections: Record<string, Record<string, Item>>

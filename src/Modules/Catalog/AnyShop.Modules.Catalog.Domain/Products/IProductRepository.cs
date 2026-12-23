@@ -3,6 +3,13 @@ namespace AnyShop.Modules.Catalog.Domain.Products;
 public interface IProductRepository
 {
     void Add(Product product);
+
+    /// <summary>Locks the product until the transaction ends and loads it with its type and variants.</summary>
+    Task<Product?> LockAsync(Guid id, CancellationToken ct);
+
+    /// <summary>SKUs in the shop that could clash with a new variant of a product with this SKU.</summary>
+    Task<IReadOnlyList<string>> GetSkusLikeAsync(string productSku, CancellationToken ct);
+
     Task<Variant?> FindVariantAsync(Guid variantId, CancellationToken ct);
 
     Task<int> CountByTypeAsync(Guid productTypeId, CancellationToken ct);
@@ -13,6 +20,10 @@ public interface IProductRepository
     /// <summary>One of the given choices that a product of the type uses, or null.</summary>
     Task<string?> FindUsedChoiceAsync(Guid productTypeId, string attributeKey, IReadOnlyCollection<string> choices, CancellationToken ct);
 
-    /// <summary>Locks the variants until the transaction ends, in a fixed order, and then loads them.</summary>
+    Task<IReadOnlyList<Guid>> GetVariantIdsAsync(IReadOnlyCollection<string> productTypeKeys, CancellationToken ct);
+
+    /// <summary>
+    /// Locks the variants until the transaction ends, in a fixed order, and then loads them with their product and type.
+    /// </summary>
     Task<IReadOnlyList<Variant>> LockVariantsAsync(IReadOnlyCollection<Guid> variantIds, CancellationToken ct);
 }

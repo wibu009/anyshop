@@ -1,10 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
-import { agent, open, publishType, sandbox, signIn } from './helpers'
+import { agent, open, openShift, publishType, sandbox, signIn } from './helpers'
 
 // The browser steps of the milestone 1 acceptance check in docs/ROADMAP.md, done with the AI account.
 const { email } = agent
 
 async function createBook(page: Page) {
+  await openShift(page)
   const id = Date.now().toString(36)
   const [type, book] = [`AI - Book ${id}`, `AI - Dune ${id}`]
   await publishType(page.context().browser()!, type)
@@ -57,7 +58,7 @@ test('sell one book and take it back', async ({ page }) => {
   await expect(page.getByText('Total: 80,000 VND')).toBeVisible()
   await page.getByRole('button', { name: 'Take cash and complete sale' }).click()
   await expect(page.getByText('80,000 VND in cash.')).toBeVisible()
-  const number = await page.getByRole('status').getByRole('link').innerText()
+  const number = await page.getByRole('status').getByRole('link', { name: /^C-/ }).innerText()
   await expectStock(page, book, { price: '80,000', cost: '50,000', onHand: '9' })
 
   // 3: a new price and a new cost do not change the old order.
@@ -75,8 +76,9 @@ test('sell one book and take it back', async ({ page }) => {
 
   // 4: return the book. The order stays completed, the cash is refunded, and it cannot come back twice.
   await page.getByLabel(`Return ${book}`).check()
+  await expect(page.getByText('Give back: 80,000 VND')).toBeVisible()
   await page.getByRole('button', { name: 'Take back and refund cash' }).click()
-  await expect(page.getByText('Goods are back in stock and the cash is refunded.')).toBeVisible()
+  await expect(page.getByText('Goods are taken back and the cash is refunded.')).toBeVisible()
   await expect(page.getByText('Completed', { exact: true })).toBeVisible()
   await expect(page.getByText('Refunded', { exact: true })).toBeVisible()
   await expect(line.getByRole('cell').first()).toHaveText('Returned')
@@ -85,7 +87,7 @@ test('sell one book and take it back', async ({ page }) => {
   const orderId = page.url().split('/').pop()!
   const order = await (await page.request.get(`/api/orders/${orderId}`)).json()
   const again = await page.request.post('/api/returns', {
-    data: { id: crypto.randomUUID(), orderId, orderLineIds: [order.lines[0].id] },
+    data: { id: crypto.randomUUID(), orderId, lines: [{ orderLineId: order.lines[0].id, quantity: 1, condition: 'Resellable' }] },
   })
   expect(again.status()).toBe(409)
   expect((await again.json()).title).toContain('already returned')

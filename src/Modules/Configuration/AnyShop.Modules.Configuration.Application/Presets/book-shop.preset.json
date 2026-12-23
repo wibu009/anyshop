@@ -1,0 +1,36 @@
+{
+  "key": "book-shop",
+  "name": "Book shop",
+  "description": "Books with author, publisher and ISBN, plus stationery in colors. Goods can come back for 7 days. Prices include tax; set your tax rate on each product type.",
+  "changes": [
+    {
+      "section": "productTypes",
+      "key": "book",
+      "value": {
+        "name": "Book",
+        "trackingMode": "Quantity",
+        "attributes": [
+          { "key": "author", "name": "Author", "kind": "Text", "required": true },
+          { "key": "publisher", "name": "Publisher", "kind": "Text" },
+          { "key": "year", "name": "Year", "kind": "Number" },
+          { "key": "isbn", "name": "ISBN", "kind": "Text" },
+          { "key": "language", "name": "Language", "kind": "Text" },
+          { "key": "genre", "name": "Genre", "kind": "Choice", "choices": ["Fiction", "Non-fiction", "Children", "Textbook", "Comic", "Other"] }
+        ],
+        "options": [{ "key": "cover", "name": "Cover", "values": ["Paperback", "Hardcover"] }]
+      }
+    },
+    {
+      "section": "productTypes",
+      "key": "stationery",
+      "value": {
+        "name": "Stationery",
+        "trackingMode": "Quantity",
+        "attributes": [{ "key": "brand", "name": "Brand", "kind": "Text" }],
+        "options": [{ "key": "color", "name": "Color", "values": ["Black", "Blue", "Red"] }]
+      }
+    },
+    { "section": "settings", "key": "return-days", "value": { "value": 7 } },
+    { "section": "settings", "key": "receipt-footer", "value": { "value": "Thank you, and happy reading! Books can be returned within 7 days with this receipt." } }
+  ]
+}

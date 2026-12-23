@@ -1,5 +1,8 @@
 using AnyShop.Common.Application;
 using AnyShop.Modules.Configuration.Application.Features;
+using AnyShop.Modules.Configuration.Application.Presets;
+using AnyShop.Modules.Configuration.Application.Settings;
+using AnyShop.Modules.Configuration.Application.Shop;
 using AnyShop.Modules.Configuration.Contracts;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -7,12 +10,23 @@ namespace AnyShop.Modules.Configuration.Application;
 
 public static class DependencyInjection
 {
-    public static IServiceCollection AddConfigurationApplication(this IServiceCollection services) =>
-        services
+    public static IServiceCollection AddConfigurationApplication(this IServiceCollection services)
+    {
+        foreach (var setting in ShopSettings.All)
+        {
+            services.AddSingleton(setting);
+        }
+
+        return services
             .AddHandlers(typeof(DependencyInjection).Assembly)
             .AddScoped<ConfigurationEngine>()
             .AddScoped<IConfigurationSection, FeaturesSection>()
+            .AddScoped<IConfigurationSection, SettingsSection>()
+            .AddScoped<PublishedConfiguration>()
             .AddScoped<IFeatures, FeatureReader>()
+            .AddScoped<ISettings, SettingReader>()
+            .AddSingleton<PresetLibrary>()
             .AddSingleton(AiAssistantFeature.Definition)
             .AddScoped<IStartupTask, InitialVersion>();
+    }
 }

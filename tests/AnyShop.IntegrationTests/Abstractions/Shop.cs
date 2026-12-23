@@ -6,6 +6,7 @@ using AnyShop.Modules.Catalog.Application.Products;
 using AnyShop.Modules.Inventory.Application.Locations.GetLocations;
 using AnyShop.Modules.Inventory.Application.Stock.GetStockLevels;
 using AnyShop.Modules.Orders.Application.Orders.GetOrder;
+using AnyShop.Modules.Payments.Application.CashShifts;
 
 namespace AnyShop.IntegrationTests.Abstractions;
 
@@ -25,12 +26,24 @@ public sealed class Shop : IAsyncLifetime
     public HttpClient Owner { get; private set; } = null!;
     public Guid LocationId { get; private set; }
 
+    /// <summary>The cash shift that is open from the start.</summary>
+    public Guid ShiftId { get; private set; }
+
+    /// <summary>For tests that change settings or shifts, which the tests of one class would otherwise share.</summary>
+    public static async Task<Shop> StartAsync()
+    {
+        var shop = new Shop();
+        await shop.InitializeAsync();
+        return shop;
+    }
+
     public async ValueTask InitializeAsync()
     {
         Database = await TestDatabase.CreateAsync();
         Factory = new ShopFactory(Database.ConnectionString);
         Owner = await Factory.SignInAsync();
         LocationId = (await GetAsync<List<LocationResponse>>("/api/locations")).Single().Id;
+        ShiftId = await OpenShiftAsync("Main", 1_000_000);
         _bookType = await AddTypeAsync("book", new
         {
             name = "Book", attributes = new[] { new { key = "a1", name = "Author", kind = "Text", required = true } },
@@ -101,7 +114,56 @@ public sealed class Shop : IAsyncLifetime
     public Task<Reply> ReturnAsync(Guid id, OrderResponse order, params Guid[] orderLineIds) =>
         PostAsync("/api/returns", new
         {
-            id, orderId = order.Id, orderLineIds = orderLineIds.Length > 0 ? orderLineIds : [.. order.Lines.Select(l => l.Id)],
+            id, orderId = order.Id,
+            lines = (orderLineIds.Length > 0 ? orderLineIds : [.. order.Lines.Select(l => l.Id)]).Select(lineId => new
+            {
+                orderLineId = lineId, quantity = order.Lines.SingleOrDefault(l => l.Id == lineId)?.Quantity ?? 1, condition = "Resellable",
+            }),
+        });
+
+    /// <summary>Part of one line.</summary>
+    public Task<Reply> ReturnPartAsync(OrderResponse order, decimal quantity, int line = 0, string condition = "Resellable") =>
+        PostAsync("/api/returns", new
+        {
+            id = Guid.NewGuid(), orderId = order.Id, lines = new[] { new { orderLineId = order.Lines[line].Id, quantity, condition } },
+        });
+
+    public async Task<Guid> OpenShiftAsync(string register, decimal openingFloat)
+    {
+        var id = Guid.NewGuid();
+        var reply = await PostAsync("/api/cash-shifts", new { id, locationId = LocationId, register, openingFloat });
+        Assert.True(reply.Status == HttpStatusCode.Created, reply.Body);
+        return id;
+    }
+
+    public Task<CashShiftResponse> GetShiftAsync(Guid? id = null) => GetAsync<CashShiftResponse>($"/api/cash-shifts/{id ?? ShiftId}");
+
+    public Task SetAsync(string setting, object value) => Owner.PublishAsync(new Change("settings", setting, new { value }));
+
+    /// <summary>Adds a phone with a serial number on every piece. Returns the ID of its variant.</summary>
+    public async Task<Guid> AddPhoneAsync(decimal price = 5_000_000, params string[] serials)
+    {
+        var types = await GetAsync<List<ProductTypeResponse>>("/api/product-types");
+        var type = types.SingleOrDefault(t => t.Key == "phone")
+            ?? await AddTypeAsync("phone", new { name = "Phone", trackingMode = "Serial", attributes = Array.Empty<object>() });
+        var reply = await PostAsync("/api/products", new { productTypeId = type.Id, name = "Pixel", sku = $"PH-{Guid.NewGuid():N}", price });
+        Assert.True(reply.Status == HttpStatusCode.Created, reply.Body);
+        var variantId = reply.Read<ProductResponse>().Variants.Single().Id;
+        if (serials.Length > 0)
+        {
+            Assert.Equal(HttpStatusCode.Created, (await ReceiveSerialsAsync(variantId, 3_000_000, serials)).Status);
+        }
+
+        return variantId;
+    }
+
+    public Task<Reply> ReceiveSerialsAsync(Guid variantId, decimal unitCost, params string[] serials) =>
+        PostAsync("/api/goods-receipts", new { id = Guid.NewGuid(), locationId = LocationId, lines = new[] { new { variantId, unitCost, serials } } });
+
+    public Task<Reply> SellSerialAsync(Guid variantId, string serial, decimal total) =>
+        PostAsync("/api/counter-sales", new
+        {
+            id = Guid.NewGuid(), locationId = LocationId, expectedTotal = total, lines = new[] { new { variantId, serial } },
         });
 
     public Task<OrderResponse> GetOrderAsync(Guid id) => GetAsync<OrderResponse>($"/api/orders/{id}");

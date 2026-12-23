@@ -27,16 +27,25 @@ internal sealed class GetOrderQueryHandler(IReadDb db, IPayments payments, IActo
         var names = await actorNames.LoadAsync(
             [order.Actor, .. returns.Select(r => r.Actor), .. money.Payments.Select(p => p.Actor), .. money.Refunds.Select(r => r.Actor)], ct);
         var returned = returns.SelectMany(r => r.Lines).ToLookup(l => l.OrderLineId, l => l.Quantity);
+        var returnIds = returns.ConvertAll(r => (Guid?)r.Id);
+        var exchangedFor = returns.Count == 0 ? [] : await db.Query<Order>().Where(o => returnIds.Contains(o.ExchangeReturnId))
+            .ToDictionaryAsync(o => o.ExchangeReturnId!.Value, o => new OrderLink(o.Id, o.Number), ct);
+        var exchangedFrom = order.ExchangeReturnId is null ? null : await db.Query<Return>().Where(r => r.Id == order.ExchangeReturnId)
+            .Join(db.Query<Order>(), r => r.OrderId, o => o.Id, (_, o) => new OrderLink(o.Id, o.Number)).SingleAsync(ct);
 
         return new OrderResponse(order.Id, order.Number, order.Channel.ToString(), order.LocationId,
-            order.Status.ToString(), order.PaymentStatus.ToString(), order.FulfillmentStatus.ToString(),
-            order.Currency, order.Total, order.CreatedAt, names[order.Actor],
+            order.Status.ToString(), order.PaymentStatus.ToString(), order.FulfillmentStatus.ToString(), order.Currency,
+            order.Lines.Sum(l => currency.Round(l.UnitPrice * l.Quantity)), order.Lines.Sum(l => l.Discount + l.OrderDiscount),
+            order.DiscountReason, order.PricesIncludeTax, order.Lines.Sum(l => l.TaxAmount), order.Total, order.ReturnableUntil,
+            exchangedFrom, order.CreatedAt, names[order.Actor],
             [.. order.Lines.OrderBy(l => l.Position).Select(l => new OrderLineResponse(
-                l.Id, l.VariantId, l.ProductName, l.Sku, l.Quantity, l.UnitPrice, l.LineTotal,
-                l.UnitCost, l.LineTotal - currency.Round(l.UnitCost * l.Quantity), returned[l.Id].Sum()))],
-            [.. money.Payments.Select(p => new PaymentResponse(p.Id, p.Method, p.Amount, p.CreatedAt, names[p.Actor]))],
+                l.Id, l.VariantId, l.ProductName, l.Options, l.Sku, l.Serial, l.Quantity, l.UnitPrice, l.Discount, l.OrderDiscount,
+                l.TaxRate, l.TaxAmount, l.LineTotal, l.UnitCost, l.LineTotal - l.TaxAmount - currency.Round(l.UnitCost * l.Quantity),
+                returned[l.Id].Sum(), l.Quantity - returned[l.Id].Sum()))],
+            [.. money.Payments.Select(p => new PaymentResponse(
+                p.Id, p.Method, p.Amount, p.CashReceived, p.CashReceived - p.Amount, p.CreatedAt, names[p.Actor]))],
             [.. money.Refunds.Select(r => new RefundResponse(r.Id, r.ReturnId, r.Method, r.Amount, r.CreatedAt, names[r.Actor]))],
-            [.. returns.Select(r => new ReturnResponse(r.Id, r.LocationId, r.CreatedAt, names[r.Actor],
-                [.. r.Lines.Select(l => new ReturnLineResponse(l.OrderLineId, l.Quantity, l.Condition.ToString()))]))]);
+            [.. returns.Select(r => new ReturnResponse(r.Id, r.LocationId, r.Amount, exchangedFor.GetValueOrDefault(r.Id), r.CreatedAt, names[r.Actor],
+                [.. r.Lines.Select(l => new ReturnLineResponse(l.OrderLineId, l.Quantity, l.Condition.ToString(), l.Amount))]))]);
     }
 }

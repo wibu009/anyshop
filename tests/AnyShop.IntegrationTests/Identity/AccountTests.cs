@@ -39,17 +39,30 @@ public sealed class AccountTests : IAsyncLifetime
 
         await SendAsync<IdOnly>(owner, "/api/goods-receipts",
             new { id = Guid.NewGuid(), locationId = sandbox, lines = new[] { new { variantId, quantity = 10, unitCost = 50_000 } } });
+        await SendAsync<IdOnly>(agent, "/api/cash-shifts", new { id = Guid.NewGuid(), locationId = sandbox, openingFloat = 0 });
         var order = await SendAsync<OrderResponse>(agent, "/api/counter-sales",
             new { id = Guid.NewGuid(), locationId = sandbox, expectedTotal = 80_000, lines = new[] { new { variantId, quantity = 1 } } });
         order = await SendAsync<OrderResponse>(owner, "/api/returns",
-            new { id = Guid.NewGuid(), orderId = order.Id, orderLineIds = new[] { order.Lines[0].Id } });
+            new { id = Guid.NewGuid(), orderId = order.Id, lines = new[] { new { orderLineId = order.Lines[0].Id, quantity = 1, condition = "Resellable" } } });
+
+        // Making an exception for a late return is up to a person (rule 7.8).
+        var late = await SendAsync<OrderResponse>(agent, "/api/counter-sales",
+            new { id = Guid.NewGuid(), locationId = sandbox, expectedTotal = 80_000, lines = new[] { new { variantId, quantity = 1 } } });
+        await _database.ExecuteAsync($"UPDATE orders SET returnable_until = now() - interval '1 minute' WHERE id = '{late.Id}'");
+        var exception = new
+        {
+            id = Guid.NewGuid(), orderId = late.Id, allowLate = true,
+            lines = new[] { new { orderLineId = late.Lines[0].Id, quantity = 1, condition = "Resellable" } },
+        };
+        Assert.Equal(HttpStatusCode.Forbidden, (await agent.SendAsync(HttpMethod.Post, "/api/returns", exception)).Status);
+        Assert.Equal("Human", (await SendAsync<OrderResponse>(owner, "/api/returns", exception)).Returns.Single().Actor.Type);
 
         var human = new ActorResponse("Human", ShopFactory.OwnerEmail, null);
         var ai = new ActorResponse("AiAgent", AiAgentAccounts.OwnerEmail, null);
         Assert.Equal((ai, ai, human, human),
             (order.Actor, order.Payments.Single().Actor, order.Refunds.Single().Actor, order.Returns.Single().Actor));
         var movements = await agent.GetFromJsonAsync<List<MovementResponse>>("/api/stock-movements", ShopFactory.Json);
-        Assert.Equal([("Return", human), ("Sale", ai), ("Receipt", human)], movements!.Select(m => (m.Reason, m.Actor)));
+        Assert.Equal([("Return", human), ("Sale", ai), ("Return", human), ("Sale", ai), ("Receipt", human)], movements!.Select(m => (m.Reason, m.Actor)));
         Assert.Equal("Human", await _database.QueryAsync<string>("SELECT actor_type FROM goods_receipts"));
     }
 

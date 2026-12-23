@@ -1,9 +1,16 @@
+using AnyShop.Common.Domain;
 using AnyShop.Modules.Identity.Contracts;
+using AnyShop.Modules.Orders.Domain.Orders;
+using AnyShop.Modules.Orders.Domain.Pricing;
 
 namespace AnyShop.Modules.Orders.Application.Orders.GetOrder;
 
+/// <param name="Subtotal">The prices before discounts.</param>
+/// <param name="Tax">A part of the total.</param>
+/// <param name="ExchangedFrom">The order whose goods came back for this one.</param>
 public sealed record OrderResponse(
     Guid Id, string Number, string Channel, Guid LocationId, string Status, string PaymentStatus, string FulfillmentStatus,
-    string Currency, decimal Total, DateTimeOffset CreatedAt, ActorResponse Actor,
+    string Currency, decimal Subtotal, decimal Discount, string? DiscountReason, bool PricesIncludeTax, decimal Tax, decimal Total,
+    DateTimeOffset? ReturnableUntil, OrderLink? ExchangedFrom, DateTimeOffset CreatedAt, ActorResponse Actor,
     IReadOnlyList<OrderLineResponse> Lines, IReadOnlyList<PaymentResponse> Payments,
     IReadOnlyList<RefundResponse> Refunds, IReadOnlyList<ReturnResponse> Returns);

@@ -6,6 +6,7 @@ import { readProductType } from '../read-product-type'
 import type { ProductType, ProductTypeItem } from '../types'
 import { useAction } from '../../../shared/hooks/use-action'
 import { useLoad } from '../../../shared/hooks/use-load'
+import { formatNumber } from '../../../shared/lib/format'
 import { toKey } from '../../../shared/lib/key'
 import { ErrorBox } from '../../../shared/ui/error-box'
 
@@ -30,7 +31,7 @@ export function ProductTypesPage() {
     <>
       <h1>Product types</h1>
       <p className="muted">
-        A type describes a kind of product, such as “Book”, and the attributes its products have. Every change starts as a
+        A type describes a kind of product, such as “Book”: the attributes its products have, the options that make variants, and how stock is counted. Every change starts as a
         draft: you see a preview, approve it, and only then it is used in the shop.
       </p>
       <ErrorBox error={types.error ?? configuration.error} />
@@ -40,6 +41,9 @@ export function ProductTypesPage() {
             <tr>
               <th>Name</th>
               <th>Attributes</th>
+              <th>Options</th>
+              <th>Counted by</th>
+              <th className="number">Tax</th>
               <th />
             </tr>
           </thead>
@@ -56,6 +60,14 @@ export function ProductTypesPage() {
                     .map((a) => `${a.name} (${kindNames[a.kind].toLowerCase()}${a.required ? ', required' : ''})`)
                     .join('; ') || '—'}
                 </td>
+                <td>
+                  {type.options
+                    .filter((o) => !o.isArchived)
+                    .map((o) => o.name)
+                    .join(', ') || '—'}
+                </td>
+                <td>{type.trackingMode === 'Serial' ? 'Serial number' : 'Pieces'}</td>
+                <td className="number">{formatNumber(type.taxRate)}%</td>
                 <td>
                   {published[type.key] && (
                     <>
@@ -94,7 +106,7 @@ export function ProductTypesPage() {
         <ProductTypeForm
           key={editing?.key ?? ''}
           initial={editing && readProductType(published[editing.key] ?? {})}
-          retiredKeys={editing?.attributes.filter((a) => a.isArchived).map((a) => a.key)}
+          retiredKeys={[...(editing?.attributes ?? []), ...(editing?.options ?? [])].filter((x) => x.isArchived).map((x) => x.key)}
           busy={busy}
           submitLabel="Save as draft"
           onSubmit={(item) => void save(item)}

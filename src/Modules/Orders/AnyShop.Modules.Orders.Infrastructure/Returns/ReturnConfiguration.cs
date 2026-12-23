@@ -12,6 +12,7 @@ internal sealed class ReturnConfiguration : IEntityTypeConfiguration<Return>
     {
         builder.ToTable("returns");
         builder.Property(r => r.Id).ValueGeneratedNever();
+        builder.Ignore(r => r.Amount);
         builder.HasActor(r => r.Actor);
         builder.Property(r => r.Fingerprint).HasMaxLength(64);
         builder.HasOne<Order>().WithMany().HasForeignKey(r => r.OrderId).OnDelete(DeleteBehavior.Restrict);

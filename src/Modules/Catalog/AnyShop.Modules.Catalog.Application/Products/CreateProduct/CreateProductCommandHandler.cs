@@ -19,22 +19,14 @@ internal sealed class CreateProductCommandHandler(
             return ProductTypeErrors.NotChosen;
         }
 
-        var product = Product.Create(type, command.Name, command.Attributes, command.Sku, command.Price, currency);
+        var product = Product.Create(
+            type, command.Name, command.Attributes, command.Options, command.Sku, command.Barcode, command.Price, currency);
         if (!product.IsSuccess)
         {
             return product.Error;
         }
 
         products.Add(product.Value);
-        try
-        {
-            await unitOfWork.SaveChangesAsync(ct);
-        }
-        catch (UniqueConstraintException e) when (e.Constraint == UniqueConstraints.Sku)
-        {
-            return ProductErrors.SkuTaken(product.Value.Variants.Single().Sku);
-        }
-
-        return ProductResponse.From(product.Value);
+        return await unitOfWork.SaveProductAsync(product.Value, ct) is { } error ? error : ProductResponse.From(product.Value);
     }
 }

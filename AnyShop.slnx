@@ -47,6 +47,7 @@
     <Project Path="src/Modules/Payments/AnyShop.Modules.Payments.Contracts/AnyShop.Modules.Payments.Contracts.csproj" />
     <Project Path="src/Modules/Payments/AnyShop.Modules.Payments.Domain/AnyShop.Modules.Payments.Domain.csproj" />
     <Project Path="src/Modules/Payments/AnyShop.Modules.Payments.Infrastructure/AnyShop.Modules.Payments.Infrastructure.csproj" />
+    <Project Path="src/Modules/Payments/AnyShop.Modules.Payments.Presentation/AnyShop.Modules.Payments.Presentation.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/AnyShop.ArchitectureTests/AnyShop.ArchitectureTests.csproj" />

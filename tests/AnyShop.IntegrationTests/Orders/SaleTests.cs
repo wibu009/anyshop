@@ -1,4 +1,5 @@
 using System.Net;
+using AnyShop.Common.Application.Idempotency;
 using AnyShop.IntegrationTests.Abstractions;
 using AnyShop.Modules.Inventory.Application.Stock.GetStockMovements;
 using AnyShop.Modules.Inventory.Domain.Stock;
@@ -163,6 +164,16 @@ public sealed class SaleTests(Shop shop) : IClassFixture<Shop>
         await AssertSoldOnceAsync(id, book);
     }
 
+    /// <summary>A browser may still hold a request from before an update. The new version must recognize it.</summary>
+    [Fact]
+    public async Task A_plain_sale_keeps_the_fingerprint_it_had_before_discounts_and_shifts()
+    {
+        var book = await shop.AddBookAsync(stock: 1);
+        var order = await shop.SellOkAsync(book);
+        var old = RequestFingerprint.Of(new { shop.LocationId, Lines = new[] { new { VariantId = book, Quantity = 1m } }, ExpectedTotal = 80_000m });
+        Assert.Equal(old, await shop.Database.QueryAsync<string>($"SELECT fingerprint FROM orders WHERE id = '{order.Id}'"));
+    }
+
     [Fact]
     public async Task Edge_case_4_the_same_order_id_with_different_content_is_rejected()
     {
@@ -288,12 +299,7 @@ public sealed class SaleTests(Shop shop) : IClassFixture<Shop>
         Assert.Equal(1, await shop.CountAsync("stock_movements", $"source_id = '{orderId}' AND variant_id = '{book}'"));
     }
 
-    private static async Task<OwnShop> StartShopAsync()
-    {
-        var own = new Shop();
-        await own.InitializeAsync();
-        return new OwnShop(own);
-    }
+    private static async Task<OwnShop> StartShopAsync() => new(await Shop.StartAsync());
 
     private sealed record OwnShop(Shop Shop) : IAsyncDisposable
     {

@@ -1,0 +1,51 @@
+import type { SaleLine } from './types'
+import type { CatalogItem } from '../catalog/use-catalog'
+import { readDiscount } from '../../shared/lib/discount'
+
+export interface CartLine {
+  id: number
+  variantId: string
+  hasSerials: boolean
+  quantity: string
+  serial: string
+  discount: string
+}
+
+/** What a cashier has put together, exactly as typed. */
+export interface Cart {
+  lines: CartLine[]
+  discount: string
+  discountReason: string
+}
+
+export const emptyCart: Cart = { lines: [], discount: '', discountReason: '' }
+
+/** Adds a product. The same product again makes the quantity larger, but every serial number has its own line. */
+export function addToCart(cart: Cart, item: CatalogItem, serial = ''): Cart {
+  const existing = cart.lines.find((l) => l.variantId === item.id && (!item.hasSerials || l.serial === serial))
+  if (existing) {
+    if (item.hasSerials) return cart
+    const quantity = /^\d+$/.test(existing.quantity) ? String(Number(existing.quantity) + 1) : '1'
+    return { ...cart, lines: cart.lines.map((l) => (l === existing ? { ...l, quantity } : l)) }
+  }
+  const id = Math.max(-1, ...cart.lines.map((l) => l.id)) + 1
+  const line = { id, variantId: item.id, hasSerials: item.hasSerials, quantity: '1', serial, discount: '' }
+  return { ...cart, lines: [...cart.lines, line] }
+}
+
+const isComplete = (cart: Cart) => cart.lines.length > 0 && cart.lines.every((l) => (l.hasSerials ? l.serial : l.quantity).trim())
+
+/** What the server needs to know, or undefined while something is missing. */
+export function readCart(cart: Cart) {
+  if (!isComplete(cart)) return undefined
+  return {
+    lines: cart.lines.map(
+      (l): SaleLine => ({
+        variantId: l.variantId,
+        ...(l.hasSerials ? { serial: l.serial } : { quantity: l.quantity }),
+        ...(l.discount.trim() && { discount: readDiscount(l.discount) }),
+      }),
+    ),
+    ...(cart.discount.trim() && { discount: readDiscount(cart.discount) }),
+  }
+}

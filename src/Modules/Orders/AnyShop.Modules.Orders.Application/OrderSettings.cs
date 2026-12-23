@@ -1,0 +1,35 @@
+using AnyShop.Modules.Configuration.Contracts;
+
+namespace AnyShop.Modules.Orders.Application;
+
+/// <summary>What a shop can decide about selling and returns. Every setting is changed through a configuration draft.</summary>
+public static class OrderSettings
+{
+    private const string Selling = "Selling";
+    private const string Returns = "Returns";
+    private const string Receipt = "Receipt";
+
+    public static readonly YesNoSetting PricesIncludeTax = new("prices-include-tax", Selling, "Prices include tax",
+        "If not, the tax of each product type is added to the price at the counter.", true);
+
+    public static readonly NumberSetting MaxDiscountPercent = new("max-discount-percent", Selling, "Largest discount",
+        "The percentage that all discounts of one sale may take off together. 0 turns discounts off.", 100, 0, 100);
+
+    public static readonly YesNoSetting DiscountReasonRequired = new("discount-reason-required", Selling, "Discounts need a reason",
+        "The cashier has to write down why the customer gets a discount.", false);
+
+    public static readonly NumberSetting ReturnDays = new("return-days", Returns, "Days to return goods",
+        "Counted in whole days from the time of the sale, and copied to each order. 0 means goods can always come back.", 0, 0, 3650);
+
+    public static readonly TextSetting ReceiptHeader = new("receipt-header", Receipt, "Below the shop name",
+        "For example the address, the phone number and the tax code.", "", 500);
+
+    public static readonly TextSetting ReceiptFooter = new("receipt-footer", Receipt, "At the end of the receipt",
+        "For example how to return goods.", "Thank you!", 500);
+
+    public static readonly ChoiceSetting ReceiptPaper = new("receipt-paper", Receipt, "Paper", "The width of the receipt paper.",
+        "80 mm", ["58 mm", "80 mm", "A4"]);
+
+    internal static readonly IReadOnlyList<SettingDefinition> All =
+        [PricesIncludeTax, MaxDiscountPercent, DiscountReasonRequired, ReturnDays, ReceiptHeader, ReceiptFooter, ReceiptPaper];
+}

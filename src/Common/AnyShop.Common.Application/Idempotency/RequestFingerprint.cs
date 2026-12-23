@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using AnyShop.Common.Application.Serialization;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
@@ -12,7 +13,15 @@ namespace AnyShop.Common.Application.Idempotency;
 /// </summary>
 public static class RequestFingerprint
 {
-    private static readonly JsonSerializerOptions Json = new() { Converters = { new DecimalStringConverter() } };
+    private static readonly JsonSerializerOptions Json = new()
+    {
+        Converters = { new DecimalStringConverter() },
+        // Optional parts that are not used leave no trace, so adding one later does not change older fingerprints.
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    };
+
+    public static readonly Error Reused = Error.Conflict("request_id_reused",
+        "This ID was already used for a request with different content. Nothing new was saved.");
 
     /// <summary>Pass the content in a fixed order, so the order of lines in the request does not matter.</summary>
     public static string Of<T>(T content) =>
@@ -22,8 +31,7 @@ public static class RequestFingerprint
     public static Result<SaveOutcome> Compare(string saved, string received) =>
         saved == received
             ? SaveOutcome.AlreadySaved
-            : Error.Conflict("request_id_reused",
-                "This ID was already used for a request with different content. Nothing new was saved.");
+            : Reused;
 
     public static void CheckId(InputChecks checks, Guid id) =>
         checks.That(id != Guid.Empty, "id", "The request needs its own ID.");

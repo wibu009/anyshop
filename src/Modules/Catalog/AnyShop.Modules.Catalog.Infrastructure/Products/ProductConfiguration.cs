@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using AnyShop.Modules.Catalog.Domain.ProductTypes;
 using AnyShop.Modules.Catalog.Domain.Products;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
@@ -15,7 +14,8 @@ internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.ToTable("products");
         builder.Property(p => p.Id).ValueGeneratedNever();
         builder.Property(p => p.Name).HasMaxLength(200);
-        builder.HasOne<ProductType>().WithMany().HasForeignKey(p => p.ProductTypeId).OnDelete(DeleteBehavior.Restrict)
+        builder.Property(p => p.Sku).HasMaxLength(64);
+        builder.HasOne(p => p.Type).WithMany().HasForeignKey(p => p.ProductTypeId).OnDelete(DeleteBehavior.Restrict)
             .HasConstraintName("fk_products_product_type_product_type_id");
         builder.Property(p => p.Attributes).HasColumnType("jsonb").HasConversion(
             v => v.ToJsonString(JsonSerializerOptions.Web),

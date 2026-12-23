@@ -2,5 +2,6 @@
   <ItemGroup>
     <ProjectReference Include="../../../Common/AnyShop.Common.Infrastructure/AnyShop.Common.Infrastructure.csproj" />
     <ProjectReference Include="../AnyShop.Modules.Payments.Application/AnyShop.Modules.Payments.Application.csproj" />
+    <ProjectReference Include="../AnyShop.Modules.Payments.Presentation/AnyShop.Modules.Payments.Presentation.csproj" />
   </ItemGroup>
 </Project>

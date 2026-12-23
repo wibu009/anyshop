@@ -53,12 +53,27 @@ internal static class AttributeValues
 
     private static bool IsEmpty(JsonElement value) =>
         value.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined
-        || (value.ValueKind == JsonValueKind.String && string.IsNullOrWhiteSpace(value.GetString()));
+        || (value.ValueKind == JsonValueKind.String && TryGetText(value, out var text) && string.IsNullOrWhiteSpace(text));
+
+    /// <summary>False for text that cannot be stored: half of a Unicode pair, or a NUL character.</summary>
+    private static bool TryGetText(JsonElement value, out string text)
+    {
+        try
+        {
+            text = value.GetString()!.Trim();
+            return !text.Contains('\0');
+        }
+        catch (InvalidOperationException)
+        {
+            text = "";
+            return false;
+        }
+    }
 
     private static JsonValue? Convert(AttributeDefinition definition, JsonElement value)
     {
-        var text = value.ValueKind == JsonValueKind.String ? value.GetString()!.Trim() : null;
-        if (text is not null && text.Contains('\0'))
+        string? text = null;
+        if (value.ValueKind == JsonValueKind.String && !TryGetText(value, out text))
         {
             return null;
         }

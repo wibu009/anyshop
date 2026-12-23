@@ -5,4 +5,7 @@
     <ProjectReference Include="../AnyShop.Modules.Configuration.Contracts/AnyShop.Modules.Configuration.Contracts.csproj" />
     <ProjectReference Include="../../Identity/AnyShop.Modules.Identity.Contracts/AnyShop.Modules.Identity.Contracts.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Presets/*.preset.json" />
+  </ItemGroup>
 </Project>

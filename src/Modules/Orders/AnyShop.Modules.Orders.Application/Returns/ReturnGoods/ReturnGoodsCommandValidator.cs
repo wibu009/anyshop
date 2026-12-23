@@ -9,8 +9,6 @@ internal sealed class ReturnGoodsCommandValidator : IValidator<ReturnGoodsComman
     public void Validate(ReturnGoodsCommand command, InputChecks checks)
     {
         RequestFingerprint.CheckId(checks, command.Id);
-        var lineIds = command.OrderLineIds ?? [];
-        checks.That(lineIds.Count > 0, "orderLineIds", "Choose at least one product to return.");
-        checks.That(lineIds.Distinct().Count() == lineIds.Count, "orderLineIds", "A product appears twice.");
+        ReturnLineInput.Validate(command.Lines, "lines", checks);
     }
 }

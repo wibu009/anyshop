@@ -11,12 +11,22 @@ export interface AttributeDefinition {
   isArchived: boolean
 }
 
+export interface OptionDefinition {
+  key: string
+  name: string
+  /** Suggestions. A product may use other values. */
+  values: string[]
+  isArchived: boolean
+}
+
 export interface ProductType {
   id: string
   key: string
   name: string
   trackingMode: string
+  taxRate: Decimal
   attributes: AttributeDefinition[]
+  options: OptionDefinition[]
   isArchived: boolean
 }
 
@@ -24,7 +34,9 @@ export interface ProductType {
 export interface ProductTypeItem {
   name: string
   trackingMode?: string
+  taxRate?: number
   attributes: { key: string; name: string; kind: AttributeKind; required?: boolean; choices?: string[] | null }[]
+  options?: { key: string; name: string; values?: string[] }[]
 }
 
 export interface Variant {
@@ -32,6 +44,9 @@ export interface Variant {
   sku: string
   price: Decimal
   averageCost: Decimal
+  options: Record<string, string>
+  barcode: string | null
+  isArchived: boolean
 }
 
 export interface Product {

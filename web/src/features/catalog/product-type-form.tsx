@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import type { AttributeKind, ProductTypeItem } from './types'
 import { toKey } from '../../shared/lib/key'
+import { splitValues } from '../../shared/lib/lines'
 import { Field } from '../../shared/ui/field'
 
 export const kindNames: Record<AttributeKind, string> = {
@@ -20,10 +21,30 @@ interface Row {
   choices: string
 }
 
+interface OptionRow {
+  id: number
+  /** Empty for a new option. */
+  key: string
+  name: string
+  values: string
+}
+
+const nextId = (rows: { id: number }[]) => Math.max(-1, ...rows.map((row) => row.id)) + 1
+
+/** Fills in the missing keys. A key that was used before would bring the old values back. */
+function withKeys<T extends { key: string; name: string }>(rows: T[], retired: string[], fallback: string) {
+  const taken = [...rows.map((row) => row.key).filter(Boolean), ...retired]
+  return rows.map((row, index) => {
+    const key = row.key || toKey(row.name, taken, `${fallback}-${index + 1}`)
+    if (!row.key) taken.push(key)
+    return { ...row, key }
+  })
+}
+
 /** Edits a product type of the configuration. Existing attributes keep their key, so products keep their values. */
 export function ProductTypeForm(props: {
   initial?: ProductTypeItem
-  /** Keys of archived attributes. A new attribute must not bring one back by accident. */
+  /** Keys of archived attributes and options. A new one must not bring them back by accident. */
   retiredKeys?: string[]
   busy: boolean
   submitLabel: string
@@ -32,6 +53,11 @@ export function ProductTypeForm(props: {
 }) {
   const { initial, retiredKeys = [], busy, submitLabel, onSubmit, children } = props
   const [name, setName] = useState(initial?.name ?? '')
+  const [trackingMode, setTrackingMode] = useState(initial?.trackingMode ?? 'Quantity')
+  const [taxRate, setTaxRate] = useState(String(initial?.taxRate ?? 0))
+  const [options, setOptions] = useState<OptionRow[]>(
+    () => initial?.options?.map((o, id) => ({ id, key: o.key, name: o.name, values: o.values?.join(', ') ?? '' })) ?? [],
+  )
   const [rows, setRows] = useState<Row[]>(
     () =>
       initial?.attributes.map((a, id) => ({
@@ -47,19 +73,24 @@ export function ProductTypeForm(props: {
   const change = (id: number, patch: Partial<Row>) =>
     setRows((all) => all.map((row) => (row.id === id ? { ...row, ...patch } : row)))
 
-  const submit = () => {
-    const keys = [...rows.map((row) => row.key).filter(Boolean), ...retiredKeys]
+  const changeOption = (id: number, patch: Partial<OptionRow>) =>
+    setOptions((all) => all.map((row) => (row.id === id ? { ...row, ...patch } : row)))
+
+  const submit = () =>
     onSubmit({
-      ...initial,
       name,
-      attributes: rows.map((row, index) => {
-        const key = row.key || toKey(row.name, keys, `attribute-${index + 1}`)
-        if (!row.key) keys.push(key)
+      trackingMode,
+      taxRate: Number(taxRate),
+      attributes: withKeys(rows, retiredKeys, 'attribute').map((row) => {
         const choices = row.kind === 'Choice' ? row.choices.split('\n').filter((c) => c.trim()) : undefined
-        return { key, name: row.name, kind: row.kind, required: row.required, ...(choices && { choices }) }
+        return { key: row.key, name: row.name, kind: row.kind, required: row.required, ...(choices && { choices }) }
       }),
+      options: withKeys(options, retiredKeys, 'option').map((row) => ({
+        key: row.key,
+        name: row.name,
+        values: splitValues(row.values),
+      })),
     })
-  }
 
   return (
     <form
@@ -72,6 +103,16 @@ export function ProductTypeForm(props: {
       <Field label="Type name">
         <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} />
       </Field>
+      <Field label="Stock is counted by">
+        <select value={trackingMode} onChange={(e) => setTrackingMode(e.target.value)}>
+          <option value="Quantity">Number of pieces</option>
+          <option value="Serial">Serial number of every piece, such as phones</option>
+        </select>
+      </Field>
+      <Field label="Tax rate in percent">
+        <input type="number" value={taxRate} min={0} max={100} step={0.01} onChange={(e) => setTaxRate(e.target.value)} required />
+      </Field>
+      <h3>Attributes: what describes a product</h3>
       {rows.map((row) => (
         <div className="row" key={row.id}>
           <Field label="Attribute name">
@@ -111,13 +152,38 @@ export function ProductTypeForm(props: {
           onClick={() =>
             setRows((all) => [
               ...all,
-              { id: Math.max(-1, ...all.map((x) => x.id)) + 1, key: '', name: '', kind: 'Text', required: false, choices: '' },
+              { id: nextId(all), key: '', name: '', kind: 'Text', required: false, choices: '' },
             ])
           }
         >
           Add attribute
         </button>
       </p>
+      <h3>Options: what makes variants, such as size and color</h3>
+      {options.map((row) => (
+        <div className="row" key={row.id}>
+          <Field label="Option name">
+            <input value={row.name} onChange={(e) => changeOption(row.id, { name: e.target.value })} required maxLength={100} />
+          </Field>
+          <Field label="Suggested values, separated by commas">
+            <input value={row.values} onChange={(e) => changeOption(row.id, { values: e.target.value })} />
+          </Field>
+          <button type="button" className="secondary" onClick={() => setOptions((all) => all.filter((x) => x.id !== row.id))}>
+            Remove
+          </button>
+        </div>
+      ))}
+      {options.length < 3 && (
+        <p>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => setOptions((all) => [...all, { id: nextId(all), key: '', name: '', values: '' }])}
+          >
+            Add option
+          </button>
+        </p>
+      )}
       {children}
       <button disabled={busy}>{submitLabel}</button>
     </form>

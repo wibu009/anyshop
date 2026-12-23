@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { AttributeFields, type Values } from '../catalog/attribute-fields'
+import { OptionFields } from '../catalog/option-fields'
 import { readProductType } from '../catalog/read-product-type'
 import type { AttributeDefinition, ProductTypeItem } from '../catalog/types'
 import type { Difference, Problem } from './types'
@@ -9,17 +10,16 @@ const kindLabels = { Added: 'New', Changed: 'Changed', Removed: 'Removed' }
 /** The form people will get when they add a product of this type. */
 function ProductTypePreview({ item }: { item: ProductTypeItem }) {
   const [values, setValues] = useState<Values>({})
+  const [options, setOptions] = useState<Record<string, string>>({})
   const attributes = item.attributes.map(
     (a): AttributeDefinition => ({ ...a, required: a.required ?? false, choices: a.choices ?? [], isArchived: false }),
   )
   return (
     <fieldset className="preview">
       <legend>Preview of the “New product” form for {item.name}</legend>
-      {attributes.length > 0 ? (
-        <AttributeFields attributes={attributes} values={values} onChange={setValues} />
-      ) : (
-        <p className="muted">Only a name, SKU and price.</p>
-      )}
+      <AttributeFields attributes={attributes} values={values} onChange={setValues} />
+      <OptionFields options={item.options ?? []} values={options} onChange={setOptions} />
+      {attributes.length + (item.options?.length ?? 0) === 0 && <p className="muted">Only a name, SKU and price.</p>}
     </fieldset>
   )
 }

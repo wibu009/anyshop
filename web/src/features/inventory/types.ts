@@ -22,3 +22,45 @@ export interface Movement {
   createdAt: string
   actor: Actor
 }
+
+/** One piece with a serial number. */
+export interface Piece {
+  id: string
+  variantId: string
+  serial: string
+  locationId: string
+  status: string
+  unitCost: Decimal
+  price: Decimal | null
+  note: string | null
+}
+
+export interface Supplier {
+  id: string
+  name: string
+  phone: string | null
+  note: string | null
+  isArchived: boolean
+}
+
+export interface CountLine {
+  variantId: string
+  expected: Decimal
+  counted: Decimal | null
+  expectedSerials: string[] | null
+  countedSerials: string[] | null
+  difference: Decimal | null
+}
+
+export interface CountSummary {
+  id: string
+  locationId: string
+  status: 'Open' | 'Posted' | 'Cancelled'
+  startedAt: string
+  finishedAt: string | null
+  actor: Actor
+}
+
+export interface Count extends CountSummary {
+  lines: CountLine[]
+}
