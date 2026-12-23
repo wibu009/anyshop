@@ -152,6 +152,56 @@ test('a sale whose answer is lost can be sent again without selling twice', asyn
   await expectStock(page, book, { price: '80,000', cost: '50,000', onHand: '4' })
 })
 
+test('a sale in another tab does not hide a sale whose answer was lost', async ({ page, context }) => {
+  await signIn(page)
+  const { book, option } = await createBook(page)
+  await receive(page, option, '5', '50000')
+  const other = await context.newPage()
+  await other.goto('/')
+  await fillCart(other, option, '5')
+  await fillCart(page, option, '5')
+
+  await page.route('**/api/counter-sales', async (route) => {
+    await route.fetch()
+    await route.abort()
+  })
+  await page.getByRole('button', { name: 'Take cash and complete sale' }).click()
+  await expect(page.getByText('it may or may not be saved')).toBeVisible()
+  await page.unroute('**/api/counter-sales')
+
+  await other.getByRole('button', { name: 'Take cash and complete sale' }).click()
+  await expect(other.getByText('80,000 VND in cash.')).toBeVisible()
+
+  await page.reload()
+  await page.getByRole('button', { name: 'Send again' }).click()
+  await expect(page.getByText('80,000 VND in cash.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Send again' })).toHaveCount(0)
+  await expectStock(page, book, { price: '80,000', cost: '50,000', onHand: '3' })
+})
+
+test('leaving the page during a sale does not lose or repeat it', async ({ page }) => {
+  await signIn(page)
+  const { book, option } = await createBook(page)
+  await receive(page, option, '5', '50000')
+  await fillCart(page, option, '5')
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  await page.route('**/api/counter-sales', async (route) => {
+    await held
+    await route.continue()
+  })
+  await page.getByRole('button', { name: 'Take cash and complete sale' }).click()
+  await open(page, 'Stock')
+  await open(page, 'Sell')
+  await expect(page.getByLabel('Location')).toBeDisabled()
+  await expect(page.getByText('it may or may not be saved')).toHaveCount(0)
+
+  release()
+  await expect(page.getByLabel('Location')).toBeEnabled()
+  await expect(page.getByText('it may or may not be saved')).toHaveCount(0)
+  await expectStock(page, book, { price: '80,000', cost: '50,000', onHand: '4' })
+})
+
 test('mistakes get a clear message', async ({ page }) => {
   await page.goto('/')
   await page.getByLabel('Email').fill(email)

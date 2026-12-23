@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, ApiError, signedOutEvent, type User } from './api'
+import { UserIdContext } from './hooks'
 import { LedgerPage } from './pages/LedgerPage'
 import { NewProductPage } from './pages/NewProductPage'
 import { OrderPage } from './pages/OrderPage'
@@ -97,7 +98,9 @@ export function App() {
         </button>
       </header>
       <main>
-        <Page key={user.id} name={name} id={id} />
+        <UserIdContext value={user.id}>
+          <Page key={user.id} name={name} id={id} />
+        </UserIdContext>
       </main>
     </>
   )
