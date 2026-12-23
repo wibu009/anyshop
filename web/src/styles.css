@@ -18,7 +18,8 @@ th, td { text-align: left; padding: 0.5rem 0.75rem; border-bottom: 1px solid #e2
 th { background: #eceff4; font-size: 0.85rem; }
 .number { text-align: right; font-variant-numeric: tabular-nums; }
 form.card, .card { background: #fff; padding: 1.25rem; border: 1px solid #e2e6ec; border-radius: 6px; max-width: 40rem; }
-.wide { max-width: none; }
+.card.wide { max-width: none; }
+td input:not([type='checkbox']) { max-width: 10rem; }
 .field { display: block; margin-bottom: 0.9rem; }
 .field > span { display: block; font-weight: 600; margin-bottom: 0.25rem; }
 .field-error { color: #a4161a; }
