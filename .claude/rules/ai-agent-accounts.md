@@ -23,7 +23,7 @@ Both accounts have a fixed development authenticator, so agents never need the d
 7. Work in the **AI Sandbox** location and prefix products, types and other shop-wide records you create with `AI -`. Do not change the developer's data. Clean up afterwards where the application allows it; reverse stock with a new movement instead of deleting ledger rows.
 8. Do not print passwords, authenticator secrets or one-time codes in commits, pull requests, logs, screenshots or chat. Point to the constant instead.
 9. Approving, publishing and rolling back the configuration is a decision for a person, so the server refuses the AI accounts. In local development, prepare the draft and ask the developer to publish it. The same holds for staff, roles, the page "Security" and exceptions for late returns. Never create an owner account in the developer's database to get around this.
-10. Never run `ops/remove-owner-passkeys.sql` and never cancel or speed up a waiting security change in the developer's database.
+10. Never run the application with `recover-owner` on the developer's database, and never cancel or speed up a waiting security change in the developer's database.
 11. If the AI accounts are missing, say so and ask. Do not borrow the developer's account.
 
 Automated tests create their own users in an isolated test database. The browser checks do the same for the person who approves drafts, and use the AI account for the rest.

@@ -70,7 +70,7 @@ An order has three separate statuses because payment and delivery do not happen 
 - 6.6 Gateway payments are refunded to the original source. Cash is refunded from an open cash shift. Refunds of bank transfers and cash on delivery to a bank account need approval from a second person, or a fresh passkey check when the shop has only one manager.
 - 6.7 A gateway refund is pending until the gateway confirms it. A timeout means unknown: check its status before trying again.
 - 6.8 With cash on delivery, the carrier owes the shop the money until it is reconciled. A failed delivery returns stock only when the goods physically arrive.
-- 6.9 Cash refunds have limits: each role has one for a single return, and the shop can have one for all refunds of 24 hours, which also holds for the owner. An exchange counts only with the cash that is paid out.
+- 6.9 Cash refunds have limits: each role has one for all cash refunds of one order, and the shop can have one for all refunds of 24 hours, which also holds for the owner. An exchange counts only with the cash that is paid out.
 
 ## 7. Returns, exchanges and shifts
 
