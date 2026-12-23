@@ -1,10 +1,11 @@
 #!/bin/sh
 # Restores a backup into an empty database and checks the books.
 #
-#   ops/restore.sh <backup file> <postgresql://... of an empty database>
+#   ops/restore.sh <backup file> <postgresql://user@host:5432/name of an empty database>
 #
 # It never writes into a database that already has tables. Restore next to the old one, look at the result, and then
-# point the shop to the new one. For an encrypted backup, GnuPG needs the private key.
+# point the shop to the new one. Everyone has to sign in again, and security changes that were waiting are cancelled:
+# the owner may have stopped them after the backup was made. For an encrypted backup, GnuPG needs the private key.
 set -eu
 umask 077
 
@@ -24,6 +25,7 @@ tables=$(psql "$target" -XAtc "SELECT count(*) FROM information_schema.tables WH
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+trap 'exit 1' HUP INT TERM
 case $file in
   *.gpg) gpg --batch --output "$work/backup.dump" --decrypt "$file"; file="$work/backup.dump" ;;
 esac
@@ -35,4 +37,6 @@ sed '1,/^CREATE /{/^SET transaction_timeout = 0;$/d}' "$work/backup.sql" > "$wor
 rm "$work/backup.sql"
 psql "$target" -X --quiet --set ON_ERROR_STOP=1 --single-transaction --file "$work/restore.sql" > /dev/null
 psql "$target" -X --quiet --set ON_ERROR_STOP=1 --file "$here/check.sql"
+# The restore test compares every row, so it leaves this out.
+[ -n "${RESTORE_EXACT_COPY:-}" ] || psql "$target" -X --quiet --set ON_ERROR_STOP=1 --file "$here/after-restore.sql"
 echo "Restored, and the books are correct."

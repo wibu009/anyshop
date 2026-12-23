@@ -10,23 +10,50 @@ set -eu
 [ $# -eq 1 ] || { echo "Usage: $0 <url of the database>" >&2; exit 2; }
 source=$1
 here=$(cd "$(dirname "$0")" && pwd)
-base=${source%/*}
 copy="anyshop_restore_test_$$"
+# The same address with another database name. Parameters such as ?sslmode=require stay.
+address=${source%%\?*}
+parameters=${source#"$address"}
+target="${address%/*}/$copy$parameters"
 work=$(mktemp -d)
+holder=
 cleanup() {
-  psql "$source" -Xqc "DROP DATABASE IF EXISTS $copy" >/dev/null
+  exec 3>&-
+  [ -z "$holder" ] || wait "$holder" || true
+  psql "$source" -Xqc "DROP DATABASE IF EXISTS $copy WITH (FORCE)" >/dev/null || echo "Remove the database $copy yourself." >&2
   rm -rf "$work"
 }
 trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
 
 fail() { echo "FAILED: $1" >&2; exit 1; }
 
 # The exact number of rows and a fingerprint of the content of every table.
 fingerprint() {
-  psql "$1" -XAtc "SELECT format('SELECT %L, count(*), coalesce(sum(hashtextextended(t::text, 0)), 0) FROM %I t', table_name, table_name)
+  psql "$1" -XAtqc "SELECT format('SELECT %L, count(*), coalesce(sum(hashtextextended(t::text, 0)), 0) FROM %I t', table_name, table_name)
     FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY table_name" > "$work/queries"
-  sed 's/$/;/' "$work/queries" | psql "$1" -XAt
+  {
+    echo 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;'
+    [ -z "${2:-}" ] || echo "SET TRANSACTION SNAPSHOT '$2';"
+    sed 's/$/;/' "$work/queries"
+    echo 'COMMIT;'
+  } | psql "$1" -XAtq --set ON_ERROR_STOP=1
 }
+
+# The shop may be open. One transaction stays open and shares what it sees, so the backup and the comparison look at the
+# same moment.
+mkfifo "$work/hold"
+psql "$source" -XAtq < "$work/hold" > /dev/null &
+holder=$!
+exec 3> "$work/hold"
+echo "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY; SELECT pg_export_snapshot() \\g $work/snapshot" >&3
+tries=0
+until [ -s "$work/snapshot" ]; do
+  tries=$((tries + 1))
+  [ "$tries" -lt 100 ] || fail "the database did not answer"
+  sleep 0.1
+done
+snapshot=$(cat "$work/snapshot")
 
 key=
 if command -v gpg >/dev/null; then
@@ -39,19 +66,23 @@ else
   echo "GnuPG is not installed, so encryption is not tested."
 fi
 
-file=$(DATABASE_URL=$source BACKUP_DIR="$work/backups" BACKUP_PUBLIC_KEY_FILE=$key BACKUP_COPY_COMMAND="cp -t $work" "$here/backup.sh" | tail -n 1)
-[ -f "$work/$(basename "$file")" ] || fail "the backup was not copied away"
+file=$(DATABASE_URL=$source BACKUP_DIR="$work/backups" BACKUP_PUBLIC_KEY_FILE=$key BACKUP_COPY_COMMAND="cp -t $work" BACKUP_SNAPSHOT=$snapshot "$here/backup.sh" | tail -n 1)
+[ -f "$work/$(basename "$file")" ] && [ -f "$work/$(basename "$file").sha256" ] || fail "the backup was not copied away"
 
 psql "$source" -Xqc "CREATE DATABASE $copy"
 cp "$file" "$work/damaged.dump"
 printf 'x' >> "$work/damaged.dump"
 sed "s/$(basename "$file")/damaged.dump/" "$file.sha256" > "$work/damaged.dump.sha256"
-if "$here/restore.sh" "$work/damaged.dump" "$base/$copy" >/dev/null 2>&1; then fail "a damaged backup was accepted"; fi
+if "$here/restore.sh" "$work/damaged.dump" "$target" >/dev/null 2>&1; then fail "a damaged backup was accepted"; fi
 
-"$here/restore.sh" "$file" "$base/$copy"
-fingerprint "$source" > "$work/before"
-fingerprint "$base/$copy" > "$work/after"
+RESTORE_EXACT_COPY=1 "$here/restore.sh" "$file" "$target"
+fingerprint "$source" "$snapshot" > "$work/before"
+fingerprint "$target" > "$work/after"
 diff "$work/before" "$work/after" || fail "the restored database differs"
-if "$here/restore.sh" "$file" "$base/$copy" >/dev/null 2>&1; then fail "a database with content was overwritten"; fi
+if "$here/restore.sh" "$file" "$target" >/dev/null 2>&1; then fail "a database with content was overwritten"; fi
+
+# What a real restore does on top: nobody stays signed in, and no old security change comes back.
+psql "$target" -Xq --set ON_ERROR_STOP=1 --file "$here/after-restore.sql"
+[ "$(psql "$target" -XAtc "SELECT count(*) FROM pending_changes WHERE status = 'Waiting'")" = 0 ] || fail "a security change is still waiting"
 
 echo "Backup and restore work: $(wc -l < "$work/after") tables are identical."
