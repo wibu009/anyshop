@@ -1,5 +1,3 @@
-using System.Net;
-using System.Net.Http.Json;
 using AnyShop.IntegrationTests.Abstractions;
 using AnyShop.Modules.Catalog.Application.Products;
 using AnyShop.Modules.Identity.Application.Accounts;
@@ -9,6 +7,8 @@ using AnyShop.Modules.Inventory.Application.Stock.GetStockMovements;
 using AnyShop.Modules.Orders.Application.Orders.GetOrder;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using System.Net;
+using System.Net.Http.Json;
 
 namespace AnyShop.IntegrationTests.Identity;
 
@@ -145,7 +145,8 @@ public sealed class AccountTests : IAsyncLifetime
         await using var factory = Development([]);
         var client = factory.CreateBrowser();
         var routes = factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
-            .Where(e => !e.RoutePattern.RawText!.Contains("/auth/sign-") && !e.RoutePattern.RawText.EndsWith("/cancel-by-link")).ToList();
+            .Where(e => !e.RoutePattern.RawText!.Contains("/auth/sign-") && !e.RoutePattern.RawText.EndsWith("/cancel-by-link")
+                && !e.RoutePattern.RawText.Contains("/web-shop/")).ToList();
         Assert.True(routes.Count >= 14);
 
         foreach (var route in routes)

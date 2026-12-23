@@ -83,7 +83,8 @@ public sealed class LayerTests
         Assert.Empty(requests.Where(t => t.GetCustomAttribute<AccessAttribute>() is null).Select(t => t.Name));
 
         // Only these work without signing in.
-        Assert.Equal(["CancelChangeByLinkCommand", "FinishPasskeySignInCommand", "SignInCommand", "StartPasskeySignInCommand"],
+        Assert.Equal(["CancelByCustomerCommand", "CancelChangeByLinkCommand", "FindTrackingCommand", "FinishPasskeySignInCommand", "PlaceOrderCommand",
+                "QuoteCartQuery", "SignInCommand", "StartPasskeySignInCommand", "TrackOrderQuery"],
             requests.Where(t => t.GetCustomAttribute<PublicAttribute>() is not null).Select(t => t.Name).Order());
     }
 
