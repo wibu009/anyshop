@@ -1,23 +1,50 @@
 using AnyShop.Common.Application.Idempotency;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain;
+using AnyShop.Modules.Inventory.Contracts;
 
 namespace AnyShop.Modules.Inventory.Application.GoodsReceipts.ReceiveGoods;
 
 internal sealed class ReceiveGoodsCommandValidator(Currency currency) : IValidator<ReceiveGoodsCommand>
 {
     private const int MaxLines = 200;
+    private const int MaxSerials = 500;
 
     public void Validate(ReceiveGoodsCommand command, InputChecks checks)
     {
         RequestFingerprint.CheckId(checks, command.Id);
+        checks.OptionalText(command.SupplierReference, "supplierReference", "The supplier's document number", 100);
         var lines = checks.Items(command.Lines, "lines");
         checks.That(lines.Count is > 0 and <= MaxLines, "lines", $"A receipt needs 1 to {MaxLines} lines.");
-        checks.That(lines.DistinctBy(l => l.VariantId).Count() == lines.Count, "lines", "A product appears twice.");
+        if (lines.Count > MaxLines)
+        {
+            return;
+        }
+
+        // Pieces with serial numbers may have different costs, so such a product can have several lines.
+        var counted = lines.Where(l => l.Serials is null).ToList();
+        checks.That(counted.DistinctBy(l => l.VariantId).Count() == counted.Count, "lines", "A product appears twice.");
+        var serials = lines.Where(l => l.Serials is not null).SelectMany(l => l.Serials!.Select(s => (l.VariantId, SerialNumber.Clean(s)))).ToList();
+        checks.That(serials.Count <= MaxSerials, "lines", $"A receipt can have at most {MaxSerials} serial numbers.");
+        checks.That(serials.Distinct().Count() == serials.Count, "lines", "A serial number appears twice.");
         foreach (var (index, line) in lines.Index())
         {
-            Quantity.Check(checks, line.Quantity, $"lines.{index}.quantity");
             currency.CheckUnitAmount(checks, line.UnitCost, $"lines.{index}.unitCost", "Unit cost");
+            if (line.Serials is null)
+            {
+                Quantity.Check(checks, line.Quantity, $"lines.{index}.quantity");
+                checks.That(line.Price is null, $"lines.{index}.price", "Only pieces with a serial number can have their own price.");
+                continue;
+            }
+
+            checks.That(line.Serials.Count > 0 && line.Serials.All(SerialNumber.IsValid), $"lines.{index}.serials",
+                "Give a serial number of at most 64 characters for every piece.");
+            checks.That(line.Quantity is null || line.Quantity == line.Serials.Count, $"lines.{index}.quantity",
+                "The quantity does not match the number of serial numbers.");
+            if (line.Price is not null)
+            {
+                currency.CheckUnitAmount(checks, line.Price, $"lines.{index}.price", "Price");
+            }
         }
     }
 }

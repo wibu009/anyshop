@@ -39,6 +39,10 @@ public sealed class InputChecks
         return text;
     }
 
+    /// <returns>The clean text, or null if there is none.</returns>
+    public string? OptionalText(string? value, string field, string label, int maxLength) =>
+        string.IsNullOrWhiteSpace(value) ? null : Text(value, field, label, maxLength);
+
     /// <summary>The items of a list in the request, or none if one of them is empty.</summary>
     public IReadOnlyList<T> Items<T>(IReadOnlyList<T>? items, string field)
     {

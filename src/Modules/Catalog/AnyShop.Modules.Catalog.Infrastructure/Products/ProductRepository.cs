@@ -1,4 +1,5 @@
 using AnyShop.Common.Infrastructure.Data;
+using AnyShop.Modules.Catalog.Domain.ProductTypes;
 using AnyShop.Modules.Catalog.Domain.Products;
 using Microsoft.EntityFrameworkCore;
 
@@ -7,6 +8,14 @@ namespace AnyShop.Modules.Catalog.Infrastructure.Products;
 internal sealed class ProductRepository(AnyShopDbContext db) : IProductRepository
 {
     public void Add(Product product) => db.Add(product);
+
+    public async Task<Product?> LockAsync(Guid id, CancellationToken ct)
+    {
+        // The type first, as when a product is created: then a configuration cannot be published at the same moment.
+        await db.LockRowsAsync<ProductType>(await db.Set<Product>().Where(p => p.Id == id).Select(p => p.ProductTypeId).ToListAsync(ct), ct);
+        await db.LockRowsAsync<Product>([id], ct);
+        return await db.Set<Product>().Include(p => p.Type).Include(p => p.Variants).SingleOrDefaultAsync(p => p.Id == id, ct);
+    }
 
     public async Task<Variant?> FindVariantAsync(Guid variantId, CancellationToken ct) =>
         await db.Set<Variant>().FindAsync([variantId], ct);
@@ -30,9 +39,13 @@ internal sealed class ProductRepository(AnyShopDbContext db) : IProductRepositor
             WHERE product_type_id = {productTypeId} AND attributes ->> {attributeKey} = ANY({choices.ToArray()}) LIMIT 1
             """).FirstOrDefaultAsync(ct);
 
+    public async Task<IReadOnlyList<Guid>> GetVariantIdsAsync(IReadOnlyCollection<string> productTypeKeys, CancellationToken ct) =>
+        await db.Set<Variant>().Where(v => productTypeKeys.Contains(v.Product.Type.Key)).Select(v => v.Id).ToListAsync(ct);
+
     public async Task<IReadOnlyList<Variant>> LockVariantsAsync(IReadOnlyCollection<Guid> variantIds, CancellationToken ct)
     {
         await db.LockRowsAsync<Variant>(variantIds, ct);
-        return await db.Set<Variant>().Include(v => v.Product).Where(v => variantIds.Contains(v.Id)).ToListAsync(ct);
+        return await db.Set<Variant>().Include(v => v.Product).ThenInclude(p => p.Type)
+            .Where(v => variantIds.Contains(v.Id)).ToListAsync(ct);
     }
 }

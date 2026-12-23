@@ -38,10 +38,18 @@ public sealed class LedgerTests(Shop shop) : IClassFixture<Shop>
     [InlineData("return_lines")]
     [InlineData("goods_receipts")]
     [InlineData("goods_receipt_lines")]
+    [InlineData("cash_movements")]
+    [InlineData("stock_write_offs")]
+    [InlineData("stock_write_off_lines")]
     public async Task Finished_records_cannot_be_changed_or_deleted(string table)
     {
         var order = await shop.SellOkAsync(await shop.AddBookAsync(stock: 1));
         await shop.ReturnAsync(Guid.NewGuid(), order);
+        await shop.PostAsync("/api/cash-movements", new { id = Guid.NewGuid(), cashShiftId = shop.ShiftId, kind = "Added", amount = 1, reason = "Test" });
+        await shop.PostAsync("/api/stock-write-offs", new
+        {
+            id = Guid.NewGuid(), locationId = shop.LocationId, reason = "Damaged", lines = new[] { new { order.Lines[0].VariantId, quantity = 1 } },
+        });
 
         foreach (var sql in new[] { $"UPDATE {table} SET id = id", $"DELETE FROM {table}", $"TRUNCATE {table} CASCADE" })
         {

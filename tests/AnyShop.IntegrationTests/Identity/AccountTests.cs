@@ -39,10 +39,11 @@ public sealed class AccountTests : IAsyncLifetime
 
         await SendAsync<IdOnly>(owner, "/api/goods-receipts",
             new { id = Guid.NewGuid(), locationId = sandbox, lines = new[] { new { variantId, quantity = 10, unitCost = 50_000 } } });
+        await SendAsync<IdOnly>(agent, "/api/cash-shifts", new { id = Guid.NewGuid(), locationId = sandbox, openingFloat = 0 });
         var order = await SendAsync<OrderResponse>(agent, "/api/counter-sales",
             new { id = Guid.NewGuid(), locationId = sandbox, expectedTotal = 80_000, lines = new[] { new { variantId, quantity = 1 } } });
         order = await SendAsync<OrderResponse>(owner, "/api/returns",
-            new { id = Guid.NewGuid(), orderId = order.Id, orderLineIds = new[] { order.Lines[0].Id } });
+            new { id = Guid.NewGuid(), orderId = order.Id, lines = new[] { new { orderLineId = order.Lines[0].Id, quantity = 1, condition = "Resellable" } } });
 
         var human = new ActorResponse("Human", ShopFactory.OwnerEmail, null);
         var ai = new ActorResponse("AiAgent", AiAgentAccounts.OwnerEmail, null);

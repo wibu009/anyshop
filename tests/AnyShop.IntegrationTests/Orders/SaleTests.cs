@@ -288,12 +288,7 @@ public sealed class SaleTests(Shop shop) : IClassFixture<Shop>
         Assert.Equal(1, await shop.CountAsync("stock_movements", $"source_id = '{orderId}' AND variant_id = '{book}'"));
     }
 
-    private static async Task<OwnShop> StartShopAsync()
-    {
-        var own = new Shop();
-        await own.InitializeAsync();
-        return new OwnShop(own);
-    }
+    private static async Task<OwnShop> StartShopAsync() => new(await Shop.StartAsync());
 
     private sealed record OwnShop(Shop Shop) : IAsyncDisposable
     {

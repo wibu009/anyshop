@@ -204,7 +204,9 @@ public sealed class DraftTests : IAsyncLifetime
     [InlineData("""{"name":"X","attributes":[{"key":"a","name":"A","kind":"Text"},{"key":"a","name":"B","kind":"Text"}]}""", "attributes.1")]
     [InlineData("""{"name":"X","attributes":[{"key":"a","name":"A","kind":"Choice"}]}""", "attributes.0")]
     [InlineData("""{"name":"X","attributes":[{"key":"a","name":"A","kind":"Colour"}]}""", "")]
-    [InlineData("""{"name":"X","trackingMode":"Serial","attributes":[]}""", "")]
+    [InlineData("""{"name":"X","trackingMode":"Batch","attributes":[]}""", "")]
+    [InlineData("""{"name":"X","attributes":[],"taxRate":101}""", "taxRate")]
+    [InlineData("""{"name":"X","attributes":[],"options":[{"key":"a","name":"A"},{"key":"b","name":"a"}]}""", "options.1")]
     [InlineData("""{"name":"X","attributes":[],"price":5}""", "")]
     public async Task Mistakes_in_a_product_type_are_shown_and_block_the_approval(string value, string field)
     {
@@ -229,6 +231,8 @@ public sealed class DraftTests : IAsyncLifetime
         Assert.Equal(
             [
                 ("Name", "Comic", "Comic"),
+                ("Stock is counted by", "Quantity", "Quantity"),
+                ("Tax rate", "0%", "0%"),
                 ("Attribute pages", "Pages: Number, optional", "Archived: existing products keep their value, new ones do not have it"),
                 ("Attribute cover", "Cover: Choice, required, choices: Hard / Soft", "Archived: existing products keep their value, new ones do not have it"),
                 ("Attribute page-count", null, "Pages: Number, required"),

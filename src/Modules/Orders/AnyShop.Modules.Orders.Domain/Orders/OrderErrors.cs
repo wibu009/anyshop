@@ -12,6 +12,12 @@ public static class OrderErrors
     public static Error AlreadyReturned(string productName) =>
         Error.Conflict("already_returned", $"\"{productName}\" was already returned.");
 
+    public static Error ReturnTooLarge(string productName, decimal left) =>
+        Error.Conflict("return_too_large", $"Only {DecimalText.Format(left)} of \"{productName}\" can still come back.");
+
+    public static Error TooLate(DateTimeOffset until) =>
+        Error.Conflict("return_too_late", $"Goods of this order could come back until {until:yyyy-MM-dd}. Allow a late return to make an exception.");
+
     public static Error TotalChanged(decimal total, decimal expected, string currency) =>
         Error.Conflict("total_changed",
             $"The total is now {DecimalText.Format(total)} {currency}, not {DecimalText.Format(expected)}. "

@@ -1,5 +1,3 @@
-using AnyShop.Common.Application;
-using AnyShop.Common.Application.Data;
 using AnyShop.Common.Application.Idempotency;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain;
@@ -13,13 +11,17 @@ namespace AnyShop.Modules.Orders.Application.CounterSales.SellAtCounter;
 
 /// <summary>Saves the order, its payment and its stock movements together, or nothing at all.</summary>
 internal sealed class SellAtCounterCommandHandler(
-    IOrderRepository orders, ICatalog catalog, IInventory inventory, IPayments payments, IUnitOfWork unitOfWork,
-    ICurrentActor currentActor, Currency currency, TimeProvider clock) : ICommandHandler<SellAtCounterCommand, SaveOutcome>
+    IOrderRepository orders, CounterSeller seller, ICatalog catalog, IInventory inventory, IPayments payments, Currency currency)
+    : ICommandHandler<SellAtCounterCommand, SaveOutcome>
 {
     public async Task<Result<SaveOutcome>> HandleAsync(SellAtCounterCommand command, CancellationToken ct)
     {
-        var fingerprint = RequestFingerprint.Of(
-            new { command.LocationId, Lines = command.Lines!.OrderBy(l => l.VariantId), command.ExpectedTotal });
+        var sale = SaleContent.Create(command.Lines!, command.Discount, command.DiscountReason);
+        var fingerprint = RequestFingerprint.Of(new
+        {
+            command.LocationId, Lines = sale.SortedLines, command.ExpectedTotal, sale.Discount, sale.DiscountReason, command.CashShiftId,
+            command.CashReceived,
+        });
         if (await orders.FindAsync(command.Id, ct) is { } existing)
         {
             return RequestFingerprint.Compare(existing.Fingerprint, fingerprint);
@@ -31,32 +33,38 @@ internal sealed class SellAtCounterCommandHandler(
             return location.Error;
         }
 
-        var variants = await catalog.LockVariantsAsync([.. command.Lines!.Select(l => l.VariantId)], ct);
+        var variants = await catalog.LockVariantsAsync(sale.VariantIds, ct);
         if (!variants.IsSuccess)
         {
             return variants.Error;
         }
 
-        var order = Order.SellAtCounter(
-            command.Id, await orders.NextNumberAsync(ct), command.LocationId, currency,
-            SaleLines.Price(command.Lines!, variants.Value, currency), currentActor.Get(), fingerprint, clock.GetUtcNow());
+        var taken = await seller.TakeOrderAsync(command.Id, command.LocationId, sale, variants.Value, null, fingerprint, ct);
+        if (!taken.IsSuccess)
+        {
+            return taken.Error;
+        }
+
+        var order = taken.Value;
         if (order.Total != command.ExpectedTotal)
         {
             return OrderErrors.TotalChanged(order.Total, command.ExpectedTotal!.Value, currency.Code);
         }
 
-        orders.Add(order);
-        await unitOfWork.SaveChangesAsync(ct);
-
-        var issued = await inventory.IssueForSaleAsync(order.Id, order.LocationId,
-            [.. order.Lines.Select(l => new StockLine(variants.Value[l.VariantId], l.Quantity, l.UnitCost))], ct);
-        if (!issued.IsSuccess)
+        var handedOver = await seller.HandOverAsync(order, variants.Value, ct);
+        if (!handedOver.IsSuccess)
         {
-            return issued.Error;
+            return handedOver.Error;
         }
 
-        var balance = await payments.RecordCashPaymentAsync(order.Id, order.Total, ct);
-        order.UpdatePaymentStatus(balance.Paid, balance.Refunded);
+        var balance = await payments.RecordSaleAsync(
+            new SalePayment(order.Id, order.LocationId, command.CashShiftId, order.Total, CashReceived: command.CashReceived), ct);
+        if (!balance.IsSuccess)
+        {
+            return balance.Error;
+        }
+
+        order.UpdatePaymentStatus(balance.Value.Paid, balance.Value.Refunded);
         return SaveOutcome.Created;
     }
 }

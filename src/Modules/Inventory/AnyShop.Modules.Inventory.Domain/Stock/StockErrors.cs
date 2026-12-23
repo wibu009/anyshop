@@ -5,8 +5,25 @@ namespace AnyShop.Modules.Inventory.Domain.Stock;
 
 public static class StockErrors
 {
-    public static Error Insufficient(string productName, string sku, decimal onHand, decimal requested) =>
+    public static Error Insufficient(string product, string sku, decimal onHand, decimal requested) =>
         Error.Conflict("insufficient_stock",
-            $"Not enough stock of \"{productName}\" ({sku}): {DecimalText.Format(onHand)} available, "
+            $"Not enough stock of \"{product}\" ({sku}): {DecimalText.Format(onHand)} available, "
             + $"{DecimalText.Format(requested)} requested.");
+
+    public static Error SerialNotInStock(string serial) =>
+        Error.Conflict("serial_not_in_stock", $"The piece with serial number {serial} is not in stock at this location.");
+
+    public static Error SerialExists(string serial) =>
+        Error.Conflict("serial_exists", $"The piece with serial number {serial} is already in stock.");
+
+    public static Error SerialNotSold(string serial) =>
+        Error.Conflict("serial_not_sold", $"The piece with serial number {serial} no longer belongs to this order, so it cannot come back on it.");
+
+    public static Error SerialsRequired(string product) =>
+        Error.InvalidField("lines", $"\"{product}\" is counted by serial number. Give the serial number of every piece.");
+
+    public static Error SerialsNotUsed(string product) => Error.InvalidField("lines", $"\"{product}\" has no serial numbers.");
+
+    public static Error Archived(string product) =>
+        Error.Conflict("variant_archived", $"\"{product}\" is archived, so it cannot be received. Bring it back first.");
 }

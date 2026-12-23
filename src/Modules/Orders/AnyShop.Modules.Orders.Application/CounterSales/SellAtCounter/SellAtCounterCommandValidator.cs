@@ -4,12 +4,16 @@ using AnyShop.Common.Domain;
 
 namespace AnyShop.Modules.Orders.Application.CounterSales.SellAtCounter;
 
-internal sealed class SellAtCounterCommandValidator : IValidator<SellAtCounterCommand>
+internal sealed class SellAtCounterCommandValidator(Currency currency) : IValidator<SellAtCounterCommand>
 {
     public void Validate(SellAtCounterCommand command, InputChecks checks)
     {
         RequestFingerprint.CheckId(checks, command.Id);
-        SaleLines.Validate(command.Lines, checks);
+        SaleContent.Validate(command.Lines, command.Discount, command.DiscountReason, currency, checks);
         checks.That(command.ExpectedTotal is not null, "expectedTotal", "The total shown to the customer is required.");
+        if (command.CashReceived is not null)
+        {
+            currency.CheckUnitAmount(checks, command.CashReceived, "cashReceived", "The cash received");
+        }
     }
 }

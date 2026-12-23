@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using AnyShop.Common.Domain;
@@ -16,14 +17,18 @@ public sealed class Product
 
     public Guid Id { get; private set; }
     public Guid ProductTypeId { get; private set; }
+    public ProductType Type { get; private set; } = null!;
     public string Name { get; private set; } = null!;
+
+    /// <summary>What the owner typed. The SKUs of the variants start with it.</summary>
+    public string Sku { get; private set; } = null!;
     public JsonObject Attributes { get; private set; } = null!;
     public IReadOnlyCollection<Variant> Variants => _variants;
 
-    /// <summary>Every product has at least one variant (rule 2.1). Until options exist, it has exactly one.</summary>
+    /// <summary>Every product has at least one variant (rule 2.1). Options make one for every combination of values.</summary>
     public static Result<Product> Create(
-        ProductType type, string? name, IReadOnlyDictionary<string, JsonElement>? attributes, string? sku, decimal? price,
-        Currency currency)
+        ProductType type, string? name, IReadOnlyDictionary<string, JsonElement>? attributes,
+        IReadOnlyDictionary<string, List<string>>? options, string? sku, string? barcode, decimal? price, Currency currency)
     {
         if (type.IsArchived)
         {
@@ -32,16 +37,74 @@ public sealed class Product
 
         var checks = new InputChecks();
         var productName = checks.Text(name, "name", "Name", 200);
-        var variantSku = checks.Text(sku, "sku", "SKU", 64).ToUpperInvariant();
+        var productSku = checks.Text(sku, "sku", "SKU", 64).ToUpperInvariant();
         currency.CheckUnitAmount(checks, price, "price", "Price");
         var values = AttributeValues.Validate([.. type.Attributes.Where(a => !a.IsArchived)], attributes, checks);
+        var combinations = OptionValues.Combine([.. type.Options.Where(o => !o.IsArchived)], options, checks);
+        var variantBarcode = Variant.ReadBarcode(barcode, checks);
+        checks.That(variantBarcode is null || combinations.Count == 1, "barcode",
+            "Every variant needs its own barcode. Create the product first, then add the barcodes.");
         if (checks.Error is { } error)
         {
             return error;
         }
 
-        var product = new Product { Id = Guid.CreateVersion7(), ProductTypeId = type.Id, Name = productName, Attributes = values };
-        product._variants.Add(new Variant(product, variantSku, price!.Value));
+        var product = new Product
+        {
+            Id = Guid.CreateVersion7(), ProductTypeId = type.Id, Type = type, Name = productName, Sku = productSku, Attributes = values,
+        };
+        var added = product.AddVariants(combinations, price!.Value);
+        if (!added.IsSuccess)
+        {
+            return added.Error;
+        }
+
+        if (variantBarcode is not null)
+        {
+            product._variants[0].ChangeBarcode(variantBarcode);
+        }
+
         return product;
+    }
+
+    /// <summary>Adds the combinations that do not exist yet. Existing variants stay as they are.</summary>
+    public Result AddVariants(IReadOnlyDictionary<string, List<string>>? options, decimal? price, Currency currency)
+    {
+        if (Type.IsArchived)
+        {
+            return ProductTypeErrors.Archived(Type.Name);
+        }
+
+        var checks = new InputChecks();
+        currency.CheckUnitAmount(checks, price, "price", "Price");
+        var combinations = OptionValues.Combine([.. Type.Options.Where(o => !o.IsArchived)], options, checks);
+        return checks.Error is { } error ? error : AddVariants(combinations, price!.Value);
+    }
+
+    private Result AddVariants(IReadOnlyList<IReadOnlyDictionary<string, string>> combinations, decimal price)
+    {
+        var missing = combinations.Where(c => _variants.All(v => !v.HasOptions(c))).ToList();
+        if (missing.Count == 0)
+        {
+            return ProductErrors.NoNewVariants;
+        }
+
+        if (_variants.Count + missing.Count > OptionValues.MaxVariants)
+        {
+            return ProductErrors.TooManyVariants(OptionValues.MaxVariants);
+        }
+
+        foreach (var values in missing)
+        {
+            var sku = OptionValues.Sku(Sku, values, [.. _variants.Select(v => v.Sku)]);
+            if (sku.Length > 64)
+            {
+                return ProductErrors.SkuTooLong(sku);
+            }
+
+            _variants.Add(new Variant(this, sku, values, price));
+        }
+
+        return Result.Success;
     }
 }

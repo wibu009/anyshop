@@ -1,5 +1,6 @@
 using AnyShop.Common.Infrastructure.Data;
 using AnyShop.Modules.Orders.Domain.Orders;
+using AnyShop.Modules.Orders.Domain.Returns;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -18,9 +19,11 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Property(o => o.Status).HasConversion<string>().HasMaxLength(20);
         builder.Property(o => o.PaymentStatus).HasConversion<string>().HasMaxLength(20);
         builder.Property(o => o.FulfillmentStatus).HasConversion<string>().HasMaxLength(20);
+        builder.Property(o => o.DiscountReason).HasMaxLength(200);
         builder.HasActor(o => o.Actor);
         builder.Property(o => o.Fingerprint).HasMaxLength(64);
         builder.Property(o => o.Currency).HasMaxLength(3);
+        builder.HasOne<Return>().WithOne().HasForeignKey<Order>(o => o.ExchangeReturnId).OnDelete(DeleteBehavior.Restrict);
         builder.HasMany(o => o.Lines).WithOne().HasForeignKey(l => l.OrderId).OnDelete(DeleteBehavior.Restrict);
     }
 }

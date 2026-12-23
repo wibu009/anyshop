@@ -3,5 +3,7 @@
     <ProjectReference Include="../../../Common/AnyShop.Common.Application/AnyShop.Common.Application.csproj" />
     <ProjectReference Include="../AnyShop.Modules.Payments.Domain/AnyShop.Modules.Payments.Domain.csproj" />
     <ProjectReference Include="../AnyShop.Modules.Payments.Contracts/AnyShop.Modules.Payments.Contracts.csproj" />
+    <ProjectReference Include="../../Identity/AnyShop.Modules.Identity.Contracts/AnyShop.Modules.Identity.Contracts.csproj" />
+    <ProjectReference Include="../../Inventory/AnyShop.Modules.Inventory.Contracts/AnyShop.Modules.Inventory.Contracts.csproj" />
   </ItemGroup>
 </Project>

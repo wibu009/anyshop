@@ -1,0 +1,53 @@
+{
+  "key": "clothing-shop",
+  "name": "Clothing shop",
+  "description": "Clothes and shoes in sizes and colors, plus accessories. Goods can come back or be exchanged for 30 days. Prices include tax; set your tax rate on each product type.",
+  "changes": [
+    {
+      "section": "productTypes",
+      "key": "clothing",
+      "value": {
+        "name": "Clothing",
+        "trackingMode": "Quantity",
+        "attributes": [
+          { "key": "brand", "name": "Brand", "kind": "Text" },
+          { "key": "material", "name": "Material", "kind": "Text" },
+          { "key": "for", "name": "For", "kind": "Choice", "choices": ["Women", "Men", "Children", "Everyone"] },
+          { "key": "care", "name": "Care", "kind": "Text" }
+        ],
+        "options": [
+          { "key": "size", "name": "Size", "values": ["XS", "S", "M", "L", "XL", "XXL"] },
+          { "key": "color", "name": "Color", "values": ["Black", "White", "Blue", "Red"] }
+        ]
+      }
+    },
+    {
+      "section": "productTypes",
+      "key": "shoes",
+      "value": {
+        "name": "Shoes",
+        "trackingMode": "Quantity",
+        "attributes": [
+          { "key": "brand", "name": "Brand", "kind": "Text" },
+          { "key": "material", "name": "Material", "kind": "Text" }
+        ],
+        "options": [
+          { "key": "size", "name": "Size", "values": ["36", "37", "38", "39", "40", "41", "42", "43", "44"] },
+          { "key": "color", "name": "Color", "values": ["Black", "White", "Brown"] }
+        ]
+      }
+    },
+    {
+      "section": "productTypes",
+      "key": "accessory",
+      "value": {
+        "name": "Accessory",
+        "trackingMode": "Quantity",
+        "attributes": [{ "key": "brand", "name": "Brand", "kind": "Text" }],
+        "options": [{ "key": "color", "name": "Color", "values": ["Black", "White", "Brown"] }]
+      }
+    },
+    { "section": "settings", "key": "return-days", "value": { "value": 30 } },
+    { "section": "settings", "key": "receipt-footer", "value": { "value": "Thank you! Unworn items can be exchanged within 30 days with this receipt." } }
+  ]
+}

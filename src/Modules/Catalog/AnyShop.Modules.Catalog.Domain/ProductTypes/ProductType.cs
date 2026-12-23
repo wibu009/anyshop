@@ -1,3 +1,5 @@
+using System.Collections.ObjectModel;
+
 namespace AnyShop.Modules.Catalog.Domain.ProductTypes;
 
 /// <summary>
@@ -17,8 +19,14 @@ public sealed class ProductType
     public string Name { get; private set; } = null!;
     public TrackingMode TrackingMode { get; private set; }
 
+    /// <summary>The tax percentage. Orders copy it when they are sold.</summary>
+    public decimal TaxRate { get; private set; }
+
     /// <summary>Includes archived attributes, so existing products can still show their values.</summary>
     public IReadOnlyList<AttributeDefinition> Attributes { get; private set; } = [];
+
+    /// <summary>Includes archived options, so existing variants can still show their values.</summary>
+    public IReadOnlyList<OptionDefinition> Options { get; private set; } = [];
 
     /// <summary>No new products of this type. Existing products can still be received, sold and returned.</summary>
     public bool IsArchived { get; private set; }
@@ -32,12 +40,19 @@ public sealed class ProductType
 
     public void Apply(ProductTypeDefinition definition)
     {
-        var dropped = Attributes.Where(old => definition.Attributes.All(a => a.Key != old.Key)).Select(a => a with { IsArchived = true });
-        (Name, TrackingMode, IsArchived) = (definition.Name, definition.TrackingMode, false);
-        Attributes = [.. definition.Attributes, .. dropped];
+        var attributes = Attributes.Where(old => definition.Attributes.All(a => a.Key != old.Key)).Select(a => a with { IsArchived = true });
+        var options = Options.Where(old => definition.Options.All(o => o.Key != old.Key)).Select(o => o with { IsArchived = true });
+        (Name, TrackingMode, TaxRate, IsArchived) = (definition.Name, definition.TrackingMode, definition.TaxRate, false);
+        Attributes = [.. definition.Attributes, .. attributes];
+        Options = [.. definition.Options, .. options];
     }
 
     public void Archive() => IsArchived = true;
 
-    public ProductTypeDefinition ToDefinition() => new(Name, TrackingMode, [.. Attributes.Where(a => !a.IsArchived)]);
+    public ProductTypeDefinition ToDefinition() =>
+        new(Name, TrackingMode, TaxRate, [.. Attributes.Where(a => !a.IsArchived)], [.. Options.Where(o => !o.IsArchived)]);
+
+    /// <summary>For people, in the order of the type: <c>Size: M, Color: Red</c>.</summary>
+    public string DescribeOptions(IReadOnlyDictionary<string, string> values) =>
+        string.Join(", ", Options.Where(o => values.ContainsKey(o.Key)).Select(o => $"{o.Name}: {values[o.Key]}"));
 }

@@ -16,13 +16,17 @@ public sealed class Refund
     public Guid? ReturnId { get; private set; }
     public PaymentMethod Method { get; private set; }
     public decimal Amount { get; private set; }
+
+    /// <summary>The drawer that the cash came from.</summary>
+    public Guid? CashShiftId { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
     public Actor Actor { get; private set; } = null!;
 
-    internal static Refund Cash(Guid orderId, Guid? returnId, decimal amount, Actor actor, DateTimeOffset now) =>
+    internal static Refund Create(
+        Guid orderId, Guid? returnId, PaymentMethod method, decimal amount, Guid? cashShiftId, Actor actor, DateTimeOffset now) =>
         new()
         {
-            Id = Guid.CreateVersion7(), OrderId = orderId, ReturnId = returnId, Method = PaymentMethod.Cash,
-            Amount = amount, Actor = actor, CreatedAt = now,
+            Id = Guid.CreateVersion7(), OrderId = orderId, ReturnId = returnId, Method = method, Amount = amount,
+            CashShiftId = cashShiftId, Actor = actor, CreatedAt = now,
         };
 }

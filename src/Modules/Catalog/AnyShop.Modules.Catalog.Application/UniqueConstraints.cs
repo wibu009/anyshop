@@ -4,4 +4,5 @@ namespace AnyShop.Modules.Catalog.Application;
 public static class UniqueConstraints
 {
     public const string Sku = "ix_variants_sku";
+    public const string Barcode = "ix_variants_barcode";
 }

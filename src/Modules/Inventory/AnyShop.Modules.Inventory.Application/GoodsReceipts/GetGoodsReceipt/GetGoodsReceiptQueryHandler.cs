@@ -3,6 +3,7 @@ using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Inventory.Domain.GoodsReceipts;
+using AnyShop.Modules.Inventory.Domain.Suppliers;
 using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Inventory.Application.GoodsReceipts.GetGoodsReceipt;
@@ -18,8 +19,10 @@ internal sealed class GetGoodsReceiptQueryHandler(IReadDb db, IActorNames actorN
             return Error.NotFound("This goods receipt does not exist.");
         }
 
+        var supplier = await db.Query<Supplier>().Where(s => s.Id == receipt.SupplierId).Select(s => s.Name).SingleOrDefaultAsync(ct);
         var names = await actorNames.LoadAsync([receipt.Actor], ct);
         return new ReceiptResponse(receipt.Id, receipt.LocationId, receipt.CreatedAt, names[receipt.Actor],
-            [.. receipt.Lines.Select(l => new ReceiptLineResponse(l.VariantId, l.Quantity, l.UnitCost))]);
+            [.. receipt.Lines.OrderBy(l => l.Id).Select(l => new ReceiptLineResponse(l.VariantId, l.Quantity, l.UnitCost))], supplier,
+            receipt.SupplierReference);
     }
 }

@@ -1,5 +1,4 @@
 using AnyShop.Common.Domain;
-using AnyShop.Modules.Orders.Domain.Orders;
 
 namespace AnyShop.Modules.Orders.Domain.Returns;
 
@@ -20,14 +19,17 @@ public sealed class Return
     public string Fingerprint { get; private set; } = null!;
     public IReadOnlyCollection<ReturnLine> Lines => _lines;
 
+    /// <summary>What the shop owes the customer for these goods.</summary>
+    public decimal Amount => _lines.Sum(l => l.Amount);
+
     internal static Return Create(
-        Guid id, Guid orderId, Guid locationId, IEnumerable<OrderLine> lines, Actor actor, string fingerprint, DateTimeOffset now)
+        Guid id, Guid orderId, Guid locationId, IEnumerable<ReturnLine> lines, Actor actor, string fingerprint, DateTimeOffset now)
     {
         var goodsReturn = new Return
         {
             Id = id, OrderId = orderId, LocationId = locationId, CreatedAt = now, Actor = actor, Fingerprint = fingerprint,
         };
-        goodsReturn._lines.AddRange(lines.Select(ReturnLine.WholeLine));
+        goodsReturn._lines.AddRange(lines);
         return goodsReturn;
     }
 }

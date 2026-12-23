@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using AnyShop.Common.Application.Serialization;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
@@ -12,7 +13,12 @@ namespace AnyShop.Common.Application.Idempotency;
 /// </summary>
 public static class RequestFingerprint
 {
-    private static readonly JsonSerializerOptions Json = new() { Converters = { new DecimalStringConverter() } };
+    private static readonly JsonSerializerOptions Json = new()
+    {
+        Converters = { new DecimalStringConverter() },
+        // Optional parts that are not used leave no trace, so adding one later does not change older fingerprints.
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    };
 
     /// <summary>Pass the content in a fixed order, so the order of lines in the request does not matter.</summary>
     public static string Of<T>(T content) =>

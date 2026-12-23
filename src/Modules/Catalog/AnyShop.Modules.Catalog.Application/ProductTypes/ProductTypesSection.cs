@@ -2,7 +2,9 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using AnyShop.Common.Application.Serialization;
+using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
+using AnyShop.Modules.Catalog.Contracts;
 using AnyShop.Modules.Catalog.Domain.ProductTypes;
 using AnyShop.Modules.Catalog.Domain.Products;
 using AnyShop.Modules.Configuration.Contracts;
@@ -10,7 +12,8 @@ using AnyShop.Modules.Configuration.Contracts;
 namespace AnyShop.Modules.Catalog.Application.ProductTypes;
 
 /// <summary>Product types as a part of the configuration.</summary>
-internal sealed class ProductTypesSection(IProductTypeRepository types, IProductRepository products) : IConfigurationSection
+internal sealed class ProductTypesSection(IProductTypeRepository types, IProductRepository products, IStockHistory stockHistory)
+    : IConfigurationSection
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -20,13 +23,14 @@ internal sealed class ProductTypesSection(IProductTypeRepository types, IProduct
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
     };
 
-    private sealed record Item(string? Name, TrackingMode? TrackingMode, List<NewAttribute>? Attributes);
+    private sealed record Item(
+        string? Name, TrackingMode? TrackingMode, decimal? TaxRate, List<NewAttribute>? Attributes, List<NewOption>? Options);
 
     public string Name => "productTypes";
 
     public string Description =>
-        "Kinds of products, such as books, and the attributes their products have. Removing a type or an attribute archives it: "
-        + "existing products keep it, new products cannot use it. Keep the key of an attribute when you rename it.";
+        "Kinds of products, such as books, and the attributes their products have. Options such as size make variants. Removing a type, an attribute or an option archives it: "
+        + "existing products keep it, new products cannot use it. Keep the key of an attribute or option when you rename it.";
 
     public JsonObject ItemSchema => JsonNode.Parse(
         """
@@ -34,7 +38,23 @@ internal sealed class ProductTypesSection(IProductTypeRepository types, IProduct
           "type": "object",
           "properties": {
             "name": { "type": "string", "maxLength": 100, "description": "Shown to people. Unique among product types." },
-            "trackingMode": { "enum": ["Quantity"], "description": "How stock is counted. Quantity is the only mode so far." },
+            "trackingMode": { "enum": ["Quantity", "Serial"], "description": "Quantity counts pieces. Serial gives every piece its own serial number, such as a phone. Cannot change once there was stock." },
+            "taxRate": { "type": "number", "minimum": 0, "maximum": 100, "description": "The tax percentage. The setting prices-include-tax says whether prices contain it. 0 if missing." },
+            "options": {
+              "type": "array",
+              "maxItems": 3,
+              "description": "What makes variants of one product. Every combination of values gets its own SKU, price and stock.",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "key": { "type": "string", "pattern": "^[a-z0-9-]{1,50}$" },
+                  "name": { "type": "string", "maxLength": 100 },
+                  "values": { "type": "array", "items": { "type": "string" }, "description": "Suggestions. A product may use other values." }
+                },
+                "required": ["key", "name"],
+                "additionalProperties": false
+              }
+            },
             "attributes": {
               "type": "array",
               "maxItems": 50,
@@ -61,6 +81,12 @@ internal sealed class ProductTypesSection(IProductTypeRepository types, IProduct
                 { "key": "author", "name": "Author", "kind": "Text", "required": true },
                 { "key": "cover", "name": "Cover", "kind": "Choice", "choices": ["Hard", "Soft"] }
               ]
+            },
+            {
+              "name": "T-shirt",
+              "taxRate": 8,
+              "attributes": [{ "key": "material", "name": "Material", "kind": "Text" }],
+              "options": [{ "key": "size", "name": "Size", "values": ["S", "M", "L"] }, { "key": "color", "name": "Color" }]
             }
           ]
         }
@@ -69,7 +95,12 @@ internal sealed class ProductTypesSection(IProductTypeRepository types, IProduct
     public async Task<IReadOnlyDictionary<string, JsonObject>> ExportAsync(CancellationToken ct) =>
         (await types.GetAllAsync(ct)).Where(t => !t.IsArchived).ToDictionary(t => t.Key, t => ToJson(t.ToDefinition()));
 
-    public Task LockAsync(IReadOnlyCollection<string> changedKeys, CancellationToken ct) => types.LockAsync(changedKeys, ct);
+    public async Task LockAsync(IReadOnlyCollection<string> changedKeys, CancellationToken ct)
+    {
+        await types.LockAsync(changedKeys, ct);
+        // Sales and receipts lock variants, so none of them can start or finish while the type changes.
+        await products.LockVariantsAsync(await products.GetVariantIdsAsync(changedKeys, ct), ct);
+    }
 
     public async Task<IReadOnlyList<ConfigurationProblem>> ValidateAsync(IReadOnlyDictionary<string, JsonObject> items, CancellationToken ct)
     {
@@ -126,7 +157,12 @@ internal sealed class ProductTypesSection(IProductTypeRepository types, IProduct
             warnings.Add($"The type is archived. Its {(isPending ? $"{count} " : "")}existing products can still be sold, but no new ones can be added.");
         }
 
-        var lines = new List<DescriptionLine> { new("Name", old?.Name, current?.Name) };
+        var lines = new List<DescriptionLine>
+        {
+            new("Name", old?.Name, current?.Name),
+            new("Stock is counted by", old?.TrackingMode.ToString(), current?.TrackingMode.ToString()),
+            new("Tax rate", DescribeTax(old), DescribeTax(current)),
+        };
         var keys = (old?.Attributes ?? []).Concat(current?.Attributes ?? []).Select(a => a.Key).Distinct();
         foreach (var attributeKey in keys)
         {
@@ -139,7 +175,23 @@ internal sealed class ProductTypesSection(IProductTypeRepository types, IProduct
             }
         }
 
+        foreach (var optionKey in (old?.Options ?? []).Concat(current?.Options ?? []).Select(o => o.Key).Distinct())
+        {
+            var (oldOption, newOption) = (old?.Options.FirstOrDefault(o => o.Key == optionKey), current?.Options.FirstOrDefault(o => o.Key == optionKey));
+            lines.Add(new DescriptionLine($"Option {optionKey}", DescribeOption(oldOption),
+                newOption is null && current is not null ? "Archived: existing variants keep their value, new ones do not have it" : DescribeOption(newOption)));
+            if (oldOption is null && type?.Options.FirstOrDefault(o => o.IsArchived && o.Key == optionKey) is { } archived)
+            {
+                warnings.Add($"The key \"{optionKey}\" belongs to the archived option \"{archived.Name}\", so publishing brings it back with the values that variants already have.");
+            }
+        }
+
         return new ItemDescription($"Product type \"{(current ?? old)!.Name}\"", lines, warnings);
+
+        static string? DescribeTax(ProductTypeDefinition? definition) => definition is null ? null : $"{DecimalText.Format(definition.TaxRate)}%";
+
+        static string? DescribeOption(OptionDefinition? o) =>
+            o is null ? null : o.Values.Count > 0 ? $"{o.Name}, suggested: {string.Join(" / ", o.Values)}" : o.Name;
 
         static AttributeDefinition? Find(ProductTypeDefinition? definition, string attributeKey) =>
             definition?.Attributes.FirstOrDefault(a => a.Key == attributeKey);
@@ -153,7 +205,8 @@ internal sealed class ProductTypesSection(IProductTypeRepository types, IProduct
     [
         .. (await types.GetAllAsync(ct)).OrderBy(t => t.Key, StringComparer.Ordinal).SelectMany(t => t.IsArchived
             ? [new RetiredKey(t.Key, t.Name)]
-            : t.Attributes.Where(a => a.IsArchived).Select(a => new RetiredKey($"{t.Key}/{a.Key}", a.Name))),
+            : t.Attributes.Where(a => a.IsArchived).Select(a => new RetiredKey($"{t.Key}/{a.Key}", a.Name))
+                .Concat(t.Options.Where(o => o.IsArchived).Select(o => new RetiredKey($"{t.Key}/{o.Key}", o.Name)))),
     ];
 
     public async Task ApplyAsync(IReadOnlyDictionary<string, JsonObject> items, CancellationToken ct)
@@ -182,6 +235,12 @@ internal sealed class ProductTypesSection(IProductTypeRepository types, IProduct
     private async Task CheckValuesInUseAsync(
         ProductType type, ProductTypeDefinition definition, List<ConfigurationProblem> problems, CancellationToken ct)
     {
+        if (definition.TrackingMode != type.TrackingMode && await stockHistory.AnyAsync(await products.GetVariantIdsAsync([type.Key], ct), ct))
+        {
+            problems.Add(new ConfigurationProblem(Name, type.Key, "trackingMode",
+                $"Products of \"{type.Name}\" already had stock, so the way it is counted cannot change from {type.TrackingMode} to {definition.TrackingMode}."));
+        }
+
         foreach (var (index, attribute) in definition.Attributes.Index())
         {
             if (type.Attributes.FirstOrDefault(a => a.Key == attribute.Key) is not { } old)
@@ -215,7 +274,7 @@ internal sealed class ProductTypesSection(IProductTypeRepository types, IProduct
         try
         {
             var item = value.Deserialize<Item>(Json)!;
-            return ProductTypeDefinition.Create(item.Name, item.TrackingMode, item.Attributes);
+            return ProductTypeDefinition.Create(item.Name, item.TrackingMode, item.TaxRate, item.Attributes, item.Options);
         }
         catch (JsonException e)
         {
@@ -224,6 +283,7 @@ internal sealed class ProductTypesSection(IProductTypeRepository types, IProduct
     }
 
     private static JsonObject ToJson(ProductTypeDefinition definition) => JsonSerializer.SerializeToNode(
-        new Item(definition.Name, definition.TrackingMode,
-            [.. definition.Attributes.Select(a => new NewAttribute(a.Key, a.Name, a.Kind, a.Required, a.Choices))]), Json)!.AsObject();
+        new Item(definition.Name, definition.TrackingMode, definition.TaxRate,
+            [.. definition.Attributes.Select(a => new NewAttribute(a.Key, a.Name, a.Kind, a.Required, a.Choices))],
+            [.. definition.Options.Select(o => new NewOption(o.Key, o.Name, o.Values))]), Json)!.AsObject();
 }

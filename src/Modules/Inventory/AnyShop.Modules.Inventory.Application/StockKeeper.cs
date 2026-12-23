@@ -1,0 +1,84 @@
+using System.Collections.ObjectModel;
+using AnyShop.Common.Application;
+using AnyShop.Common.Domain.Results;
+using AnyShop.Modules.Catalog.Contracts;
+using AnyShop.Modules.Inventory.Contracts;
+using AnyShop.Modules.Inventory.Domain.Stock;
+
+namespace AnyShop.Modules.Inventory.Application;
+
+/// <summary>
+/// Moves goods in and out, and keeps the levels, the units, the ledger and the average cost in step. Every
+/// operation has locked the variants before it comes here. The caller saves the changes.
+/// </summary>
+internal sealed class StockKeeper(IStockRepository stock, ICatalog catalog, ICurrentActor currentActor, TimeProvider clock)
+{
+    /// <summary>Takes goods out. Refused if there is not enough (rule 3.4).</summary>
+    /// <param name="unitStatus">What pieces with a serial number become.</param>
+    public async Task<Result> TakeOutAsync(
+        MovementReason reason, Guid sourceId, Guid locationId, IReadOnlyCollection<StockLine> lines, UnitStatus unitStatus, CancellationToken ct)
+    {
+        var levels = await GetLevelsAsync(lines, ct);
+        var units = await GetUnitsAsync(lines, ct);
+        foreach (var line in lines)
+        {
+            if (line.UnitId is { } unitId && !units[unitId].TryLeave(locationId, unitStatus, unitStatus == UnitStatus.Sold ? sourceId : null))
+            {
+                return StockErrors.SerialNotInStock(units[unitId].Serial);
+            }
+
+            var level = levels.SingleOrDefault(l => l.VariantId == line.Variant.Id && l.LocationId == locationId);
+            if (level?.TryRemove(line.Quantity) != true)
+            {
+                return StockErrors.Insufficient(line.Variant.Label, line.Variant.Sku, level?.OnHand ?? 0, line.Quantity);
+            }
+
+            Record(line, locationId, -line.Quantity, reason, sourceId);
+        }
+
+        return Result.Success;
+    }
+
+    /// <summary>Brings goods in at the cost of each line, which moves the average cost (rules 4.2 and 4.4).</summary>
+    public async Task BringInAsync(
+        MovementReason reason, Guid sourceId, Guid locationId, IReadOnlyCollection<StockLine> lines, CancellationToken ct)
+    {
+        var levels = (await GetLevelsAsync(lines, ct)).ToList();
+        var averages = lines.Select(l => l.Variant).DistinctBy(v => v.Id).ToDictionary(v => v.Id, v => v.AverageCost);
+        foreach (var line in lines)
+        {
+            var variantId = line.Variant.Id;
+            var shopLevels = levels.Where(l => l.VariantId == variantId).ToList();
+            if (!line.Variant.HasSerials)
+            {
+                averages[variantId] = MovingAverage.After(
+                    shopLevels.Sum(l => l.OnHand), averages[variantId], line.Quantity, line.UnitCost);
+                await catalog.SetAverageCostAsync(variantId, averages[variantId], ct);
+            }
+
+            var level = shopLevels.SingleOrDefault(l => l.LocationId == locationId);
+            if (level is null)
+            {
+                level = StockLevel.Empty(variantId, locationId);
+                stock.Add(level);
+                levels.Add(level);
+            }
+
+            level.Add(line.Quantity);
+            Record(line, locationId, line.Quantity, reason, sourceId);
+        }
+    }
+
+    public async Task<IReadOnlyDictionary<Guid, StockUnit>> GetUnitsAsync(IEnumerable<StockLine> lines, CancellationToken ct)
+    {
+        var ids = lines.Where(l => l.UnitId is not null).Select(l => l.UnitId!.Value).ToList();
+        return ids.Count == 0 ? new Dictionary<Guid, StockUnit>() : (await stock.GetUnitsAsync(ids, ct)).ToDictionary(u => u.Id);
+    }
+
+    private Task<IReadOnlyList<StockLevel>> GetLevelsAsync(IEnumerable<StockLine> lines, CancellationToken ct) =>
+        stock.GetLevelsAsync([.. lines.Select(l => l.Variant.Id).Distinct()], ct);
+
+    private void Record(StockLine line, Guid locationId, decimal quantity, MovementReason reason, Guid sourceId) =>
+        stock.Add(StockMovement.Create(
+            line.Variant.Id, locationId, line.UnitId, quantity, line.UnitCost, reason, sourceId, currentActor.Get(), clock.GetUtcNow()));
+}

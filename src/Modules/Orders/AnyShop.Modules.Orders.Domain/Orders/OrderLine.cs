@@ -1,4 +1,5 @@
 using AnyShop.Common.Domain;
+using AnyShop.Modules.Orders.Domain.Pricing;
 
 namespace AnyShop.Modules.Orders.Domain.Orders;
 
@@ -14,20 +15,44 @@ public sealed class OrderLine
     public int Position { get; private set; }
     public Guid VariantId { get; private set; }
     public string ProductName { get; private set; } = null!;
+
+    /// <summary>For people, for example <c>Size: M, Color: Red</c>.</summary>
+    public string Options { get; private set; } = null!;
     public string Sku { get; private set; } = null!;
+
+    /// <summary>The piece with a serial number, if the product has them.</summary>
+    public Guid? UnitId { get; private set; }
+    public string? Serial { get; private set; }
     public decimal Quantity { get; private set; }
     public decimal UnitPrice { get; private set; }
+
+    /// <summary>The discount on this line alone.</summary>
+    public decimal Discount { get; private set; }
+
+    /// <summary>This line's part of the discount on the whole order (rule 1.5).</summary>
+    public decimal OrderDiscount { get; private set; }
+    public decimal TaxRate { get; private set; }
+
+    /// <summary>A part of the line total, whether the price included it or not.</summary>
+    public decimal TaxAmount { get; private set; }
+
+    /// <summary>What the customer pays for this line.</summary>
     public decimal LineTotal { get; private set; }
 
-    /// <summary>The average cost of one piece when it was sold (rule 4.3).</summary>
+    /// <summary>What one piece cost when it was sold (rule 4.3).</summary>
     public decimal UnitCost { get; private set; }
 
-    public static OrderLine Create(
-        int position, Guid variantId, string productName, string sku, decimal quantity, decimal unitPrice, decimal unitCost,
-        Currency currency) =>
-        new()
+    /// <param name="price">After all discounts.</param>
+    internal static OrderLine Create(
+        int position, PricedItem item, decimal discount, decimal orderDiscount, decimal price, bool priceIncludesTax, Currency currency)
+    {
+        var tax = currency.Round(price * item.TaxRate / (priceIncludesTax ? 100 + item.TaxRate : 100));
+        return new OrderLine
         {
-            Id = Guid.CreateVersion7(), Position = position, VariantId = variantId, ProductName = productName, Sku = sku,
-            Quantity = quantity, UnitPrice = unitPrice, LineTotal = currency.Round(unitPrice * quantity), UnitCost = unitCost,
+            Id = Guid.CreateVersion7(), Position = position, VariantId = item.VariantId, ProductName = item.ProductName,
+            Options = item.Options, Sku = item.Sku, UnitId = item.UnitId, Serial = item.Serial, Quantity = item.Quantity,
+            UnitPrice = item.UnitPrice, Discount = discount, OrderDiscount = orderDiscount, TaxRate = item.TaxRate, TaxAmount = tax,
+            LineTotal = priceIncludesTax ? price : price + tax, UnitCost = item.UnitCost,
         };
+    }
 }

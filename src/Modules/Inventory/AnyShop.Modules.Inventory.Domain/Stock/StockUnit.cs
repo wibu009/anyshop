@@ -1,0 +1,89 @@
+using AnyShop.Common.Domain;
+
+namespace AnyShop.Modules.Inventory.Domain.Stock;
+
+/// <summary>One piece with a serial number. The variant must be locked before it changes.</summary>
+public sealed class StockUnit
+{
+    private StockUnit()
+    {
+    }
+
+    public Guid Id { get; private set; }
+    public Guid VariantId { get; private set; }
+    public string Serial { get; private set; } = null!;
+
+    /// <summary>Where the piece is, or was before it left.</summary>
+    public Guid LocationId { get; private set; }
+    public UnitStatus Status { get; private set; }
+
+    /// <summary>What this piece cost (rule 4.2).</summary>
+    public decimal UnitCost { get; private set; }
+
+    /// <summary>Only if this piece has its own price, such as a used phone (rule 2.3).</summary>
+    public decimal? Price { get; private set; }
+    public string? Note { get; private set; }
+    public Guid GoodsReceiptId { get; private set; }
+
+    /// <summary>The last order that sold it. Only this order can bring it back (rule 7.5).</summary>
+    public Guid? OrderId { get; private set; }
+
+    public static StockUnit Receive(Guid variantId, string serial, Guid locationId, decimal unitCost, decimal? price, Guid receiptId) =>
+        new()
+        {
+            Id = Guid.CreateVersion7(), VariantId = variantId, Serial = serial, LocationId = locationId, Status = UnitStatus.InStock,
+            UnitCost = unitCost, Price = price, GoodsReceiptId = receiptId,
+        };
+
+    public bool IsInStockAt(Guid locationId) => Status == UnitStatus.InStock && LocationId == locationId;
+
+    /// <summary>The shop gets a piece again that it had before, such as a phone it bought back or had repaired.</summary>
+    public bool TryReceiveAgain(Guid locationId, decimal unitCost, decimal? price, Guid receiptId)
+    {
+        if (Status == UnitStatus.InStock)
+        {
+            return false;
+        }
+
+        (Status, LocationId, UnitCost, Price, GoodsReceiptId, OrderId) = (UnitStatus.InStock, locationId, unitCost, price, receiptId, null);
+        return true;
+    }
+
+    /// <param name="orderId">Only if it is sold.</param>
+    public bool TryLeave(Guid locationId, UnitStatus reason, Guid? orderId)
+    {
+        if (!IsInStockAt(locationId))
+        {
+            return false;
+        }
+
+        (Status, OrderId) = (reason, orderId);
+        return true;
+    }
+
+    /// <summary>The customer brings it back. It must still belong to this order, so one piece never comes back twice.</summary>
+    public bool TryTakeBack(Guid orderId, Guid locationId, bool isResellable)
+    {
+        if (Status != UnitStatus.Sold || OrderId != orderId)
+        {
+            return false;
+        }
+
+        (Status, LocationId, OrderId) = (isResellable ? UnitStatus.InStock : UnitStatus.Damaged, locationId, null);
+        return true;
+    }
+
+    /// <summary>A stock count found a lost piece.</summary>
+    public bool TryFind(Guid locationId)
+    {
+        if (Status != UnitStatus.Lost)
+        {
+            return false;
+        }
+
+        (Status, LocationId) = (UnitStatus.InStock, locationId);
+        return true;
+    }
+
+    public void Describe(decimal? price, string? note) => (Price, Note) = (price, note);
+}
