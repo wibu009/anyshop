@@ -1,0 +1,16 @@
+using AnyShop.Modules.Inventory.Domain.Locations;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace AnyShop.Modules.Inventory.Infrastructure.Locations;
+
+internal sealed class LocationConfiguration : IEntityTypeConfiguration<Location>
+{
+    public void Configure(EntityTypeBuilder<Location> builder)
+    {
+        builder.ToTable("locations");
+        builder.Property(l => l.Id).ValueGeneratedNever();
+        builder.Property(l => l.Name).HasMaxLength(100);
+        builder.HasIndex(l => l.Name).IsUnique();
+    }
+}

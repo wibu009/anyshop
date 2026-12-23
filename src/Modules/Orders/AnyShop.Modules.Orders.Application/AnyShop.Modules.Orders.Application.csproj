@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../../Common/AnyShop.Common.Application/AnyShop.Common.Application.csproj" />
+    <ProjectReference Include="../AnyShop.Modules.Orders.Domain/AnyShop.Modules.Orders.Domain.csproj" />
+    <ProjectReference Include="../../Catalog/AnyShop.Modules.Catalog.Contracts/AnyShop.Modules.Catalog.Contracts.csproj" />
+    <ProjectReference Include="../../Identity/AnyShop.Modules.Identity.Contracts/AnyShop.Modules.Identity.Contracts.csproj" />
+    <ProjectReference Include="../../Inventory/AnyShop.Modules.Inventory.Contracts/AnyShop.Modules.Inventory.Contracts.csproj" />
+    <ProjectReference Include="../../Payments/AnyShop.Modules.Payments.Contracts/AnyShop.Modules.Payments.Contracts.csproj" />
+  </ItemGroup>
+</Project>

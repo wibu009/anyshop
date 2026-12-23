@@ -1,0 +1,48 @@
+<Solution>
+  <Folder Name="/src/API/">
+    <Project Path="src/API/AnyShop.Api/AnyShop.Api.csproj" />
+  </Folder>
+  <Folder Name="/src/Common/">
+    <Project Path="src/Common/AnyShop.Common.Application/AnyShop.Common.Application.csproj" />
+    <Project Path="src/Common/AnyShop.Common.Domain/AnyShop.Common.Domain.csproj" />
+    <Project Path="src/Common/AnyShop.Common.Infrastructure/AnyShop.Common.Infrastructure.csproj" />
+    <Project Path="src/Common/AnyShop.Common.Presentation/AnyShop.Common.Presentation.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Catalog/">
+    <Project Path="src/Modules/Catalog/AnyShop.Modules.Catalog.Application/AnyShop.Modules.Catalog.Application.csproj" />
+    <Project Path="src/Modules/Catalog/AnyShop.Modules.Catalog.Contracts/AnyShop.Modules.Catalog.Contracts.csproj" />
+    <Project Path="src/Modules/Catalog/AnyShop.Modules.Catalog.Domain/AnyShop.Modules.Catalog.Domain.csproj" />
+    <Project Path="src/Modules/Catalog/AnyShop.Modules.Catalog.Infrastructure/AnyShop.Modules.Catalog.Infrastructure.csproj" />
+    <Project Path="src/Modules/Catalog/AnyShop.Modules.Catalog.Presentation/AnyShop.Modules.Catalog.Presentation.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Identity/">
+    <Project Path="src/Modules/Identity/AnyShop.Modules.Identity.Application/AnyShop.Modules.Identity.Application.csproj" />
+    <Project Path="src/Modules/Identity/AnyShop.Modules.Identity.Contracts/AnyShop.Modules.Identity.Contracts.csproj" />
+    <Project Path="src/Modules/Identity/AnyShop.Modules.Identity.Domain/AnyShop.Modules.Identity.Domain.csproj" />
+    <Project Path="src/Modules/Identity/AnyShop.Modules.Identity.Infrastructure/AnyShop.Modules.Identity.Infrastructure.csproj" />
+    <Project Path="src/Modules/Identity/AnyShop.Modules.Identity.Presentation/AnyShop.Modules.Identity.Presentation.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Inventory/">
+    <Project Path="src/Modules/Inventory/AnyShop.Modules.Inventory.Application/AnyShop.Modules.Inventory.Application.csproj" />
+    <Project Path="src/Modules/Inventory/AnyShop.Modules.Inventory.Contracts/AnyShop.Modules.Inventory.Contracts.csproj" />
+    <Project Path="src/Modules/Inventory/AnyShop.Modules.Inventory.Domain/AnyShop.Modules.Inventory.Domain.csproj" />
+    <Project Path="src/Modules/Inventory/AnyShop.Modules.Inventory.Infrastructure/AnyShop.Modules.Inventory.Infrastructure.csproj" />
+    <Project Path="src/Modules/Inventory/AnyShop.Modules.Inventory.Presentation/AnyShop.Modules.Inventory.Presentation.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Orders/">
+    <Project Path="src/Modules/Orders/AnyShop.Modules.Orders.Application/AnyShop.Modules.Orders.Application.csproj" />
+    <Project Path="src/Modules/Orders/AnyShop.Modules.Orders.Domain/AnyShop.Modules.Orders.Domain.csproj" />
+    <Project Path="src/Modules/Orders/AnyShop.Modules.Orders.Infrastructure/AnyShop.Modules.Orders.Infrastructure.csproj" />
+    <Project Path="src/Modules/Orders/AnyShop.Modules.Orders.Presentation/AnyShop.Modules.Orders.Presentation.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Payments/">
+    <Project Path="src/Modules/Payments/AnyShop.Modules.Payments.Application/AnyShop.Modules.Payments.Application.csproj" />
+    <Project Path="src/Modules/Payments/AnyShop.Modules.Payments.Contracts/AnyShop.Modules.Payments.Contracts.csproj" />
+    <Project Path="src/Modules/Payments/AnyShop.Modules.Payments.Domain/AnyShop.Modules.Payments.Domain.csproj" />
+    <Project Path="src/Modules/Payments/AnyShop.Modules.Payments.Infrastructure/AnyShop.Modules.Payments.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AnyShop.ArchitectureTests/AnyShop.ArchitectureTests.csproj" />
+    <Project Path="tests/AnyShop.IntegrationTests/AnyShop.IntegrationTests.csproj" />
+  </Folder>
+</Solution>

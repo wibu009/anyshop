@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <UserSecretsId>anyshop-local</UserSecretsId>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Common/AnyShop.Common.Presentation/AnyShop.Common.Presentation.csproj" />
+    <ProjectReference Include="../../Modules/Catalog/AnyShop.Modules.Catalog.Infrastructure/AnyShop.Modules.Catalog.Infrastructure.csproj" />
+    <ProjectReference Include="../../Modules/Identity/AnyShop.Modules.Identity.Infrastructure/AnyShop.Modules.Identity.Infrastructure.csproj" />
+    <ProjectReference Include="../../Modules/Inventory/AnyShop.Modules.Inventory.Infrastructure/AnyShop.Modules.Inventory.Infrastructure.csproj" />
+    <ProjectReference Include="../../Modules/Orders/AnyShop.Modules.Orders.Infrastructure/AnyShop.Modules.Orders.Infrastructure.csproj" />
+    <ProjectReference Include="../../Modules/Payments/AnyShop.Modules.Payments.Infrastructure/AnyShop.Modules.Payments.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

@@ -6,19 +6,19 @@ Work from top to bottom. A milestone is finished only when its acceptance check 
 
 The goal is one thin, working path. It may look plain.
 
-- [ ] Create the .NET 10 solution, PostgreSQL migrations and React app
-- [ ] Add simple cookie sign-in with an owner account created from local settings on first run
-- [ ] Seed a separate AI agent account and AI Sandbox location, for local development only (see `.claude/rules/ai-agent-accounts.md`)
-- [ ] Create a `Quantity` product type with custom attributes
-- [ ] Create a product with one variant, using a form generated from those attributes
-- [ ] Receive stock with a unit cost at a chosen location
-- [ ] Sell at the counter for cash
-- [ ] Return a sold item in resellable condition and refund the cash
-- [ ] Record the actor on orders, payments, refunds, returns, receipts and movements
-- [ ] Run build and tests in GitHub Actions with PostgreSQL
-- [ ] Add setup, run and test commands to `README.md` and `CLAUDE.md`
+- [x] Create the .NET 10 solution, PostgreSQL migrations and React app
+- [x] Add simple cookie sign-in with an owner account created from local settings on first run
+- [x] Seed a separate AI agent account and AI Sandbox location, for local development only (see `.claude/rules/ai-agent-accounts.md`)
+- [x] Create a `Quantity` product type with custom attributes
+- [x] Create a product with one variant, using a form generated from those attributes
+- [x] Receive stock with a unit cost at a chosen location
+- [x] Sell at the counter for cash
+- [x] Return a sold item in resellable condition and refund the cash
+- [x] Record the actor on orders, payments, refunds, returns, receipts and movements
+- [x] Run build and tests in GitHub Actions with PostgreSQL
+- [x] Add setup, run and test commands to `README.md` and `CLAUDE.md`
 
-**Not in this milestone:** tax, discounts, shifts, reservations, serial numbers, drafts, MCP, page builder and web shop. Until shifts exist, a cash refund does not need an open shift.
+**Not in this milestone:** tax, discounts, shifts, reservations, serial numbers, drafts, MCP, page builder and web shop. Until shifts exist, a cash refund does not need an open shift. Until partial returns exist, a return takes back whole order lines, puts them back at the location that sold them, and refunds them in cash at the same time.
 
 **Acceptance check**
 

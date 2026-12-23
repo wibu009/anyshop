@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../../Common/AnyShop.Common.Domain/AnyShop.Common.Domain.csproj" />
+    <ProjectReference Include="../../Catalog/AnyShop.Modules.Catalog.Contracts/AnyShop.Modules.Catalog.Contracts.csproj" />
+  </ItemGroup>
+</Project>

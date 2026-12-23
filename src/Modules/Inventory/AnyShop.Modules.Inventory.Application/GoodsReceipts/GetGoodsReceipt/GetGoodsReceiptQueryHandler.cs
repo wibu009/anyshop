@@ -1,0 +1,25 @@
+using AnyShop.Common.Application.Data;
+using AnyShop.Common.Application.Messaging;
+using AnyShop.Common.Domain.Results;
+using AnyShop.Modules.Identity.Contracts;
+using AnyShop.Modules.Inventory.Domain.GoodsReceipts;
+using Microsoft.EntityFrameworkCore;
+
+namespace AnyShop.Modules.Inventory.Application.GoodsReceipts.GetGoodsReceipt;
+
+internal sealed class GetGoodsReceiptQueryHandler(IReadDb db, IActorNames actorNames)
+    : IQueryHandler<GetGoodsReceiptQuery, ReceiptResponse>
+{
+    public async Task<Result<ReceiptResponse>> HandleAsync(GetGoodsReceiptQuery query, CancellationToken ct)
+    {
+        var receipt = await db.Query<GoodsReceipt>().Include(r => r.Lines).SingleOrDefaultAsync(r => r.Id == query.Id, ct);
+        if (receipt is null)
+        {
+            return Error.NotFound("This goods receipt does not exist.");
+        }
+
+        var name = await actorNames.LoadAsync([receipt.Actor], ct);
+        return new ReceiptResponse(receipt.Id, receipt.LocationId, receipt.CreatedAt, name(receipt.Actor),
+            [.. receipt.Lines.Select(l => new ReceiptLineResponse(l.VariantId, l.Quantity, l.UnitCost))]);
+    }
+}

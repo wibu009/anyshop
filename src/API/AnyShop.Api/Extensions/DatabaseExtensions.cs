@@ -1,0 +1,43 @@
+using System.Reflection;
+using AnyShop.Common.Infrastructure;
+using AnyShop.Common.Infrastructure.Data;
+using AnyShop.Modules.Catalog.Infrastructure;
+using AnyShop.Modules.Identity.Infrastructure;
+using AnyShop.Modules.Inventory.Infrastructure;
+using AnyShop.Modules.Orders.Infrastructure;
+using AnyShop.Modules.Payments.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Design;
+
+namespace AnyShop.Api.Extensions;
+
+internal static class DatabaseExtensions
+{
+    private static readonly Assembly[] Mappings =
+    [
+        typeof(IdentityModule).Assembly,
+        typeof(CatalogModule).Assembly,
+        typeof(InventoryModule).Assembly,
+        typeof(PaymentsModule).Assembly,
+        typeof(OrdersModule).Assembly,
+    ];
+
+    public static IServiceCollection AddAnyShopDatabase(this IServiceCollection services, string connectionString) =>
+        services.AddCommonInfrastructure(options => Configure(options, connectionString), Mappings);
+
+    private static void Configure(DbContextOptionsBuilder options, string connectionString) =>
+        options
+            .UseNpgsql(connectionString, npgsql => npgsql.MigrationsAssembly(typeof(DatabaseExtensions).Assembly.GetName().Name))
+            .UseSnakeCaseNamingConvention();
+
+    /// <summary>Lets "dotnet ef migrations add" build the model without starting the application.</summary>
+    internal sealed class DesignTimeFactory : IDesignTimeDbContextFactory<AnyShopDbContext>
+    {
+        public AnyShopDbContext CreateDbContext(string[] args)
+        {
+            var options = new DbContextOptionsBuilder<AnyShopDbContext>();
+            Configure(options, "Host=localhost;Database=design_time_only");
+            return new AnyShopDbContext(options.Options, new ModuleAssemblies(Mappings));
+        }
+    }
+}
