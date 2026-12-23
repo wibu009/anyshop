@@ -75,6 +75,19 @@ public sealed class ExchangeTests(Shop shop) : IClassFixture<Shop>
     }
 
     [Fact]
+    public async Task A_return_and_an_exchange_with_the_same_id_at_once_are_told_apart()
+    {
+        var (book, other) = (await shop.AddBookAsync(stock: 2), await shop.AddBookAsync(stock: 1));
+        var (first, second) = (await shop.SellOkAsync(book), await shop.SellOkAsync(book));
+        var id = Guid.NewGuid();
+        var replies = await shop.Database.OverlapAsync($"SELECT 1 FROM orders WHERE id IN ('{first.Id}', '{second.Id}') FOR UPDATE",
+            () => shop.ReturnAsync(id, first), () => ExchangeAsync(second, other, 0, id));
+
+        Assert.Single(replies, r => r.Status == HttpStatusCode.Created);
+        Assert.Single(replies, r => r.ErrorCode == "request_id_reused");
+    }
+
+    [Fact]
     public async Task Exchanges_in_both_directions_at_once_do_not_deadlock()
     {
         var (first, second) = (await shop.AddBookAsync(price: 50_000, stock: 40), await shop.AddBookAsync(price: 90_000, stock: 40));

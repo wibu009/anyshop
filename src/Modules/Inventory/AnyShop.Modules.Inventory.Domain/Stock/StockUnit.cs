@@ -85,5 +85,7 @@ public sealed class StockUnit
         return true;
     }
 
-    public void Describe(decimal? price, string? note) => (Price, Note) = (price, note);
+    public void ChangePrice(decimal? price) => Price = price;
+
+    public void ChangeNote(string? note) => Note = note;
 }

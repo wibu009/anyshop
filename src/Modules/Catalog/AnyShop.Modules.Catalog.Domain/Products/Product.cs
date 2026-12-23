@@ -37,7 +37,7 @@ public sealed class Product
 
         var checks = new InputChecks();
         var productName = checks.Text(name, "name", "Name", 200);
-        var productSku = checks.Text(sku, "sku", "SKU", 64).ToUpperInvariant();
+        var productSku = checks.Text(sku, "sku", "SKU", Variant.MaxSkuLength).ToUpperInvariant();
         currency.CheckUnitAmount(checks, price, "price", "Price");
         var values = AttributeValues.Validate([.. type.Attributes.Where(a => !a.IsArchived)], attributes, checks);
         var combinations = OptionValues.Combine([.. type.Options.Where(o => !o.IsArchived)], options, checks);
@@ -53,7 +53,7 @@ public sealed class Product
         {
             Id = Guid.CreateVersion7(), ProductTypeId = type.Id, Type = type, Name = productName, Sku = productSku, Attributes = values,
         };
-        var added = product.AddVariants(combinations, price!.Value);
+        var added = product.AddVariants(combinations, price!.Value, []);
         if (!added.IsSuccess)
         {
             return added.Error;
@@ -68,7 +68,9 @@ public sealed class Product
     }
 
     /// <summary>Adds the combinations that do not exist yet. Existing variants stay as they are.</summary>
-    public Result AddVariants(IReadOnlyDictionary<string, List<string>>? options, decimal? price, Currency currency)
+    /// <param name="takenSkus">SKUs of other products that start like this one. Then the new variant gets a number.</param>
+    public Result AddVariants(
+        IReadOnlyDictionary<string, List<string>>? options, decimal? price, IEnumerable<string> takenSkus, Currency currency)
     {
         if (Type.IsArchived)
         {
@@ -78,10 +80,11 @@ public sealed class Product
         var checks = new InputChecks();
         currency.CheckUnitAmount(checks, price, "price", "Price");
         var combinations = OptionValues.Combine([.. Type.Options.Where(o => !o.IsArchived)], options, checks);
-        return checks.Error is { } error ? error : AddVariants(combinations, price!.Value);
+        return checks.Error is { } error ? error : AddVariants(combinations, price!.Value, takenSkus);
     }
 
-    private Result AddVariants(IReadOnlyList<IReadOnlyDictionary<string, string>> combinations, decimal price)
+    private Result AddVariants(
+        IReadOnlyList<IReadOnlyDictionary<string, string>> combinations, decimal price, IEnumerable<string> takenSkus)
     {
         var missing = combinations.Where(c => _variants.All(v => !v.HasOptions(c))).ToList();
         if (missing.Count == 0)
@@ -94,14 +97,11 @@ public sealed class Product
             return ProductErrors.TooManyVariants(OptionValues.MaxVariants);
         }
 
+        var taken = _variants.Select(v => v.Sku).Concat(takenSkus).ToHashSet();
         foreach (var values in missing)
         {
-            var sku = OptionValues.Sku(Sku, values, [.. _variants.Select(v => v.Sku)]);
-            if (sku.Length > 64)
-            {
-                return ProductErrors.SkuTooLong(sku);
-            }
-
+            var sku = OptionValues.Sku(Sku, values, taken);
+            taken.Add(sku);
             _variants.Add(new Variant(this, sku, values, price));
         }
 

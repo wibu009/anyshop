@@ -78,7 +78,15 @@ internal sealed class StockKeeper(IStockRepository stock, ICatalog catalog, ICur
     private Task<IReadOnlyList<StockLevel>> GetLevelsAsync(IEnumerable<StockLine> lines, CancellationToken ct) =>
         stock.GetLevelsAsync([.. lines.Select(l => l.Variant.Id).Distinct()], ct);
 
-    private void Record(StockLine line, Guid locationId, decimal quantity, MovementReason reason, Guid sourceId) =>
+    private void Record(StockLine line, Guid locationId, decimal quantity, MovementReason reason, Guid sourceId)
+    {
+        if (line.Variant.HasSerials != line.UnitId is not null)
+        {
+            // Stock without a piece could never be sold or corrected again.
+            throw new InvalidOperationException($"{line.Variant.Sku} must move {(line.Variant.HasSerials ? "piece by piece" : "without pieces")}.");
+        }
+
         stock.Add(StockMovement.Create(
             line.Variant.Id, locationId, line.UnitId, quantity, line.UnitCost, reason, sourceId, currentActor.Get(), clock.GetUtcNow()));
+    }
 }

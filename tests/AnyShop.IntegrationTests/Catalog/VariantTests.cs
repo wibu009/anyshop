@@ -50,7 +50,20 @@ public sealed class VariantTests(Shop shop) : IClassFixture<Shop>
         Assert.Contains("more than 200", (await CreateShirtAsync("X1", new { size = many, color = many })).Body);
         Assert.Contains("no such option", (await CreateShirtAsync("X2", new { smell = new[] { "Rose" } })).Body);
         Assert.Equal(HttpStatusCode.BadRequest, (await CreateShirtAsync("X3", new { size = new[] { new string('x', 51) } })).Status);
-        Assert.Equal(HttpStatusCode.BadRequest, (await CreateShirtAsync(new string('x', 64), new { size = new[] { "S" } })).Status);
+    }
+
+    [Fact]
+    public async Task Another_product_or_a_long_sku_never_blocks_a_new_variant()
+    {
+        var first = await AddShirtAsync("DUP", new { size = new[] { "S" } });
+        await AddShirtAsync("DUP", new { size = new[] { "M" } });
+        var more = (await AddVariantsAsync(first.Id, new { size = new[] { "M", "L" } })).Read<ProductResponse>();
+        Assert.Equal(["DUP-S", "DUP-M-2", "DUP-L"], more.Variants.Select(v => v.Sku));
+
+        var beginning = new string('X', 60);
+        var longSku = await AddShirtAsync(beginning + "ABCD", new { size = new[] { "S" } });
+        longSku = (await AddVariantsAsync(longSku.Id, new { size = new[] { "Extra large" } })).Read<ProductResponse>();
+        Assert.Equal([beginning + "AB-S", beginning[..53] + "-EXTRALARGE"], longSku.Variants.Select(v => v.Sku));
     }
 
     [Fact]

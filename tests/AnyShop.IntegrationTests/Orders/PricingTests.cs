@@ -1,5 +1,6 @@
 using System.Net;
 using AnyShop.Common.Domain;
+using AnyShop.Common.Domain.Results;
 using AnyShop.IntegrationTests.Abstractions;
 using AnyShop.Modules.Orders.Application.CounterSales.QuoteSale;
 using AnyShop.Modules.Orders.Application.Orders.GetOrder;
@@ -72,6 +73,17 @@ public sealed class PricingTests(Shop shop) : IClassFixture<Shop>
     {
         var line = SalePricing.Price([Item(110_000, 1, taxRate: 10)], null, Rules with { PricesIncludeTax = includesTax }, Currency.FromCode("VND")).Value.Single();
         Assert.Equal((total, tax), (line.LineTotal, line.TaxAmount));
+    }
+
+    /// <summary>10% of 19.95 and of 29.95 is 2.00 and 3.00 after rounding, but 10% of both together is 4.99.</summary>
+    [Fact]
+    public void Exactly_the_allowed_discount_on_every_line_is_allowed()
+    {
+        Result<IReadOnlyList<OrderLine>> Price(decimal percent) => SalePricing.Price(
+            [Item(19.95m, 1, 0, new Discount(percent, null)), Item(29.95m, 1, 0, new Discount(percent, null))], null,
+            Rules with { MaxDiscountPercent = 10 }, Currency.FromCode("USD"));
+        Assert.Equal(44.90m, Price(10).Value.Sum(l => l.LineTotal));
+        Assert.False(Price(10.2m).IsSuccess);
     }
 
     [Fact]

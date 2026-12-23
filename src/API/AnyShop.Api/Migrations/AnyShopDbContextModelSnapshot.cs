@@ -522,7 +522,9 @@ namespace AnyShop.Api.Migrations
                         .HasName("pk_stock_counts");
 
                     b.HasIndex("LocationId")
-                        .HasDatabaseName("ix_stock_counts_location_id");
+                        .IsUnique()
+                        .HasDatabaseName("ix_stock_counts_open_location")
+                        .HasFilter("status = 'Open'");
 
                     b.ToTable("stock_counts", (string)null);
                 });
@@ -537,6 +539,10 @@ namespace AnyShop.Api.Migrations
                         .HasPrecision(28, 4)
                         .HasColumnType("numeric(28,4)")
                         .HasColumnName("counted");
+
+                    b.Property<long?>("CountedAfterMovementId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("counted_after_movement_id");
 
                     b.PrimitiveCollection<string[]>("CountedSerials")
                         .HasColumnType("text[]")
@@ -1463,11 +1469,6 @@ namespace AnyShop.Api.Migrations
 
                     b.HasIndex("OpenedAt")
                         .HasDatabaseName("ix_cash_shifts_opened_at");
-
-                    b.HasIndex("LocationId", "Register")
-                        .IsUnique()
-                        .HasDatabaseName("ix_cash_shifts_open_register")
-                        .HasFilter("closed_at IS NULL");
 
                     b.ToTable("cash_shifts", (string)null);
                 });

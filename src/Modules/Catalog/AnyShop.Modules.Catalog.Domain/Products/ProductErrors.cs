@@ -17,9 +17,6 @@ public static class ProductErrors
 
     public static Error TooManyVariants(int max) => Error.InvalidField("options", $"A product can have at most {max} variants.");
 
-    public static Error SkuTooLong(string sku) =>
-        Error.InvalidField("sku", $"The SKU \"{sku}\" would be longer than 64 characters. Use a shorter SKU for the product.");
-
     public static Error SkuTaken(Product product) => Error.InvalidField("sku", product.Variants.Count == 1
         ? $"The SKU \"{product.Sku}\" is already in use."
         : $"One of the SKUs that start with \"{product.Sku}\" is already in use.");

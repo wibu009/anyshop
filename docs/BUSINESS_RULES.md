@@ -80,7 +80,7 @@ An order has three separate statuses because payment and delivery do not happen 
 - 7.5 A `Serial` return must match a unit sold on that order. If the shop bought the unit back and sold it again, only the new order can return it.
 - 7.6 Cash is handled in a shift, so without an open one, cash is neither taken nor paid out. Each cash register has at most one open shift. Expected cash is the opening float, plus cash sales and cash added, minus cash refunds and cash removed. The counted difference is recorded, not hidden. A refund or removal of more cash than expected in the drawer is refused; add cash first.
 - 7.7 A closed shift does not change. A later refund belongs to the current shift.
-- 7.8 A shop can limit the days in which goods can come back. The last day is copied to the order when it is sold. A person can make an exception, which goes to the audit log.
+- 7.8 A shop can limit the days in which goods can come back. The moment it ends, counted in whole days from the time of the sale, is copied to the order. Once the shop has a time zone (10.5), it becomes the end of the last business day. A person can make an exception, which goes to the audit log.
 
 ## 8. Offline sales
 

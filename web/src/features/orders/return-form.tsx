@@ -4,7 +4,7 @@ import { CartEditor } from './cart-editor'
 import type { ExchangeQuote, Order, SaleLine } from './types'
 import { useCatalog } from '../catalog/use-catalog'
 import type { StockLevel } from '../inventory/types'
-import { ShiftSelect, useOpenShifts } from '../payments/shift-select'
+import { ShiftSelect, useShift } from '../payments/shift-select'
 import { api } from '../../shared/api/client'
 import { useLoad } from '../../shared/hooks/use-load'
 import { useSafeSubmit } from '../../shared/hooks/use-safe-submit'
@@ -44,13 +44,12 @@ interface ExchangeBody {
 export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message: string) => void }) {
   const catalog = useCatalog()
   const levels = useLoad<StockLevel[]>('/stock-levels')
-  const shifts = useOpenShifts()
   const goodsReturn = useSafeSubmit<ReturnBody, Order>(`return of order ${order.id}`, '/returns')
   const exchange = useSafeSubmit<ExchangeBody, Order>(`exchange of order ${order.id}`, '/exchanges')
   const [chosen, setChosen] = useState<ReturnedLine[]>([])
   const [isExchange, setIsExchange] = useState(false)
   const [cart, setCart] = useState<Cart>(emptyCart)
-  const [shiftId, setShiftId] = useState('')
+  const [isScanning, setIsScanning] = useState(false)
   const [allowLate, setAllowLate] = useState(false)
   const [cashReceived, setCashReceived] = useState('')
   const [refund, setRefund] = useState<string>()
@@ -58,6 +57,7 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
   const [quoteError, setQuoteError] = useState<unknown>()
   const content = useMemo(() => (isExchange ? readCart(cart) : undefined), [cart, isExchange])
   const lastError = goodsReturn.error ?? exchange.error
+  const shift = useShift(order.locationId, lastError)
 
   // The server calculates what the customer gets back or has to pay.
   useEffect(() => {
@@ -101,7 +101,7 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
   const change = (id: string, patch: Partial<ReturnedLine>) =>
     setChosen((all) => all.map((l) => (l.orderLineId === id ? { ...l, ...patch } : l)))
   const settle = () => {
-    const shared = { orderId: order.id, allowLate: isLate && allowLate, ...(shiftId && { cashShiftId: shiftId }) }
+    const shared = { orderId: order.id, allowLate: isLate && allowLate, ...(shift.id && { cashShiftId: shift.id }) }
     if (!isExchange) return goodsReturn.submit({ ...shared, lines: chosen }, returned)
     if (!content || !quote) return undefined
     return exchange.submit(
@@ -194,13 +194,14 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
                 <CartEditor
                   cart={cart}
                   onChange={setCart}
+                  onScanning={setIsScanning}
                   catalog={catalog}
                   levels={levels.data}
                   locationId={order.locationId}
                   quote={quote?.sale}
                 />
               )}
-              <ShiftSelect shifts={shifts} locationId={order.locationId} value={shiftId} onChange={setShiftId} />
+              <ShiftSelect shift={shift} />
             </>
           )}
           <ErrorBox error={quoteError ?? catalog.error ?? lastError} />
@@ -220,7 +221,7 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
               )}
             </>
           )}
-          <button disabled={isExchange ? !quote : refund === undefined}>
+          <button disabled={isExchange ? !quote || isScanning : refund === undefined}>
             {isExchange ? 'Complete exchange' : 'Take back and refund cash'}
           </button>
         </fieldset>

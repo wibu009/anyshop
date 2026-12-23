@@ -14,9 +14,21 @@ const statuses: Record<string, string> = { InStock: 'In stock' }
 function PieceRow({ piece: loaded }: { piece: Piece }) {
   const [piece, setPiece] = useState(loaded)
   const [editing, setEditing] = useState(false)
-  const [price, setPrice] = useState(piece.price ?? '')
-  const [note, setNote] = useState(piece.note ?? '')
+  const [price, setPrice] = useState('')
+  const [note, setNote] = useState('')
   const { busy, error, run } = useAction()
+  const edit = () => {
+    setPrice(piece.price ?? '')
+    setNote(piece.note ?? '')
+    setEditing(true)
+  }
+  // Only what changed is sent, so a note never brings an old price back.
+  const save = () =>
+    run(async () => {
+      if (price !== (piece.price ?? '')) setPiece(await api.put<Piece>(`/stock-units/${piece.id}/price`, { price: price || null }))
+      if (note !== (piece.note ?? '')) setPiece(await api.put<Piece>(`/stock-units/${piece.id}/note`, { note }))
+      setEditing(false)
+    })
   return (
     <tr>
       <td>{piece.serial}</td>
@@ -43,14 +55,7 @@ function PieceRow({ piece: loaded }: { piece: Piece }) {
           className="secondary"
           aria-label={`${editing ? 'Save' : 'Edit'} ${piece.serial}`}
           disabled={busy}
-          onClick={() =>
-            editing
-              ? void run(async () => {
-                  setPiece(await api.put<Piece>(`/stock-units/${piece.id}`, { price: price || null, note }))
-                  setEditing(false)
-                })
-              : setEditing(true)
-          }
+          onClick={() => (editing ? void save() : edit())}
         >
           {editing ? 'Save' : 'Edit'}
         </button>

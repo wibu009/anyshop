@@ -1,5 +1,6 @@
 using AnyShop.Common.Application;
 using AnyShop.Common.Application.Data;
+using AnyShop.Common.Application.Idempotency;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Catalog.Contracts;
@@ -35,16 +36,29 @@ internal sealed class ReturnDesk(
         }
 
         var goodsReturn = prepared.Value;
-        returns.Add(goodsReturn);
         if (goodsReturn.CreatedAt > order.ReturnableUntil)
         {
+            if (!goodsReturn.Actor.IsHuman)
+            {
+                return OrderErrors.LateReturnNeedsPerson;
+            }
+
             audit.Record(new AuditEvent("return.late", "Order", order.Id.ToString(), $"Took goods of order {order.Number} back after the time to return them")
             {
                 After = new { order.ReturnableUntil, goodsReturn.Amount },
             });
         }
 
-        await unitOfWork.SaveChangesAsync(ct);
+        returns.Add(goodsReturn);
+        try
+        {
+            await unitOfWork.SaveChangesAsync(ct);
+        }
+        catch (UniqueConstraintException e) when (e.Constraint == UniqueConstraints.ReturnId)
+        {
+            // A return and an exchange with the same ID arrived at the same moment.
+            return RequestFingerprint.Reused;
+        }
 
         var sold = order.Lines.ToDictionary(l => l.Id);
         var variants = await catalog.LockVariantsAsync(

@@ -1,4 +1,5 @@
 using AnyShop.Common.Application;
+using AnyShop.Common.Application.Data;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Catalog.Contracts;
@@ -9,7 +10,8 @@ using AnyShop.Modules.Inventory.Domain.Stock;
 namespace AnyShop.Modules.Inventory.Application.Counts.StartCount;
 
 internal sealed class StartCountCommandHandler(
-    ICountRepository counts, IStockRepository stock, IInventory inventory, ICatalog catalog, ICurrentActor currentActor, TimeProvider clock)
+    ICountRepository counts, IStockRepository stock, IInventory inventory, ICatalog catalog, IUnitOfWork unitOfWork, ICurrentActor currentActor,
+    TimeProvider clock)
     : ICommandHandler<StartCountCommand, Guid>
 {
     public async Task<Result<Guid>> HandleAsync(StartCountCommand command, CancellationToken ct)
@@ -51,6 +53,15 @@ internal sealed class StartCountCommandHandler(
             variants.Value.Values.OrderBy(v => v.ProductName, StringComparer.Ordinal).ThenBy(v => v.Sku, StringComparer.Ordinal)
                 .Select(v => StockCountLine.Expect(v.Id, levels.GetValueOrDefault(v.Id), v.HasSerials ? [.. serials[v.Id].Order(StringComparer.Ordinal)] : null)),
             currentActor.Get(), clock.GetUtcNow()));
+        try
+        {
+            await unitOfWork.SaveChangesAsync(ct);
+        }
+        catch (UniqueConstraintException e) when (e.Constraint == UniqueConstraints.OpenCount)
+        {
+            return CountErrors.AlreadyOpen;
+        }
+
         return command.Id;
     }
 }

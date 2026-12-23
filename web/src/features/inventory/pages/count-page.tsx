@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { Count, CountLine } from '../types'
 import { useCatalog } from '../../catalog/use-catalog'
 import { api } from '../../../shared/api/client'
@@ -15,29 +15,47 @@ export function CountPage({ id }: { id: string }) {
   const catalog = useCatalog()
   const { busy, error, run } = useAction()
   const [entered, setEntered] = useState<Record<string, string>>({})
+  /** The text of each product that the server has. */
+  const [sent, setSent] = useState<Record<string, string>>({})
+  const [saveError, setSaveError] = useState<unknown>()
+  const saving = useRef({ last: Promise.resolve(), failed: new Set<string>() })
   if (!count.data) return <ErrorBox error={count.error} />
 
   const isOpen = count.data.status === 'Open'
   const { lines } = count.data
-  const save = async () => {
-    const changed = lines.filter((l) => entered[l.variantId] !== undefined && entered[l.variantId] !== saved(l))
-    if (changed.length > 0) {
-      await api.put<Count>(`/stock-counts/${id}/lines`, {
-        lines: changed.map(({ variantId, expectedSerials }) => {
-          // An empty field means that nobody counted it. No piece at all is written as 0.
-          const text = entered[variantId]!.trim()
-          if (!text) return { variantId }
-          return expectedSerials ? { variantId, serials: text === '0' ? [] : splitValues(text) } : { variantId, counted: text }
-        }),
-      })
-    }
+  const isUnsaved = (line: CountLine) => {
+    const text = entered[line.variantId]
+    return text !== undefined && text.trim() !== (sent[line.variantId] ?? saved(line))
   }
-  const act = (action?: 'post' | 'cancel') =>
+
+  // Saved at once, because the server has to know which sales happened before this number and which come later.
+  const save = (line: CountLine) => {
+    if (!isUnsaved(line)) return
+    const { variantId, expectedSerials } = line
+    const text = entered[variantId]!.trim()
+    // An empty field means that nobody counted it. No piece at all is written as 0.
+    const value = !text ? {} : expectedSerials ? { serials: text === '0' ? [] : splitValues(text) } : { counted: text }
+    const queue = saving.current
+    queue.last = queue.last.then(async () => {
+      try {
+        await api.put<Count>(`/stock-counts/${id}/lines`, { lines: [{ variantId, ...value }] })
+        setSent((all) => ({ ...all, [variantId]: text }))
+        setSaveError(undefined)
+        queue.failed.delete(variantId)
+      } catch (e) {
+        setSaveError(e)
+        queue.failed.add(variantId)
+      }
+    })
+  }
+  const act = (action: 'post' | 'cancel') =>
     void run(async () => {
-      if (action !== 'cancel') await save()
-      if (action) await api.post<Count>(`/stock-counts/${id}/${action}`)
+      await saving.current.last
+      if (action === 'post' && saving.current.failed.size > 0) {
+        throw new Error('Some numbers are not saved. Count those products again, then finish.')
+      }
+      await api.post<Count>(`/stock-counts/${id}/${action}`)
       await count.reload()
-      setEntered({})
     })
 
   return (
@@ -45,7 +63,8 @@ export function CountPage({ id }: { id: string }) {
       <h1>Stock count</h1>
       <p>
         {count.data.status}, started {formatTime(count.data.startedAt)}.
-        {isOpen && ' Enter what is on the shelf. Leave a product empty if nobody counted it: then it stays as it is.'}
+        {isOpen &&
+          ' Go from shelf to shelf and enter what is there right now. Every number is saved when you leave its field, so the shop can go on selling. Leave a product empty if nobody counted it: then it stays as it is.'}
       </p>
       <ErrorBox error={catalog.error ?? count.error} />
       <div className="table">
@@ -66,6 +85,7 @@ export function CountPage({ id }: { id: string }) {
                 'aria-label': `Counted ${item?.name}`,
                 value: entered[line.variantId] ?? saved(line),
                 onChange: (e: { target: { value: string } }) => setEntered((all) => ({ ...all, [line.variantId]: e.target.value })),
+                onBlur: () => save(line),
               }
               return (
                 <tr key={line.variantId}>
@@ -83,6 +103,9 @@ export function CountPage({ id }: { id: string }) {
                     ) : (
                       <input inputMode="numeric" {...field} />
                     )}
+                    {isOpen && field.value.trim() !== '' && (
+                      <div className="muted">{isUnsaved(line) ? 'Not saved yet' : 'Saved'}</div>
+                    )}
                   </td>
                   {!isOpen && <td className="number">{line.difference && formatNumber(line.difference)}</td>}
                 </tr>
@@ -93,9 +116,6 @@ export function CountPage({ id }: { id: string }) {
       </div>
       {isOpen && (
         <p>
-          <button type="button" className="secondary" disabled={busy} onClick={() => act()}>
-            Save for later
-          </button>{' '}
           <button type="button" disabled={busy} onClick={() => act('post')}>
             Finish and correct stock
           </button>{' '}
@@ -104,7 +124,7 @@ export function CountPage({ id }: { id: string }) {
           </button>
         </p>
       )}
-      <ErrorBox error={error} />
+      <ErrorBox error={saveError ?? error} />
     </>
   )
 }

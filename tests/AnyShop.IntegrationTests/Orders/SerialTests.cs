@@ -58,7 +58,8 @@ public sealed class SerialTests(Shop shop) : IClassFixture<Shop>
     {
         var phone = await shop.AddPhoneAsync(5_000_000, "D-1", "D-2");
         var unit = (await UnitsAsync(phone)).Single(u => u.Serial == "D-1");
-        var described = await shop.Owner.SendAsync(HttpMethod.Put, $"/api/stock-units/{unit.Id}", new { price = 3_500_000, note = "Small scratch" });
+        await shop.Owner.SendAsync(HttpMethod.Put, $"/api/stock-units/{unit.Id}/price", new { price = 3_500_000 });
+        var described = await shop.Owner.SendAsync(HttpMethod.Put, $"/api/stock-units/{unit.Id}/note", new { note = " Small scratch " });
         Assert.Equal((3_500_000m, "Small scratch"), (described.Read<UnitResponse>().Price, described.Read<UnitResponse>().Note));
 
         var scan = await shop.GetAsync<ScanResponse>($"/api/counter-sales/scan?code=d-1&locationId={shop.LocationId}");
@@ -76,7 +77,7 @@ public sealed class SerialTests(Shop shop) : IClassFixture<Shop>
         var unit = (await UnitsAsync(phone)).Single();
         var replies = await shop.Database.OverlapAsync($"SELECT 1 FROM variants WHERE id = '{phone}' FOR UPDATE",
             () => shop.SellSerialAsync(phone, "F-1", 5_000_000),
-            () => shop.Owner.SendAsync(HttpMethod.Put, $"/api/stock-units/{unit.Id}", new { price = 4_000_000 }));
+            () => shop.Owner.SendAsync(HttpMethod.Put, $"/api/stock-units/{unit.Id}/price", new { price = 4_000_000 }));
 
         Assert.True(replies[0].Status == HttpStatusCode.Created || replies[0].ErrorCode == "total_changed", replies[0].Body);
         Assert.Equal(HttpStatusCode.OK, replies[1].Status);

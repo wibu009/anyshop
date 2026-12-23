@@ -1,5 +1,4 @@
 using AnyShop.Common.Infrastructure.Data;
-using AnyShop.Modules.Payments.Application;
 using AnyShop.Modules.Payments.Domain.CashShifts;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -17,7 +16,7 @@ internal sealed class CashShiftConfiguration : IEntityTypeConfiguration<CashShif
         builder.HasActor(s => s.OpenedBy, "opened_by");
         builder.HasActor(s => s.ClosedBy!, "closed_by");
         builder.HasIndex(s => s.OpenedAt);
-        builder.HasIndex(s => new { s.LocationId, s.Register }).IsUnique().HasFilter("closed_at IS NULL")
-            .HasDatabaseName(UniqueConstraints.OpenRegister);
+
+        // One open shift for each register is an index in a migration, because "Main" and "main" are the same drawer.
     }
 }

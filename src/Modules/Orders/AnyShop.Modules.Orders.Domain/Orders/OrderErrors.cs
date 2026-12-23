@@ -9,6 +9,9 @@ public static class OrderErrors
 
     public static readonly Error LineNotFound = Error.NotFound("This order has no such product line.");
 
+    public static readonly Error LateReturnNeedsPerson = Error.Forbidden(
+        "The time to return these goods is over. Only a person can make an exception.");
+
     public static Error AlreadyReturned(string productName) =>
         Error.Conflict("already_returned", $"\"{productName}\" was already returned.");
 
@@ -16,7 +19,7 @@ public static class OrderErrors
         Error.Conflict("return_too_large", $"Only {DecimalText.Format(left)} of \"{productName}\" can still come back.");
 
     public static Error TooLate(DateTimeOffset until) =>
-        Error.Conflict("return_too_late", $"Goods of this order could come back until {until:yyyy-MM-dd}. Allow a late return to make an exception.");
+        Error.Conflict("return_too_late", $"Goods of this order could come back until {until.UtcDateTime:yyyy-MM-dd HH:mm} UTC. Allow a late return to make an exception.");
 
     public static Error TotalChanged(decimal total, decimal expected, string currency) =>
         Error.Conflict("total_changed",

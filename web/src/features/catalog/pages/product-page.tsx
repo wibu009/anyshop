@@ -13,15 +13,31 @@ import { MoneyInput } from '../../../shared/ui/money-input'
 
 function VariantRow({ item, onSaved }: { item: CatalogItem; onSaved: () => Promise<void> }) {
   const [editing, setEditing] = useState(false)
-  const [price, setPrice] = useState(item.price)
-  const [barcode, setBarcode] = useState(item.barcode ?? '')
+  const [price, setPrice] = useState('')
+  const [barcode, setBarcode] = useState('')
   const { busy, error, run } = useAction()
+  // What the fields showed at first. Only a field that a person changed is sent, so an old page never undoes the
+  // work of someone else.
+  const [shown, setShown] = useState({ price: '', barcode: '' })
+  const edit = () => {
+    const now = { price: item.price, barcode: item.barcode ?? '' }
+    setShown(now)
+    setPrice(now.price)
+    setBarcode(now.barcode)
+    setEditing(true)
+  }
   const save = () =>
     run(async () => {
-      if (price !== item.price) await api.put<Variant>(`/variants/${item.id}/price`, { price })
-      if (barcode !== (item.barcode ?? '')) await api.put<Variant>(`/variants/${item.id}/barcode`, { barcode })
-      await onSaved()
-      setEditing(false)
+      try {
+        if (barcode !== shown.barcode) {
+          await api.put<Variant>(`/variants/${item.id}/barcode`, { barcode })
+          setShown((all) => ({ ...all, barcode }))
+        }
+        if (price !== shown.price) await api.put<Variant>(`/variants/${item.id}/price`, { price })
+        setEditing(false)
+      } finally {
+        await onSaved()
+      }
     })
 
   return (
@@ -54,7 +70,7 @@ function VariantRow({ item, onSaved }: { item: CatalogItem; onSaved: () => Promi
           </>
         ) : (
           <>
-            <button type="button" className="secondary" aria-label={`Edit ${item.sku}`} onClick={() => setEditing(true)}>
+            <button type="button" className="secondary" aria-label={`Edit ${item.sku}`} onClick={edit}>
               Edit
             </button>{' '}
             <button

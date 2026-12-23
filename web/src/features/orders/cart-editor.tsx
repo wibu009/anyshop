@@ -1,13 +1,11 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { addToCart, type Cart, type CartLine } from './cart'
 import type { Quote, Scan } from './types'
 import type { useCatalog } from '../catalog/use-catalog'
 import type { Piece, StockLevel } from '../inventory/types'
 import { api } from '../../shared/api/client'
-import { useAction } from '../../shared/hooks/use-action'
 import { useLoad } from '../../shared/hooks/use-load'
 import { formatMoney, formatNumber } from '../../shared/lib/format'
-import { ErrorBox } from '../../shared/ui/error-box'
 import { Field } from '../../shared/ui/field'
 
 /** The pieces in stock are offered, but any serial number can be typed or scanned. */
@@ -38,29 +36,49 @@ function SerialInput(props: { line: CartLine; name?: string; locationId: string;
 /** Chooses products by scanning or from a list. A sale and an exchange both use it. */
 export function CartEditor(props: {
   cart: Cart
-  onChange: (cart: Cart) => void
+  /** Gets a function, so an answer that arrives late never undoes what was typed in the meantime. */
+  onChange: (update: (cart: Cart) => Cart) => void
+  /** True while a scanned product is not in the cart yet. The sale has to wait for it. */
+  onScanning: (isScanning: boolean) => void
   catalog: ReturnType<typeof useCatalog>
   levels?: StockLevel[]
   locationId: string
   quote?: Quote
 }) {
-  const { cart, onChange, catalog, levels, locationId, quote } = props
+  const { cart, onChange, onScanning, catalog, levels, locationId, quote } = props
   const [code, setCode] = useState('')
-  const { busy, error, run } = useAction()
+  const [failed, setFailed] = useState<string[]>([])
+  const scans = useRef({ last: Promise.resolve(), waiting: 0 })
   const onHand = (variantId: string) =>
     levels?.find((l) => l.variantId === variantId && l.locationId === locationId)?.onHand ?? '0'
   const change = (id: number, patch: Partial<CartLine>) =>
-    onChange({ ...cart, lines: cart.lines.map((l) => (l.id === id ? { ...l, ...patch } : l)) })
+    onChange((now) => ({ ...now, lines: now.lines.map((l) => (l.id === id ? { ...l, ...patch } : l)) }))
 
-  const scan = () =>
-    run(async () => {
-      if (!code.trim()) return
-      const found = await api.get<Scan>(`/counter-sales/scan?locationId=${locationId}&code=${encodeURIComponent(code.trim())}`)
+  const look = async (scanned: string) => {
+    try {
+      const found = await api.get<Scan>(`/counter-sales/scan?locationId=${locationId}&code=${encodeURIComponent(scanned)}`)
       const item = catalog.find(found.variantId)
       if (!item) throw new Error('This product is new. Reload the page and scan it again.')
-      onChange(addToCart(cart, item, found.serial ?? ''))
-      setCode('')
+      onChange((now) => addToCart(now, item, found.serial ?? ''))
+    } catch (e) {
+      setFailed((all) => [...all, `${scanned}: ${e instanceof Error ? e.message : 'Something went wrong.'}`])
+    }
+  }
+
+  // The field is free again at once and scans wait for each other, because a scanner is faster than the network.
+  const scan = () => {
+    const scanned = code.trim()
+    setCode('')
+    if (!scanned) return
+    const queue = scans.current
+    queue.waiting++
+    onScanning(true)
+    queue.last = queue.last.then(async () => {
+      await look(scanned)
+      queue.waiting--
+      onScanning(queue.waiting > 0)
     })
+  }
 
   return (
     <>
@@ -74,11 +92,11 @@ export function CartEditor(props: {
               // A scanner ends with Enter. That must add the product, not complete the sale.
               if (e.key !== 'Enter') return
               e.preventDefault()
-              void scan()
+              scan()
             }}
           />
         </Field>
-        <button type="button" className="secondary" disabled={busy} onClick={() => void scan()}>
+        <button type="button" className="secondary" onClick={scan}>
           Add
         </button>
         <Field label="Add a product">
@@ -86,7 +104,7 @@ export function CartEditor(props: {
             value=""
             onChange={(e) => {
               const item = catalog.find(e.target.value)
-              if (item) onChange(addToCart(cart, item))
+              if (item) onChange((now) => addToCart(now, item))
             }}
           >
             <option value="">Choose…</option>
@@ -100,7 +118,19 @@ export function CartEditor(props: {
           </select>
         </Field>
       </div>
-      <ErrorBox error={error} />
+      {failed.length > 0 && (
+        <div className="error" role="alert">
+          <strong>Not in the cart:</strong>
+          <ul>
+            {failed.map((message, index) => (
+              <li key={index}>{message}</li>
+            ))}
+          </ul>
+          <button type="button" className="secondary" onClick={() => setFailed([])}>
+            OK
+          </button>
+        </div>
+      )}
       {cart.lines.length > 0 && (
         <>
           <div className="table">
@@ -150,7 +180,7 @@ export function CartEditor(props: {
                           type="button"
                           className="secondary"
                           aria-label={`Remove ${name}`}
-                          onClick={() => onChange({ ...cart, lines: cart.lines.filter((l) => l !== line) })}
+                          onClick={() => onChange((now) => ({ ...now, lines: now.lines.filter((l) => l.id !== line.id) }))}
                         >
                           Remove
                         </button>
@@ -166,7 +196,7 @@ export function CartEditor(props: {
               <input
                 value={cart.discount}
                 placeholder="10% or 5000"
-                onChange={(e) => onChange({ ...cart, discount: e.target.value })}
+                onChange={({ target }) => onChange((now) => ({ ...now, discount: target.value }))}
               />
             </Field>
             {(cart.discount || cart.lines.some((l) => l.discount)) && (
@@ -174,7 +204,7 @@ export function CartEditor(props: {
                 <input
                   value={cart.discountReason}
                   maxLength={200}
-                  onChange={(e) => onChange({ ...cart, discountReason: e.target.value })}
+                  onChange={({ target }) => onChange((now) => ({ ...now, discountReason: target.value }))}
                 />
               </Field>
             )}

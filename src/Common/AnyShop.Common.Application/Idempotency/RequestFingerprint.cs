@@ -20,6 +20,9 @@ public static class RequestFingerprint
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
 
+    public static readonly Error Reused = Error.Conflict("request_id_reused",
+        "This ID was already used for a request with different content. Nothing new was saved.");
+
     /// <summary>Pass the content in a fixed order, so the order of lines in the request does not matter.</summary>
     public static string Of<T>(T content) =>
         Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(content, Json)));
@@ -28,8 +31,7 @@ public static class RequestFingerprint
     public static Result<SaveOutcome> Compare(string saved, string received) =>
         saved == received
             ? SaveOutcome.AlreadySaved
-            : Error.Conflict("request_id_reused",
-                "This ID was already used for a request with different content. Nothing new was saved.");
+            : Reused;
 
     public static void CheckId(InputChecks checks, Guid id) =>
         checks.That(id != Guid.Empty, "id", "The request needs its own ID.");

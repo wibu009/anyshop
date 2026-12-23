@@ -102,6 +102,11 @@ public sealed class CashShiftTests : IAsyncLifetime
 
         Assert.Contains("Choose one", (await _shop.SellAsync(Guid.NewGuid(), 80_000, (book, 1))).Body);
         await PayAsync(80_000, null, book, second);
+        await _shop.PostAsync($"/api/cash-shifts/{_shop.ShiftId}/close", new { countedCash = 1_000_000 });
+        // The screen still shows the drawer that is closed now. The cash must not go to the other one.
+        var stale = await Orders.PricingTests.SellAsync(
+            _shop, 80_000, new { lines = new[] { new { variantId = book, quantity = 1 } }, cashShiftId = _shop.ShiftId });
+        Assert.Equal("shift_closed", stale.ErrorCode);
 
         Assert.Equal((80_000m, 1_000_000m), ((await _shop.GetShiftAsync(second)).Cash.Expected, (await _shop.GetShiftAsync()).Cash.Expected));
     }
@@ -114,6 +119,10 @@ public sealed class CashShiftTests : IAsyncLifetime
             "/api/cash-shifts", new { id = Guid.NewGuid(), locationId = _shop.LocationId, openingFloat = 0 })));
         Assert.Single(replies, r => r.Status == HttpStatusCode.Created);
         Assert.Equal(4, replies.Count(r => r.ErrorCode == "register_in_use"));
+
+        var sameDrawer = await _shop.PostAsync(
+            "/api/cash-shifts", new { id = Guid.NewGuid(), locationId = _shop.LocationId, register = "MAIN", openingFloat = 0 });
+        Assert.Equal("register_in_use", sameDrawer.ErrorCode);
     }
 
     [Fact]

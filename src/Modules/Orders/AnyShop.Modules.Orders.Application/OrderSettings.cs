@@ -19,7 +19,7 @@ public static class OrderSettings
         "The cashier has to write down why the customer gets a discount.", false);
 
     public static readonly NumberSetting ReturnDays = new("return-days", Returns, "Days to return goods",
-        "Counted from the sale, and copied to each order. 0 means goods can always come back.", 0, 0, 3650);
+        "Counted in whole days from the time of the sale, and copied to each order. 0 means goods can always come back.", 0, 0, 3650);
 
     public static readonly TextSetting ReceiptHeader = new("receipt-header", Receipt, "Below the shop name",
         "For example the address, the phone number and the tax code.", "", 500);

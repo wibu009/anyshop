@@ -186,7 +186,20 @@ internal sealed class ProductTypesSection(IProductTypeRepository types, IProduct
             }
         }
 
+        AddOrder("Order of attributes", old?.Attributes.Select(a => (a.Key, a.Name)), current?.Attributes.Select(a => (a.Key, a.Name)));
+        AddOrder("Order of options", old?.Options.Select(o => (o.Key, o.Name)), current?.Options.Select(o => (o.Key, o.Name)));
+
         return new ItemDescription($"Product type \"{(current ?? old)!.Name}\"", lines, warnings);
+
+        // Only if the ones that stay change places. The order decides how forms, labels and new SKUs look.
+        void AddOrder(string label, IEnumerable<(string Key, string Name)>? before, IEnumerable<(string Key, string Name)>? after)
+        {
+            var (first, second) = (before?.ToList() ?? [], after?.ToList() ?? []);
+            if (!first.Select(x => x.Key).Intersect(second.Select(x => x.Key)).SequenceEqual(second.Select(x => x.Key).Intersect(first.Select(x => x.Key))))
+            {
+                lines.Add(new DescriptionLine(label, string.Join(", ", first.Select(x => x.Name)), string.Join(", ", second.Select(x => x.Name))));
+            }
+        }
 
         static string? DescribeTax(ProductTypeDefinition? definition) => definition is null ? null : $"{DecimalText.Format(definition.TaxRate)}%";
 

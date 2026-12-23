@@ -17,6 +17,13 @@ internal sealed class ProductRepository(AnyShopDbContext db) : IProductRepositor
         return await db.Set<Product>().Include(p => p.Type).Include(p => p.Variants).SingleOrDefaultAsync(p => p.Id == id, ct);
     }
 
+    public async Task<IReadOnlyList<string>> GetSkusLikeAsync(string productSku, CancellationToken ct)
+    {
+        // A long SKU is shortened to make room for the options, so only its beginning is certain.
+        var beginning = productSku[..Math.Min(productSku.Length, 20)];
+        return await db.Set<Variant>().Where(v => v.Sku.StartsWith(beginning)).Select(v => v.Sku).ToListAsync(ct);
+    }
+
     public async Task<Variant?> FindVariantAsync(Guid variantId, CancellationToken ct) =>
         await db.Set<Variant>().FindAsync([variantId], ct);
 

@@ -42,9 +42,16 @@ internal sealed class PostCountCommandHandler(
         foreach (var line in lines)
         {
             var variant = variants.Value[line.VariantId];
-            var compared = line.ExpectedSerials is null
-                ? ComparePieces(line, variant, onHand.GetValueOrDefault(variant.Id), missing, extra)
-                : await CompareSerialsAsync(count, line, variant, missing, extra, ct);
+            if (variant.HasSerials != line.ExpectedSerials is not null)
+            {
+                return CountErrors.TrackingChanged(variant.Label);
+            }
+
+            // What happened after the product was counted is right already and stays as it is (rule 3.6).
+            var later = await stock.GetMovementsAfterAsync(variant.Id, count.LocationId, line.CountedAfterMovementId!.Value, ct);
+            var compared = variant.HasSerials
+                ? await ComparePiecesAsync(count, line, variant, [.. later.Select(m => m.UnitId)], missing, extra, ct)
+                : CompareQuantity(line, variant, onHand.GetValueOrDefault(variant.Id), later.Sum(m => m.Quantity), missing, extra);
             if (!compared.IsSuccess)
             {
                 return compared.Error;
@@ -61,9 +68,11 @@ internal sealed class PostCountCommandHandler(
         return count.Id;
     }
 
-    private static Result ComparePieces(StockCountLine line, VariantInfo variant, decimal onHand, List<StockLine> missing, List<StockLine> extra)
+    /// <param name="movedLater">What came in, minus what went out, since the product was counted.</param>
+    private static Result CompareQuantity(
+        StockCountLine line, VariantInfo variant, decimal onHand, decimal movedLater, List<StockLine> missing, List<StockLine> extra)
     {
-        var difference = line.Counted!.Value - line.Expected;
+        var difference = line.Counted!.Value - (onHand - movedLater);
         if (onHand + difference < 0)
         {
             return CountErrors.Impossible(variant.Label, onHand, difference);
@@ -79,25 +88,25 @@ internal sealed class PostCountCommandHandler(
         return Result.Success;
     }
 
-    /// <summary>
-    /// A piece that was expected and not found is lost, unless it was sold during the count. A lost piece that was
-    /// found is back.
-    /// </summary>
-    private async Task<Result> CompareSerialsAsync(
-        StockCount count, StockCountLine line, VariantInfo variant, List<StockLine> missing, List<StockLine> extra, CancellationToken ct)
+    /// <summary>A piece in stock that was not found is lost. A lost piece that was found is back.</summary>
+    /// <param name="movedLater">Pieces that moved since the product was counted. The count says nothing about them.</param>
+    private async Task<Result> ComparePiecesAsync(
+        StockCount count, StockCountLine line, VariantInfo variant, HashSet<Guid?> movedLater, List<StockLine> missing, List<StockLine> extra,
+        CancellationToken ct)
     {
-        var (expected, counted) = (line.ExpectedSerials!, line.CountedSerials!);
-        var units = (await stock.GetUnitsBySerialAsync([variant.Id], [.. expected.Union(counted)], ct)).ToDictionary(u => u.Serial);
-        var lost = expected.Except(counted).Select(s => units[s]).Where(u => u.IsInStockAt(count.LocationId)).ToList();
+        var counted = line.CountedSerials!.ToHashSet();
+        var inStock = await stock.GetUnitsInStockAsync(variant.Id, count.LocationId, ct);
+        var lost = inStock.Where(u => !counted.Contains(u.Serial) && !movedLater.Contains(u.Id)).ToList();
         missing.AddRange(lost.Select(u => new StockLine(variant, 1, u.UnitCost, u.Id)));
 
         var found = 0;
-        foreach (var serial in counted.Except(expected))
+        counted.ExceptWith(inStock.Select(u => u.Serial));
+        var others = (await stock.GetUnitsBySerialAsync([variant.Id], counted, ct)).ToDictionary(u => u.Serial);
+        foreach (var serial in counted.Order(StringComparer.Ordinal))
         {
-            var unit = units.GetValueOrDefault(serial);
-            if (unit?.IsInStockAt(count.LocationId) == true)
+            var unit = others.GetValueOrDefault(serial);
+            if (unit is not null && movedLater.Contains(unit.Id))
             {
-                // Received while people were counting.
                 continue;
             }
 

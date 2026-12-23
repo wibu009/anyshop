@@ -9,7 +9,7 @@ using AnyShop.Modules.Configuration.Application.Drafts.GetDraft;
 using AnyShop.Modules.Configuration.Application.Versions.GetConfiguration;
 using AnyShop.Modules.Configuration.Application.Versions.GetVersion;
 using AnyShop.Modules.Identity.Application.Auditing.GetAuditLog;
-using Npgsql;
+using Npgsql;using AnyShop.Modules.Configuration.Contracts;
 
 namespace AnyShop.IntegrationTests.Configuration;
 
@@ -238,6 +238,18 @@ public sealed class DraftTests : IAsyncLifetime
                 ("Attribute page-count", null, "Pages: Number, required"),
             ],
             renamedKey.Preview.Single().Lines.Select(l => (l.Label, l.Before, l.After)));
+
+        // The order of attributes decides how the form looks.
+        var swapped = await Owner.CreateDraftAsync(new Change("productTypes", "comic", new
+        {
+            name = "Comic",
+            attributes = new object[]
+            {
+                new { key = "cover", name = "Cover", kind = "Choice", required = true, choices = new[] { "Hard", "Soft" } },
+                new { key = "pages", name = "Pages", kind = "Number" },
+            },
+        }));
+        Assert.Equal(new DescriptionLine("Order of attributes", "Pages, Cover", "Cover, Pages"), swapped.Preview.Single().Lines.Single(l => l.Before != l.After));
 
         // Reusing the key of an archived type turns its products into something else.
         await Owner.PublishAsync(new Change("productTypes", "comic", null));

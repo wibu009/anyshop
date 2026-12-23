@@ -48,17 +48,22 @@ internal static class OptionValues
     }
 
     /// <summary>The SKU of the product with a short form of every value, such as <c>TEE-M-RED</c>.</summary>
-    public static string Sku(string productSku, IReadOnlyDictionary<string, string> values, IReadOnlyCollection<string> taken)
+    /// <param name="taken">SKUs that are in use. Then the new one gets a number.</param>
+    public static string Sku(string productSku, IReadOnlyDictionary<string, string> values, IReadOnlySet<string> taken)
     {
-        var sku = string.Join('-', [productSku, .. values.Values.Select(Shorten).Where(part => part.Length > 0)]);
-        var candidate = sku;
+        var ending = string.Concat(values.Values.Select(Shorten).Where(part => part.Length > 0).Select(part => $"-{part}"));
+        var candidate = Fit(productSku, ending);
         for (var n = 2; taken.Contains(candidate); n++)
         {
-            candidate = $"{sku}-{n}";
+            candidate = Fit(productSku, $"{ending}-{n}");
         }
 
         return candidate;
     }
+
+    /// <summary>Shortens the beginning if needed, because the ending is what tells variants apart.</summary>
+    private static string Fit(string productSku, string ending) =>
+        productSku[..Math.Min(productSku.Length, Variant.MaxSkuLength - ending.Length)] + ending;
 
     private static string Shorten(string value)
     {

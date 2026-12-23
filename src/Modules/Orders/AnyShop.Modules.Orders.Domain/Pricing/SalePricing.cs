@@ -36,7 +36,9 @@ public static class SalePricing
             return PricingErrors.DiscountTooLarge("discount", subtotal);
         }
 
-        if (lineDiscounts.Sum() + discount > currency.Round(full.Sum() * rules.MaxDiscountPercent / 100))
+        // Exactly the allowed percentage on every line can be a little more in total, because each line is rounded.
+        decimal Allowed(decimal price) => currency.Round(price * rules.MaxDiscountPercent / 100);
+        if (lineDiscounts.Sum() + discount > Math.Max(Allowed(full.Sum()), full.Sum(Allowed)))
         {
             return PricingErrors.DiscountOverLimit(rules.MaxDiscountPercent);
         }

@@ -16,7 +16,8 @@ internal sealed class AddVariantsCommandHandler(IProductRepository products, IUn
             return ProductErrors.ProductNotFound;
         }
 
-        var added = product.AddVariants(command.Options, command.Price, currency);
+        var added = product.AddVariants(
+            command.Options, command.Price, await products.GetSkusLikeAsync(product.Sku, ct), currency);
         if (!added.IsSuccess)
         {
             return added.Error;

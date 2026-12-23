@@ -5,6 +5,8 @@ namespace AnyShop.Modules.Catalog.Domain.Products;
 
 public sealed class Variant
 {
+    public const int MaxSkuLength = 64;
+
     private Variant()
     {
     }

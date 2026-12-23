@@ -5,7 +5,7 @@ import type { Order, Quote, SaleLine } from '../types'
 import { useCatalog } from '../../catalog/use-catalog'
 import { LocationSelect } from '../../inventory/location-select'
 import type { Location, StockLevel } from '../../inventory/types'
-import { ShiftSelect, useOpenShifts } from '../../payments/shift-select'
+import { ShiftSelect, useShift } from '../../payments/shift-select'
 import { api } from '../../../shared/api/client'
 import { useLoad } from '../../../shared/hooks/use-load'
 import { useSafeSubmit } from '../../../shared/hooks/use-safe-submit'
@@ -41,11 +41,11 @@ export function SellPage() {
   const catalog = useCatalog()
   const locations = useLoad<Location[]>('/locations')
   const levels = useLoad<StockLevel[]>('/stock-levels')
-  const shifts = useOpenShifts()
   const sale = useSafeSubmit<SellBody, Order>('sale', '/counter-sales')
   const [locationId, setLocationId] = useState('')
-  const [shiftId, setShiftId] = useState('')
+  const shift = useShift(locationId, sale.error)
   const [cart, setCart] = useState<Cart>(emptyCart)
+  const [isScanning, setIsScanning] = useState(false)
   const [cashReceived, setCashReceived] = useState('')
   const [quote, setQuote] = useState<Quote>()
   const [quoteError, setQuoteError] = useState<unknown>()
@@ -93,7 +93,7 @@ export function SellPage() {
               ...content,
               ...(cart.discountReason && { discountReason: cart.discountReason }),
               expectedTotal: quote.total,
-              ...(shiftId && { cashShiftId: shiftId }),
+              ...(shift.id && { cashShiftId: shift.id }),
               ...(cashReceived && { cashReceived }),
             },
             done,
@@ -104,20 +104,18 @@ export function SellPage() {
           <LocationSelect
             locations={locations.data}
             value={locationId}
-            onChange={(id) => {
-              setLocationId(id)
-              setShiftId('')
-            }}
+            onChange={setLocationId}
           />
           {locationId && (
             <>
-              <ShiftSelect shifts={shifts} locationId={locationId} value={shiftId} onChange={setShiftId} />
+              <ShiftSelect shift={shift} />
               <CartEditor
                 cart={cart}
-                onChange={(next) => {
+                onChange={(update) => {
                   setSold(undefined)
-                  setCart(next)
+                  setCart(update)
                 }}
+                onScanning={setIsScanning}
                 catalog={catalog}
                 levels={levels.data}
                 locationId={locationId}
@@ -132,7 +130,7 @@ export function SellPage() {
               <MoneyInput value={cashReceived} onChange={setCashReceived} />
             </Field>
           )}
-          <button disabled={!quote || !locationId}>Take cash and complete sale</button>
+          <button disabled={!quote || !locationId || isScanning}>Take cash and complete sale</button>
         </fieldset>
       </form>
     </>

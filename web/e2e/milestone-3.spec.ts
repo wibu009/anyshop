@@ -261,7 +261,8 @@ test('stock is counted while the shop stays open, and broken goods leave it', as
   await expect(page.getByText('Total: 80,000 VND')).toBeVisible()
   await completeSale(page)
   await page.goto(count)
-  await page.getByLabel(`Counted ${book}`).fill('8')
+  // 9 should be on the shelf after the sale, but only 7 are.
+  await page.getByLabel(`Counted ${book}`).fill('7')
   await page.getByRole('button', { name: 'Finish and correct stock' }).click()
   await expect(page.getByText('Posted, started')).toBeVisible()
   await expect(page.getByRole('row', { name: book }).getByRole('cell').last()).toHaveText('-2')
@@ -277,6 +278,78 @@ test('stock is counted while the shop stays open, and broken goods leave it', as
   await open(page, 'Stock')
   const column = (await page.getByRole('columnheader').allInnerTexts()).indexOf(sandbox)
   await expect(page.getByRole('row', { name: book }).getByRole('cell').nth(column)).toHaveText('6')
+})
+
+test('two quick scans both reach the cart, and the sale waits for them', async ({ page, browser }) => {
+  await quickStart(browser, 'book shop')
+  await signIn(page)
+  await openShift(page)
+  const id = newId()
+  for (const name of ['One', 'Two']) {
+    await createProduct(page, 'Book', `AI - ${name} ${id}`, { Author: 'Nobody', SKU: `${name}-${id}`, 'Selling price': '10000' })
+    await receive(page, `AI - ${name} ${id} (${name.toUpperCase()}-${id})`, { Quantity: '5', 'Cost per piece': '5000' })
+  }
+
+  await startSale(page, `ONE-${id}`)
+  await expect(page.getByText('Total: 10,000 VND')).toBeVisible()
+  await page.route('**/api/counter-sales/scan*', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    await route.continue()
+  })
+  await scan(page, `ONE-${id}`, `TWO-${id}`, `NOPE-${id}`)
+  await expect(page.getByRole('button', { name: 'Take cash and complete sale' })).toBeDisabled()
+  await expect(page.getByText('Total: 30,000 VND')).toBeVisible()
+  await expect(page.getByLabel(`Quantity of AI - One ${id}`)).toHaveValue('2')
+  // A code that nobody knows stays on the screen, so the product is not forgotten.
+  await expect(page.getByRole('alert')).toContainText(`NOPE-${id}: No product`)
+  await completeSale(page)
+})
+
+test('cash never goes to another drawer than the screen shows', async ({ page, browser }) => {
+  await quickStart(browser, 'book shop')
+  await signIn(page)
+  const id = newId()
+  await createProduct(page, 'Book', `AI - Cash ${id}`, { Author: 'Nobody', SKU: `CA-${id}`, 'Selling price': '10000' })
+  await receive(page, `AI - Cash ${id} (CA-${id})`, { Quantity: '5', 'Cost per piece': '5000' })
+  const api = async (path: string, data: object) => expect((await page.request.post(`/api/${path}`, { data })).ok()).toBe(true)
+
+  // Only one drawer is open when the page loads. Then someone closes it and opens another one.
+  await openShift(page)
+  const open = (await (await page.request.get('/api/cash-shifts?open=true')).json()) as { id: string; locationId: string; register: string }[]
+  const locations = (await (await page.request.get('/api/locations')).json()) as { id: string; name: string }[]
+  const locationId = locations.find((l) => l.name === sandbox)!.id
+  const shown = open.find((s) => s.locationId === locationId)!
+  await startSale(page, `CA-${id}`)
+  await expect(page.getByText(`Cash register: ${shown.register}`)).toBeVisible()
+  await expect(page.getByText('Total: 10,000 VND')).toBeVisible()
+  await api(`cash-shifts/${shown.id}/close`, { countedCash: '0' })
+  await api('cash-shifts', { id: crypto.randomUUID(), locationId, register: `Next ${id}`, openingFloat: '500000' })
+
+  await page.getByRole('button', { name: 'Take cash and complete sale' }).click()
+  await expect(page.getByRole('alert')).toContainText('already closed')
+  await expect(page.getByText(`Cash register: Next ${id}`)).toBeVisible()
+  await expect(page.getByText('Total: 10,000 VND')).toBeVisible()
+  await completeSale(page)
+})
+
+test('editing a barcode on an old page does not bring an old price back', async ({ page, browser }) => {
+  await quickStart(browser, 'book shop')
+  await signIn(page)
+  const id = newId()
+  await createProduct(page, 'Book', `AI - Stale ${id}`, { Author: 'Nobody', SKU: `ST-${id}`, 'Selling price': '100000' })
+  await page.getByRole('link', { name: 'See it' }).click()
+  await expect(page.getByRole('row', { name: `ST-${id}` })).toContainText('100,000')
+  const variantId = await page.evaluate(async () => {
+    const products = (await (await fetch('/api/products')).json()) as { id: string; variants: { id: string }[] }[]
+    return products.find((p) => window.location.hash.endsWith(p.id))!.variants[0]!.id
+  })
+  expect((await page.request.put(`/api/variants/${variantId}/price`, { data: { price: '120000' } })).ok()).toBe(true)
+
+  await page.getByRole('button', { name: `Edit ST-${id}` }).click()
+  await page.getByLabel(`Barcode of ST-${id}`).fill(`STALE${id}`)
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByRole('row', { name: `ST-${id}` })).toContainText(`STALE${id}`)
+  await expect(page.getByRole('row', { name: `ST-${id}` })).toContainText('120,000')
 })
 
 test('the owner decides how the shop writes amounts and what a receipt says', async ({ browser }) => {

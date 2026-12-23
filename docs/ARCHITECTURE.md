@@ -90,7 +90,7 @@ The rules behind these tables are in [BUSINESS_RULES.md](BUSINESS_RULES.md). Tab
 | `stock_units` | One row per serial-numbered item: status, cost, own price, the order that has it | M3 |
 | `suppliers` | Name, phone, note | M3 |
 | `stock_write_offs`, `stock_write_off_lines` | Damaged and lost goods | M3 |
-| `stock_counts`, `stock_count_lines` | Expected, counted and corrected quantities | M3 |
+| `stock_counts`, `stock_count_lines` | Expected, counted and corrected quantities, and the last movement before each product was counted. One open count per location | M3 |
 | `orders` | ID, number, channel, location, status, totals, currency, actor | Yes |
 | `order_lines` | Copied name, options, SKU, serial number, price, discounts, tax, cost and quantity | Yes |
 | `payments`, `refunds` | Method, amount, status, reference, actor | Yes |
