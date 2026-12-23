@@ -1,6 +1,6 @@
 # Roadmap
 
-Work from top to bottom. A milestone is finished only when its acceptance check passes.
+Work from top to bottom. A milestone is finished only when its acceptance check passes. Do not run a real shop or expose the application to the internet before milestone 4 is complete.
 
 ## Milestone 1: Sell one book
 
@@ -11,56 +11,77 @@ The goal is one thin, working path. It may look plain.
 - [ ] Seed a separate AI agent account and AI Sandbox location, for local development only (see `.claude/rules/ai-agent-accounts.md`)
 - [ ] Create a `Quantity` product type with custom attributes
 - [ ] Create a product with one variant, using a form generated from those attributes
-- [ ] Receive stock at a default location
+- [ ] Receive stock with a unit cost at a chosen location
 - [ ] Sell at the counter for cash
-- [ ] Cancel the sale and return the stock
+- [ ] Return a sold item in resellable condition and refund the cash
+- [ ] Record the actor on orders, payments, refunds, returns, receipts and movements
 - [ ] Run build and tests in GitHub Actions with PostgreSQL
 - [ ] Add setup, run and test commands to `README.md` and `CLAUDE.md`
+
+**Not in this milestone:** tax, discounts, shifts, reservations, serial numbers, drafts, MCP, page builder and web shop. Until shifts exist, a cash refund does not need an open shift.
 
 **Acceptance check**
 
 1. Create a "Book" type with an "Author" attribute, then add one book.
-2. Receive 10 copies and sell 1. Stock shows 9.
-3. Change the book's price. The old order keeps its old price.
-4. Cancel the order. Stock shows 10, with every movement still in the ledger.
-5. The developer and AI accounts can both sign in, the seeder leaves an existing developer account unchanged, and the application refuses to start with AI accounts enabled outside Development.
-6. Automated tests prove that submitting the same order twice creates one order, and that two concurrent sales cannot both take the last copy.
+2. Receive 10 copies at a cost of 50,000 VND. Sell 1 for 80,000 VND. Stock shows 9.
+3. Change the price to 90,000 VND, then receive 10 more at 60,000 VND. The old order still shows a price of 80,000 and a cost of 50,000.
+4. Return the sold copy. Stock shows 20, the order is still completed, its payment status is `Refunded`, and every movement is still in the ledger. Returning it again fails.
+5. The developer and AI accounts can both sign in, and records show which one acted. The seeder leaves an existing developer account unchanged. The application refuses to start with AI accounts enabled outside Development.
+6. Automated tests cover edge cases 1 to 6 and 8 in `BUSINESS_RULES.md`, and rebuild stock levels from the ledger.
 
 ## Milestone 2: Safe configuration
 
 - [ ] Drafts, validation, preview, approval, publishing and rollback
 - [ ] Move product types and feature toggles to this path
 - [ ] Audit log
-- [ ] MCP server that can create drafts but cannot publish them
+- [ ] MCP server that can create drafts but cannot approve or publish them
 
-**Acceptance check:** an AI assistant drafts a new product type through MCP, the owner previews and publishes it, and then rolls it back. An attempt to publish through MCP fails.
+**Acceptance check:** an AI assistant drafts a new product type through MCP, the owner previews and publishes it, and then rolls it back. Publishing through MCP fails, and so does publishing a draft edited after approval.
 
 ## Milestone 3: Three shops, one code base
 
 - [ ] Variant generation from options such as size and color
 - [ ] `Serial` tracking for phones
-- [ ] Barcode search, shifts and receipts
-- [ ] Returns
+- [ ] Tax and discounts
+- [ ] Suppliers and stock counts
+- [ ] Barcode search, cash shifts and receipts
+- [ ] Partial returns, damaged goods and exchanges
 - [ ] Book, clothing and phone presets
 
-**Acceptance check:** all three presets can receive, sell and return an item with no code changes between them.
+**Acceptance check:** all three presets can receive, sell and return an item with no code changes between them. Edge case 7 passes, and a shift's expected cash matches its sales and refunds.
 
-## Milestone 4: Web shop
+## Milestone 4: Account protection
+
+- [ ] Staff roles, location access and limits
+- [ ] Passkeys, delayed sensitive changes and owner notifications
+- [ ] Backup and a tested restore
+
+**Acceptance check:** each stolen-account case in `SECURITY.md` that applies so far has an automated test showing that the damage limit holds.
+
+## Milestone 5: Web shop
 
 - [ ] Search, cart, guest checkout and order tracking
 - [ ] Page builder and themes on the draft path
 - [ ] Stock reservations that expire
-- [ ] Cash on delivery and bank transfer QR
+- [ ] Cash on delivery and manually confirmed bank transfer QR
+- [ ] Bot limits on public endpoints
 
-**Acceptance check:** the web shop and the counter sell from the same stock without overselling.
+**Acceptance check:** the web shop and the counter sell from the same stock without overselling, and a failed delivery returns stock only after the goods arrive.
 
-## Milestone 5: Payments and account protection
+## Milestone 6: Payment gateways
 
-- [ ] Gateway contract, contract tests and one sandbox gateway
-- [ ] Passkeys, delayed sensitive changes and owner notifications
-- [ ] Staff limits and roles
+- [ ] Outbox, gateway contract and contract tests
+- [ ] One sandbox gateway, set up from the UI
 
-**Acceptance check:** each stolen-account case in `SECURITY.md` has an automated test showing that the damage limit holds.
+**Acceptance check:** edge cases 9 and 10 pass against the sandbox gateway, and saved keys cannot be read back.
+
+## Milestone 7: AI workers
+
+- [ ] AI worker accounts with one job, one responsible person and short-lived keys
+- [ ] Per-job limits that lock the worker when exceeded
+- [ ] A first worker that suggests what to reorder
+
+**Acceptance check:** the worker does its job, cannot read customer data, and is locked when it exceeds its limit even though its key is valid.
 
 ## Later
 

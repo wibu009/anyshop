@@ -10,7 +10,7 @@ This is the full picture, not a to-do list for one release. The [roadmap](ROADMA
 |---|---|---|---|
 | Products | Types, attributes, variants, images, categories, barcodes | Bundles, pre-orders, digital goods, services, sale by weight | |
 | Pricing | Sale price, cost, tax | Wholesale, group and location prices, scheduled prices | |
-| Stock | Receive, issue, count, reserve | Multiple locations, transfers, serials, batches, low-stock alerts | |
+| Stock | Receive, issue, count, reserve, damaged goods | Multiple locations, transfers, serials, batches, low-stock alerts | |
 | Purchasing | Suppliers, goods receipts | Supplier debt, supplier returns | |
 | Orders | Create, cancel, return, refund | Exchanges, deposits, split orders, quotes | |
 | Counter sales | Scan, receipt, open and close shift, cash count | Held orders, offline sales, split payments | |
@@ -20,6 +20,7 @@ This is the full picture, not a to-do list for one release. The [roadmap](ROADMA
 | Promotions | | Coupons, flash sales, buy X get Y, points, gift cards | |
 | Customers | Profile, order history | Groups, customer debt, warranty, repairs, complaints | |
 | Staff | Roles, permissions, audit log | Commission, timekeeping | |
+| AI workers | | Reorder suggestions, product descriptions, reply drafts, unusual order alerts | |
 | Reports | Revenue, gross profit, stock, shift totals | Slow-moving stock, spreadsheet export | |
 | Integrations | | | E-invoices, marketplaces, messaging, accounting |
 | Operations | Backup, restore, import, export | | |

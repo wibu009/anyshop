@@ -21,7 +21,8 @@ Most shop projects hard-code one kind of product. AnyShop keeps a small, strict 
 
 | Document | Contents |
 |---|---|
-| [Architecture](docs/ARCHITECTURE.md) | Modules, data model and core rules |
+| [Business rules](docs/BUSINESS_RULES.md) | How stock, orders, money and returns work |
+| [Architecture](docs/ARCHITECTURE.md) | Modules, data model and consistency |
 | [Security](docs/SECURITY.md) | Threat model and damage limits |
 | [Customization](docs/CUSTOMIZATION.md) | Drafts, page builder, plugins and MCP |
 | [Features](docs/FEATURES.md) | Full feature catalog, marked core, toggle or plugin |

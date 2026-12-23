@@ -7,12 +7,12 @@ AnyShop is a modular monolith: one application and one PostgreSQL database, spli
 | Module | Responsibility |
 |---|---|
 | Catalog | Product types, attributes, products, variants |
-| Inventory | Locations, stock movements, serial-numbered units |
-| Orders | Carts, orders, cancellations, returns |
-| Payments | Payments, refunds, gateway connectors |
+| Inventory | Locations, receipts, movements, reservations, serial units |
+| Orders | Carts, orders, handovers, returns |
+| Payments | Payments, refunds, cash shifts, gateway connectors |
 | Storefront | Pages, themes, public shop |
 | Configuration | Drafts, versions, feature toggles, presets |
-| Identity | Users, roles, permissions, audit log |
+| Identity | Users, AI agents, roles, permissions, audit log |
 
 Each module owns its tables. Other modules use its public contracts, not its tables. Because it is one database, a use case may span modules in a single transaction.
 
@@ -26,55 +26,34 @@ web/                        React admin, POS and storefront
 tests/                      Unit and integration tests
 ```
 
-## Stock tracking
+Create a module when its milestone needs it, not in advance.
 
-Shops differ mainly in how they count stock, not in their attributes.
+## Data model
 
-| Mode | Example | When |
+The rules behind these tables are in [BUSINESS_RULES.md](BUSINESS_RULES.md). Tables marked M1 are needed for milestone 1. Add the others, and columns such as tax and discount, when their milestone arrives.
+
+| Table | Purpose | M1 |
 |---|---|---|
-| `Quantity` | Books, clothes by size and color | Milestone 1 |
-| `Serial` | Phones with an IMEI | Milestone 3 |
-| `Batch` | Food with expiry dates | Later |
-| `Unique` | Vehicles | Later |
+| `product_types` | Name, tracking mode, attribute definitions (JSONB) | Yes |
+| `products` | Type, name, attribute values (JSONB), status | Yes |
+| `variants` | SKU, barcode, price, average cost, option values (JSONB) | Yes |
+| `locations` | Shops and warehouses | Yes |
+| `goods_receipts`, `goods_receipt_lines` | Goods received, with unit cost | Yes |
+| `stock_movements` | Append-only ledger: variant, location, signed quantity, reason, source, actor | Yes |
+| `stock_levels` | On-hand and reserved totals, updated with their sources | Yes |
+| `stock_reservations` | Stock held for confirmed orders, with expiry | |
+| `stock_units` | One row per serial-numbered item | |
+| `orders` | ID, number, channel, location, status, totals, currency, actor | Yes |
+| `order_lines` | Copied name, SKU, price, cost and quantity | Yes |
+| `payments`, `refunds` | Method, amount, status, reference, actor | Yes |
+| `returns`, `return_lines` | Returned quantity and condition, linked to order lines | Yes |
+| `cash_shifts` | Opening float, expected and counted cash | |
 
-Size and color are variants. They do not need their own tracking mode. A product type's mode cannot change after its products have stock movements.
+The server validates attribute values against the product type. A test must be able to rebuild `stock_levels` from movements and active reservations.
 
-## Core data model
+## Consistency
 
-| Table | Purpose |
-|---|---|
-| `product_types` | Name, tracking mode, attribute definitions (JSONB) |
-| `products` | Type, name, attribute values (JSONB), status |
-| `variants` | SKU, barcode, price, option values (JSONB) |
-| `locations` | Shops and warehouses |
-| `stock_units` | One row per serial-numbered item, with its status |
-| `stock_movements` | Append-only ledger: variant, location, signed quantity, reason, reference |
-| `stock_levels` | On-hand and reserved totals, updated with the ledger |
-| `orders` | Client-generated ID, channel, status, totals, currency |
-| `order_lines` | Variant plus copied name, SKU, price and quantity |
-| `payments` | Method, amount, status, gateway reference |
-
-The server validates attribute values against the product type's definitions. `stock_levels` must always equal the sum of its movements, and a test must be able to rebuild it from the ledger.
-
-## Orders
-
-Every channel uses the same order engine. A channel only changes how an order is collected.
-
-```text
-Draft -> Confirmed -> Fulfilled -> Completed
-            |             |
-            v             v
-        Cancelled      Returned
-```
-
-An in-store sale can move from `Draft` to `Completed` in one transaction. Optional features add steps at defined points. They cannot remove core checks.
-
-To prevent overselling, a sale updates the stock level with a conditional update or row lock. It fails if there is not enough stock.
-
-## Offline sales
-
-This comes in a later milestone, but the core must allow it from the start.
-
-- The POS creates the order ID and stores the order locally until it is sent.
-- Sending the same order twice records it once.
-- An offline sale has already left the shop, so it is accepted even if stock becomes negative. The conflict is flagged for the owner, and online orders that can no longer be filled wait for review.
+- A counter sale saves its order, lines, payment and movements in one transaction.
+- Taking stock uses a conditional update or row lock, in a fixed row order.
+- Calls to gateways, carriers and invoice providers happen after the transaction commits, through an outbox table: the request is saved with the business change, then sent and retried by a background worker.
+- Every external call can be repeated safely.

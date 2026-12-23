@@ -1,0 +1,122 @@
+# Business rules
+
+This is the source of truth for how selling works. If another document disagrees with it, this one wins; fix the other document. The [roadmap](ROADMAP.md) decides when each rule is built.
+
+## 1. Money
+
+- 1.1 A shop has one currency. It cannot change after the first order.
+- 1.2 Amounts are decimals, rounded to the currency's smallest unit. VND has no decimal places.
+- 1.3 An order total equals the sum of its rounded lines plus fees. Never calculate the total a second way.
+- 1.4 Prices include tax by default. Each line copies its tax rate and tax amount.
+- 1.5 An order-level discount is split across the lines, so a partial return refunds the right amount. The last line takes the rounding difference.
+- 1.6 Discounts never make a line or an order negative.
+
+## 2. Products
+
+- 2.1 Orders and stock refer to variants. Every product has at least one.
+- 2.2 A product type has one tracking mode: `None` for services and digital goods, `Quantity`, `Serial` or `Batch`. The mode cannot change once stock exists.
+- 2.3 Vehicles and other one-off items use `Serial`, with attributes and an optional price on the individual unit.
+- 2.4 Quantities are decimals with a unit of measure. Whole numbers are required unless the product type allows fractions, such as goods sold by weight.
+- 2.5 An attribute, variant or product already in use is archived, not deleted.
+- 2.6 SKUs are unique. A barcode points to at most one active variant.
+
+## 3. Stock
+
+- 3.1 On-hand stock is the sum of the movement ledger. Reserved stock is the sum of active reservations. Available is on-hand minus reserved.
+- 3.2 Movements are never edited or deleted. A mistake is corrected by a new movement that refers to the original.
+- 3.3 Every movement has a reason, a source document, a time and an actor.
+- 3.4 Normal sales cannot make available stock negative. Only the offline sync path may do so (see 8).
+- 3.5 When an operation touches several variants, lock their stock rows in a fixed order to avoid deadlocks.
+- 3.6 A stock count records the expected quantity when counting starts, then posts the difference while keeping movements made during the count.
+- 3.7 A transfer between locations has two steps: sent and received. Goods in between are in transit and cannot be sold.
+- 3.8 A serial number is unique within its variant. A unit is in one place and one state at a time: in stock, reserved, sold, returned, damaged or in transit.
+
+## 4. Cost and profit
+
+- 4.1 A goods receipt records the unit cost.
+- 4.2 `Quantity` items use a moving average cost across the shop. `Serial` items use their actual cost. If stock is zero or negative before a receipt, the new average is the receipt's cost.
+- 4.3 An order line copies its unit cost at the time of sale. Later receipts do not change past profit.
+- 4.4 Returned goods go back into stock at the cost copied on the original line.
+
+## 5. Orders
+
+An order has three separate statuses because payment and delivery do not happen in a fixed order.
+
+| Status | Values |
+|---|---|
+| Order | `Draft`, `Confirmed`, `Completed`, `Cancelled` |
+| Payment | `Unpaid`, `PartiallyPaid`, `Paid`, `PartiallyRefunded`, `Refunded` |
+| Fulfillment | `Unfulfilled`, `PartiallyFulfilled`, `Fulfilled` |
+
+- 5.1 Payment and fulfillment statuses are calculated from payments, refunds and handovers. Nobody sets them by hand.
+- 5.2 An order is completed when it is fully handed over and paid. A counter sale does this in one transaction.
+- 5.3 Confirming an online order reserves stock. Handing goods over consumes the reservation and writes the movement in the same transaction.
+- 5.4 An unpaid prepaid order expires after a configured time and releases its reservation. Cash-on-delivery orders do not expire this way.
+- 5.5 Only an order with nothing handed over can be cancelled. After that, use a return. Any money already received must be refunded.
+- 5.6 Lines copy the product name, SKU, options, price, discount, tax and cost.
+- 5.7 A confirmed order is not edited in place. Changes are recorded, and totals and reservations are recalculated together.
+- 5.8 An order has a technical ID and a readable number. Offline devices use their own number prefix, so numbers never collide.
+- 5.9 Sending the same order ID with the same content returns the first result. The same ID with different content is rejected.
+
+## 6. Payments and refunds
+
+- 6.1 One order can have several payments and refunds. They are never edited after they succeed.
+- 6.2 A gateway payment counts only after the server verifies the signature, currency and order. It counts for the amount the gateway confirms, which may differ from the amount due (see 6.4).
+- 6.3 A bank transfer without a verified notification must be confirmed by a person with permission, and the actor is recorded.
+- 6.4 Underpayment leaves the order partially paid. Overpayment is recorded and flagged. A payment that arrives after cancellation is recorded and queued for refund, never ignored.
+- 6.5 Refunds can never exceed the amount received, including when two refunds are requested at once.
+- 6.6 Gateway payments are refunded to the original source. Cash is refunded from an open cash shift. Refunds of bank transfers and cash on delivery to a bank account need approval from a second person, or a fresh passkey check when the shop has only one manager.
+- 6.7 A gateway refund is pending until the gateway confirms it. A timeout means unknown: check its status before trying again.
+- 6.8 With cash on delivery, the carrier owes the shop the money until it is reconciled. A failed delivery returns stock only when the goods physically arrive.
+
+## 7. Returns, exchanges and shifts
+
+- 7.1 A return is its own document linked to the original lines. It can be partial, and the total returned can never exceed the quantity sold.
+- 7.2 Returned goods are inspected: resellable goods go back to available stock; damaged goods do not.
+- 7.3 A return and its refund are separate. Goods can come back before the money is sent, or the other way round.
+- 7.4 An exchange is a return plus a new sale, with one amount to collect or refund.
+- 7.5 A `Serial` return must match a unit sold on that order.
+- 7.6 Cash is handled in a shift. Expected cash is the opening float, plus cash sales and cash added, minus cash refunds and cash removed. The counted difference is recorded, not hidden.
+- 7.7 A closed shift does not change. A later refund belongs to the current shift.
+
+## 8. Offline sales
+
+- 8.1 An offline sale already happened, so the server records what the customer was actually charged, even if the price has since changed. It checks the arithmetic and flags differences for review.
+- 8.2 An offline sale may make stock negative. The owner sees a conflict, and online orders that can no longer be filled wait for a decision.
+- 8.3 If the same serial number was sold twice, both sales are kept and flagged. The system does not guess which is right.
+- 8.4 Offline devices accept only cash or payment methods confirmed outside the app. Refunds need a connection.
+- 8.5 Devices use a cached price list with a limited lifetime. A revoked device cannot sync normally; its waiting sales go to review.
+
+## 9. Features and configuration
+
+- 9.1 Turning a feature off stops new use. Existing deposits, warranties, debts and points continue until they are settled.
+- 9.2 Published configuration affects new orders only.
+- 9.3 Approval applies to one exact draft version. Any later edit needs a new approval.
+- 9.4 If the published version changed after a draft was created, the draft must be updated and validated again.
+- 9.5 Points, gift cards, customer debt and supplier debt are ledgers like stock, not editable balances.
+
+## 10. Customers, invoices and records
+
+- 10.1 Guest order tracking needs an unguessable link, or the order number plus a contact check with rate limits.
+- 10.2 When a customer's data must be deleted, remove or anonymize personal details and keep the transaction records the shop is required to keep.
+- 10.3 An issued electronic invoice is never edited or deleted. Corrections go through the invoice provider and refer to the original. Check the current local rules when building the connector.
+- 10.4 A failed invoice request does not undo a sale. It is retried and shown to the owner.
+- 10.5 Times are stored in UTC. The shop's time zone and closing hour decide the business day.
+- 10.6 Every order, payment, refund, movement and audit entry records its actor: type (`Human`, `AiAgent`, `Integration` or `System`), ID, and the person it acted for, if any.
+
+## Edge cases that need tests
+
+Add each test in the milestone that builds the behavior.
+
+1. Two sales compete for the last item: exactly one succeeds.
+2. Two orders contain the same variants in opposite order: no deadlock.
+3. An order is sent twice, at the same time and later: one order, one payment, one set of movements.
+4. The same order ID arrives with different content: rejected.
+5. Any step of a counter sale fails: nothing is saved.
+6. Two refunds together exceed the amount paid: only one succeeds.
+7. Three discounted items are returned one at a time: refunds add up exactly to the amount paid.
+8. A price or cost changes after a sale: the order and its profit stay the same.
+9. A payment arrives twice, late, too small or too large.
+10. An order expires at the moment its payment arrives: the money is recorded, and the order is either kept or queued for refund.
+11. An offline sale takes stock reserved by an online order.
+12. A draft is edited after approval: publishing fails.

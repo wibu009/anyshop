@@ -1,25 +1,27 @@
 # Agent guide
 
-AnyShop is a hobby project: a configurable .NET shop template. Read `docs/ROADMAP.md` first and work on the first unfinished milestone only. Read the other docs when the milestone touches them.
+AnyShop is a hobby project: a configurable .NET shop template.
 
-These docs are a starting point, not a cage. If you find a simpler or better approach, use your judgment for small choices. For a change to a core rule below, explain the trade-off and ask the owner first.
+- `docs/ROADMAP.md`: what to build now. Work on the first unfinished milestone only.
+- `docs/BUSINESS_RULES.md`: how selling works. It wins over the other documents.
+- `docs/ARCHITECTURE.md`, `docs/SECURITY.md`, `docs/CUSTOMIZATION.md`: read when the work touches them.
+
+These docs are a starting point, not a cage. Use your judgment for small choices and look for simpler ways. If a business rule seems wrong or impossible, explain the trade-off and ask the owner before changing it.
 
 ## Language
 
 - Everything in the repository is in English: code, comments, file names, commits, pull requests, docs, logs and default UI text.
 - Reply to the owner in casual Vietnamese, in plain words. Lead with the conclusion.
 
-## Core rules
+## Never break these
 
-1. Stock changes only by adding rows to `stock_movements`. Never edit or delete a movement; add a reversing one.
-2. An order, its stock movements and its cash payment commit in one database transaction.
-3. Order lines copy the product name, SKU and price at the time of sale.
-4. Every product has at least one variant. Orders and stock refer to variants, never to products.
-5. Money is `decimal` with a currency code. Never use floating point.
-6. The server calculates prices, totals and permissions. Never trust values sent by a client.
-7. Commands that create orders or payments are idempotent: repeating the same request has no extra effect.
-8. Secrets are encrypted at rest, write-only through the API, and never logged, committed or returned to an AI tool.
-9. Configuration changes go through drafts once milestone 2 is complete. The UI and MCP must not have separate paths.
+1. Stock movements, payments and refunds are never edited or deleted. Add a new record that reverses the old one.
+2. A counter sale saves its order, payment and stock movements in one database transaction.
+3. Order lines copy the name, SKU, price and cost at the time of sale.
+4. Money and quantities are `decimal`, never floating point.
+5. The server decides prices, totals and permissions. The only exception is a synced offline sale (rule 8.1).
+6. Repeating a request never creates a second order, payment or refund.
+7. Secrets are encrypted, never returned by the API, and never logged, committed or shown to an AI tool.
 
 ## Accounts
 
@@ -28,17 +30,15 @@ AI agents sign in only with the `ai.*` accounts. The developer's account belongs
 ## Working style
 
 - Finish a thin slice from database to UI before widening it.
-- Do not add microservices, Keycloak, a message broker or a free-form workflow engine. Raise it with the owner if one seems necessary.
+- Do not add microservices, Keycloak, a message broker or a free-form workflow engine without asking.
 - Do not build features from later milestones early.
-- Test the core rules against real PostgreSQL, including concurrent sales. Do not use the EF in-memory provider.
-- Read the test database connection string from `ANYSHOP_TEST_DB` so tests work without Docker.
-- Check current package documentation before using an API you are not sure about.
-- Before saying work is done, build it, run the tests and exercise the changed flow. Report anything you could not check.
+- Test business rules against real PostgreSQL, not the EF in-memory provider.
+- Read the test database connection string from `ANYSHOP_TEST_DB`, so tests also work without Docker.
 - Tick the roadmap items you completed in the same change.
 
 ## Commands
 
-Add the exact build, test and run commands here as soon as milestone 1 creates them.
+Add the exact setup, build, test and run commands here as soon as milestone 1 creates them.
 
 ## Lessons
 

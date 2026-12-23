@@ -9,6 +9,7 @@ These controls protect against stolen accounts. They do not protect a shop whose
 The most valuable target is where the money goes.
 
 - Changing a payout account, gateway key or refund limit requires a fresh passkey check, waits 24 hours, and notifies the owner through a separate channel with a cancel link.
+- Adding another payout account or gateway counts as a change. During first setup, before the shop opens, there is no delay. Turning a gateway off is always immediate.
 - Changing the owner's sign-in or notification channel has the same delay, and the old channel is notified.
 - Saved secrets can be replaced or removed but never viewed.
 - Admins cannot permanently delete orders, payments or audit records through the application.
@@ -28,11 +29,21 @@ The most valuable target is where the money goes.
 
 ## Payments
 
-- An order is paid only after the server verifies the gateway's signature, amount, currency and order reference.
+- A gateway payment counts only after the server verifies the signature, amount, currency and order reference. Manually confirmed transfers record who confirmed them.
 - A repeated gateway notification is counted once.
 - A browser redirect is never proof of payment.
-- Refunds go only to the original payment source and have a daily limit.
+- Gateway refunds go only to the original payment source. Cash and bank transfers follow rule 6.6 in [BUSINESS_RULES.md](BUSINESS_RULES.md). All refunds have a daily limit.
 - Custom connectors run as separate services with no database access. The server calls only approved hosts, never private network addresses.
+
+## AI workers and bots
+
+A valid key proves which account is calling, not that the caller is really an AI. A thief with the key looks the same, so identity is only the first of three layers.
+
+- **Identity:** each AI worker has its own account, one job, one responsible person and short-lived keys. It never uses a person's account.
+- **Access:** it can read and change only what its job needs. Refunds, price changes and cancellations are suggestions for a person to approve.
+- **Limits:** each job has limits on speed, records read and records changed. Exceeding them locks the worker and notifies the owner, even with a valid key.
+
+Outside bots that prove their identity may read public products within limits. Unknown clients get stricter limits. Public prices can still be copied slowly; customer data, orders and costs are never public.
 
 ## Pages and plugins
 
@@ -42,6 +53,7 @@ The most valuable target is where the money goes.
 
 ## Audit and recovery
 
+- Deleting a customer's personal data keeps the anonymized transaction records.
 - Sensitive actions record who, what, when, and the values before and after, without secrets.
 - The audit log is append-only and can be sent to storage the shop admin cannot change.
 - Backups are stored outside the shop's own account. Restoring one must be tested.

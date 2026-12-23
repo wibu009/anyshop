@@ -10,6 +10,8 @@ The admin UI, industry presets and MCP tools use the same application commands a
 
 Configuration covers product types, attributes, feature toggles, themes and pages. Orders, payments and stock are business records, so rolling back configuration never changes them. Validation rejects a rollback that would break existing records.
 
+Approval applies to one exact version of a draft. Editing it afterwards cancels the approval.
+
 ## Three levels
 
 1. **Settings:** attributes, toggles, limits and theme values. No code.
