@@ -1,9 +1,9 @@
 import type { Location, Movement, Product } from '../api'
-import { useLoad } from '../hooks'
-import { ActorName, ErrorBox, formatMoney, formatNumber, formatTime } from '../ui'
+import { useLoad, usePages } from '../hooks'
+import { ActorName, ErrorBox, formatMoney, formatNumber, formatTime, OlderButton } from '../ui'
 
 export function LedgerPage() {
-  const movements = useLoad<Movement[]>('/stock-movements')
+  const movements = usePages<Movement>('/stock-movements')
   const products = useLoad<Product[]>('/products')
   const locations = useLoad<Location[]>('/locations')
 
@@ -29,7 +29,7 @@ export function LedgerPage() {
             </tr>
           </thead>
           <tbody>
-            {movements.data?.map((m) => (
+            {movements.items?.map((m) => (
               <tr key={m.id}>
                 <td>{formatTime(m.createdAt)}</td>
                 <td>{productName(m.variantId)}</td>
@@ -48,6 +48,7 @@ export function LedgerPage() {
           </tbody>
         </table>
       </div>
+      <OlderButton list={movements} />
     </>
   )
 }

@@ -42,6 +42,15 @@ public sealed class InputChecks
         return text;
     }
 
+    /// <summary>The items of a list in the request. A list with empty items cannot be checked any further.</summary>
+    public static List<T> Items<T>(List<T>? items, string field)
+    {
+        items ??= [];
+        return items.Any(item => item is null)
+            ? throw new InvalidInputException(new Dictionary<string, string> { [field] = "The list contains an empty item." })
+            : items;
+    }
+
     public void ThrowIfAny()
     {
         if (_errors.Count > 0)

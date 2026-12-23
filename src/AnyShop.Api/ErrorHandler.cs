@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace AnyShop.Api;
 
 /// <summary>Turns exceptions into problem responses with a message a person can act on.</summary>
-internal sealed class ErrorHandler(IProblemDetailsService problems) : IExceptionHandler
+internal sealed class ErrorHandler(IProblemDetailsService problems, ILogger<ErrorHandler> logger) : IExceptionHandler
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext context, Exception exception, CancellationToken ct)
     {
@@ -20,6 +20,12 @@ internal sealed class ErrorHandler(IProblemDetailsService problems) : IException
             _ => Problem(StatusCodes.Status500InternalServerError, "unexpected",
                 "Something went wrong on the server. Nothing was saved unless you see it in the lists."),
         };
+
+        // ASP.NET Core does not log an exception that a handler has answered.
+        if (problem.Status == StatusCodes.Status500InternalServerError && !context.RequestAborted.IsCancellationRequested)
+        {
+            logger.LogError(exception, "Unexpected error in {Method} {Path}", context.Request.Method, context.Request.Path);
+        }
 
         context.Response.StatusCode = problem.Status!.Value;
         return await problems.TryWriteAsync(new ProblemDetailsContext

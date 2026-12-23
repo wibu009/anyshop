@@ -1,14 +1,14 @@
 import type { OrderSummary } from '../api'
-import { useLoad } from '../hooks'
-import { ActorName, ErrorBox, formatMoney, formatTime } from '../ui'
+import { usePages } from '../hooks'
+import { ActorName, ErrorBox, formatMoney, formatTime, OlderButton } from '../ui'
 
 export function OrdersPage() {
-  const orders = useLoad<OrderSummary[]>('/orders')
+  const orders = usePages<OrderSummary>('/orders')
   return (
     <>
       <h1>Orders</h1>
       <ErrorBox error={orders.error} />
-      {orders.data?.length === 0 && <p>Nothing has been sold yet.</p>}
+      {orders.items?.length === 0 && <p>Nothing has been sold yet.</p>}
       <div className="table">
         <table>
           <thead>
@@ -22,7 +22,7 @@ export function OrdersPage() {
             </tr>
           </thead>
           <tbody>
-            {orders.data?.map((order) => (
+            {orders.items?.map((order) => (
               <tr key={order.id}>
                 <td>
                   <a href={`#/orders/${order.id}`}>{order.number}</a>
@@ -39,6 +39,7 @@ export function OrdersPage() {
           </tbody>
         </table>
       </div>
+      <OlderButton list={orders} />
     </>
   )
 }

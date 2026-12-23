@@ -23,6 +23,7 @@ public sealed record ReceiptResponse(
 public static class InventoryModule
 {
     private const int MaxLines = 200;
+    private const int PageSize = 100;
 
     public static IServiceCollection AddInventory(this IServiceCollection services) =>
         services.AddScoped<InventoryService>().AddScoped<IInventory>(s => s.GetRequiredService<InventoryService>());
@@ -48,11 +49,11 @@ public static class InventoryModule
     }
 
     private static async Task<IResult> ListMovementsAsync(
-        AnyShopDbContext db, IActorNames actorNames, Guid? variantId, CancellationToken ct)
+        AnyShopDbContext db, IActorNames actorNames, Guid? variantId, long? before, CancellationToken ct)
     {
         var movements = await db.Set<StockMovement>()
-            .Where(m => variantId == null || m.VariantId == variantId)
-            .OrderByDescending(m => m.Id).Take(200).AsNoTracking().ToListAsync(ct);
+            .Where(m => (variantId == null || m.VariantId == variantId) && (before == null || m.Id < before))
+            .OrderByDescending(m => m.Id).Take(PageSize).AsNoTracking().ToListAsync(ct);
         var name = await actorNames.LoadAsync(movements.Select(m => m.Actor), ct);
         return Results.Ok(movements.Select(m => new MovementResponse(
             m.Id, m.VariantId, m.LocationId, m.Quantity, m.UnitCost, m.Reason.ToString(), m.SourceId, m.CreatedAt, name(m.Actor))));
@@ -62,7 +63,7 @@ public static class InventoryModule
         ReceiveGoodsRequest request, AnyShopDbContext db, InventoryService inventory, ICatalog catalog,
         Currency currency, ICurrentActor currentActor, IActorNames actorNames, TimeProvider clock, CancellationToken ct)
     {
-        var lines = request.Lines ?? [];
+        var lines = InputChecks.Items(request.Lines, "lines");
         var checks = new InputChecks();
         RequestIds.Check(checks, request.Id);
         checks.That(lines.Count is > 0 and <= MaxLines, "lines", $"A receipt needs 1 to {MaxLines} lines.");

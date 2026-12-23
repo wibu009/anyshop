@@ -50,7 +50,8 @@ public static class OrdersModule
             var created = await returns.ReturnAsync(request, ct);
             return Saved(created, await orders.GetAsync(request.OrderId, ct));
         });
-        api.MapGet("/orders", async (OrderReader orders, CancellationToken ct) => await orders.ListAsync(ct));
+        api.MapGet("/orders", async (OrderReader orders, Guid? before, CancellationToken ct) =>
+            await orders.ListAsync(before, ct));
         api.MapGet("/orders/{id:guid}", async (Guid id, OrderReader orders, CancellationToken ct) => await orders.GetAsync(id, ct));
     }
 
@@ -71,9 +72,20 @@ public static class OrdersModule
 
 internal sealed class OrderReader(AnyShopDbContext db, IPayments payments, IActorNames actorNames, Currency currency)
 {
-    public async Task<IEnumerable<OrderSummaryResponse>> ListAsync(CancellationToken ct)
+    private const int PageSize = 100;
+
+    /// <param name="before">The last order of the previous page; the next page continues after it.</param>
+    public async Task<IEnumerable<OrderSummaryResponse>> ListAsync(Guid? before, CancellationToken ct)
     {
-        var orders = await db.Set<Order>().AsNoTracking().OrderByDescending(o => o.CreatedAt).Take(100).ToListAsync(ct);
+        var query = db.Set<Order>().AsNoTracking();
+        if (before is { } lastId)
+        {
+            var lastTime = await db.Set<Order>().Where(o => o.Id == lastId).Select(o => (DateTimeOffset?)o.CreatedAt).SingleOrDefaultAsync(ct)
+                ?? throw RuleException.NotFound("This order does not exist.");
+            query = query.Where(o => o.CreatedAt < lastTime || (o.CreatedAt == lastTime && o.Id.CompareTo(lastId) < 0));
+        }
+
+        var orders = await query.OrderByDescending(o => o.CreatedAt).ThenByDescending(o => o.Id).Take(PageSize).ToListAsync(ct);
         var name = await actorNames.LoadAsync(orders.Select(o => o.Actor), ct);
         return orders.Select(o => new OrderSummaryResponse(o.Id, o.Number, o.Status.ToString(), o.PaymentStatus.ToString(),
             o.FulfillmentStatus.ToString(), o.Currency, o.Total, o.CreatedAt, name(o.Actor)));

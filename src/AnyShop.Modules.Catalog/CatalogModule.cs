@@ -49,7 +49,7 @@ public static class CatalogModule
     {
         var checks = new InputChecks();
         var name = checks.Text(request.Name, "name", "Name", 100);
-        var inputs = request.Attributes ?? [];
+        var inputs = InputChecks.Items(request.Attributes, "attributes");
         checks.That(inputs.Count <= MaxAttributes, "attributes", $"A product type can have at most {MaxAttributes} attributes.");
 
         var attributes = new List<AttributeDefinition>();

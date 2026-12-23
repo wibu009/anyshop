@@ -75,6 +75,62 @@ public sealed class SaleTests(Shop shop) : IClassFixture<Shop>
         Assert.Equal(0, await shop.OnHandAsync(second));
     }
 
+    /// <summary>
+    /// Price changes and different operations move the rows around in the table, so PostgreSQL would lock them
+    /// in varying order if the lock query did not sort them. Two undisturbed rows do not show that mistake.
+    /// </summary>
+    [Fact]
+    public async Task Edge_case_2_mixed_operations_do_not_deadlock_and_keep_stock_and_cost_correct()
+    {
+        const int Rounds = 30;
+        var books = new List<Guid>();
+        for (var i = 0; i < 3; i++)
+        {
+            books.Add(await shop.AddBookAsync(stock: 100, unitCost: 10_000 * (i + 1)));
+        }
+
+        for (var round = 0; round < Rounds; round++)
+        {
+            var work = new List<Func<Task<Reply>>>
+            {
+                () => shop.SellAsync(Guid.NewGuid(), 160_000, (books[2], 1), (books[0], 1)),
+                () => shop.SellAsync(Guid.NewGuid(), 160_000, (books[0], 1), (books[2], 1)),
+            };
+            for (var i = 0; i < 3; i++)
+            {
+                var book = books[i];
+                var cost = 1_000 * (((round * 7) + i) % 90 + 1);
+                var order = (await shop.SellAsync(Guid.NewGuid(), 240_000, (books[0], 1), (books[1], 1), (books[2], 1))).Read<OrderResponse>();
+                work.Add(() => shop.ReturnAsync(Guid.NewGuid(), order));
+                work.Add(() => shop.ReturnAsync(Guid.NewGuid(), order, order.Lines[2].Id, order.Lines[0].Id));
+                work.Add(() => shop.ReceiveAsync(book, 3, cost));
+                work.Add(async () =>
+                {
+                    await shop.ChangePriceAsync(book, 80_000);
+                    return new Reply(HttpStatusCode.OK, "{}");
+                });
+            }
+
+            var replies = await Task.WhenAll(work.Select(w => Task.Run(w)));
+            Assert.All(replies, r => Assert.True((int)r.Status < 500, r.Body));
+        }
+
+        foreach (var book in books)
+        {
+            var ledger = await shop.Database.QueryAsync<string>(
+                $"SELECT string_agg(quantity || ' ' || unit_cost, ';' ORDER BY id) FROM stock_movements WHERE variant_id = '{book}'");
+            var (onHand, average) = (0m, 0m);
+            foreach (var entry in ledger.Split(';'))
+            {
+                var parts = entry.Split(' ').Select(p => decimal.Parse(p, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+                average = parts[0] > 0 ? MovingAverage.After(onHand, average, parts[0], parts[1]) : average;
+                onHand += parts[0];
+            }
+
+            Assert.Equal((onHand, average), (await shop.OnHandAsync(book), (await shop.GetVariantAsync(book)).AverageCost));
+        }
+    }
+
     [Fact]
     public async Task Edge_case_3_an_order_sent_several_times_at_once_is_saved_once()
     {
@@ -158,6 +214,26 @@ public sealed class SaleTests(Shop shop) : IClassFixture<Shop>
         // The same request succeeds once the problem is gone.
         await own.Shop.Database.ExecuteAsync("DROP FUNCTION break_it() CASCADE");
         Assert.Equal(HttpStatusCode.Created, (await own.Shop.SellAsync(id, 80_000, (book, 1))).Status);
+    }
+
+    [Fact]
+    public async Task Older_orders_and_movements_can_be_reached_page_by_page()
+    {
+        await using var own = await StartShopAsync();
+        var book = await own.Shop.AddBookAsync(stock: 200);
+        for (var i = 0; i < 105; i++)
+        {
+            await own.Shop.SellOkAsync(book);
+        }
+
+        var first = await own.Shop.GetAsync<List<OrderSummaryResponse>>("/api/orders");
+        var second = await own.Shop.GetAsync<List<OrderSummaryResponse>>($"/api/orders?before={first[^1].Id}");
+        Assert.Equal((100, 5), (first.Count, second.Count));
+        Assert.Equal(105, first.Concat(second).Select(o => o.Id).Distinct().Count());
+
+        var newest = await own.Shop.GetAsync<List<MovementResponse>>("/api/stock-movements");
+        var oldest = await own.Shop.GetAsync<List<MovementResponse>>($"/api/stock-movements?before={newest[^1].Id}");
+        Assert.Equal((100, 6, "Receipt"), (newest.Count, oldest.Count, oldest[^1].Reason));
     }
 
     [Fact]

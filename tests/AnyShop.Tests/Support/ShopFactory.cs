@@ -22,6 +22,8 @@ public sealed class ShopFactory(string connectionString) : WebApplicationFactory
     public string EnvironmentName { get; init; } = "Testing";
     public Dictionary<string, string> Settings { get; init; } = [];
 
+    public ILoggerProvider? Log { get; init; }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment(EnvironmentName);
@@ -29,7 +31,14 @@ public sealed class ShopFactory(string connectionString) : WebApplicationFactory
         builder.UseSetting("SampleData:AiAgentAccounts", "false");
         builder.UseSetting("Owner:Email", OwnerEmail);
         builder.UseSetting("Owner:Password", OwnerPassword);
-        builder.ConfigureLogging(logging => logging.ClearProviders());
+        builder.ConfigureLogging(logging =>
+        {
+            logging.ClearProviders();
+            if (Log is not null)
+            {
+                logging.AddProvider(Log);
+            }
+        });
         foreach (var (key, value) in Settings)
         {
             builder.UseSetting(key, value);

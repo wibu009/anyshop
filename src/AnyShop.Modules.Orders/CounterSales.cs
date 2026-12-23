@@ -24,7 +24,7 @@ internal sealed class CounterSales(
 
     public async Task<QuoteResponse> QuoteAsync(QuoteRequest request, CancellationToken ct)
     {
-        var lines = request.Lines ?? [];
+        var lines = InputChecks.Items(request.Lines, "lines");
         var checks = new InputChecks();
         CheckLines(checks, lines);
         checks.ThrowIfAny();
@@ -37,7 +37,7 @@ internal sealed class CounterSales(
     /// <summary>Saves the order, its payment and its stock movements together, or nothing at all.</summary>
     public async Task<bool> SellAsync(SellRequest request, CancellationToken ct)
     {
-        var lines = request.Lines ?? [];
+        var lines = InputChecks.Items(request.Lines, "lines");
         var checks = new InputChecks();
         RequestIds.Check(checks, request.Id);
         CheckLines(checks, lines);

@@ -56,6 +56,11 @@ internal static class AttributeValues
     private static JsonValue? Convert(AttributeDefinition definition, JsonElement value)
     {
         var text = value.ValueKind == JsonValueKind.String ? value.GetString()!.Trim() : null;
+        if (text is not null && text.Contains('\0'))
+        {
+            return null;
+        }
+
         return definition.Kind switch
         {
             AttributeKind.Text when text is { Length: <= MaxTextLength } => JsonValue.Create(text),
