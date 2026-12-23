@@ -19,7 +19,7 @@ function Options<K extends keyof Display>(props: { name: K; label: string; optio
 export function DisplayForm() {
   return (
     <div className="card">
-      <Options name="scheme" label="Light" options={[['auto', 'Like the device'], ['light', 'Light'], ['dark', 'Dark']]} />
+      <Options name="scheme" label="Brightness" options={[['auto', 'Like the device'], ['light', 'Light'], ['dark', 'Dark']]} />
       <Options name="density" label="Space" options={[['roomy', 'Roomy, for touch'], ['dense', 'Dense, for a mouse']]} />
       <Options name="size" label="Size of the text" options={[['14', 'Small'], ['16', 'Normal'], ['18', 'Large'], ['20', 'Very large']]} />
       <Options name="accent" label="Color" options={Object.keys(accents).map((name) => [name, name[0]!.toUpperCase() + name.slice(1)])} />

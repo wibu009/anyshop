@@ -63,6 +63,8 @@ main.alone { max-width: 28rem; margin: 10vh auto 0; padding: 1.25rem; }
 .card, dialog { background: var(--surface); color: inherit; border: 1px solid var(--line); border-radius: 10px; padding: 1.25rem; }
 .card { max-width: 42rem; }
 .card.wide { max-width: none; }
+.card > h2:first-child { margin-top: 0; }
+:not(.columns) > .card + .card { margin-top: 1rem; }
 .table { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; margin-bottom: 1rem; }
 table { border-collapse: collapse; width: 100%; }
 th, td { text-align: left; padding: var(--pad) .9rem; border-bottom: 1px solid var(--line); vertical-align: top; }

@@ -30,6 +30,7 @@ public sealed class OnlineStockTests(OnlineStockTests.OpenShop fixture) : IClass
         var order = await _shop.PlaceOkAsync(160_000, [(book, 2)]);
         Assert.Equal((3, 2), await _shop.StockOfAsync(book));
         Assert.Equal("insufficient_stock", (await _shop.SellAsync(Guid.NewGuid(), 160_000, (book, 2))).ErrorCode);
+        Assert.Equal("insufficient_stock", (await _shop.PlaceAsync(NewOrder(160_000, [(book, 2)]))).ErrorCode);
         await _shop.SellOkAsync(book);
 
         await _shop.SendAsync(order);

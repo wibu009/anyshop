@@ -155,16 +155,22 @@ public sealed class OnlineOrderTests : IAsyncLifetime
     }
 
     /// <summary>Edge case 10: whoever comes first wins, and the money is on the books either way.</summary>
-    [Fact]
-    public async Task Money_that_arrives_at_the_moment_an_order_expires_is_recorded_once()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Money_that_arrives_at_the_moment_an_order_expires_is_recorded_once(bool isMoneyFirst)
     {
         var book = await _shop.AddBookAsync(stock: 1);
         var order = await _shop.PlaceOkAsync(80_000, [(book, 1)], payment: "BankTransfer");
         await LaterAsync(TimeSpan.FromHours(25));
-        await _shop.Database.OverlapAsync($"SELECT 1 FROM orders WHERE id = '{order.Id}' FOR UPDATE",
+        Func<Task<bool>>[] both =
+        [
             async () => { await _shop.ExpireOrdersAsync(); return true; },
-            async () => (await _shop.RecordTransferAsync(order, 80_000)).Status == HttpStatusCode.OK);
+            async () => (await _shop.RecordTransferAsync(order, 80_000)).Status == HttpStatusCode.OK,
+        ];
+        await _shop.Database.OverlapInOrderAsync($"SELECT 1 FROM orders WHERE id = '{order.Id}' FOR UPDATE", isMoneyFirst ? [both[1], both[0]] : both);
         var after = await _shop.GetOrderAsync(order);
+        Assert.Equal(isMoneyFirst ? "Confirmed" : "Cancelled", after.Status);
         Assert.Equal(80_000, Assert.Single(after.Payments).Amount);
         Assert.Equal(after.Status == "Cancelled" ? (80_000m, 0m) : (0m, 1m), (after.Online!.Owed, (await _shop.StockOfAsync(book)).Reserved));
     }
@@ -215,6 +221,13 @@ public sealed class OnlineOrderTests : IAsyncLifetime
         Assert.Equal("PartiallyRefunded", (await ApproveAsync(_shop.Owner, first)).Read<OrderResponse>().PaymentStatus);
         Assert.Equal("refund_decided", (await ApproveAsync(_shop.Owner, first)).ErrorCode);
         await _shop.Owner.SendAsync(HttpMethod.Post, $"/api/refund-requests/{second}/reject");
+
+        // Not even the owner with a fresh passkey, as long as somebody else can look at it.
+        var own = Guid.NewGuid();
+        await _shop.PostAsync("/api/refund-requests", new { id = own, orderId = order.Id, amount = 20_000, destination = "123 at Bank" });
+        await _shop.Owner.ConfirmAsync(_device);
+        Assert.Equal(HttpStatusCode.Forbidden, (await ApproveAsync(_shop.Owner, own)).Status);
+        await _shop.Owner.SendAsync(HttpMethod.Post, $"/api/refund-requests/{own}/reject");
         var after = await _shop.GetOrderAsync(order);
         Assert.Equal((20_000m, 60_000m, "BankTransfer"), (after.Online!.Owed, Assert.Single(after.Refunds).Amount, after.Refunds[0].Method));
         await _shop.CheckBooksAsync();
