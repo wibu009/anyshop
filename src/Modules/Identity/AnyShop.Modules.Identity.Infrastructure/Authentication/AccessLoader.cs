@@ -31,9 +31,14 @@ internal sealed class AccessLoader(IReadDb db, IdentitySettings settings)
         }
 
         var (user, role, confirmation) = (found.User, found.Role, session.GetConfirmation());
-        if (role is null)
+        if (user.IsOwner)
         {
             return Access.ForOwner(user.ToActor(), found.HasPasskey, confirmation);
+        }
+
+        if (role is null)
+        {
+            return null;
         }
 
         // Until the password from the owner is replaced, the account can do nothing else.

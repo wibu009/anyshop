@@ -15,15 +15,9 @@ internal sealed partial class SecurityWorkerService(IServiceScopeFactory scopes,
     {
         while (!stoppingToken.IsCancellationRequested)
         {
-            try
-            {
-                await RunAsync(stoppingToken);
-            }
-            catch (Exception e) when (e is not OperationCanceledException)
-            {
-                // The database may be away for a moment. The work is saved there, so nothing is lost.
-                LogFailed(e);
-            }
+            // Apart from each other, so a change that fails never keeps a warning from being sent.
+            await TryAsync(SendMessagesAsync, stoppingToken);
+            await TryAsync(ApplyChangesAsync, stoppingToken);
 
             try
             {
@@ -36,13 +30,31 @@ internal sealed partial class SecurityWorkerService(IServiceScopeFactory scopes,
         }
     }
 
-    private async Task RunAsync(CancellationToken ct)
+    private async Task TryAsync(Func<CancellationToken, Task> work, CancellationToken ct)
     {
-        await using (var scope = scopes.CreateAsyncScope())
+        try
         {
-            await scope.ServiceProvider.GetRequiredService<ISecurityWorker>().ApplyDueChangesAsync(ct);
+            await work(ct);
         }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            // The database may be away for a moment. The work is saved there, so nothing is lost.
+            LogFailed(e);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // The application stops.
+        }
+    }
 
+    private async Task ApplyChangesAsync(CancellationToken ct)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<ISecurityWorker>().ApplyDueChangesAsync(ct);
+    }
+
+    private async Task SendMessagesAsync(CancellationToken ct)
+    {
         var hasMore = true;
         while (hasMore)
         {

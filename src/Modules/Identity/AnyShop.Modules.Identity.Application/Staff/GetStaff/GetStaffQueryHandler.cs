@@ -11,7 +11,7 @@ internal sealed class GetStaffQueryHandler(IReadDb db) : IQueryHandler<GetStaffQ
 {
     public async Task<Result<IReadOnlyList<StaffResponse>>> HandleAsync(GetStaffQuery query, CancellationToken ct)
     {
-        var staff = await db.Query<User>().Where(u => u.RoleId != null).OrderBy(u => u.Name).ToListAsync(ct);
+        var staff = await db.Query<User>().Where(u => u.RoleId != null && !u.IsSample).OrderBy(u => u.Name).ToListAsync(ct);
         var ids = staff.ConvertAll(u => u.Id);
         var withPasskey = await db.Query<Passkey>().Where(p => ids.Contains(p.UserId)).Select(p => p.UserId).Distinct().ToListAsync(ct);
         return staff.ConvertAll(u => StaffResponse.From(u, withPasskey.Contains(u.Id)));
