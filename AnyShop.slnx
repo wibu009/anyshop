@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AnyShop.Api/AnyShop.Api.csproj" />
+    <Project Path="src/AnyShop.Modules.Catalog/AnyShop.Modules.Catalog.csproj" />
+    <Project Path="src/AnyShop.Modules.Inventory/AnyShop.Modules.Inventory.csproj" />
+    <Project Path="src/AnyShop.Modules.Orders/AnyShop.Modules.Orders.csproj" />
+    <Project Path="src/AnyShop.Modules.Payments/AnyShop.Modules.Payments.csproj" />
+    <Project Path="src/AnyShop.Shared/AnyShop.Shared.csproj" />
+  </Folder>
+</Solution>

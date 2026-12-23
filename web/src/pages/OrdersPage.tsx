@@ -1,0 +1,40 @@
+import type { OrderSummary } from '../api'
+import { useLoad } from '../hooks'
+import { ErrorBox, formatMoney, formatTime } from '../ui'
+
+export function OrdersPage() {
+  const orders = useLoad<OrderSummary[]>('/orders')
+  return (
+    <>
+      <h1>Orders</h1>
+      <ErrorBox error={orders.error} />
+      {orders.data?.length === 0 && <p>Nothing has been sold yet.</p>}
+      <div className="table">
+        <table>
+          <thead>
+            <tr>
+              <th>Number</th>
+              <th>Time</th>
+              <th>Order</th>
+              <th>Payment</th>
+              <th className="number">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {orders.data?.map((order) => (
+              <tr key={order.id}>
+                <td>
+                  <a href={`#/orders/${order.id}`}>{order.number}</a>
+                </td>
+                <td>{formatTime(order.createdAt)}</td>
+                <td>{order.status}</td>
+                <td>{order.paymentStatus}</td>
+                <td className="number">{formatMoney(order.total, order.currency)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  )
+}

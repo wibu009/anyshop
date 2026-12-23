@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../AnyShop.Shared/AnyShop.Shared.csproj" />
+    <ProjectReference Include="../AnyShop.Modules.Catalog/AnyShop.Modules.Catalog.csproj" />
+  </ItemGroup>
+</Project>
