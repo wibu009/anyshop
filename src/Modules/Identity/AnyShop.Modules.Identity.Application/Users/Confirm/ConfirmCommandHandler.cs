@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 namespace AnyShop.Modules.Identity.Application.Users.Confirm;
 
 internal sealed class ConfirmCommandHandler(
-    IPasskeys passkeys, PasswordCheck check, IUserRepository users, ICurrentAccess currentAccess, IUserSession session, IUnitOfWork unitOfWork,
+    IPasskeys passkeys, PasswordCheck check, IUserRepository users, OwnAccount account, ICurrentAccess currentAccess, IUserSession session, IUnitOfWork unitOfWork,
     TimeProvider clock) : ICommandHandler<ConfirmCommand, Guid>
 {
     public async Task<Result<Guid>> HandleAsync(ConfirmCommand command, CancellationToken ct)
@@ -31,12 +31,21 @@ internal sealed class ConfirmCommandHandler(
         {
             return UserErrors.ConfirmWithPasskey;
         }
-        else if (await check.CheckAsync(user.Email, command.Password, ct) is { IsSuccess: false } wrong)
+        else if (await check.ConfirmAsync(user, command.Password, ct) is { IsSuccess: false } wrong)
         {
             return wrong.Error;
         }
 
-        await session.StartAsync(user, new Confirmation(clock.GetUtcNow(), command.ChallengeId is not null));
-        return user.Id;
+        return await unitOfWork.InTransactionAsync<Guid>("account-security", async () =>
+        {
+            var locked = await account.LockAsync(ct);
+            if (!locked.IsSuccess)
+            {
+                return locked.Error;
+            }
+
+            await session.StartAsync(locked.Value, new Confirmation(clock.GetUtcNow(), command.ChallengeId is not null));
+            return user.Id;
+        }, ct);
     }
 }

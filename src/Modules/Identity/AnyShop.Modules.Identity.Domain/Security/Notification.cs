@@ -21,9 +21,10 @@ public sealed class Notification
     public Guid? PendingChangeId { get; private set; }
 
     /// <summary>
-    /// The hash of the secret in the link. The secret is made when the message is sent, so it is never stored.
+    /// The hashes of the secrets in the links, one for each attempt: a message can arrive although the mail server
+    /// reported a failure. A secret is made when the message is sent, so it is never stored.
     /// </summary>
-    public string? CancelTokenHash { get; private set; }
+    public IReadOnlyList<string> CancelTokenHashes { get; private set; } = [];
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset? SentAt { get; private set; }
     public int Attempts { get; private set; }
@@ -45,7 +46,7 @@ public sealed class Notification
     public void StartAttempt(string? cancelTokenHash, DateTimeOffset now)
     {
         Attempts++;
-        CancelTokenHash = cancelTokenHash;
+        CancelTokenHashes = cancelTokenHash is null ? CancelTokenHashes : [.. CancelTokenHashes, cancelTokenHash];
         NextAttemptAt = Attempts < MaxAttempts ? now + TimeSpan.FromMinutes(Math.Pow(2, Attempts - 1)) : null;
     }
 

@@ -34,6 +34,11 @@ public static class IdentityModule
     public static IServiceCollection AddIdentityModule(
         this IServiceCollection services, IdentitySettings settings, MailSettings mail, Uri webUrl, bool allowHttpCookies)
     {
+        if (mail is { Port: 465, Host: not null })
+        {
+            throw new InvalidOperationException("Mail:Port 465 is not supported. Use the port for STARTTLS, usually 587.");
+        }
+
         services.AddCookieSessions(allowHttpCookies);
         services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, AiAssistantKeyHandler>(AccessPolicies.AiAssistantScheme, configureOptions: null);
         services.AddIdentityCore<User>().AddUserStore<PasskeyStore>();

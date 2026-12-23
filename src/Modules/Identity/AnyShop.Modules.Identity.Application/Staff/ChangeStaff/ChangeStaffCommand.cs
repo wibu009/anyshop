@@ -5,4 +5,7 @@ namespace AnyShop.Modules.Identity.Application.Staff.ChangeStaff;
 
 [OwnerOnly]
 [Confirmed]
-public sealed record ChangeStaffCommand(Guid Id, string? Name, Guid RoleId, bool AllLocations, List<Guid>? LocationIds) : ICommand<StaffResponse>;
+public sealed record ChangeStaffCommand(Guid Id, string? Name, Guid RoleId, bool AllLocations, List<Guid>? LocationIds) : ICommand<StaffResponse>, ITransactionalCommand
+{
+    string ITransactionalCommand.LockKey => $"staff:{Id}";
+}

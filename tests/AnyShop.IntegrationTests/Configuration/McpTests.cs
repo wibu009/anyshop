@@ -219,6 +219,7 @@ public sealed class McpTests(Shop shop) : IClassFixture<Shop>
 
     private async Task<string> CreateKeyAsync(string name)
     {
+        await shop.Owner.ConfirmAsync();
         var reply = await shop.PostAsync("/api/ai-assistants", new { name, daysValid = 30 });
         Assert.True(reply.Status == HttpStatusCode.Created, reply.Body);
         return reply.Read<NewAiAssistantResponse>().Key;

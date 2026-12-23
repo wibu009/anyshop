@@ -2,6 +2,7 @@ using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
+using AnyShop.Modules.Identity.Application.Abstractions;
 using AnyShop.Modules.Identity.Application.Security;
 using AnyShop.Modules.Identity.Application.Users;
 using AnyShop.Modules.Identity.Contracts;
@@ -13,15 +14,22 @@ namespace AnyShop.Modules.Identity.Application.Passkeys.RemovePasskey;
 
 /// <summary>
 /// Removing a lost device works at once. Only the owner's last passkey waits, because without any the password alone
-/// is enough again.
+/// is enough again. All other sessions end, because one of them may be open on the lost device.
 /// </summary>
 internal sealed class RemovePasskeyCommandHandler(
-    IPasskeyRepository stored, IUserRepository users, SensitiveChanges changes, SecurityMessages messages, IAuditLog audit, ICurrentAccess access)
+    IPasskeyRepository stored, OwnAccount account, SensitiveChanges changes, SecurityMessages messages, IAuditLog audit,
+    ICurrentAccess access, IUserSession session)
     : ICommandHandler<RemovePasskeyCommand, ChangeOutcome>
 {
     public async Task<Result<ChangeOutcome>> HandleAsync(RemovePasskeyCommand command, CancellationToken ct)
     {
-        var user = (await users.LockAsync(access.Get().Actor.Id, ct))!;
+        var locked = await account.LockAsync(ct);
+        if (!locked.IsSuccess)
+        {
+            return locked.Error;
+        }
+
+        var user = locked.Value;
         var passkeys = await stored.GetByUserAsync(user.Id, ct);
         if (passkeys.SingleOrDefault(p => p.Id == command.Id) is not { } passkey)
         {
@@ -46,6 +54,8 @@ internal sealed class RemovePasskeyCommandHandler(
             await messages.TellOwnerAsync("A passkey was removed", $"The passkey \"{passkey.Name}\" was removed from the account of the owner.", ct);
         }
 
+        user.EndSessions();
+        await session.StartAsync(user, access.Get().Confirmation);
         return ChangeOutcome.Applied;
     }
 }

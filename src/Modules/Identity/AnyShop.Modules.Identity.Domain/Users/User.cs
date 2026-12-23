@@ -41,6 +41,9 @@ public sealed class User
     public int FailedSignIns { get; private set; }
     public DateTimeOffset? LockedUntil { get; private set; }
 
+    /// <summary>Wrong passwords in a row in an open session.</summary>
+    public int FailedConfirmations { get; private set; }
+
     public static User CreateOwner(string email, string passwordHash) =>
         new()
         {
@@ -115,7 +118,7 @@ public sealed class User
 
     public void ChangePassword(string passwordHash)
     {
-        (PasswordHash, MustChangePassword, FailedSignIns, LockedUntil) = (passwordHash, false, 0, null);
+        (PasswordHash, MustChangePassword, FailedSignIns, FailedConfirmations, LockedUntil) = (passwordHash, false, 0, 0, null);
         EndSessions();
     }
 
@@ -142,6 +145,22 @@ public sealed class User
         (FailedSignIns, LockedUntil) = (0, now + LockTime);
         return true;
     }
+
+    /// <returns>True if this was one wrong password too many. Then all sessions have ended.</returns>
+    public bool FailConfirmation()
+    {
+        FailedConfirmations++;
+        if (FailedConfirmations < MaxFailedSignIns)
+        {
+            return false;
+        }
+
+        FailedConfirmations = 0;
+        EndSessions();
+        return true;
+    }
+
+    public void PassConfirmation() => FailedConfirmations = 0;
 
     public void PassSignIn() => (FailedSignIns, LockedUntil) = (0, null);
 

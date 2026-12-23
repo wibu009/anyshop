@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore;
 namespace AnyShop.Modules.Identity.Application.Staff.ResetStaffSignIn;
 
 internal sealed class ResetStaffSignInCommandHandler(
-    StaffDesk desk, IPasskeyRepository passkeys, IPasswordHasher passwords, IAuditLog audit, IUnitOfWork unitOfWork)
+    StaffDesk desk, IPasskeyRepository passkeys, IPasswordHasher passwords, IAuditLog audit)
     : ICommandHandler<ResetStaffSignInCommand, StaffResponse>
 {
     public async Task<Result<StaffResponse>> HandleAsync(ResetStaffSignInCommand command, CancellationToken ct)
@@ -24,7 +24,7 @@ internal sealed class ResetStaffSignInCommandHandler(
             return error;
         }
 
-        if (await desk.FindAsync(command.Id, ct) is not { } user)
+        if (await desk.LockAsync(command.Id, ct) is not { } user)
         {
             return UserErrors.NotFound;
         }
@@ -36,7 +36,7 @@ internal sealed class ResetStaffSignInCommandHandler(
         }
 
         audit.Record(AccountEvents.For(user, "reset", $"Reset the sign-in of {user.Email}"));
-        await unitOfWork.SaveChangesAsync(ct);
-        return await desk.ShowAsync(user, ct);
+        // Not read from the database, because the passkeys are only removed when the transaction ends.
+        return StaffResponse.From(user, hasPasskey: false);
     }
 }

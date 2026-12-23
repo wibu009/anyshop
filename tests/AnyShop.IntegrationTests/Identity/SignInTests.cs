@@ -31,6 +31,67 @@ public sealed class SignInTests(Shop shop) : IClassFixture<Shop>
         Assert.Equal(HttpStatusCode.NoContent, (await thief.SignInAsync(email, staff.Password)).Status);
     }
 
+    /// <summary>A stranger must not keep the owner of a new shop from adding the first passkey.</summary>
+    [Fact]
+    public async Task A_locked_password_still_confirms_in_an_open_session()
+    {
+        var staff = await shop.AddStaffAsync([]);
+        var stranger = shop.Factory.CreateBrowser();
+        for (var i = 0; i < User.MaxFailedSignIns; i++)
+        {
+            await stranger.SignInAsync(staff.Account.Email, "guess");
+        }
+
+        Assert.Equal(HttpStatusCode.NoContent, (await staff.Client.ConfirmAsync(staff.Password)).Status);
+
+        // But whoever guesses in the open session itself is thrown out.
+        for (var i = 0; i < User.MaxFailedSignIns; i++)
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, (await staff.Client.ConfirmAsync("guess")).Status);
+        }
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await staff.Client.SendAsync(HttpMethod.Get, "/api/products")).Status);
+    }
+
+    [Fact]
+    public async Task A_sign_in_with_the_old_password_fails_if_the_password_changes_in_that_moment()
+    {
+        var (staff, other) = (await shop.AddStaffAsync([]), await shop.AddStaffAsync([]));
+        var replies = await shop.Database.OverlapAsync(
+            $"UPDATE users SET session_version = session_version + 1, password_hash = 'replaced' WHERE id = '{staff.Account.Id}'",
+            () => shop.Factory.CreateBrowser().SignInAsync(staff.Account.Email, staff.Password));
+        Assert.Equal("sign_in_failed", Assert.Single(replies).ErrorCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await shop.Factory.CreateBrowser().SignInAsync(other.Account.Email, other.Password)).Status);
+    }
+
+    [Fact]
+    public async Task Removing_a_lost_device_also_ends_its_open_session()
+    {
+        var (staff, device) = await AddStaffWithPasskeyAsync(new SoftwareAuthenticator());
+        var lost = shop.Factory.CreateBrowser();
+        await lost.SignInAsync(device);
+        var passkey = (await staff.Client.SendAsync(HttpMethod.Get, "/api/auth/passkeys")).Read<List<PasskeyResponse>>().Single();
+        await staff.Client.SendAsync(HttpMethod.Post, $"/api/auth/passkeys/{passkey.Id}/remove");
+        Assert.Equal(HttpStatusCode.Unauthorized, (await lost.SendAsync(HttpMethod.Get, "/api/products")).Status);
+        Assert.Equal(HttpStatusCode.OK, (await staff.Client.SendAsync(HttpMethod.Get, "/api/products")).Status);
+    }
+
+    [Fact]
+    public async Task A_flood_of_visitors_does_not_push_out_a_signed_in_person()
+    {
+        var staff = await shop.AddStaffAsync([]);
+        await staff.Client.ConfirmAsync(staff.Password);
+        var device = new SoftwareAuthenticator();
+        var (id, options) = await staff.Client.StartAsync("/api/auth/passkeys/start");
+        var visitor = shop.Factory.CreateBrowser();
+        await Parallel.ForAsync(0, 10_050, new ParallelOptions { MaxDegreeOfParallelism = 16 },
+            async (_, _) => await visitor.SendAsync(HttpMethod.Post, "/api/auth/sign-in/passkey/start"));
+        var added = await staff.Client.SendAsync(HttpMethod.Post, "/api/auth/passkeys", new { challengeId = id, credential = device.Create(options), name = "X" });
+        Assert.True(added.Status == HttpStatusCode.OK, added.Body);
+        // And visitors go on signing in.
+        Assert.Equal(HttpStatusCode.NoContent, (await visitor.SignInAsync(device)).Status);
+    }
+
     [Fact]
     public async Task A_few_wrong_passwords_are_forgotten_after_a_right_one()
     {

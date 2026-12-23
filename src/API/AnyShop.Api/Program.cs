@@ -63,6 +63,15 @@ var app = builder.Build();
 
 await app.PrepareAsync();
 
+if (args is ["recover-owner"])
+{
+    // See docs/OPERATIONS.md. It runs once and does not open the shop.
+    await using var scope = app.Services.CreateAsyncScope();
+    await scope.ServiceProvider.GetRequiredService<IOwnerRecovery>().RecoverAsync(CancellationToken.None);
+    Console.WriteLine("The owner can sign in with the new password. Add a passkey right afterwards.");
+    return;
+}
+
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseAuthentication();

@@ -25,7 +25,17 @@ internal sealed class SensitiveChanges(
     /// <param name="isStricter">A change that only takes something away from a thief does not have to wait.</param>
     public async Task<Result<ChangeOutcome>> RequestAsync<T>(ChangeKind kind, string summary, T content, CancellationToken ct, bool isStricter = false)
     {
-        if (await security.IsWaitingAsync(kind, ct))
+        if (isStricter)
+        {
+            // A stricter setting never waits, and nothing that was asked for before may loosen it again later.
+            foreach (var old in (await security.GetWaitingAsync(ct)).Where(c => c.Kind == kind))
+            {
+                old.Cancel(clock.GetUtcNow());
+            }
+
+            await unitOfWork.SaveChangesAsync(ct);
+        }
+        else if (await security.IsWaitingAsync(kind, ct))
         {
             return SecurityErrors.AlreadyWaiting;
         }
@@ -42,8 +52,8 @@ internal sealed class SensitiveChanges(
         }
 
         await messages.TellOwnerAsync("A security change is waiting",
-            $"Someone asked for this change in your shop: {summary}.\n\nIt takes effect on {change.EffectiveAt.UtcDateTime:yyyy-MM-dd HH:mm} UTC. "
-            + "If it was you, there is nothing to do. If it was not you, cancel it now.", ct, change);
+            $"Someone asked for this change in your shop: {summary}. If it was you, there is nothing to do. "
+            + "If it was not you, cancel it now.", ct, change);
         await unitOfWork.SaveChangesAsync(ct);
         return new ChangeOutcome(change.EffectiveAt);
     }

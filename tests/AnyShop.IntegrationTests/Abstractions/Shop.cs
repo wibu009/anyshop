@@ -180,15 +180,15 @@ public sealed class Shop : IAsyncLifetime
     /// <summary>Does now what the background worker does every few seconds.</summary>
     public async Task RunWorkerAsync()
     {
-        await using (var scope = Factory.Services.CreateAsyncScope())
-        {
-            await scope.ServiceProvider.GetRequiredService<ISecurityWorker>().ApplyDueChangesAsync(CancellationToken.None);
-        }
-
         for (var hasMore = true; hasMore;)
         {
             await using var scope = Factory.Services.CreateAsyncScope();
             hasMore = await scope.ServiceProvider.GetRequiredService<ISecurityWorker>().SendNextMessageAsync(CancellationToken.None);
+        }
+
+        await using (var scope = Factory.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<ISecurityWorker>().ApplyDueChangesAsync(CancellationToken.None);
         }
     }
 

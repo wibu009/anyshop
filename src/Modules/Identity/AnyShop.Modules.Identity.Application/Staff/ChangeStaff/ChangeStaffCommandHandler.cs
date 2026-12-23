@@ -9,12 +9,12 @@ using Microsoft.EntityFrameworkCore;
 namespace AnyShop.Modules.Identity.Application.Staff.ChangeStaff;
 
 /// <summary>The next request of the person already follows the new role, because access is loaded every time.</summary>
-internal sealed class ChangeStaffCommandHandler(StaffDesk desk, StaffInput input, IAuditLog audit, IUnitOfWork unitOfWork)
+internal sealed class ChangeStaffCommandHandler(StaffDesk desk, StaffInput input, IAuditLog audit)
     : ICommandHandler<ChangeStaffCommand, StaffResponse>
 {
     public async Task<Result<StaffResponse>> HandleAsync(ChangeStaffCommand command, CancellationToken ct)
     {
-        if (await desk.FindAsync(command.Id, ct) is not { } user)
+        if (await desk.LockAsync(command.Id, ct) is not { } user)
         {
             return UserErrors.NotFound;
         }
@@ -34,7 +34,6 @@ internal sealed class ChangeStaffCommandHandler(StaffDesk desk, StaffInput input
 
         var after = await desk.ShowAsync(user, ct);
         audit.Record(AccountEvents.For(user, "changed", $"Changed the account {user.Email}") with { Before = before, After = after });
-        await unitOfWork.SaveChangesAsync(ct);
         return after;
     }
 }

@@ -11,6 +11,12 @@ public sealed class PendingChange
 {
     public static readonly TimeSpan Delay = TimeSpan.FromHours(24);
 
+    /// <summary>
+    /// If no message can be sent for this long, the change takes effect anyway. Otherwise a broken mail server could
+    /// never be repaired by changing the address.
+    /// </summary>
+    public static readonly TimeSpan LongestDelay = TimeSpan.FromDays(7);
+
     private PendingChange()
     {
     }
@@ -37,6 +43,18 @@ public sealed class PendingChange
         };
 
     public bool IsDue(DateTimeOffset now) => Status == ChangeStatus.Waiting && now >= EffectiveAt;
+
+    /// <summary>
+    /// The owner gets the message now, perhaps much later than the change was asked for, and still needs time to react.
+    /// </summary>
+    public void GiveTimeFrom(DateTimeOffset now)
+    {
+        if (Status == ChangeStatus.Waiting && EffectiveAt < now + (Delay / 2))
+        {
+            var latest = RequestedAt + LongestDelay;
+            EffectiveAt = now + Delay < latest ? now + Delay : latest > EffectiveAt ? latest : EffectiveAt;
+        }
+    }
 
     public void Apply(DateTimeOffset now) => Close(ChangeStatus.Applied, now);
 

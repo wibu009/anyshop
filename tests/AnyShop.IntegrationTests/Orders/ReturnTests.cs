@@ -131,7 +131,7 @@ public sealed class ReturnTests(Shop shop) : IClassFixture<Shop>
             User = new ClaimsPrincipal(new ClaimsIdentity(
                 [new Claim(ClaimTypes.NameIdentifier, actor.Id.ToString()), new Claim("actor_type", nameof(ActorType.Human))])),
         };
-        context.Features.Set(Access.ForOwner(actor, hasPasskey: false, confirmation: null));
+        context.Features.Set(Access.ForOwner(actor, hasPasskey: false, confirmation: null, sessionVersion: 0));
         scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext = context;
         var payments = scope.ServiceProvider.GetRequiredService<IPayments>();
         var result = await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().InTransactionAsync<string>(

@@ -5,6 +5,7 @@ using AnyShop.Modules.Identity.Application.Staff;
 using AnyShop.Modules.Identity.Application.Staff.ChangeStaff;
 using AnyShop.Modules.Identity.Application.Staff.CreateStaff;
 using AnyShop.Modules.Identity.Application.Staff.DisableStaff;
+using AnyShop.Modules.Identity.Application.Staff.EnableStaff;
 using AnyShop.Modules.Identity.Application.Staff.GetStaff;
 using AnyShop.Modules.Identity.Application.Staff.ResetStaffSignIn;
 using AnyShop.Modules.Identity.Domain.Users;
@@ -29,9 +30,9 @@ internal sealed class StaffEndpoints : IEndpoint
             Guid id, ResetRequest request, ICommandHandler<ResetStaffSignInCommand, StaffResponse> handler, CancellationToken ct) =>
             (await handler.HandleAsync(new ResetStaffSignInCommand(id, request.Password), ct)).ToOk());
         api.MapPost("/staff/{id:guid}/disable", async (Guid id, ICommandHandler<DisableStaffCommand, StaffResponse> handler, CancellationToken ct) =>
-            (await handler.HandleAsync(new DisableStaffCommand(id, IsDisabled: true), ct)).ToOk());
-        api.MapPost("/staff/{id:guid}/enable", async (Guid id, ICommandHandler<DisableStaffCommand, StaffResponse> handler, CancellationToken ct) =>
-            (await handler.HandleAsync(new DisableStaffCommand(id, IsDisabled: false), ct)).ToOk());
+            (await handler.HandleAsync(new DisableStaffCommand(id), ct)).ToOk());
+        api.MapPost("/staff/{id:guid}/enable", async (Guid id, ICommandHandler<EnableStaffCommand, StaffResponse> handler, CancellationToken ct) =>
+            (await handler.HandleAsync(new EnableStaffCommand(id), ct)).ToOk());
     }
 
     private sealed record ChangeRequest(string? Name, Guid RoleId, bool AllLocations, List<Guid>? LocationIds);

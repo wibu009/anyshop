@@ -17,7 +17,13 @@ internal sealed class SecurityRepository(AnyShopDbContext db) : ISecurityReposit
     }
 
     public Task<Guid?> FindChangeByTokenAsync(string tokenHash, CancellationToken ct) =>
-        db.Set<Notification>().Where(n => n.CancelTokenHash == tokenHash).Select(n => n.PendingChangeId).SingleOrDefaultAsync(ct);
+        db.Set<Notification>().Where(n => n.CancelTokenHashes.Contains(tokenHash)).Select(n => n.PendingChangeId).SingleOrDefaultAsync(ct);
+
+    public async Task<IReadOnlyList<PendingChange>> GetWaitingAsync(CancellationToken ct) =>
+        await db.Set<PendingChange>().Where(c => c.Status == ChangeStatus.Waiting).ToListAsync(ct);
+
+    public Task<bool> WasReportedAsync(Guid changeId, CancellationToken ct) =>
+        db.Set<Notification>().AnyAsync(n => n.PendingChangeId == changeId && n.SentAt != null, ct);
 
     public Task<bool> IsWaitingAsync(ChangeKind kind, CancellationToken ct) =>
         db.Set<PendingChange>().AnyAsync(c => c.Kind == kind && c.Status == ChangeStatus.Waiting, ct);

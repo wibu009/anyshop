@@ -13,7 +13,7 @@ using AnyShop.Modules.Identity.Domain.Users;
 namespace AnyShop.Modules.Identity.Application.Passkeys.AddPasskey;
 
 internal sealed class AddPasskeyCommandHandler(
-    IPasskeys passkeys, IPasskeyRepository stored, IUserRepository users, SensitiveChanges changes, IAuditLog audit, ICurrentAccess access,
+    IPasskeys passkeys, IPasskeyRepository stored, OwnAccount account, SensitiveChanges changes, IAuditLog audit,
     IUserSession session, TimeProvider clock) : ICommandHandler<AddPasskeyCommand, ChangeOutcome>
 {
     private const int MaxPasskeys = 10;
@@ -27,7 +27,13 @@ internal sealed class AddPasskeyCommandHandler(
             return error;
         }
 
-        var user = (await users.LockAsync(access.Get().Actor.Id, ct))!;
+        var locked = await account.LockAsync(ct);
+        if (!locked.IsSuccess)
+        {
+            return locked.Error;
+        }
+
+        var user = locked.Value;
         if ((await stored.GetByUserAsync(user.Id, ct)).Count >= MaxPasskeys)
         {
             return PasskeyErrors.TooMany(MaxPasskeys);

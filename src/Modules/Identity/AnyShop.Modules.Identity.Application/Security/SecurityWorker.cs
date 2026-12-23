@@ -1,5 +1,7 @@
 using AnyShop.Common.Application.Data;
+using AnyShop.Common.Domain;
 using AnyShop.Modules.Identity.Application.Abstractions;
+using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Identity.Domain.Security;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -8,7 +10,7 @@ namespace AnyShop.Modules.Identity.Application.Security;
 
 internal sealed partial class SecurityWorker(
     ISecurityRepository security, INotificationQueue queue, SensitiveChanges changes, SecurityMessages messages, IMessageChannel channel,
-    IUnitOfWork unitOfWork, SecurityLinks links, TimeProvider clock, ILogger<SecurityWorker> logger) : ISecurityWorker
+    IAuditLog audit, IUnitOfWork unitOfWork, SecurityLinks links, TimeProvider clock, ILogger<SecurityWorker> logger) : ISecurityWorker
 {
     public async Task ApplyDueChangesAsync(CancellationToken ct)
     {
@@ -17,8 +19,11 @@ internal sealed partial class SecurityWorker(
             await unitOfWork.InTransactionAsync<bool>("account-security", async () =>
             {
                 // Checked again under the lock: the owner may have cancelled it at the last moment.
-                if (await security.LockChangeAsync(id, ct) is { } change && change.IsDue(clock.GetUtcNow()))
+                var now = clock.GetUtcNow();
+                if (await security.LockChangeAsync(id, ct) is { } change && change.IsDue(now)
+                    && (!channel.IsConfigured || now >= change.RequestedAt + PendingChange.LongestDelay || await security.WasReportedAsync(id, ct)))
                 {
+                    audit.Record(new AuditEvent("security.applied", "Security", change.Id.ToString(), $"In effect: {change.Summary}") { Actor = Actor.System });
                     await messages.TellOwnerAsync("A security change is in effect", $"This change is in effect now: {change.Summary}.", ct);
                     await changes.ApplyAsync(change, ct);
                 }
@@ -36,8 +41,9 @@ internal sealed partial class SecurityWorker(
         }
 
         string? link = null;
+        DateTimeOffset? effectiveAt = null;
         Notification? next = null;
-        await unitOfWork.InTransactionAsync<bool>("send-message", async () =>
+        await unitOfWork.InTransactionAsync<bool>("account-security", async () =>
         {
             next = await queue.LockNextAsync(clock.GetUtcNow(), ct);
             if (next is not null)
@@ -45,6 +51,11 @@ internal sealed partial class SecurityWorker(
                 var token = next.PendingChangeId is null ? null : CancelTokens.Generate();
                 link = token is null ? null : links.Cancel(token);
                 next.StartAttempt(token is null ? null : CancelTokens.Hash(token), clock.GetUtcNow());
+                if (next.PendingChangeId is { } changeId && await security.LockChangeAsync(changeId, ct) is { } change)
+                {
+                    change.GiveTimeFrom(clock.GetUtcNow());
+                    effectiveAt = change.EffectiveAt;
+                }
             }
 
             return true;
@@ -56,7 +67,8 @@ internal sealed partial class SecurityWorker(
 
         try
         {
-            await channel.SendAsync(next.Recipient, $"AnyShop: {next.Subject}", link is null ? next.Body : $"{next.Body}\n\nCancel the change: {link}", ct);
+            await channel.SendAsync(next.Recipient, $"AnyShop: {next.Subject}", link is null
+                ? next.Body : $"{next.Body}\n\nIt takes effect on {effectiveAt!.Value.UtcDateTime:yyyy-MM-dd HH:mm} UTC.\n\nCancel the change: {link}", ct);
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {

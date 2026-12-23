@@ -11,7 +11,7 @@ using AnyShop.Modules.Identity.Domain.Users;
 namespace AnyShop.Modules.Identity.Application.Users.ChangePassword;
 
 internal sealed class ChangePasswordCommandHandler(
-    IUserRepository users, IPasswordHasher passwords, SensitiveChanges changes, IUserSession session, IAuditLog audit, ICurrentAccess currentAccess)
+    OwnAccount account, IPasswordHasher passwords, SensitiveChanges changes, IUserSession session, IAuditLog audit, ICurrentAccess currentAccess)
     : ICommandHandler<ChangePasswordCommand, ChangeOutcome>
 {
     public async Task<Result<ChangeOutcome>> HandleAsync(ChangePasswordCommand command, CancellationToken ct)
@@ -23,8 +23,13 @@ internal sealed class ChangePasswordCommandHandler(
             return error;
         }
 
-        var access = currentAccess.Get();
-        var user = (await users.LockAsync(access.Actor.Id, ct))!;
+        var locked = await account.LockAsync(ct);
+        if (!locked.IsSuccess)
+        {
+            return locked.Error;
+        }
+
+        var user = locked.Value;
         if (user.IsSample)
         {
             return AccessErrors.NotAllowed;
@@ -51,7 +56,7 @@ internal sealed class ChangePasswordCommandHandler(
         }
 
         // Every other session ends. This one continues with the new number.
-        await session.StartAsync(user, access.Confirmation);
+        await session.StartAsync(user, currentAccess.Get().Confirmation);
         return ChangeOutcome.Applied;
     }
 }

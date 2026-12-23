@@ -3,6 +3,9 @@ using AnyShop.Common.Application.Messaging;
 
 namespace AnyShop.Modules.Identity.Application.Staff.DisableStaff;
 
-/// <param name="IsDisabled">False lets the person sign in again.</param>
+/// <summary>Needs no confirmation, because closing an account has to be quick.</summary>
 [OwnerOnly]
-public sealed record DisableStaffCommand(Guid Id, bool IsDisabled) : ICommand<StaffResponse>;
+public sealed record DisableStaffCommand(Guid Id) : ICommand<StaffResponse>, ITransactionalCommand
+{
+    string ITransactionalCommand.LockKey => $"staff:{Id}";
+}

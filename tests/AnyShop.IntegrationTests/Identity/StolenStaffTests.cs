@@ -129,6 +129,19 @@ public sealed class StolenStaffTests(Shop shop) : IClassFixture<Shop>
         var dear = (await SellAsync(cashier.Client, 0)).Read<OrderResponse>();
         Assert.Equal(HttpStatusCode.Created, (await ReturnAsync(cashier.Client, cheap)).Status);
         Assert.Equal("refund_over_limit", (await ReturnAsync(cashier.Client, dear)).ErrorCode);
+
+        // Splitting the return does not help: the limit is for the whole order.
+        var several = (await cashier.Client.SendAsync(HttpMethod.Post, "/api/counter-sales", new
+        {
+            id = Guid.NewGuid(), locationId = shop.LocationId, expectedTotal = 180_000, discount = new { percent = 10 },
+            lines = new[] { new { variantId = book, quantity = 2 } },
+        })).Read<OrderResponse>();
+        Task<Reply> OnePieceAsync() => cashier.Client.SendAsync(HttpMethod.Post, "/api/returns", new
+        {
+            id = Guid.NewGuid(), orderId = several.Id, lines = new[] { new { orderLineId = several.Lines[0].Id, quantity = 1, condition = "Resellable" } },
+        });
+        Assert.Equal(HttpStatusCode.Created, (await OnePieceAsync()).Status);
+        Assert.Equal("refund_over_limit", (await OnePieceAsync()).ErrorCode);
         Assert.Equal(1, await shop.CountAsync("returns", $"order_id IN ('{cheap.Id}', '{dear.Id}')"));
 
         // Someone with higher limits does it.
@@ -157,9 +170,9 @@ public sealed class StolenStaffTests(Shop shop) : IClassFixture<Shop>
         var book = await shop.AddBookAsync(stock: 5, unitCost: 54_321);
         var phone = await shop.AddPhoneAsync(1, $"COST-{Guid.NewGuid():N}");
         var order = await shop.SellOkAsync(book);
-        Permission[] work = [Permission.Sell, Permission.ViewOrders, Permission.ViewLedger, Permission.ManageProducts];
+        Permission[] work = [Permission.Sell, Permission.ViewOrders, Permission.ViewLedger, Permission.ManageProducts, Permission.ReceiveGoods];
         var (blind, seeing) = (await shop.AddStaffAsync(work), await shop.AddStaffAsync([.. work, Permission.ViewCosts]));
-        foreach (var path in new[] { "products", $"orders/{order.Id}", $"stock-movements?variantId={book}", $"stock-units?variantId={phone}" })
+        foreach (var path in new[] { "products", $"orders/{order.Id}", $"stock-movements?variantId={book}", "goods-receipts", $"stock-units?variantId={phone}" })
         {
             var (hidden, shown) = (await blind.Client.SendAsync(HttpMethod.Get, $"/api/{path}"), await seeing.Client.SendAsync(HttpMethod.Get, $"/api/{path}"));
             var secret = path.StartsWith("stock-units") ? "3000000" : "54321";
@@ -168,6 +181,23 @@ public sealed class StolenStaffTests(Shop shop) : IClassFixture<Shop>
 
         var renamed = await blind.Client.SendAsync(HttpMethod.Put, $"/api/variants/{book}/barcode", new { barcode = $"{Guid.NewGuid():N}" });
         Assert.Null(renamed.Read<VariantResponse>().AverageCost);
+    }
+
+    [Fact]
+    public async Task Receiving_goods_does_not_set_prices_and_a_till_does_not_show_closed_drawers()
+    {
+        var phone = await shop.AddPhoneAsync(0);
+        var staff = await shop.AddStaffAsync([Permission.ReceiveGoods, Permission.Sell]);
+        Task<Reply> ReceiveAsync(decimal? price) => staff.Client.SendAsync(HttpMethod.Post, "/api/goods-receipts", new
+        {
+            id = Guid.NewGuid(), locationId = shop.LocationId, lines = new[] { new { variantId = phone, serials = new[] { $"{Guid.NewGuid():N}" }, unitCost = 1, price } },
+        });
+        Assert.Equal(HttpStatusCode.Forbidden, (await ReceiveAsync(1)).Status);
+        Assert.Equal(HttpStatusCode.Created, (await ReceiveAsync(null)).Status);
+
+        var shift = await shop.OpenShiftAsync($"R-{Guid.NewGuid():N}", 5);
+        await shop.PostAsync($"/api/cash-shifts/{shift}/close", new { countedCash = 5 });
+        Assert.DoesNotContain(shift.ToString(), (await staff.Client.SendAsync(HttpMethod.Get, "/api/cash-shifts")).Body);
     }
 
     [Fact]

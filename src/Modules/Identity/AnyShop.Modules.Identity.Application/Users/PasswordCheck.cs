@@ -20,7 +20,8 @@ internal sealed class PasswordCheck(
 
         // Slow on purpose, so it runs before the account is locked. The same work for an account that does not exist.
         var known = await users.FindByEmailAsync(address, ct);
-        var isRight = passwords.Verify(known?.PasswordHash, password ?? "");
+        var hash = known?.PasswordHash;
+        var isRight = passwords.Verify(hash, password ?? "");
         if (known is null || known.IsDisabled || !settings.Allows(known.IsSample))
         {
             return UserErrors.SignInFailed;
@@ -37,7 +38,8 @@ internal sealed class PasswordCheck(
                 return true;
             }
 
-            if (isRight && !user.IsDisabled)
+            // The password may have been replaced while the slow comparison ran.
+            if (isRight && user.PasswordHash == hash && !user.IsDisabled)
             {
                 user.PassSignIn();
                 passed = user;
@@ -54,5 +56,34 @@ internal sealed class PasswordCheck(
             return true;
         }, ct);
         return passed is null ? UserErrors.SignInFailed : passed;
+    }
+
+    /// <summary>
+    /// Asks a signed-in person again. It has its own count, so a stranger who tries passwords cannot keep the owner from
+    /// adding a passkey. Too many wrong ones end the sessions, because someone else may be sitting there.
+    /// </summary>
+    public async Task<Result<User>> ConfirmAsync(User account, string? password, CancellationToken ct)
+    {
+        var hash = account.PasswordHash;
+        var isRight = passwords.Verify(hash, password ?? "");
+        User? passed = null;
+        await unitOfWork.InTransactionAsync<bool>($"sign-in:{account.Id}", async () =>
+        {
+            var user = (await users.LockAsync(account.Id, ct))!;
+            if (isRight && user.PasswordHash == hash)
+            {
+                user.PassConfirmation();
+                passed = user;
+            }
+            else if (user.FailConfirmation())
+            {
+                audit.Record(AccountEvents.By(user, "locked", $"Too many wrong passwords in an open session of {user.Email}") with { Actor = Actor.System });
+                await messages.TellOwnerAsync("Wrong passwords in an open session",
+                    $"Someone entered {User.MaxFailedSignIns} wrong passwords in an open session of {user.Email}. The account was signed out everywhere.", ct);
+            }
+
+            return true;
+        }, ct);
+        return passed is null ? UserErrors.WrongPassword : passed;
     }
 }

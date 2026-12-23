@@ -19,6 +19,8 @@ public static class DependencyInjection
             .AddScoped<IAuditLog, AuditLog>()
             .AddScoped<IRefundLimit, RefundLimit>()
             .AddScoped<PasswordCheck>()
+            .AddScoped<OwnAccount>()
+            .AddScoped<IOwnerRecovery, OwnerRecovery>()
             .AddScoped<SecurityMessages>()
             .AddScoped<SensitiveChanges>()
             .AddScoped<ISecurityWorker, SecurityWorker>()

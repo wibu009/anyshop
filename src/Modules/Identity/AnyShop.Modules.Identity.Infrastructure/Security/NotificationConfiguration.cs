@@ -13,8 +13,7 @@ internal sealed class NotificationConfiguration : IEntityTypeConfiguration<Notif
         builder.Property(n => n.Recipient).HasMaxLength(254);
         builder.Property(n => n.Subject).HasMaxLength(200);
         builder.Property(n => n.Body).HasMaxLength(4000);
-        builder.Property(n => n.CancelTokenHash).HasMaxLength(64);
-        builder.HasIndex(n => n.CancelTokenHash);
+        builder.HasIndex(n => n.CancelTokenHashes).HasMethod("gin");
         builder.HasIndex(n => n.NextAttemptAt);
         builder.HasOne<PendingChange>().WithMany().HasForeignKey(n => n.PendingChangeId).OnDelete(DeleteBehavior.Restrict);
     }

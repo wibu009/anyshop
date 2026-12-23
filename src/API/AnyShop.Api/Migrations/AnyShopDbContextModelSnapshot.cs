@@ -537,10 +537,10 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("character varying(4000)")
                         .HasColumnName("body");
 
-                    b.Property<string>("CancelTokenHash")
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("cancel_token_hash");
+                    b.PrimitiveCollection<string[]>("CancelTokenHashes")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("cancel_token_hashes");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -573,8 +573,10 @@ namespace AnyShop.Api.Migrations
                     b.HasKey("Id")
                         .HasName("pk_notifications");
 
-                    b.HasIndex("CancelTokenHash")
-                        .HasDatabaseName("ix_notifications_cancel_token_hash");
+                    b.HasIndex("CancelTokenHashes")
+                        .HasDatabaseName("ix_notifications_cancel_token_hashes");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("CancelTokenHashes"), "gin");
 
                     b.HasIndex("NextAttemptAt")
                         .HasDatabaseName("ix_notifications_next_attempt_at");
@@ -696,6 +698,10 @@ namespace AnyShop.Api.Migrations
                         .HasMaxLength(254)
                         .HasColumnType("character varying(254)")
                         .HasColumnName("email");
+
+                    b.Property<int>("FailedConfirmations")
+                        .HasColumnType("integer")
+                        .HasColumnName("failed_confirmations");
 
                     b.Property<int>("FailedSignIns")
                         .HasColumnType("integer")

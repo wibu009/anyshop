@@ -33,7 +33,7 @@ internal sealed class AccessLoader(IReadDb db, IdentitySettings settings)
         var (user, role, confirmation) = (found.User, found.Role, session.GetConfirmation());
         if (user.IsOwner)
         {
-            return Access.ForOwner(user.ToActor(), found.HasPasskey, confirmation);
+            return Access.ForOwner(user.ToActor(), found.HasPasskey, confirmation, user.SessionVersion);
         }
 
         if (role is null)
@@ -46,6 +46,6 @@ internal sealed class AccessLoader(IReadDb db, IdentitySettings settings)
             ? []
             : role.Permissions.Where(name => Enum.IsDefined(typeof(Permission), name)).Select(Enum.Parse<Permission>).ToHashSet();
         return new Access(user.ToActor(), IsOwner: false, permissions, user.MustChangePassword ? [] : user.AllLocations ? null : user.LocationIds,
-            role.MaxDiscountPercent, role.MaxRefund, found.HasPasskey, confirmation);
+            role.MaxDiscountPercent, role.MaxRefund, found.HasPasskey, confirmation, user.SessionVersion);
     }
 }

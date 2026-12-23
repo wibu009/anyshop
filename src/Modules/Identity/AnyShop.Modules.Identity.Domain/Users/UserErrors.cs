@@ -12,6 +12,10 @@ public static class UserErrors
     public static readonly Error PasskeyNeeded = Error.Conflict(
         "passkey_needed", "This account has a passkey, so the password alone is not enough. Sign in with the passkey.");
 
+    public static readonly Error WrongPassword = Error.InvalidField("password", "This password is wrong.");
+
+    public static readonly Error SessionEnded = Error.Conflict("session_ended", "Your session has ended. Sign in again.");
+
     public static readonly Error NotFound = Error.NotFound("This account does not exist.");
 
     public static readonly Error EmailTaken = Error.InvalidField("email", "There is already an account with this email.");

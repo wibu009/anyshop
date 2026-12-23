@@ -1,13 +1,15 @@
-using System.Net;
 using AnyShop.Common.Application.Access;
 using AnyShop.IntegrationTests.Abstractions;
 using AnyShop.IntegrationTests.Orders;
+using AnyShop.Modules.Identity.Application.Accounts;
 using AnyShop.Modules.Identity.Application.Auditing.GetAuditLog;
 using AnyShop.Modules.Identity.Application.Passkeys.GetPasskeys;
 using AnyShop.Modules.Identity.Application.Security;
+using AnyShop.Modules.Identity.Domain.Security;
 using AnyShop.Modules.Orders.Application.Orders.GetOrder;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using System.Net;
 
 namespace AnyShop.IntegrationTests.Identity;
 
@@ -58,6 +60,8 @@ public sealed class StolenOwnerTests : IAsyncLifetime
             () => session.SendAsync(HttpMethod.Post, $"/api/auth/passkeys/{passkey.Id}/remove"),
             () => session.SendAsync(HttpMethod.Post, "/api/staff", new { email = "helper@example.test" }),
             () => session.SendAsync(HttpMethod.Post, "/api/roles", new { name = "Helper" }),
+            () => session.SendAsync(HttpMethod.Post, $"/api/staff/{Guid.NewGuid()}/enable"),
+            () => session.SendAsync(HttpMethod.Post, "/api/ai-assistants", new { name = "Spy", daysValid = 90 }),
         })
         {
             Assert.Equal((HttpStatusCode.Forbidden, "confirmation_needed"), ((await attack()) is var r ? (r.Status, r.ErrorCode) : default));
@@ -228,6 +232,124 @@ public sealed class StolenOwnerTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, (await owner.SendAsync(HttpMethod.Get, "/api/products")).Status);
     }
 
+    /// <summary>
+    /// Without a check under the lock, a request that was allowed just before would get a new session just after.
+    /// </summary>
+    [Fact]
+    public async Task A_thief_cannot_carry_a_session_over_when_the_owner_ends_it()
+    {
+        var thief = await SignInAsync();
+        await thief.SetRefundLimitAsync(1_000_000);
+        await thief.SetRefundLimitAsync(2_000_000);
+        await _shop.RunWorkerAsync();
+        var token = _shop.Factory.Mailbox.Mails.Single(m => m.CancelToken is not null).CancelToken;
+        var renewals = await _shop.Database.OverlapAsync(
+            $"UPDATE users SET session_version = session_version + 1 WHERE email = '{ShopFactory.OwnerEmail}'",
+            () => thief.SendAsync(HttpMethod.Post, "/api/auth/end-other-sessions"),
+            () => thief.SendAsync(HttpMethod.Put, "/api/auth/password", new { password = "thief-password" }));
+        Assert.All(renewals, r => Assert.Equal("session_ended", r.ErrorCode));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await thief.SendAsync(HttpMethod.Get, "/api/products")).Status);
+
+        // The same with the real thing: the link and the thief at the same moment, in any order.
+        thief = await SignInAsync();
+        await _shop.Database.OverlapAsync(
+            $"SELECT 1 FROM users WHERE email = '{ShopFactory.OwnerEmail}' FOR UPDATE",
+            () => thief.SendAsync(HttpMethod.Post, "/api/auth/end-other-sessions"),
+            () => _shop.Factory.CreateBrowser().SendAsync(HttpMethod.Post, "/api/security/cancel-by-link", new { token }));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await thief.SendAsync(HttpMethod.Get, "/api/products")).Status);
+    }
+
+    /// <summary>The wait is for the owner, so it only counts once the owner could know about it.</summary>
+    [Fact]
+    public async Task A_change_does_not_take_effect_before_the_warning_was_sent()
+    {
+        var (thief, mailbox, clock) = (await SignInAsync(), _shop.Factory.Mailbox, _shop.Factory.Clock);
+        await thief.SetRefundLimitAsync(1_000_000);
+        await _shop.RunWorkerAsync();
+        mailbox.IsBroken = true;
+        await thief.SetRefundLimitAsync(2_000_000);
+        async Task<decimal?> LimitAsync() => await _shop.Database.QueryAsync<decimal>("SELECT daily_refund_limit FROM shop_security");
+
+        // Also while the next attempt is still far away.
+        await _shop.RunWorkerAsync();
+        await _shop.Database.ExecuteAsync("UPDATE notifications SET next_attempt_at = next_attempt_at + interval '10 days' WHERE sent_at IS NULL");
+        clock.Skip(TimeSpan.FromHours(30));
+        await _shop.RunWorkerAsync();
+        Assert.Equal(1_000_000, await LimitAsync());
+        await _shop.Database.ExecuteAsync("UPDATE notifications SET next_attempt_at = next_attempt_at - interval '10 days' WHERE sent_at IS NULL");
+
+        // The mail works again. From now on, the owner has a day.
+        mailbox.IsBroken = false;
+        clock.Skip(TimeSpan.FromHours(30));
+        await _shop.RunWorkerAsync();
+        await _shop.RunWorkerAsync();
+        Assert.Equal(1_000_000, await LimitAsync());
+        Assert.Contains($"{clock.GetUtcNow().AddDays(1).UtcDateTime:yyyy-MM-dd}", mailbox.Mails.Last(m => m.CancelToken is not null).Body);
+        clock.Skip(TimeSpan.FromHours(25));
+        await _shop.RunWorkerAsync();
+        Assert.Equal(2_000_000, await LimitAsync());
+        Assert.Equal(1, await _shop.CountAsync("audit_entries", "action = 'security.applied'"));
+    }
+
+    [Fact]
+    public async Task A_mail_server_that_never_works_does_not_block_its_own_repair()
+    {
+        var owner = await SignInAsync();
+        _shop.Factory.Mailbox.IsBroken = true;
+        await owner.SendAsync(HttpMethod.Put, "/api/security/notification-email", new { email = "new@example.test" });
+        _shop.Factory.Clock.Skip(PendingChange.LongestDelay);
+        await _shop.RunWorkerAsync();
+        Assert.Equal("new@example.test", await _shop.Database.QueryAsync<string>("SELECT notification_email FROM shop_security"));
+    }
+
+    [Fact]
+    public async Task Every_message_that_may_have_arrived_has_a_link_that_works()
+    {
+        var thief = await SignInAsync();
+        await thief.SetRefundLimitAsync(1);
+        await _shop.RunWorkerAsync();
+        await thief.SetRefundLimitAsync(2);
+        await _shop.RunWorkerAsync();
+        // The mail server reported a failure although it delivered, so the message goes out once more.
+        await _shop.Database.ExecuteAsync("UPDATE notifications SET sent_at = NULL, next_attempt_at = now() WHERE pending_change_id IS NOT NULL");
+        await _shop.RunWorkerAsync();
+        var tokens = _shop.Factory.Mailbox.Mails.Select(m => m.CancelToken).OfType<string>().ToList();
+        Assert.Equal(2, tokens.Distinct().Count());
+        foreach (var token in tokens)
+        {
+            Assert.Equal(HttpStatusCode.NoContent,
+                (await _shop.Factory.CreateBrowser().SendAsync(HttpMethod.Post, "/api/security/cancel-by-link", new { token })).Status);
+        }
+    }
+
+    [Fact]
+    public async Task A_stricter_limit_never_waits_and_replaces_a_looser_one_that_does()
+    {
+        var owner = await SignInAsync();
+        await owner.SetRefundLimitAsync(1_000_000);
+        await owner.SetRefundLimitAsync(9_000_000);
+        Assert.Null((await owner.SetRefundLimitAsync(500_000)).Read<ChangeOutcome>().WaitsUntil);
+        await MakeDueAsync();
+        await _shop.RunWorkerAsync();
+        Assert.Equal(500_000, (await owner.GetSecurityAsync()).DailyRefundLimit);
+    }
+
+    [Fact]
+    public async Task Someone_with_access_to_the_server_can_let_the_owner_in_again()
+    {
+        var thief = await SignInAsync();
+        await thief.AddPasskeyAsync(new SoftwareAuthenticator(), "Thief");
+        await using (var scope = _shop.Factory.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<IOwnerRecovery>().RecoverAsync(CancellationToken.None);
+        }
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await thief.SendAsync(HttpMethod.Get, "/api/products")).Status);
+        Assert.Equal("passkey_refused", (await _shop.Factory.CreateBrowser().SignInAsync(_phone)).ErrorCode);
+        Assert.Equal(0, await _shop.CountAsync("pending_changes", "status = 'Waiting'"));
+        Assert.Equal(HttpStatusCode.NoContent, (await _shop.Factory.CreateBrowser().SignInAsync(ShopFactory.OwnerEmail, ShopFactory.OwnerPassword)).Status);
+    }
+
     [Fact]
     public async Task Sensitive_actions_are_in_the_audit_log_without_secrets()
     {
@@ -246,6 +368,10 @@ public sealed class StolenOwnerTests : IAsyncLifetime
         return client;
     }
 
-    private Task MakeDueAsync(string where = "true") =>
-        _shop.Database.ExecuteAsync($"UPDATE pending_changes SET effective_at = now() - interval '1 second' WHERE status = 'Waiting' AND {where}");
+    /// <summary>The owner got the warning, and the wait is over.</summary>
+    private async Task MakeDueAsync(string where = "true")
+    {
+        await _shop.RunWorkerAsync();
+        await _shop.Database.ExecuteAsync($"UPDATE pending_changes SET effective_at = now() - interval '1 second' WHERE status = 'Waiting' AND {where}");
+    }
 }
