@@ -34,4 +34,4 @@ The MCP server lets an owner's AI assistant configure the shop. It is a thin ada
 
 Suggested first tools: `describe_shop`, `get_configuration_schema`, `create_draft`, `update_draft`, `validate_draft`, `preview_draft`.
 
-Tokens are scoped, expire and can be revoked. Tool results mark customer-written text, such as reviews, as untrusted data, because it may contain instructions aimed at the AI. Human approval limits the damage if the AI follows them.
+An AI assistant connects with its own identity and never signs in as the owner, so the audit log shows which changes came from AI. Its tokens are scoped, expire and can be revoked. Tool results mark customer-written text, such as reviews, as untrusted data, because it may contain instructions aimed at the AI. Human approval limits the damage if the AI follows them.

@@ -21,6 +21,10 @@ These docs are a starting point, not a cage. If you find a simpler or better app
 8. Secrets are encrypted at rest, write-only through the API, and never logged, committed or returned to an AI tool.
 9. Configuration changes go through drafts once milestone 2 is complete. The UI and MCP must not have separate paths.
 
+## Accounts
+
+AI agents sign in only with the `ai.*` accounts. The developer's account belongs to the developer alone. Read `.claude/rules/ai-agent-accounts.md` before anything that needs a sign-in.
+
 ## Working style
 
 - Finish a thin slice from database to UI before widening it.

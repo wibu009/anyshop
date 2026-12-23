@@ -7,7 +7,8 @@ Work from top to bottom. A milestone is finished only when its acceptance check 
 The goal is one thin, working path. It may look plain.
 
 - [ ] Create the .NET 10 solution, PostgreSQL migrations and React app
-- [ ] Add simple cookie sign-in with one owner, created from environment variables on first run
+- [ ] Add simple cookie sign-in with an owner account created from local settings on first run
+- [ ] Seed a separate AI agent account and AI Sandbox location, for local development only (see `.claude/rules/ai-agent-accounts.md`)
 - [ ] Create a `Quantity` product type with custom attributes
 - [ ] Create a product with one variant, using a form generated from those attributes
 - [ ] Receive stock at a default location
@@ -22,7 +23,8 @@ The goal is one thin, working path. It may look plain.
 2. Receive 10 copies and sell 1. Stock shows 9.
 3. Change the book's price. The old order keeps its old price.
 4. Cancel the order. Stock shows 10, with every movement still in the ledger.
-5. Automated tests prove that submitting the same order twice creates one order, and that two concurrent sales cannot both take the last copy.
+5. The developer and AI accounts can both sign in, the seeder leaves an existing developer account unchanged, and the application refuses to start with AI accounts enabled outside Development.
+6. Automated tests prove that submitting the same order twice creates one order, and that two concurrent sales cannot both take the last copy.
 
 ## Milestone 2: Safe configuration
 

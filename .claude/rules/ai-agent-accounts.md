@@ -1,0 +1,24 @@
+# AI agent accounts (always on)
+
+AI agents and the human developer use separate accounts and never touch each other's. This applies to every AI agent used on this repository, not to one tool.
+
+| Account | Belongs to | Created from |
+|---|---|---|
+| `dev@anyshop.local` | The human developer only | Password from the developer's own local settings, never committed |
+| `ai.owner@anyshop.local` | AI agents only | Development seeder, when `SampleData:AiAgentAccounts=true` |
+
+When staff and customer sign-in are built, add `ai.staff@anyshop.local` and `ai.customer@anyshop.local` in the same way. When a second factor is built, give the AI accounts their own fixed development authenticator so agents never need the developer's device.
+
+## Rules
+
+1. AI agents use only `ai.*` accounts for anything that needs a sign-in: browser checks, end-to-end runs, manual API calls and screenshots.
+2. Never sign in as the developer or any account the developer created. Never change those accounts' passwords, second factors, roles or sessions.
+3. The seeder never changes an existing developer account.
+4. The AI accounts are for local development only. Their credentials are public because they are in the repository, so use them only against `localhost`.
+5. `SampleData:AiAgentAccounts` is off by default. Only local run profiles may turn it on, and the application must refuse to start if it is on outside the Development environment.
+6. Do not grant the AI accounts more access than they need, and do not add ad-hoc accounts to get around a problem.
+7. Work in the **AI Sandbox** location and prefix products, types and other shop-wide records you create with `AI -`. Do not change the developer's data. Clean up afterwards where the application allows it; reverse stock with a new movement instead of deleting ledger rows.
+8. Do not print passwords, authenticator secrets or one-time codes in commits, pull requests, logs, screenshots or chat. Point to the constant instead.
+9. If the AI accounts are missing, say so and ask. Do not borrow the developer's account.
+
+Automated tests create their own users in an isolated test database and use neither account.
