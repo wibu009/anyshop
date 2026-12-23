@@ -15,7 +15,7 @@ When staff and customer sign-in are built, add `ai.staff@anyshop.local` and `ai.
 2. Never sign in as the developer or any account the developer created. Never change those accounts' passwords, second factors, roles or sessions.
 3. The seeder never changes an existing developer account.
 4. The AI accounts are for local development only. Their credentials are public because they are in the repository, so use them only against `localhost`.
-5. `SampleData:AiAgentAccounts` is off by default. Only local run profiles may turn it on, and the application must refuse to start if it is on outside the Development environment.
+5. `SampleData:AiAgentAccounts` is off by default. Only local run profiles may turn it on, and the application must refuse to start if it is on outside the Development environment. While it is off, an AI account left in the database cannot sign in and its open sessions stop working.
 6. Do not grant the AI accounts more access than they need, and do not add ad-hoc accounts to get around a problem.
 7. Work in the **AI Sandbox** location and prefix products, types and other shop-wide records you create with `AI -`. Do not change the developer's data. Clean up afterwards where the application allows it; reverse stock with a new movement instead of deleting ledger rows.
 8. Do not print passwords, authenticator secrets or one-time codes in commits, pull requests, logs, screenshots or chat. Point to the constant instead.

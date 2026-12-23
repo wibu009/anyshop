@@ -18,7 +18,7 @@ The goal is one thin, working path. It may look plain.
 - [ ] Run build and tests in GitHub Actions with PostgreSQL
 - [ ] Add setup, run and test commands to `README.md` and `CLAUDE.md`
 
-**Not in this milestone:** tax, discounts, shifts, reservations, serial numbers, drafts, MCP, page builder and web shop. Until shifts exist, a cash refund does not need an open shift.
+**Not in this milestone:** tax, discounts, shifts, reservations, serial numbers, drafts, MCP, page builder and web shop. Until shifts exist, a cash refund does not need an open shift. Until partial returns exist, a return takes back whole order lines, puts them back at the location that sold them, and refunds them in cash at the same time.
 
 **Acceptance check**
 

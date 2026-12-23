@@ -5,7 +5,7 @@ This is the source of truth for how selling works. If another document disagrees
 ## 1. Money
 
 - 1.1 A shop has one currency. It cannot change after the first order.
-- 1.2 Amounts are decimals, rounded to the currency's smallest unit. VND has no decimal places.
+- 1.2 Amounts are decimals, rounded to the currency's smallest unit. VND has no decimal places. Halves round away from zero.
 - 1.3 An order total equals the sum of its rounded lines plus fees. Never calculate the total a second way.
 - 1.4 Prices include tax by default. Each line copies its tax rate and tax amount.
 - 1.5 An order-level discount is split across the lines, so a partial return refunds the right amount. The last line takes the rounding difference.
@@ -16,7 +16,7 @@ This is the source of truth for how selling works. If another document disagrees
 - 2.1 Orders and stock refer to variants. Every product has at least one.
 - 2.2 A product type has one tracking mode: `None` for services and digital goods, `Quantity`, `Serial` or `Batch`. The mode cannot change once stock exists.
 - 2.3 Vehicles and other one-off items use `Serial`, with attributes and an optional price on the individual unit.
-- 2.4 Quantities are decimals with a unit of measure. Whole numbers are required unless the product type allows fractions, such as goods sold by weight.
+- 2.4 Quantities are decimals with a unit of measure. Whole numbers are required unless the product type allows fractions, such as goods sold by weight. Until that toggle exists, every quantity is a whole number of pieces.
 - 2.5 An attribute, variant or product already in use is archived, not deleted.
 - 2.6 SKUs are unique. A barcode points to at most one active variant.
 
@@ -34,9 +34,9 @@ This is the source of truth for how selling works. If another document disagrees
 ## 4. Cost and profit
 
 - 4.1 A goods receipt records the unit cost.
-- 4.2 `Quantity` items use a moving average cost across the shop. `Serial` items use their actual cost. If stock is zero or negative before a receipt, the new average is the receipt's cost.
+- 4.2 `Quantity` items use a moving average cost across the shop. `Serial` items use their actual cost. If stock is zero or negative before a receipt, the new average is the receipt's cost. The average is a unit cost, not an amount, so it keeps six decimal places; only amounts calculated from it are rounded.
 - 4.3 An order line copies its unit cost at the time of sale. Later receipts do not change past profit.
-- 4.4 Returned goods go back into stock at the cost copied on the original line.
+- 4.4 Returned goods go back into stock at the cost copied on the original line. This updates the moving average in the same way as a receipt at that cost.
 
 ## 5. Orders
 
@@ -49,14 +49,15 @@ An order has three separate statuses because payment and delivery do not happen 
 | Fulfillment | `Unfulfilled`, `PartiallyFulfilled`, `Fulfilled` |
 
 - 5.1 Payment and fulfillment statuses are calculated from payments, refunds and handovers. Nobody sets them by hand.
-- 5.2 An order is completed when it is fully handed over and paid. A counter sale does this in one transaction.
+- 5.2 An order is completed when it is fully handed over and paid. A counter sale does this in one transaction. A later return or refund does not undo it: the order stays `Completed` and `Fulfilled`, and only its payment status changes.
 - 5.3 Confirming an online order reserves stock. Handing goods over consumes the reservation and writes the movement in the same transaction.
 - 5.4 An unpaid prepaid order expires after a configured time and releases its reservation. Cash-on-delivery orders do not expire this way.
 - 5.5 Only an order with nothing handed over can be cancelled. After that, use a return. Any money already received must be refunded.
 - 5.6 Lines copy the product name, SKU, options, price, discount, tax and cost.
 - 5.7 A confirmed order is not edited in place. Changes are recorded, and totals and reservations are recalculated together.
-- 5.8 An order has a technical ID and a readable number. Offline devices use their own number prefix, so numbers never collide.
-- 5.9 Sending the same order ID with the same content returns the first result. The same ID with different content is rejected.
+- 5.8 An order has a technical ID and a readable number. Offline devices use their own number prefix, so numbers never collide. Numbers are unique but may have gaps.
+- 5.9 Sending the same order ID with the same content returns the first result. The same ID with different content is rejected. Goods receipts and returns follow the same rule with their own IDs.
+- 5.10 A counter sale includes the total shown to the customer. If the server calculates a different total, for example because a price just changed, it saves nothing and the cashier confirms the new total. The server's prices always win.
 
 ## 6. Payments and refunds
 
@@ -102,7 +103,7 @@ An order has three separate statuses because payment and delivery do not happen 
 - 10.3 An issued electronic invoice is never edited or deleted. Corrections go through the invoice provider and refer to the original. Check the current local rules when building the connector.
 - 10.4 A failed invoice request does not undo a sale. It is retried and shown to the owner.
 - 10.5 Times are stored in UTC. The shop's time zone and closing hour decide the business day.
-- 10.6 Every order, payment, refund, movement and audit entry records its actor: type (`Human`, `AiAgent`, `Integration` or `System`), ID, and the person it acted for, if any.
+- 10.6 Every order, payment, refund, return, goods receipt, movement and audit entry records its actor: type (`Human`, `AiAgent`, `Integration` or `System`), ID, and the person it acted for, if any.
 
 ## Edge cases that need tests
 
