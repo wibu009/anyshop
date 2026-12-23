@@ -45,6 +45,6 @@ internal sealed class CatalogService(IProductRepository products, IReadDb db) : 
     {
         var type = v.Product.Type;
         return new VariantInfo(v.Id, v.Product.Name, v.Sku, v.Price, v.AverageCost, type.DescribeOptions(v.OptionValues), type.TaxRate,
-            type.TrackingMode == TrackingMode.Serial, v.IsArchived);
+            type.TrackingMode == TrackingMode.Serial, v.IsArchived, v.Product.IsOnline);
     }
 }

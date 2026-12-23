@@ -14,6 +14,6 @@ internal sealed class GetStockLevelsQueryHandler(IReadDb db, ICurrentAccess acce
     {
         var locationIds = access.Get().LocationIds;
         return await db.Query<StockLevel>().Where(l => locationIds == null || locationIds.Contains(l.LocationId))
-            .Select(l => new StockLevelResponse(l.VariantId, l.LocationId, l.OnHand)).ToListAsync(ct);
+            .Select(l => new StockLevelResponse(l.VariantId, l.LocationId, l.OnHand, l.Reserved)).ToListAsync(ct);
     }
 }

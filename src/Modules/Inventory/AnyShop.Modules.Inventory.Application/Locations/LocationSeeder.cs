@@ -18,5 +18,11 @@ internal sealed class LocationSeeder(ILocationRepository locations, IUnitOfWork 
         }
 
         await unitOfWork.SaveChangesAsync(ct);
+        var all = await locations.GetAllAsync(ct);
+        if (all.Count > 0 && all.All(l => !l.SellsOnline))
+        {
+            all[0].SellOnline(true);
+            await unitOfWork.SaveChangesAsync(ct);
+        }
     }
 }

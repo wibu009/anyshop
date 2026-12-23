@@ -10,6 +10,7 @@ internal sealed class StockLevelConfiguration : IEntityTypeConfiguration<StockLe
     public void Configure(EntityTypeBuilder<StockLevel> builder)
     {
         builder.ToTable("stock_levels");
+        builder.Ignore(l => l.Available);
         builder.HasKey(l => new { l.VariantId, l.LocationId });
         builder.HasOne<Location>().WithMany().HasForeignKey(l => l.LocationId).OnDelete(DeleteBehavior.Restrict);
 

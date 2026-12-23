@@ -62,7 +62,7 @@ internal sealed class WriteOffStockCommandHandler(
             stockLines.Select(l => StockWriteOffLine.Create(l.Variant.Id, l.UnitId, l.Quantity, l.UnitCost)), currentActor.Get(), fingerprint,
             clock.GetUtcNow()));
         var taken = await keeper.TakeOutAsync(MovementReason.WriteOff, command.Id, command.LocationId, stockLines,
-            command.Reason == WriteOffReason.Damaged ? UnitStatus.Damaged : UnitStatus.Lost, ct);
+            command.Reason == WriteOffReason.Damaged ? UnitStatus.Damaged : UnitStatus.Lost, leaveReserved: false, ct);
         return taken.IsSuccess ? SaveOutcome.Created : taken.Error;
     }
 }

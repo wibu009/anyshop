@@ -23,6 +23,16 @@ public sealed class Product
     /// <summary>What the owner typed. The SKUs of the variants start with it.</summary>
     public string Sku { get; private set; } = null!;
     public JsonObject Attributes { get; private set; } = null!;
+
+    /// <summary>For customers of the web shop, in plain text.</summary>
+    public string Description { get; private set; } = "";
+
+    /// <summary>The web shop shows it. The counter sells everything.</summary>
+    public bool IsOnline { get; private set; }
+
+    /// <summary>The pictures, the main one first.</summary>
+    public IReadOnlyList<Guid> ImageIds { get; private set; } = [];
+
     public IReadOnlyCollection<Variant> Variants => _variants;
 
     /// <summary>Every product has at least one variant (rule 2.1). Options make one for every combination of values.</summary>
@@ -52,6 +62,7 @@ public sealed class Product
         var product = new Product
         {
             Id = Guid.CreateVersion7(), ProductTypeId = type.Id, Type = type, Name = productName, Sku = productSku, Attributes = values,
+            IsOnline = true,
         };
         var added = product.AddVariants(combinations, price!.Value, []);
         if (!added.IsSuccess)

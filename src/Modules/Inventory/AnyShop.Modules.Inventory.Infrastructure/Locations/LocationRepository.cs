@@ -10,5 +10,7 @@ internal sealed class LocationRepository(AnyShopDbContext db) : ILocationReposit
 
     public Task<bool> ExistsAsync(string name, CancellationToken ct) => db.Set<Location>().AnyAsync(l => l.Name == name, ct);
 
+    public async Task<IReadOnlyList<Location>> GetAllAsync(CancellationToken ct) => await db.Set<Location>().OrderBy(l => l.Id).ToListAsync(ct);
+
     public void Add(Location location) => db.Add(location);
 }

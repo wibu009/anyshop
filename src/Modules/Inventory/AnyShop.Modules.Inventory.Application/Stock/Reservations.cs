@@ -1,0 +1,61 @@
+using System.Collections.ObjectModel;
+using AnyShop.Common.Domain.Results;
+using AnyShop.Modules.Inventory.Contracts;
+using AnyShop.Modules.Inventory.Domain.Stock;
+
+namespace AnyShop.Modules.Inventory.Application.Stock;
+
+/// <summary>Holds goods for online orders. Every caller has locked the variants before. The caller saves the changes.</summary>
+internal sealed class Reservations(IStockRepository stock, TimeProvider clock)
+{
+    /// <summary>
+    /// Refused if there is not enough left (rule 3.4). Pieces that were chosen before the variants were locked are
+    /// checked again here.
+    /// </summary>
+    public async Task<Result> ReserveAsync(Guid orderId, Guid locationId, IReadOnlyCollection<StockLine> lines, CancellationToken ct)
+    {
+        var levels = await stock.GetLevelsAsync([.. lines.Select(l => l.Variant.Id).Distinct()], ct);
+        var units = await GetUnitsAsync(lines.Select(l => l.UnitId), ct);
+        foreach (var line in lines)
+        {
+            if (line.UnitId is { } unitId && !units[unitId].TryReserve(locationId, orderId))
+            {
+                return StockErrors.SerialNotInStock(units[unitId].Serial);
+            }
+
+            var level = levels.SingleOrDefault(l => l.VariantId == line.Variant.Id && l.LocationId == locationId);
+            if (level?.TryReserve(line.Quantity) != true)
+            {
+                return StockErrors.Insufficient(line.Variant.Label, line.Variant.Sku, Math.Max(0, level?.Available ?? 0), line.Quantity);
+            }
+
+            stock.Add(StockReservation.Create(orderId, line.Variant.Id, locationId, line.UnitId, line.Quantity, clock.GetUtcNow()));
+        }
+
+        return Result.Success;
+    }
+
+    /// <summary>Makes the goods of an order available again. Safe to repeat.</summary>
+    public async Task ReleaseAsync(Guid orderId, CancellationToken ct)
+    {
+        var reservations = await stock.GetActiveReservationsAsync(orderId, ct);
+        var levels = await stock.GetLevelsAsync([.. reservations.Select(r => r.VariantId).Distinct()], ct);
+        var units = await GetUnitsAsync(reservations.Select(r => r.UnitId), ct);
+        foreach (var reservation in reservations)
+        {
+            levels.Single(l => l.VariantId == reservation.VariantId && l.LocationId == reservation.LocationId).Release(reservation.Quantity);
+            if (reservation.UnitId is { } unitId)
+            {
+                units[unitId].Release(orderId);
+            }
+
+            reservation.Close(clock.GetUtcNow());
+        }
+    }
+
+    private async Task<IReadOnlyDictionary<Guid, StockUnit>> GetUnitsAsync(IEnumerable<Guid?> unitIds, CancellationToken ct)
+    {
+        var ids = unitIds.OfType<Guid>().ToList();
+        return ids.Count == 0 ? new Dictionary<Guid, StockUnit>() : (await stock.GetUnitsAsync(ids, ct)).ToDictionary(u => u.Id);
+    }
+}

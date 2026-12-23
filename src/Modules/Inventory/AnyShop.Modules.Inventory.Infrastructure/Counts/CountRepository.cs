@@ -21,7 +21,7 @@ internal sealed class CountRepository(AnyShopDbContext db) : ICountRepository
     public async Task<ILookup<Guid, string>> GetSerialsInStockAsync(
         Guid locationId, IReadOnlyCollection<Guid> variantIds, CancellationToken ct) =>
         (await db.Set<StockUnit>()
-            .Where(u => u.LocationId == locationId && u.Status == UnitStatus.InStock && variantIds.Contains(u.VariantId))
+            .Where(u => u.LocationId == locationId && (u.Status == UnitStatus.InStock || u.Status == UnitStatus.Reserved) && variantIds.Contains(u.VariantId))
             .Select(u => new { u.VariantId, u.Serial }).ToListAsync(ct)).ToLookup(u => u.VariantId, u => u.Serial);
 
     public void Add(StockCount count) => db.Add(count);

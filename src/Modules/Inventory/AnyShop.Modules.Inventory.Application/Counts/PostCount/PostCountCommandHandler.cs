@@ -59,7 +59,7 @@ internal sealed class PostCountCommandHandler(
             }
         }
 
-        var taken = await keeper.TakeOutAsync(MovementReason.Count, count.Id, count.LocationId, missing, UnitStatus.Lost, ct);
+        var taken = await keeper.TakeOutAsync(MovementReason.Count, count.Id, count.LocationId, missing, UnitStatus.Lost, leaveReserved: false, ct);
         if (!taken.IsSuccess)
         {
             return taken.Error;
@@ -96,7 +96,7 @@ internal sealed class PostCountCommandHandler(
         CancellationToken ct)
     {
         var counted = line.CountedSerials!.ToHashSet();
-        var inStock = await stock.GetUnitsInStockAsync(variant.Id, count.LocationId, ct);
+        var inStock = await stock.GetUnitsOnHandAsync(variant.Id, count.LocationId, ct);
         var lost = inStock.Where(u => !counted.Contains(u.Serial) && !movedLater.Contains(u.Id)).ToList();
         missing.AddRange(lost.Select(u => new StockLine(variant, 1, u.UnitCost, u.Id)));
 
