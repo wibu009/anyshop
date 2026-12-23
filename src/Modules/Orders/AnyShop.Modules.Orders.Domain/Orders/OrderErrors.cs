@@ -9,8 +9,8 @@ public static class OrderErrors
 
     public static readonly Error LineNotFound = Error.NotFound("This order has no such product line.");
 
-    public static readonly Error LateReturnNeedsPerson = Error.Forbidden(
-        "The time to return these goods is over. Only a person can make an exception.");
+    public static readonly Error LateReturnNotAllowed = Error.Forbidden(
+        "The time to return these goods is over. Only a person whose role allows it can make an exception.");
 
     public static Error AlreadyReturned(string productName) =>
         Error.Conflict("already_returned", $"\"{productName}\" was already returned.");

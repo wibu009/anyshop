@@ -1,3 +1,4 @@
+using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Data;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain.Results;
@@ -9,14 +10,15 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Inventory.Application.GoodsReceipts.GetGoodsReceipts;
 
-internal sealed class GetGoodsReceiptsQueryHandler(IReadDb db, IActorNames actorNames)
+internal sealed class GetGoodsReceiptsQueryHandler(IReadDb db, IActorNames actorNames, ICurrentAccess access)
     : IQueryHandler<GetGoodsReceiptsQuery, IReadOnlyList<ReceiptResponse>>
 {
     private const int PageSize = 100;
 
     public async Task<Result<IReadOnlyList<ReceiptResponse>>> HandleAsync(GetGoodsReceiptsQuery query, CancellationToken ct)
     {
-        var receipts = db.Query<GoodsReceipt>();
+        var (locationIds, seesCosts) = (access.Get().LocationIds, access.Get().Has(Permission.ViewCosts));
+        var receipts = db.Query<GoodsReceipt>().Where(r => locationIds == null || locationIds.Contains(r.LocationId));
         if (query.Before is { } lastId)
         {
             var lastTime = await db.Query<GoodsReceipt>().Where(r => r.Id == lastId).Select(r => r.CreatedAt).SingleOrDefaultAsync(ct);
@@ -28,7 +30,7 @@ internal sealed class GetGoodsReceiptsQueryHandler(IReadDb db, IActorNames actor
         var suppliers = await db.Query<Supplier>().Where(s => supplierIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.Name, ct);
         var names = await actorNames.LoadAsync(page.Select(r => r.Actor), ct);
         return page.ConvertAll(r => new ReceiptResponse(r.Id, r.LocationId, r.CreatedAt, names[r.Actor],
-            [.. r.Lines.OrderBy(l => l.Id).Select(l => new ReceiptLineResponse(l.VariantId, l.Quantity, l.UnitCost))],
+            [.. r.Lines.OrderBy(l => l.Id).Select(l => new ReceiptLineResponse(l.VariantId, l.Quantity, seesCosts ? l.UnitCost : null))],
             r.SupplierId is { } id ? suppliers[id] : null, r.SupplierReference));
     }
 }

@@ -1,40 +1,78 @@
+using System.Reflection;
 using AnyShop.Common.Application;
+using AnyShop.Common.Application.Access;
 using AnyShop.Common.Presentation.Endpoints;
 using AnyShop.Modules.Identity.Application;
 using AnyShop.Modules.Identity.Application.Abstractions;
 using AnyShop.Modules.Identity.Application.Accounts;
-using AnyShop.Modules.Identity.Domain.Users;
-using AnyShop.Modules.Identity.Infrastructure.Authentication;
-using AnyShop.Modules.Identity.Infrastructure.Users;
-using Microsoft.AspNetCore.Identity;
-using Microsoft.Extensions.DependencyInjection;
-
+using AnyShop.Modules.Identity.Application.Security;
 using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Identity.Domain.Assistants;
 using AnyShop.Modules.Identity.Domain.Auditing;
+using AnyShop.Modules.Identity.Domain.Passkeys;
+using AnyShop.Modules.Identity.Domain.Roles;
+using AnyShop.Modules.Identity.Domain.Security;
+using AnyShop.Modules.Identity.Domain.Users;
 using AnyShop.Modules.Identity.Infrastructure.Assistants;
 using AnyShop.Modules.Identity.Infrastructure.Auditing;
+using AnyShop.Modules.Identity.Infrastructure.Authentication;
+using AnyShop.Modules.Identity.Infrastructure.Passkeys;
+using AnyShop.Modules.Identity.Infrastructure.Roles;
+using AnyShop.Modules.Identity.Infrastructure.Security;
+using AnyShop.Modules.Identity.Infrastructure.Users;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace AnyShop.Modules.Identity.Infrastructure;
 
 public static class IdentityModule
 {
+    /// <param name="webUrl">Where the web app runs. Passkeys only work for this address, and links in messages lead to it.</param>
     public static IServiceCollection AddIdentityModule(
-        this IServiceCollection services, IdentitySettings settings, bool allowHttpCookies)
+        this IServiceCollection services, IdentitySettings settings, MailSettings mail, Uri webUrl, bool allowHttpCookies)
     {
-        services.AddCookieSessions(settings, allowHttpCookies);
+        if (mail is { Port: 465, Host: not null })
+        {
+            throw new InvalidOperationException("Mail:Port 465 is not supported. Use the port for STARTTLS, usually 587.");
+        }
+
+        services.AddCookieSessions(allowHttpCookies);
         services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, AiAssistantKeyHandler>(AccessPolicies.AiAssistantScheme, configureOptions: null);
+        services.AddIdentityCore<User>().AddUserStore<PasskeyStore>();
+        services.Configure<IdentityPasskeyOptions>(options =>
+        {
+            options.ServerDomain = webUrl.Host;
+            options.UserVerificationRequirement = "required";
+            options.ResidentKeyRequirement = "required";
+            var origin = webUrl.GetLeftPart(UriPartial.Authority);
+            options.ValidateOrigin = context => ValueTask.FromResult(!context.CrossOrigin && context.Origin == origin);
+        });
         return services
             .AddIdentityApplication()
             .AddEndpoints(Presentation.AssemblyReference.Assembly)
             .AddSingleton(settings)
+            .AddSingleton(mail)
+            .AddSingleton(new SecurityLinks(webUrl))
             .AddHttpContextAccessor()
             .AddSingleton<IPasswordHasher, PasswordHasher>()
+            .AddSingleton<IMessageChannel, EmailChannel>()
+            .AddSingleton<ChallengeStore>()
+            .AddScoped<IPasskeyHandler<User>, PasskeyHandler<User>>()
+            .AddScoped<IPasskeys, WebAuthnPasskeys>()
             .AddScoped<IUserRepository, UserRepository>()
+            .AddScoped<IRoleRepository, RoleRepository>()
+            .AddScoped<IPasskeyRepository, PasskeyRepository>()
+            .AddScoped<ISecurityRepository, SecurityRepository>()
+            .AddScoped<INotificationQueue, SecurityRepository>()
             .AddScoped<IAiAssistantRepository, AiAssistantRepository>()
             .AddScoped<IAuditRepository, AuditRepository>()
+            .AddScoped<AccessLoader>()
+            .AddScoped<ICurrentAccess, CurrentAccess>()
             .AddScoped<ICurrentActor, CurrentActor>()
-            .AddScoped<IUserSession, CookieSession>();
+            .AddScoped<IUserSession, CookieSession>()
+            .AddHostedService<SecurityWorkerService>();
     }
 }

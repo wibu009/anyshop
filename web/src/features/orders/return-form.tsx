@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { emptyCart, readCart, type Cart } from './cart'
 import { CartEditor } from './cart-editor'
 import type { ExchangeQuote, Order, SaleLine } from './types'
+import { can, useUser } from '../account/user-context'
 import { useCatalog } from '../catalog/use-catalog'
 import type { StockLevel } from '../inventory/types'
 import { ShiftSelect, useShift } from '../payments/shift-select'
@@ -42,6 +43,7 @@ interface ExchangeBody {
 
 /** Takes goods back for cash, or for other goods. */
 export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message: string) => void }) {
+  const user = useUser()
   const catalog = useCatalog()
   const levels = useLoad<StockLevel[]>('/stock-levels')
   const goodsReturn = useSafeSubmit<ReturnBody, Order>(`return of order ${order.id}`, '/returns')
@@ -176,7 +178,13 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
                 </div>
               )
             })}
-          {isLate && (
+          {isLate && !can(user, 'AllowLateReturns') && (
+            <p className="warning">
+              Goods of this order could come back until {formatTime(order.returnableUntil!)}. Only a person whose role allows it can
+              make an exception.
+            </p>
+          )}
+          {isLate && can(user, 'AllowLateReturns') && (
             <label className="warning">
               <input type="checkbox" checked={allowLate} onChange={(e) => setAllowLate(e.target.checked)} /> Goods of this
               order could come back until {formatTime(order.returnableUntil!)}. Make an exception.

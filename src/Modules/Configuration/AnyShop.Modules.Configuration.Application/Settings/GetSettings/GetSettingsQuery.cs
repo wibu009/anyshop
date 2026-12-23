@@ -1,8 +1,10 @@
-using System.Text.Json.Nodes;
+using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Messaging;
+using System.Text.Json.Nodes;
 
 namespace AnyShop.Modules.Configuration.Application.Settings.GetSettings;
 
+[SignedIn]
 public sealed record GetSettingsQuery : IQuery<IReadOnlyList<SettingResponse>>;
 
 /// <param name="Value">The value in use.</param>

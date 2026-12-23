@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { expect, type Browser, type Page } from '@playwright/test'
 import { owner } from '../playwright.config'
@@ -13,6 +14,7 @@ const constant = (name: string) => {
   return value
 }
 export const agent = { email: constant('OwnerEmail'), password: constant('OwnerPassword') }
+export const staffAgent = { email: constant('StaffEmail'), password: constant('StaffPassword') }
 export const sandbox = constant('LocationName')
 
 export async function signIn(page: Page, account = agent) {
@@ -29,9 +31,53 @@ export async function openAsOwner(browser: Browser) {
   return page
 }
 
+/** A device with a fingerprint sensor that always says yes. */
+export async function addDevice(page: Page) {
+  const browser = await page.context().newCDPSession(page)
+  await browser.send('WebAuthn.enable')
+  const { authenticatorId } = await browser.send('WebAuthn.addVirtualAuthenticator', {
+    options: {
+      protocol: 'ctap2',
+      transport: 'internal',
+      hasResidentKey: true,
+      hasUserVerification: true,
+      isUserVerified: true,
+      automaticPresenceSimulation: true,
+    },
+  })
+  return { browser, authenticatorId }
+}
+
+/** Loads the fixed development authenticator of an AI account, so nobody's real device is needed. */
+export async function addFixedDevice(page: Page, account: { email: string; password: string }) {
+  const { browser, authenticatorId } = await addDevice(page)
+  expect((await page.request.post('/api/auth/sign-in', { data: account })).ok()).toBe(true)
+  const { id } = (await (await page.request.get('/api/auth/me')).json()) as { id: string }
+  await page.request.post('/api/auth/sign-out')
+  await browser.send('WebAuthn.addCredential', {
+    authenticatorId,
+    credential: {
+      credentialId: createHash('sha256').update(account.email).digest('base64'),
+      isResidentCredential: true,
+      rpId: 'localhost',
+      privateKey: constant('PasskeyPrivateKey'),
+      userHandle: Buffer.from(id).toString('base64'),
+      // The server wants a higher number every time, and this device starts again with every run.
+      signCount: Math.floor(Date.now() / 1000),
+    },
+  })
+}
+
+/** Sensitive changes ask for the password again, unless that happened a moment ago. */
+export async function confirmWithPassword(page: Page, password: string) {
+  const dialog = page.getByRole('dialog', { name: 'Confirm that it is you' })
+  await dialog.getByLabel('Your password').fill(password)
+  await dialog.getByRole('button', { name: 'Confirm' }).click()
+}
+
 /** Waits for the new page, so the next step cannot act on a field of the old one. */
 export async function open(page: Page, name: string) {
-  const link = page.getByRole('link', { name, exact: true })
+  const link = page.getByRole('navigation').getByRole('link', { name, exact: true })
   await link.click()
   await expect(link).toHaveAttribute('aria-current', 'page')
 }

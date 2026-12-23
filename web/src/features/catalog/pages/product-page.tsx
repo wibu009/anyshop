@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { OptionFields } from '../option-fields'
 import type { Variant } from '../types'
 import { useCatalog, type CatalogItem } from '../use-catalog'
+import { can, useUser } from '../../account/user-context'
 import { PieceList } from '../../inventory/piece-list'
 import { api } from '../../../shared/api/client'
 import { useAction } from '../../../shared/hooks/use-action'
@@ -15,6 +16,7 @@ function VariantRow({ item, onSaved }: { item: CatalogItem; onSaved: () => Promi
   const [editing, setEditing] = useState(false)
   const [price, setPrice] = useState('')
   const [barcode, setBarcode] = useState('')
+  const canEdit = can(useUser(), 'ManageProducts')
   const { busy, error, run } = useAction()
   // What the fields showed at first. Only a field that a person changed is sent, so an old page never undoes the
   // work of someone else.
@@ -59,7 +61,7 @@ function VariantRow({ item, onSaved }: { item: CatalogItem; onSaved: () => Promi
         {editing ? <MoneyInput aria-label={`Price of ${item.sku}`} value={price} onChange={setPrice} /> : formatMoney(item.price)}
       </td>
       <td>
-        {editing ? (
+        {!canEdit ? null : editing ? (
           <>
             <button type="button" disabled={busy} onClick={() => void save()}>
               Save
@@ -95,6 +97,7 @@ function VariantRow({ item, onSaved }: { item: CatalogItem; onSaved: () => Promi
 }
 
 export function ProductPage({ id }: { id: string }) {
+  const user = useUser()
   const catalog = useCatalog()
   const { busy, error, run } = useAction()
   const [options, setOptions] = useState<Record<string, string>>({})
@@ -154,7 +157,7 @@ export function ProductPage({ id }: { id: string }) {
         </table>
       </div>
 
-      {offered.length > 0 && !type.isArchived && (
+      {can(user, 'ManageProducts') && offered.length > 0 && !type.isArchived && (
         <form
           className="card"
           onSubmit={(e) => {
@@ -172,7 +175,7 @@ export function ProductPage({ id }: { id: string }) {
         </form>
       )}
 
-      {type.trackingMode === 'Serial' && items.map((item) => <PieceList key={item.id} item={item} />)}
+      {type.trackingMode === 'Serial' && can(user, 'ManageProducts') && items.map((item) => <PieceList key={item.id} item={item} />)}
     </>
   )
 }

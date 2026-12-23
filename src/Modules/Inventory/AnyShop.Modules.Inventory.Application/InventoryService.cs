@@ -1,18 +1,24 @@
-using System.Collections.ObjectModel;
+using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Data;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Inventory.Contracts;
 using AnyShop.Modules.Inventory.Domain.Locations;
 using AnyShop.Modules.Inventory.Domain.Stock;
 using Microsoft.EntityFrameworkCore;
+using System.Collections.ObjectModel;
 
 namespace AnyShop.Modules.Inventory.Application;
 
 internal sealed class InventoryService(
-    StockKeeper keeper, IStockRepository stock, ILocationRepository locations, IReadDb db, IUnitOfWork unitOfWork) : IInventory
+    StockKeeper keeper, IStockRepository stock, ILocationRepository locations, ICurrentAccess access, IReadDb db, IUnitOfWork unitOfWork) : IInventory
 {
     public async Task<Result> CheckLocationAsync(Guid locationId, CancellationToken ct) =>
-        await locations.ExistsAsync(locationId, ct) ? Result.Success : LocationErrors.NotChosen;
+        !await locations.ExistsAsync(locationId, ct) ? LocationErrors.NotChosen
+        : access.Get().CanUse(locationId) ? Result.Success
+        : LocationErrors.NotYours;
+
+    public Task<Guid?> FindLocationAsync(string name, CancellationToken ct) =>
+        db.Query<Location>().Where(l => l.Name == name).Select(l => (Guid?)l.Id).SingleOrDefaultAsync(ct);
 
     public async Task<Result<IReadOnlyDictionary<SerialNumber, UnitInfo>>> FindUnitsAsync(
         Guid locationId, IReadOnlyCollection<SerialNumber> serials, CancellationToken ct)

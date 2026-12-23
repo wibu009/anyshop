@@ -1,3 +1,4 @@
+using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Idempotency;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Modules.Orders.Application.CounterSales;
@@ -12,6 +13,7 @@ namespace AnyShop.Modules.Orders.Application.Exchanges.ExchangeGoods;
 /// <param name="ReturnedLines">What the customer brings back.</param>
 /// <param name="Lines">What the customer takes instead.</param>
 /// <param name="ExpectedDifference">What the customer was told to pay, or to get back if it is negative.</param>
+[Requires(Permission.TakeReturns)]
 public sealed record ExchangeGoodsCommand(
     Guid Id, Guid OrderId, List<ReturnLineInput>? ReturnedLines, List<SaleLine>? Lines, decimal? ExpectedDifference,
     Discount? Discount = null, string? DiscountReason = null, Guid? CashShiftId = null, decimal? CashReceived = null, bool AllowLate = false)

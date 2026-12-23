@@ -1,12 +1,17 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using AnyShop.Common.Application.Access;
 using AnyShop.Modules.Catalog.Application.ProductTypes;
 using AnyShop.Modules.Catalog.Application.Products;
+using AnyShop.Modules.Identity.Application.Roles;
+using AnyShop.Modules.Identity.Application.Security;
+using AnyShop.Modules.Identity.Application.Staff;
 using AnyShop.Modules.Inventory.Application.Locations.GetLocations;
 using AnyShop.Modules.Inventory.Application.Stock.GetStockLevels;
 using AnyShop.Modules.Orders.Application.Orders.GetOrder;
 using AnyShop.Modules.Payments.Application.CashShifts;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace AnyShop.IntegrationTests.Abstractions;
 
@@ -15,6 +20,8 @@ public sealed record Reply(HttpStatusCode Status, string Body)
     public string? ErrorCode => JsonDocument.Parse(Body).RootElement.TryGetProperty("code", out var code) ? code.GetString() : null;
     public T Read<T>() => JsonSerializer.Deserialize<T>(Body, ShopFactory.Json)!;
 }
+
+public sealed record StaffMember(StaffResponse Account, string Password, HttpClient Client);
 
 /// <summary>One running shop with its own database and a signed-in owner, shared by the tests of one class.</summary>
 public sealed class Shop : IAsyncLifetime
@@ -137,6 +144,53 @@ public sealed class Shop : IAsyncLifetime
     }
 
     public Task<CashShiftResponse> GetShiftAsync(Guid? id = null) => GetAsync<CashShiftResponse>($"/api/cash-shifts/{id ?? ShiftId}");
+
+    /// <summary>A new member of staff with a role of their own, signed in and with their own password.</summary>
+    /// <param name="locationId">Where they work. The location of the shop by default.</param>
+    public async Task<StaffMember> AddStaffAsync(
+        Permission[] permissions, decimal maxDiscountPercent = 0, decimal? maxRefund = null, Guid? locationId = null)
+    {
+        const string FirstPassword = "first-password";
+        const string OwnPassword = "my-own-password";
+        var name = Guid.NewGuid().ToString("N");
+        await Owner.ConfirmAsync();
+        var role = await PostAsync("/api/roles", new { name, permissions, maxDiscountPercent, maxRefund });
+        Assert.True(role.Status == HttpStatusCode.Created, role.Body);
+        var staff = await PostAsync("/api/staff", new
+        {
+            email = $"{name}@example.test", name, password = FirstPassword, roleId = role.Read<RoleResponse>().Id, locationIds = new[] { locationId ?? LocationId },
+        });
+        Assert.True(staff.Status == HttpStatusCode.Created, staff.Body);
+
+        var client = Factory.CreateBrowser();
+        await client.SignInAsync($"{name}@example.test", FirstPassword);
+        await client.ConfirmAsync(FirstPassword);
+        var changed = await client.SendAsync(HttpMethod.Put, "/api/auth/password", new { password = OwnPassword });
+        Assert.True(changed.Status == HttpStatusCode.OK, changed.Body);
+        return new StaffMember(staff.Read<StaffResponse>(), OwnPassword, client);
+    }
+
+    public async Task<Guid> AddLocationAsync()
+    {
+        var id = Guid.NewGuid();
+        await Database.ExecuteAsync($"INSERT INTO locations (id, name) VALUES ('{id}', 'Shop {id:N}')");
+        return id;
+    }
+
+    /// <summary>Does now what the background worker does every few seconds.</summary>
+    public async Task RunWorkerAsync()
+    {
+        for (var hasMore = true; hasMore;)
+        {
+            await using var scope = Factory.Services.CreateAsyncScope();
+            hasMore = await scope.ServiceProvider.GetRequiredService<ISecurityWorker>().SendNextMessageAsync(CancellationToken.None);
+        }
+
+        await using (var scope = Factory.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<ISecurityWorker>().ApplyDueChangesAsync(CancellationToken.None);
+        }
+    }
 
     public Task SetAsync(string setting, object value) => Owner.PublishAsync(new Change("settings", setting, new { value }));
 

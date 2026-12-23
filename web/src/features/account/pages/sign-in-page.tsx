@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import type { User } from '../types'
+import { canUsePasskeys, signInWithPasskey } from '../passkeys'
 import { api } from '../../../shared/api/client'
 import { useAction } from '../../../shared/hooks/use-action'
 import { ErrorBox } from '../../../shared/ui/error-box'
 import { Field } from '../../../shared/ui/field'
 
-export function SignInPage({ onSignedIn }: { onSignedIn: (user: User) => void }) {
+export function SignInPage({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
   const { busy, error, run } = useAction()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -16,7 +16,10 @@ export function SignInPage({ onSignedIn }: { onSignedIn: (user: User) => void })
         className="card"
         onSubmit={(e) => {
           e.preventDefault()
-          void run(async () => onSignedIn(await api.post<User>('/auth/sign-in', { email, password })))
+          void run(async () => {
+            await api.post<void>('/auth/sign-in', { email, password })
+            await onSignedIn()
+          })
         }}
       >
         <Field label="Email">
@@ -32,6 +35,23 @@ export function SignInPage({ onSignedIn }: { onSignedIn: (user: User) => void })
           />
         </Field>
         <button disabled={busy}>Sign in</button>
+        {canUsePasskeys() && (
+          <p>
+            <button
+              type="button"
+              className="secondary"
+              disabled={busy}
+              onClick={() =>
+                void run(async () => {
+                  await signInWithPasskey()
+                  await onSignedIn()
+                })
+              }
+            >
+              Use a passkey
+            </button>
+          </p>
+        )}
         <ErrorBox error={error} />
       </form>
     </main>

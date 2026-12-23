@@ -1,4 +1,5 @@
 using AnyShop.Common.Application;
+using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Idempotency;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain.Results;
@@ -12,7 +13,7 @@ namespace AnyShop.Modules.Inventory.Application.GoodsReceipts.ReceiveGoods;
 
 internal sealed class ReceiveGoodsCommandHandler(
     IGoodsReceiptRepository receipts, ISupplierRepository suppliers, IStockRepository stock, StockKeeper keeper, IInventory inventory,
-    ICatalog catalog, ICurrentActor currentActor, TimeProvider clock) : ICommandHandler<ReceiveGoodsCommand, SaveOutcome>
+    ICatalog catalog, ICurrentAccess access, ICurrentActor currentActor, TimeProvider clock) : ICommandHandler<ReceiveGoodsCommand, SaveOutcome>
 {
     public async Task<Result<SaveOutcome>> HandleAsync(ReceiveGoodsCommand command, CancellationToken ct)
     {
@@ -30,6 +31,11 @@ internal sealed class ReceiveGoodsCommandHandler(
         if (!location.IsSuccess)
         {
             return location.Error;
+        }
+
+        if (lines.Any(l => l.Price is not null) && !access.Get().Has(Permission.ManageProducts))
+        {
+            return StockErrors.PriceNotAllowed;
         }
 
         if (command.SupplierId is { } supplierId && await suppliers.FindAsync(supplierId, ct) is not { IsArchived: false })

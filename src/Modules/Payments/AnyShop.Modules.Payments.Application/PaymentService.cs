@@ -1,6 +1,8 @@
 using AnyShop.Common.Application;
+using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Data;
 using AnyShop.Common.Domain.Results;
+using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Payments.Contracts;
 using AnyShop.Modules.Payments.Domain;
 using AnyShop.Modules.Payments.Domain.CashShifts;
@@ -10,7 +12,7 @@ namespace AnyShop.Modules.Payments.Application;
 
 internal sealed class PaymentService(
     IPaymentRepository payments, ICashShiftRepository shifts, IReadDb db, IUnitOfWork unitOfWork, ICurrentActor currentActor,
-    TimeProvider clock) : IPayments
+    ICurrentAccess access, IRefundLimit dailyLimit, TimeProvider clock) : IPayments
 {
     public async Task<Result<OrderBalance>> RecordSaleAsync(SalePayment payment, CancellationToken ct)
     {
@@ -59,7 +61,25 @@ internal sealed class PaymentService(
             }
         }
 
+        if (refund.Cash > 0 && await dailyLimit.GetAsync(ct) is { } limit)
+        {
+            // Two refunds at once must not both fit under the limit.
+            await unitOfWork.LockAsync("daily-refunds", ct);
+            var since = clock.GetUtcNow().AddDays(-1);
+            var refunded = await db.Query<Refund>().Where(r => r.Method == PaymentMethod.Cash && r.CreatedAt > since).SumAsync(r => r.Amount, ct);
+            if (refunded + refund.Cash > limit)
+            {
+                return PaymentErrors.RefundOverDailyLimit(Math.Max(0, limit - refunded));
+            }
+        }
+
         var account = await payments.LockAccountAsync(refund.OrderId, ct);
+        // All refunds of the order count together, so splitting a return does not get around the limit.
+        if (refund.Cash > 0 && account.RefundedIn(PaymentMethod.Cash) + refund.Cash > access.Get().MaxRefund)
+        {
+            return PaymentErrors.RefundOverRole(access.Get().MaxRefund!.Value);
+        }
+
         foreach (var (method, amount) in new[] { (PaymentMethod.Exchange, refund.ExchangeCredit), (PaymentMethod.Cash, refund.Cash) })
         {
             if (amount == 0)

@@ -4,21 +4,33 @@ The design assumes that some account will eventually be stolen. The goal is to m
 
 These controls protect against stolen accounts. They do not protect a shop whose server or database host is fully compromised.
 
+## How people sign in
+
+- A **passkey** is the normal way in. It proves the person and the device, and does not work on a fake page. Once an account has one, its password alone is not enough.
+- After 10 wrong passwords in a row, the password of that account stops working for 15 minutes, and the owner gets a message. Passkeys and open sessions go on working. An owner with only a password can be kept from signing in this way, which is one more reason to add a passkey.
+- Access is loaded again for every request. Closing an account, changing a role or ending the sessions counts from the next click.
+- A **confirmation** is a new passkey check, or the password while an account has no passkey. It lasts 5 minutes. Without it, an open session cannot change staff, roles, sign-in, keys of AI assistants or security settings. Closing an account is the one exception, because it has to be quick.
+
 ## Stolen admin account
 
 The most valuable target is where the money goes.
 
 - Changing a payout account, gateway key or refund limit requires a fresh passkey check, waits 24 hours, and notifies the owner through a separate channel with a cancel link.
 - Adding another payout account or gateway counts as a change. During first setup, before the shop opens, there is no delay. Turning a gateway off is always immediate.
-- Changing the owner's sign-in or notification channel has the same delay, and the old channel is notified.
+- Changing the owner's sign-in or notification channel has the same delay, and the old channel is notified. Removing a lost device works at once, except for the last passkey.
+- The 24 hours count from the moment the message left the server. If no message can be sent, the change waits for up to 7 days.
+- The shop counts as open after its first sale. A stricter limit never waits.
+- Cancelling a waiting change also signs out the account that asked for it. The link in the message works without signing in.
+- All cash refunds together have an optional limit in 24 hours, which also holds for the owner.
 - Saved secrets can be replaced or removed but never viewed. The one exception is a new access key for an AI assistant: AnyShop makes it, shows it once, and keeps only a hash.
 - Admins cannot permanently delete orders, payments or audit records through the application.
 - Bulk customer exports require a fresh passkey check and notify the owner.
 
 ## Stolen staff account
 
-- Staff see only their assigned locations and tasks.
+- Staff see only their assigned locations and tasks. The owner defines the roles. Costs and profit are a permission of their own. The audit log is not split by location, so its permission covers the whole shop.
 - Discounts, voids and refunds have limits. Larger ones need a manager.
+- Taking cash out of a drawer for another reason, such as the bank, has no limit. It is recorded with a reason, in the shift and in the audit log.
 - Customer phone numbers are masked, and bulk export is not available.
 
 ## Stolen customer account
@@ -59,7 +71,7 @@ Outside bots that prove their identity may read public products within limits. U
 - Sensitive actions record who, what, when, and the values before and after, without secrets.
 - An entry is saved in the same transaction as the change it describes.
 - The audit log is append-only and can be sent to storage the shop admin cannot change.
-- Backups are stored outside the shop's own account. Restoring one must be tested.
+- Backups are stored outside the shop's own account, and can be encrypted so that the server cannot read them. Restoring one is tested on every change; see [OPERATIONS.md](OPERATIONS.md).
 
 ## Reporting a problem
 

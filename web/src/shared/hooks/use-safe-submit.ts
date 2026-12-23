@@ -6,7 +6,7 @@ import { useAction } from './use-action'
 export const UserIdContext = createContext('')
 
 // These answers mean the server handled the request and saved nothing.
-const refused = [400, 404, 409]
+const refused = [400, 403, 404, 409]
 
 // Requests this tab is still waiting for, and the hooks that show them.
 const running = new Set<string>()

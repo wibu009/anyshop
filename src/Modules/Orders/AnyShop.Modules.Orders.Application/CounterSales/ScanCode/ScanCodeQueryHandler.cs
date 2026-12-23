@@ -17,6 +17,12 @@ internal sealed class ScanCodeQueryHandler(ICatalog catalog, IInventory inventor
             return error;
         }
 
+        var location = await inventory.CheckLocationAsync(query.LocationId, ct);
+        if (!location.IsSuccess)
+        {
+            return location.Error;
+        }
+
         if (await catalog.FindByCodeAsync(code, ct) is { } variant)
         {
             return new ScanResponse(

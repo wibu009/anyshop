@@ -13,5 +13,5 @@ public static class PricingErrors
         Error.InvalidField(field, $"The discount cannot be more than the price, {DecimalText.Format(price)}.");
 
     public static Error DiscountOverLimit(decimal maxPercent) => Error.InvalidField(
-        "discount", $"All discounts together can take at most {DecimalText.Format(maxPercent)}% off a sale in this shop.");
+        "discount", $"All discounts together can take at most {DecimalText.Format(maxPercent)}% off this sale. Someone with a higher limit has to do it.");
 }

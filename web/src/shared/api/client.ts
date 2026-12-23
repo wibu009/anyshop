@@ -20,6 +20,9 @@ export class NoAnswerError extends Error {
 /** Fired when the server no longer accepts the session. */
 export const signedOutEvent = 'anyshop:signed-out'
 
+/** Fired when an answer shows that this tab has an old picture of the account, for example without a new passkey. */
+export const accountChangedEvent = 'anyshop:account-changed'
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   let response: Response
   let data: unknown
@@ -43,6 +46,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 
   const problem = data as { title?: string; code?: string; errors?: Record<string, string> } | undefined
   if (!problem?.title) throw new NoAnswerError()
+  if (problem.code === 'passkey_needed' || problem.code === 'passkey_missing') window.dispatchEvent(new Event(accountChangedEvent))
   throw new ApiError(response.status, problem.code ?? 'unknown', problem.title, problem.errors ?? {})
 }
 

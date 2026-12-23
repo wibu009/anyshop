@@ -9,6 +9,8 @@ public static class ApiResults
     public static IResult ToOk<T>(this Result<T> result) =>
         result.IsSuccess ? TypedResults.Ok(result.Value) : Problem(result.Error);
 
+    public static IResult ToNoContent<T>(this Result<T> result) => result.IsSuccess ? TypedResults.NoContent() : Problem(result.Error);
+
     public static IResult ToCreated<T>(this Result<T> result, Func<T, string> uri) =>
         result.IsSuccess ? TypedResults.Created(uri(result.Value), result.Value) : Problem(result.Error);
 

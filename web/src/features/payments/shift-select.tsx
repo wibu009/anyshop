@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { CashShiftSummary } from './types'
+import { can, useUser } from '../account/user-context'
 import { useLoad } from '../../shared/hooks/use-load'
 import { ErrorBox } from '../../shared/ui/error-box'
 import { Field } from '../../shared/ui/field'
@@ -23,11 +24,19 @@ export function useShift(locationId: string, refused: unknown) {
 /** Says where the cash goes. Only asks if there is a choice. */
 export function ShiftSelect({ shift }: { shift: ReturnType<typeof useShift> }) {
   const { open } = shift
+  const user = useUser()
   if (!open) return <ErrorBox error={shift.error} />
   if (open.length === 0) {
     return (
       <p className="warning">
-        No cash shift is open at this location. <a href="#/cash">Open one</a> before taking or paying out cash.
+        No cash shift is open at this location.{' '}
+        {can(user, 'ManageCash') ? (
+          <>
+            <a href="#/cash">Open one</a> before taking or paying out cash.
+          </>
+        ) : (
+          'Ask someone who may open one, before taking or paying out cash.'
+        )}
       </p>
     )
   }

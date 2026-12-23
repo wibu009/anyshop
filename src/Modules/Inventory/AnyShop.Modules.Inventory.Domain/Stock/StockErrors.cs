@@ -5,6 +5,9 @@ namespace AnyShop.Modules.Inventory.Domain.Stock;
 
 public static class StockErrors
 {
+    public static readonly Error PriceNotAllowed = Error.Forbidden(
+        "Your role does not allow setting prices. Receive the pieces without a price of their own.");
+
     public static Error Insufficient(string product, string sku, decimal onHand, decimal requested) =>
         Error.Conflict("insufficient_stock",
             $"Not enough stock of \"{product}\" ({sku}): {DecimalText.Format(onHand)} available, "

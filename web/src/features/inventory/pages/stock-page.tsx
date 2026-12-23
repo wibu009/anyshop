@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { can, useUser } from '../../account/user-context'
 import type { Product, Variant } from '../../catalog/types'
 import { useCatalog } from '../../catalog/use-catalog'
 import type { Location, StockLevel } from '../types'
@@ -49,6 +50,7 @@ function PriceCell({ variant, name, onSaved }: { variant: Variant; name: string;
 }
 
 export function StockPage() {
+  const user = useUser()
   const catalog = useCatalog()
   const locations = useLoad<Location[]>('/locations')
   const levels = useLoad<StockLevel[]>('/stock-levels')
@@ -67,7 +69,8 @@ export function StockPage() {
     <>
       <h1>Stock</h1>
       <ErrorBox error={catalog.error ?? locations.error ?? levels.error} />
-      {catalog.products?.length === 0 && (
+      {catalog.products?.length === 0 && !can(user, 'PrepareConfiguration') && <p>There are no products yet.</p>}
+      {catalog.products?.length === 0 && can(user, 'PrepareConfiguration') && (
         <p>
           There are no products yet. Set the shop up with a <a href="#/quick-start">quick start</a>, or start with a{' '}
           <a href="#/product-types">product type</a> of your own.
@@ -100,9 +103,13 @@ export function StockPage() {
                 </td>
                 <td>{item.sku}</td>
                 <td className="number">
-                  <PriceCell variant={item} name={item.name} onSaved={catalog.reload} />
+                  {can(user, 'ManageProducts') ? (
+                    <PriceCell variant={item} name={item.name} onSaved={catalog.reload} />
+                  ) : (
+                    formatMoney(item.price)
+                  )}
                 </td>
-                <td className="number">{item.hasSerials ? 'Per piece' : formatMoney(item.averageCost)}</td>
+                <td className="number">{item.hasSerials ? 'Per piece' : item.averageCost ? formatMoney(item.averageCost) : '—'}</td>
                 {locations.data?.map((l) => (
                   <td key={l.id} className="number">
                     {formatNumber(levels.data?.find((x) => x.variantId === item.id && x.locationId === l.id)?.onHand ?? '0')}

@@ -1,3 +1,4 @@
+import { can, useUser } from '../../account/user-context'
 import { useCatalog } from '../../catalog/use-catalog'
 import type { Location, Movement } from '../types'
 import { useLoad } from '../../../shared/hooks/use-load'
@@ -10,6 +11,7 @@ import { OlderButton } from '../../../shared/ui/older-button'
 const reasons: Record<string, string> = { WriteOff: 'Damaged or lost' }
 
 export function LedgerPage() {
+  const user = useUser()
   const movements = usePages<Movement>('/stock-movements', (m) => m.id)
   const catalog = useCatalog()
   const locations = useLoad<Location[]>('/locations')
@@ -39,7 +41,8 @@ export function LedgerPage() {
                 <td>{catalog.find(m.variantId)?.name}</td>
                 <td>{locations.data?.find((l) => l.id === m.locationId)?.name}</td>
                 <td>
-                  {m.reason === 'Sale' || m.reason === 'Count' ? (
+                  {(m.reason === 'Sale' && can(user, 'Sell', 'TakeReturns', 'ViewOrders')) ||
+                  (m.reason === 'Count' && can(user, 'AdjustStock')) ? (
                     <a href={`#/${m.reason === 'Sale' ? 'orders' : 'count'}/${m.sourceId}`}>{m.reason}</a>
                   ) : (
                     (reasons[m.reason] ?? m.reason)
@@ -49,7 +52,7 @@ export function LedgerPage() {
                   {m.quantity.startsWith('-') ? '' : '+'}
                   {formatNumber(m.quantity)}
                 </td>
-                <td className="number">{formatMoney(m.unitCost)}</td>
+                <td className="number">{m.unitCost ? formatMoney(m.unitCost) : '—'}</td>
                 <td>
                   <ActorName actor={m.actor} />
                 </td>

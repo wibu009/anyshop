@@ -1,5 +1,7 @@
 using System.Linq.Expressions;
 using System.Reflection;
+using AnyShop.Common.Application.Access;
+using AnyShop.Common.Application.Messaging;
 using AnyShop.Modules.Catalog.Infrastructure;
 using NetArchTest.Rules;
 using ArchResult = NetArchTest.Rules.TestResult;
@@ -69,6 +71,20 @@ public sealed class LayerTests
                 .SelectMany(m => LayersOf(m, "Domain", "Application", "Infrastructure", "Presentation"));
             AssertNoDependency(project, [.. others]);
         }
+    }
+
+    /// <summary>A command that forgets to say who may run it would be open to everyone with an account.</summary>
+    [Fact]
+    public void Every_command_and_query_says_who_may_use_it()
+    {
+        var requests = Assemblies.SelectMany(a => a.GetTypes()).Where(t => t is { IsClass: true, IsAbstract: false } && t.GetInterfaces().Any(i =>
+            i.IsGenericType && (i.GetGenericTypeDefinition() == typeof(ICommand<>) || i.GetGenericTypeDefinition() == typeof(IQuery<>)))).ToList();
+        Assert.True(requests.Count > 60);
+        Assert.Empty(requests.Where(t => t.GetCustomAttribute<AccessAttribute>() is null).Select(t => t.Name));
+
+        // Only these work without signing in.
+        Assert.Equal(["CancelChangeByLinkCommand", "FinishPasskeySignInCommand", "SignInCommand", "StartPasskeySignInCommand"],
+            requests.Where(t => t.GetCustomAttribute<PublicAttribute>() is not null).Select(t => t.Name).Order());
     }
 
     [Fact]

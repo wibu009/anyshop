@@ -13,4 +13,7 @@ public interface IUnitOfWork
     /// nothing. Work with the same key takes turns. Most commands use <c>ITransactionalCommand</c> instead.
     /// </summary>
     Task<Result<T>> InTransactionAsync<T>(string lockKey, Func<Task<Result<T>>> work, CancellationToken ct);
+
+    /// <summary>Makes work with the same key take turns until the current transaction ends.</summary>
+    Task LockAsync(string lockKey, CancellationToken ct);
 }

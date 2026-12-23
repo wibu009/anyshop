@@ -1,3 +1,4 @@
+using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Idempotency;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Modules.Orders.Domain.Pricing;
@@ -8,6 +9,7 @@ namespace AnyShop.Modules.Orders.Application.CounterSales.SellAtCounter;
 /// <param name="ExpectedTotal">The total the customer saw. The sale fails if the server's total differs (rule 5.10).</param>
 /// <param name="CashShiftId">Only needed if several shifts are open at the location.</param>
 /// <param name="CashReceived">What the customer handed over. The receipt shows it with the change.</param>
+[Requires(Permission.Sell)]
 public sealed record SellAtCounterCommand(
     Guid Id, Guid LocationId, List<SaleLine>? Lines, decimal? ExpectedTotal, Discount? Discount = null, string? DiscountReason = null,
     Guid? CashShiftId = null, decimal? CashReceived = null) : ICommand<SaveOutcome>, ITransactionalCommand

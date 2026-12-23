@@ -1,3 +1,4 @@
+using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Idempotency;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain.Results;
@@ -8,7 +9,7 @@ using AnyShop.Modules.Payments.Contracts;
 namespace AnyShop.Modules.Orders.Application.Returns.ReturnGoods;
 
 /// <summary>Takes goods back, returns them to stock and refunds the cash in one transaction.</summary>
-internal sealed class ReturnGoodsCommandHandler(IReturnRepository returns, IOrderRepository orders, ReturnDesk desk, IPayments payments)
+internal sealed class ReturnGoodsCommandHandler(IReturnRepository returns, IOrderRepository orders, ReturnDesk desk, ICurrentAccess access, IPayments payments)
     : ICommandHandler<ReturnGoodsCommand, SaveOutcome>
 {
     public async Task<Result<SaveOutcome>> HandleAsync(ReturnGoodsCommand command, CancellationToken ct)
@@ -21,7 +22,7 @@ internal sealed class ReturnGoodsCommandHandler(IReturnRepository returns, IOrde
         }
 
         // Returns of one order take turns here, so the second one sees what the first took back.
-        if (await orders.LockAsync(command.OrderId, ct) is not { } order)
+        if (await orders.LockAsync(command.OrderId, ct) is not { } order || !access.Get().CanUse(order.LocationId))
         {
             return OrderErrors.NotFound;
         }

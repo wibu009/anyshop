@@ -52,9 +52,9 @@ The goal is one thin, working path. It may look plain.
 
 ## Milestone 4: Account protection
 
-- [ ] Staff roles, location access and limits
-- [ ] Passkeys, delayed sensitive changes and owner notifications
-- [ ] Backup and a tested restore
+- [x] Staff roles, location access and limits
+- [x] Passkeys, delayed sensitive changes and owner notifications
+- [x] Backup and a tested restore
 
 **Acceptance check:** each stolen-account case in `SECURITY.md` that applies so far has an automated test showing that the damage limit holds.
 

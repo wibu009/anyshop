@@ -1,3 +1,4 @@
+using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Data;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain;
@@ -10,13 +11,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Orders.Application.Orders.GetOrder;
 
-internal sealed class GetOrderQueryHandler(IReadDb db, IPayments payments, IActorNames actorNames, Currency currency)
+internal sealed class GetOrderQueryHandler(IReadDb db, IPayments payments, IActorNames actorNames, ICurrentAccess currentAccess, Currency currency)
     : IQueryHandler<GetOrderQuery, OrderResponse>
 {
     public async Task<Result<OrderResponse>> HandleAsync(GetOrderQuery query, CancellationToken ct)
     {
         var order = await db.Query<Order>().Include(o => o.Lines).SingleOrDefaultAsync(o => o.Id == query.Id, ct);
-        if (order is null)
+        var access = currentAccess.Get();
+        if (order is null || !access.CanUse(order.LocationId))
         {
             return OrderErrors.NotFound;
         }
@@ -33,6 +35,7 @@ internal sealed class GetOrderQueryHandler(IReadDb db, IPayments payments, IActo
         var exchangedFrom = order.ExchangeReturnId is null ? null : await db.Query<Return>().Where(r => r.Id == order.ExchangeReturnId)
             .Join(db.Query<Order>(), r => r.OrderId, o => o.Id, (_, o) => new OrderLink(o.Id, o.Number)).SingleAsync(ct);
 
+        var seesCosts = access.Has(Permission.ViewCosts);
         return new OrderResponse(order.Id, order.Number, order.Channel.ToString(), order.LocationId,
             order.Status.ToString(), order.PaymentStatus.ToString(), order.FulfillmentStatus.ToString(), order.Currency,
             order.Lines.Sum(l => currency.Round(l.UnitPrice * l.Quantity)), order.Lines.Sum(l => l.Discount + l.OrderDiscount),
@@ -40,7 +43,8 @@ internal sealed class GetOrderQueryHandler(IReadDb db, IPayments payments, IActo
             exchangedFrom, order.CreatedAt, names[order.Actor],
             [.. order.Lines.OrderBy(l => l.Position).Select(l => new OrderLineResponse(
                 l.Id, l.VariantId, l.ProductName, l.Options, l.Sku, l.Serial, l.Quantity, l.UnitPrice, l.Discount, l.OrderDiscount,
-                l.TaxRate, l.TaxAmount, l.LineTotal, l.UnitCost, l.LineTotal - l.TaxAmount - currency.Round(l.UnitCost * l.Quantity),
+                l.TaxRate, l.TaxAmount, l.LineTotal, seesCosts ? l.UnitCost : null,
+                seesCosts ? l.LineTotal - l.TaxAmount - currency.Round(l.UnitCost * l.Quantity) : null,
                 returned[l.Id].Sum(), l.Quantity - returned[l.Id].Sum()))],
             [.. money.Payments.Select(p => new PaymentResponse(
                 p.Id, p.Method, p.Amount, p.CashReceived, p.CashReceived - p.Amount, p.CreatedAt, names[p.Actor]))],

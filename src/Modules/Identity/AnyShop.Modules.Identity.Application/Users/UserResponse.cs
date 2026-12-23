@@ -1,8 +1,9 @@
-using AnyShop.Modules.Identity.Domain.Users;
+using AnyShop.Modules.Identity.Domain.Roles;
 
 namespace AnyShop.Modules.Identity.Application.Users;
 
-public sealed record UserResponse(Guid Id, string Email, string Type)
-{
-    internal static UserResponse From(User user) => new(user.Id, user.Email, user.Type.ToString());
-}
+/// <param name="LocationIds">Empty (null) for all locations.</param>
+/// <param name="HasPasskey">Then the passkey confirms sensitive changes, and otherwise the password.</param>
+public sealed record UserResponse(
+    Guid Id, string Email, string Name, string Type, bool IsOwner, string? Role, IReadOnlyList<string> Permissions,
+    IReadOnlyCollection<Guid>? LocationIds, bool HasPasskey, bool MustChangePassword);

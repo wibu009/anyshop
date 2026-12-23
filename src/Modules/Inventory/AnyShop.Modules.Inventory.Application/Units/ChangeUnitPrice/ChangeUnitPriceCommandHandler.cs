@@ -36,6 +36,6 @@ internal sealed class ChangeUnitPriceCommandHandler(UnitDesk desk, IAuditLog aud
         }
 
         unit.ChangePrice(command.Price);
-        return UnitResponse.From(unit);
+        return desk.Show(unit);
     }
 }

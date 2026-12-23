@@ -1,5 +1,5 @@
-using System.Collections.ObjectModel;
 using AnyShop.Common.Application;
+using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Data;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
@@ -9,12 +9,13 @@ using AnyShop.Modules.Inventory.Contracts;
 using AnyShop.Modules.Orders.Domain.Orders;
 using AnyShop.Modules.Orders.Domain.Pricing;
 using Microsoft.EntityFrameworkCore;
+using System.Collections.ObjectModel;
 
 namespace AnyShop.Modules.Orders.Application.CounterSales;
 
 /// <summary>The steps that a quote, a sale and an exchange have in common.</summary>
 internal sealed class CounterSeller(
-    IOrderRepository orders, ICatalog catalog, IInventory inventory, ISettings settings, IUnitOfWork unitOfWork, ICurrentActor currentActor,
+    IOrderRepository orders, ICatalog catalog, IInventory inventory, ISettings settings, ICurrentAccess access, IUnitOfWork unitOfWork, ICurrentActor currentActor,
     Currency currency, TimeProvider clock)
 {
     /// <summary>Prices the sale. For a real sale, the variants must be locked.</summary>
@@ -41,7 +42,8 @@ internal sealed class CounterSeller(
                 unit?.Price ?? variant.Price, unit?.UnitCost ?? variant.AverageCost, variant.TaxRate, line.Discount);
         });
         return SalePricing.Price([.. items], sale.Discount, new PricingRules(
-            await settings.GetAsync(OrderSettings.PricesIncludeTax, ct), await settings.GetAsync(OrderSettings.MaxDiscountPercent, ct)), currency);
+            await settings.GetAsync(OrderSettings.PricesIncludeTax, ct),
+            Math.Min(await settings.GetAsync(OrderSettings.MaxDiscountPercent, ct), access.Get().MaxDiscountPercent)), currency);
     }
 
     /// <summary>Makes the order of a sale. Nothing is saved yet, so the caller can still compare the total.</summary>
@@ -80,6 +82,12 @@ internal sealed class CounterSeller(
     /// <summary>For reading only. A sale locks the variants instead.</summary>
     public async Task<Result<IReadOnlyList<OrderLine>>> QuoteAsync(Guid locationId, SaleContent sale, CancellationToken ct)
     {
+        var location = await inventory.CheckLocationAsync(locationId, ct);
+        if (!location.IsSuccess)
+        {
+            return location.Error;
+        }
+
         var variants = await catalog.GetVariantsAsync(sale.VariantIds, ct);
         return variants.IsSuccess ? await PriceAsync(locationId, sale, variants.Value, ct) : variants.Error;
     }

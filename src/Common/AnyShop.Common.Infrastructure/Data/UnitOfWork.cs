@@ -22,10 +22,14 @@ internal sealed class UnitOfWork(AnyShopDbContext db) : IUnitOfWork
         }
     }
 
+    public Task LockAsync(string lockKey, CancellationToken ct) => db.Database.CurrentTransaction is null
+        ? throw new InvalidOperationException("A lock needs a transaction.")
+        : db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({lockKey}, 0))", ct);
+
     public async Task<Result<T>> InTransactionAsync<T>(string lockKey, Func<Task<Result<T>>> work, CancellationToken ct)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({lockKey}, 0))", ct);
+        await LockAsync(lockKey, ct);
 
         var result = await work();
         if (!result.IsSuccess)

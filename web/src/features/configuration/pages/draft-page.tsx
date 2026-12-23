@@ -1,3 +1,4 @@
+import { can, useUser } from '../../account/user-context'
 import { useState } from 'react'
 import { ProductTypeForm } from '../../catalog/product-type-form'
 import { readProductType } from '../../catalog/read-product-type'
@@ -12,6 +13,7 @@ import { ErrorBox } from '../../../shared/ui/error-box'
 
 /** Every button sends the revision on the screen, so a decision never counts for content the person did not see. */
 export function DraftPage({ id }: { id: string }) {
+  const user = useUser()
   const path = `/configuration/drafts/${id}`
   const { data: draft, error, reload } = useLoad<Draft>(path)
   const { busy, error: actionError, run, setError } = useAction()
@@ -124,8 +126,9 @@ export function DraftPage({ id }: { id: string }) {
           </ul>
 
           <h2>Decide</h2>
+          {!can(user, 'PublishConfiguration') && <p>Someone who may publish the configuration has to approve this draft.</p>}
           <p>
-            {draft.approval ? (
+            {!can(user, 'PublishConfiguration') ? null : draft.approval ? (
               <button type="button" disabled={busy} onClick={() => act('publish')}>
                 Publish
               </button>

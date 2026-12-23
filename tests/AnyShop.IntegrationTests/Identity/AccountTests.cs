@@ -145,7 +145,7 @@ public sealed class AccountTests : IAsyncLifetime
         await using var factory = Development([]);
         var client = factory.CreateBrowser();
         var routes = factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
-            .Where(e => !e.RoutePattern.RawText!.Contains("/auth/sign-")).ToList();
+            .Where(e => !e.RoutePattern.RawText!.Contains("/auth/sign-") && !e.RoutePattern.RawText.EndsWith("/cancel-by-link")).ToList();
         Assert.True(routes.Count >= 14);
 
         foreach (var route in routes)

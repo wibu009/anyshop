@@ -1,3 +1,4 @@
+using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
@@ -8,7 +9,7 @@ using AnyShop.Modules.Inventory.Domain.Stock;
 
 namespace AnyShop.Modules.Inventory.Application.Counts.EnterCounts;
 
-internal sealed class EnterCountsCommandHandler(ICountRepository counts, IStockRepository stock, ICatalog catalog)
+internal sealed class EnterCountsCommandHandler(ICountRepository counts, ICurrentAccess access, IStockRepository stock, ICatalog catalog)
     : ICommandHandler<EnterCountsCommand, Guid>
 {
     public async Task<Result<Guid>> HandleAsync(EnterCountsCommand command, CancellationToken ct)
@@ -20,7 +21,7 @@ internal sealed class EnterCountsCommandHandler(ICountRepository counts, IStockR
             return broken;
         }
 
-        if (await counts.LockAsync(command.Id, ct) is not { } count)
+        if (await counts.LockAsync(command.Id, ct) is not { } count || !access.Get().CanUse(count.LocationId))
         {
             return CountErrors.NotFound;
         }

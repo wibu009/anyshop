@@ -1,31 +1,48 @@
+using System.Security.Cryptography;
 using AnyShop.Common.Application;
+using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Data;
+using AnyShop.Common.Domain;
 using AnyShop.Modules.Identity.Application.Abstractions;
+using AnyShop.Modules.Identity.Domain.Passkeys;
+using AnyShop.Modules.Identity.Domain.Roles;
+using AnyShop.Modules.Identity.Domain.Security;
 using AnyShop.Modules.Identity.Domain.Users;
+using AnyShop.Modules.Inventory.Contracts;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace AnyShop.Modules.Identity.Application.Accounts;
 
-/// <summary>Creates missing accounts at startup. It never changes an account that exists.</summary>
+/// <summary>Creates missing accounts and roles at startup. It never changes an account that exists.</summary>
 internal sealed class AccountSeeder(
-    IUserRepository users, IPasswordHasher passwords, IUnitOfWork unitOfWork, IdentitySettings settings,
+    IUserRepository users, IRoleRepository roles, IPasskeyRepository passkeys, ISecurityRepository security, IReadDb db, IInventory inventory,
+    IPasswordHasher passwords, IUnitOfWork unitOfWork, IdentitySettings settings, Currency currency, TimeProvider clock,
     ILogger<AccountSeeder> logger) : IStartupTask
 {
-    private const int MinPasswordLength = 10;
-
     public async Task RunAsync(CancellationToken ct)
     {
-        if (!await users.AnyOwnerAsync(ct))
+        if (await users.FindOwnerAsync(ct) is null)
         {
             CreateOwner();
         }
 
-        if (settings.AiAgentAccounts && await users.FindByEmailAsync(AiAgentAccounts.OwnerEmail, ct) is null)
+        if (!await db.Query<ShopSecurity>().AnyAsync(ct))
         {
-            users.Add(User.CreateSampleAiAgent(AiAgentAccounts.OwnerEmail, passwords.Hash(AiAgentAccounts.OwnerPassword)));
+            security.Add(ShopSecurity.Default());
+        }
+
+        if (!await roles.AnyAsync(ct))
+        {
+            CreateRoles();
         }
 
         await unitOfWork.SaveChangesAsync(ct);
+        if (settings.AiAgentAccounts)
+        {
+            await CreateAiAccountsAsync(ct);
+            await unitOfWork.SaveChangesAsync(ct);
+        }
     }
 
     private void CreateOwner()
@@ -43,12 +60,63 @@ internal sealed class AccountSeeder(
             throw new InvalidOperationException("Owner:Email uses an address that is reserved for AI agents.");
         }
 
-        if (settings.OwnerPassword.Length < MinPasswordLength)
+        if (settings.OwnerPassword.Length < Password.MinLength)
         {
-            throw new InvalidOperationException($"Owner:Password needs at least {MinPasswordLength} characters.");
+            throw new InvalidOperationException($"Owner:Password needs at least {Password.MinLength} characters.");
         }
 
         users.Add(User.CreateOwner(email, passwords.Hash(settings.OwnerPassword)));
         logger.LogInformation("Created the owner account from local settings.");
+    }
+
+    /// <summary>A useful start. The owner can change or replace all of them.</summary>
+    private void CreateRoles()
+    {
+        Add("Manager", 100, [.. Enum.GetValues<Permission>().Except([Permission.PublishConfiguration])]);
+        Add(AiAgentAccounts.StaffRole, 10, [Permission.Sell, Permission.ManageCash, Permission.ViewOrders]);
+        Add("Stock keeper", 0, [Permission.ReceiveGoods, Permission.AdjustStock, Permission.ViewLedger, Permission.ManageProducts]);
+
+        void Add(string name, decimal maxDiscountPercent, Permission[] permissions) =>
+            roles.Add(Role.Create(name, [.. permissions.Select(p => p.ToString())], maxDiscountPercent, maxRefund: null, currency).Value);
+    }
+
+    private async Task CreateAiAccountsAsync(CancellationToken ct)
+    {
+        if (await users.FindByEmailAsync(AiAgentAccounts.OwnerEmail, ct) is not { } owner)
+        {
+            owner = User.CreateSampleAiOwner(AiAgentAccounts.OwnerEmail, passwords.Hash(AiAgentAccounts.OwnerPassword));
+            users.Add(owner);
+        }
+
+        await AddFixedPasskeyAsync(owner, ct);
+        if (await users.FindByEmailAsync(AiAgentAccounts.StaffEmail, ct) is not { } staff)
+        {
+            var roleId = await db.Query<Role>().Where(r => r.Name == AiAgentAccounts.StaffRole).Select(r => (Guid?)r.Id).FirstOrDefaultAsync(ct);
+            var locationId = await inventory.FindLocationAsync(AiAgentAccounts.LocationName, ct);
+            if (roleId is null || locationId is null)
+            {
+                // The owner renamed one of them. An account with other access than intended would be worse than none.
+                logger.LogWarning("The AI staff account needs the role {Role} and the location {Location}, so it was not created.",
+                    AiAgentAccounts.StaffRole, AiAgentAccounts.LocationName);
+                return;
+            }
+
+            staff = User.CreateSampleAiStaff(AiAgentAccounts.StaffEmail, passwords.Hash(AiAgentAccounts.StaffPassword), roleId.Value, locationId.Value);
+            users.Add(staff);
+        }
+
+        await AddFixedPasskeyAsync(staff, ct);
+    }
+
+    private async Task AddFixedPasskeyAsync(User account, CancellationToken ct)
+    {
+        var id = AiAgentAccounts.PasskeyId(account.Email);
+        if (await passkeys.FindByCredentialAsync(id, ct) is null)
+        {
+            var now = clock.GetUtcNow();
+            passkeys.Add(Passkey.Create(account.Id, "Fixed development authenticator", new PasskeyCredential(
+                id, Convert.FromBase64String(AiAgentAccounts.PasskeyPublicKey), now, SignCount: 0, [], IsUserVerified: true,
+                IsBackupEligible: false, IsBackedUp: false, [], []), now));
+        }
     }
 }

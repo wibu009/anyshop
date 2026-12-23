@@ -58,8 +58,9 @@ export interface OrderLine {
   taxRate: Decimal
   taxAmount: Decimal
   lineTotal: Decimal
-  unitCost: Decimal
-  profit: Decimal
+  /** null for people who may not see costs, like the profit. */
+  unitCost: Decimal | null
+  profit: Decimal | null
   returnedQuantity: Decimal
   returnableQuantity: Decimal
 }

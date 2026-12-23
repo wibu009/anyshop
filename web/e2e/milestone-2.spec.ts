@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
-import { approveAndPublish, open, openAsOwner, signIn } from './helpers'
+import { owner } from '../playwright.config'
+import { approveAndPublish, confirmWithPassword, open, openAsOwner, signIn } from './helpers'
 
 // The milestone 2 acceptance check in docs/ROADMAP.md: an AI assistant drafts through MCP, the owner decides in the browser.
 
@@ -32,6 +33,7 @@ test('an AI drafts a product type, the owner publishes it and rolls it back', as
   await open(page, 'AI assistants')
   await page.getByLabel('Name', { exact: true }).fill(`Helper ${id}`)
   await page.getByRole('button', { name: 'Create key' }).click()
+  await confirmWithPassword(page, owner.password)
   const secret = await page.getByTestId('new-key').innerText()
 
   // The assistant prepares a draft and gives the owner a link.

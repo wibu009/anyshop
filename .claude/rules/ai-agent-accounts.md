@@ -6,8 +6,11 @@ AI agents and the human developer use separate accounts and never touch each oth
 |---|---|---|
 | `dev@anyshop.local` | The human developer only | Password from the developer's own local settings, never committed |
 | `ai.owner@anyshop.local` | AI agents only | Development seeder, when `SampleData:AiAgentAccounts=true` |
+| `ai.staff@anyshop.local` | AI agents only | The same. It has the role "Cashier" and works only at the AI Sandbox |
 
-When staff and customer sign-in are built, add `ai.staff@anyshop.local` and `ai.customer@anyshop.local` in the same way. When a second factor is built, give the AI accounts their own fixed development authenticator so agents never need the developer's device.
+When customer sign-in is built, add `ai.customer@anyshop.local` in the same way.
+
+Both accounts have a fixed development authenticator, so agents never need the developer's device: `AiAgentAccounts.PasskeyPrivateKey` is a passkey that a virtual authenticator can load. `addFixedDevice` in `web/e2e/helpers.ts` shows how. Their password also works alone.
 
 ## Rules
 
@@ -19,7 +22,8 @@ When staff and customer sign-in are built, add `ai.staff@anyshop.local` and `ai.
 6. Do not grant the AI accounts more access than they need, and do not add ad-hoc accounts to get around a problem.
 7. Work in the **AI Sandbox** location and prefix products, types and other shop-wide records you create with `AI -`. Do not change the developer's data. Clean up afterwards where the application allows it; reverse stock with a new movement instead of deleting ledger rows.
 8. Do not print passwords, authenticator secrets or one-time codes in commits, pull requests, logs, screenshots or chat. Point to the constant instead.
-9. Approving, publishing and rolling back the configuration is a decision for a person, so the server refuses the AI accounts. In local development, prepare the draft and ask the developer to publish it. Never create an owner account in the developer's database to get around this.
-10. If the AI accounts are missing, say so and ask. Do not borrow the developer's account.
+9. Approving, publishing and rolling back the configuration is a decision for a person, so the server refuses the AI accounts. In local development, prepare the draft and ask the developer to publish it. The same holds for staff, roles, the page "Security" and exceptions for late returns. Never create an owner account in the developer's database to get around this.
+10. Never run the application with `recover-owner` on the developer's database, and never cancel or speed up a waiting security change in the developer's database.
+11. If the AI accounts are missing, say so and ask. Do not borrow the developer's account.
 
 Automated tests create their own users in an isolated test database. The browser checks do the same for the person who approves drafts, and use the AI account for the rest.

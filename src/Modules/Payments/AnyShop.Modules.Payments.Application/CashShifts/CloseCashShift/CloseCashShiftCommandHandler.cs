@@ -1,4 +1,5 @@
 using AnyShop.Common.Application;
+using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
@@ -8,7 +9,7 @@ using AnyShop.Modules.Payments.Domain.CashShifts;
 namespace AnyShop.Modules.Payments.Application.CashShifts.CloseCashShift;
 
 internal sealed class CloseCashShiftCommandHandler(
-    ICashShiftRepository shifts, IAuditLog audit, ICurrentActor currentActor, Currency currency, TimeProvider clock)
+    ICashShiftRepository shifts, ICurrentAccess access, IAuditLog audit, ICurrentActor currentActor, Currency currency, TimeProvider clock)
     : ICommandHandler<CloseCashShiftCommand, Guid>
 {
     public async Task<Result<Guid>> HandleAsync(CloseCashShiftCommand command, CancellationToken ct)
@@ -21,7 +22,7 @@ internal sealed class CloseCashShiftCommandHandler(
             return error;
         }
 
-        if (await shifts.LockAsync(command.Id, ct) is not { } shift)
+        if (await shifts.LockAsync(command.Id, ct) is not { } shift || !access.Get().CanUse(shift.LocationId))
         {
             return CashShiftErrors.NotFound;
         }

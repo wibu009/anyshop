@@ -2,7 +2,7 @@
 
 A configurable shop template built on .NET. Deploy it once, then set up any kind of shop from the UI: books, clothes, phones and more, sold online and at the counter from the same core.
 
-> **Status:** milestones 1 to 3 of the [roadmap](docs/ROADMAP.md) work: set up a book, clothing or phone shop from a preset, receive goods, sell them with discounts and tax, print a receipt, take goods back or exchange them, count the stock and close the cash register. Every change of the configuration goes through a draft, an approval and a version that can be rolled back, with help from an AI assistant if you want. It is not ready for a real shop or the internet; that needs milestone 4.
+> **Status:** milestones 1 to 4 of the [roadmap](docs/ROADMAP.md) work: set up a book, clothing or phone shop from a preset, receive goods, sell them with discounts and tax, print a receipt, take goods back or exchange them, count the stock and close the cash register. Every change of the configuration goes through a draft, an approval and a version that can be rolled back, with help from an AI assistant if you want. Staff have roles, locations and limits, people sign in with passkeys, and sensitive changes wait 24 hours. There is no web shop for customers yet, and nobody has reviewed the security from outside, so do not run a real shop with it.
 
 ## The idea
 
@@ -53,6 +53,26 @@ The owner account is created only while no owner exists. Changing the setting la
 5. **Shop settings:** the name on the receipt, tax, discounts, days to return goods and how amounts are written.
 
 The currency is set once, before the first order, with `Shop__Currency` (`VND` by default).
+
+## Accounts and security
+
+- **My account:** add a passkey, best on two devices. After that, the password alone no longer opens the account.
+- **Roles** and **Staff:** what people may do, at which locations, and their limits for discounts and refunds.
+- **Security:** the limit for cash refunds, where messages go, and changes that are waiting. After the first sale, sensitive changes wait 24 hours, and the owner can stop them.
+
+### Messages to the owner
+
+Warnings must reach you outside the shop, so the server needs a mail account. Set it with environment variables, and never write the password into a file of the repository:
+
+| Setting | Meaning |
+|---|---|
+| `Mail__Host`, `Mail__Port` | The SMTP server. The port is 587 if you leave it out |
+| `Mail__User`, `Mail__Password` | The account at the mail provider |
+| `Mail__From` | The address of the sender |
+
+Without these settings, messages only show up on the page "Security".
+
+Backups, restoring them, and what to do after losing every device: [docs/OPERATIONS.md](docs/OPERATIONS.md).
 
 ## Let an AI assistant prepare changes
 
