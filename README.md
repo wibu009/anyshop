@@ -25,13 +25,13 @@ You need the [.NET 10 SDK](https://dotnet.microsoft.com/download), [Node.js 22](
 2. Choose the password of your own account, `dev@anyshop.local`. It needs at least 10 characters and stays on your computer:
 
    ```bash
-   dotnet user-secrets set "Owner:Password" "<your password>" --project src/AnyShop.Api
+   dotnet user-secrets set "Owner:Password" "<your password>" --project src/API/AnyShop.Api
    ```
 
 3. Start the server. It creates the tables, your account, the AI agent account and two locations on the first run:
 
    ```bash
-   dotnet run --project src/AnyShop.Api
+   dotnet run --project src/API/AnyShop.Api
    ```
 
 4. In a second terminal, start the web app and open http://localhost:5173:

@@ -1,0 +1,65 @@
+using System.Text.Json.Serialization;
+using AnyShop.Api.Extensions;
+using AnyShop.Api.Middleware;
+using AnyShop.Common.Application.Serialization;
+using AnyShop.Common.Domain;
+using AnyShop.Common.Presentation.Endpoints;
+using AnyShop.Modules.Catalog.Infrastructure;
+using AnyShop.Modules.Identity.Application.Accounts;
+using AnyShop.Modules.Identity.Infrastructure;
+using AnyShop.Modules.Inventory.Application.Locations;
+using AnyShop.Modules.Inventory.Infrastructure;
+using AnyShop.Modules.Orders.Infrastructure;
+using AnyShop.Modules.Payments.Infrastructure;
+
+var builder = WebApplication.CreateBuilder(args);
+
+var identity = new IdentitySettings
+{
+    AiAgentAccounts = builder.Configuration.GetValue<bool>(AiAgentAccounts.Setting),
+    OwnerEmail = builder.Configuration["Owner:Email"],
+    OwnerPassword = builder.Configuration["Owner:Password"],
+};
+if (identity.AiAgentAccounts && !builder.Environment.IsDevelopment())
+{
+    throw new InvalidOperationException(
+        $"{AiAgentAccounts.Setting} is on, but the environment is {builder.Environment.EnvironmentName}. "
+        + "AI agent accounts have a public password and are allowed only in Development.");
+}
+
+var connectionString = builder.Configuration.GetConnectionString("AnyShop")
+    ?? throw new InvalidOperationException("Set the connection string ConnectionStrings:AnyShop.");
+builder.Services.AddAnyShopDatabase(connectionString);
+builder.Services.AddSingleton(Currency.FromCode(builder.Configuration["Shop:Currency"]));
+builder.Services
+    .AddIdentityModule(identity, allowHttpCookies: builder.Environment.IsDevelopment())
+    .AddCatalogModule()
+    .AddInventoryModule(new InventorySettings(identity.AiAgentAccounts ? ["Main shop", AiAgentAccounts.LocationName] : ["Main shop"]))
+    .AddPaymentsModule()
+    .AddOrdersModule();
+
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<ErrorHandler>();
+// Unreadable requests also go through ErrorHandler, in every environment.
+builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
+builder.Services.ConfigureHttpJsonOptions(options =>
+{
+    options.SerializerOptions.Converters.Add(new DecimalStringConverter());
+    options.SerializerOptions.Converters.Add(new SafeStringConverter());
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false));
+});
+
+var app = builder.Build();
+
+await app.PrepareAsync();
+
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapGroup("/api").MapEndpoints();
+
+app.Run();
+
+public partial class Program;

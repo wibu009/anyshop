@@ -1,0 +1,26 @@
+using AnyShop.Common.Infrastructure.Data;
+using AnyShop.Modules.Orders.Domain.Orders;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace AnyShop.Modules.Orders.Infrastructure.Orders;
+
+internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
+{
+    public void Configure(EntityTypeBuilder<Order> builder)
+    {
+        builder.ToTable("orders");
+        builder.Property(o => o.Id).ValueGeneratedNever();
+        builder.Property(o => o.Number).HasMaxLength(20);
+        builder.HasIndex(o => o.Number).IsUnique();
+        builder.HasIndex(o => o.CreatedAt);
+        builder.Property(o => o.Channel).HasConversion<string>().HasMaxLength(20);
+        builder.Property(o => o.Status).HasConversion<string>().HasMaxLength(20);
+        builder.Property(o => o.PaymentStatus).HasConversion<string>().HasMaxLength(20);
+        builder.Property(o => o.FulfillmentStatus).HasConversion<string>().HasMaxLength(20);
+        builder.HasActor(o => o.Actor);
+        builder.Property(o => o.Fingerprint).HasMaxLength(64);
+        builder.Property(o => o.Currency).HasMaxLength(3);
+        builder.HasMany(o => o.Lines).WithOne().HasForeignKey(l => l.OrderId).OnDelete(DeleteBehavior.Restrict);
+    }
+}

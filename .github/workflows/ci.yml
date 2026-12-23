@@ -45,7 +45,7 @@ jobs:
       - name: Check that the migrations match the model
         run: |
           dotnet tool restore
-          dotnet ef migrations has-pending-model-changes --project src/AnyShop.Api --no-build
+          dotnet ef migrations has-pending-model-changes --project src/API/AnyShop.Api --no-build
 
   web:
     name: Web build and browser checks

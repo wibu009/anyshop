@@ -1,0 +1,18 @@
+using AnyShop.Common.Infrastructure.Data;
+using AnyShop.Modules.Orders.Domain.Orders;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace AnyShop.Modules.Orders.Infrastructure.Orders;
+
+internal sealed class OrderLineConfiguration : IEntityTypeConfiguration<OrderLine>
+{
+    public void Configure(EntityTypeBuilder<OrderLine> builder)
+    {
+        builder.ToTable("order_lines");
+        builder.Property(l => l.Id).ValueGeneratedNever();
+        builder.Property(l => l.ProductName).HasMaxLength(200);
+        builder.Property(l => l.Sku).HasMaxLength(64);
+        builder.Property(l => l.UnitCost).HasUnitCostPrecision();
+    }
+}

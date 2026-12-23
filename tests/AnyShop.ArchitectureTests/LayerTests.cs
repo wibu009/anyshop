@@ -1,0 +1,87 @@
+using System.Reflection;
+using AnyShop.Modules.Catalog.Infrastructure;
+using NetArchTest.Rules;
+using ArchResult = NetArchTest.Rules.TestResult;
+
+namespace AnyShop.ArchitectureTests;
+
+/// <summary>
+/// Most rules in docs/ARCHITECTURE.md are enforced by project references: code that breaks them does not
+/// compile. These tests guard the references themselves, and the rules that references cannot express.
+/// </summary>
+public sealed class LayerTests
+{
+    private const string EntityFramework = "Microsoft.EntityFrameworkCore";
+    private const string AspNetCore = "Microsoft.AspNetCore";
+    private static readonly string[] ModuleNames = ["Catalog", "Identity", "Inventory", "Orders", "Payments"];
+    private static readonly Assembly[] Assemblies = LoadAssemblies();
+
+    public static TheoryData<string> Projects(string layer) =>
+        [.. Assemblies.Select(a => a.GetName().Name!).Where(name => name.EndsWith($".{layer}", StringComparison.Ordinal))];
+
+    [Theory]
+    [MemberData(nameof(Projects), "Domain")]
+    public void Domain_depends_on_no_framework_and_no_other_layer(string project) =>
+        AssertNoDependency(project, EntityFramework, AspNetCore, "Npgsql", "Microsoft.Extensions",
+            "AnyShop.Common.Application", "AnyShop.Common.Infrastructure", "AnyShop.Common.Presentation");
+
+    [Theory]
+    [MemberData(nameof(Projects), "Contracts")]
+    public void Contracts_do_not_reveal_how_the_module_works(string project) =>
+        AssertNoDependency(project, [EntityFramework, AspNetCore, .. LayersOf(ModuleOf(project), "Domain", "Application", "Infrastructure", "Presentation")]);
+
+    [Theory]
+    [MemberData(nameof(Projects), "Application")]
+    public void Application_knows_no_HTTP_no_PostgreSQL_and_no_raw_SQL(string project) =>
+        AssertNoDependency(project, AspNetCore, "Npgsql", "AnyShop.Common.Infrastructure", "AnyShop.Common.Presentation",
+            $"{EntityFramework}.RelationalDatabaseFacadeExtensions", $"{EntityFramework}.RelationalQueryableExtensions");
+
+    [Theory]
+    [MemberData(nameof(Projects), "Presentation")]
+    public void Presentation_only_translates_HTTP(string project) =>
+        AssertNoDependency(project, [EntityFramework, "Npgsql", "AnyShop.Common.Infrastructure", "AnyShop.Common.Application.Data",
+            .. project.StartsWith("AnyShop.Modules", StringComparison.Ordinal) ? LayersOf(ModuleOf(project), "Domain", "Infrastructure") : []]);
+
+    [Fact]
+    public void Modules_use_each_other_only_through_contracts()
+    {
+        foreach (var assembly in Assemblies.Where(a => a.GetName().Name!.StartsWith("AnyShop.Modules", StringComparison.Ordinal)))
+        {
+            var project = assembly.GetName().Name!;
+            var others = ModuleNames.Where(m => m != ModuleOf(project))
+                .SelectMany(m => LayersOf(m, "Domain", "Application", "Infrastructure", "Presentation"));
+            AssertNoDependency(project, [.. others]);
+        }
+    }
+
+    [Fact]
+    public void Handlers_repositories_and_endpoints_are_internal_and_sealed()
+    {
+        string[] roles = ["Handler", "Repository", "Endpoint", "Validator"];
+        var visible = Assemblies.SelectMany(a => a.GetTypes())
+            .Where(t => t.IsClass && roles.Any(role => t.Name.EndsWith(role, StringComparison.Ordinal)) && (t.IsPublic || !t.IsSealed));
+        Assert.Empty(visible);
+    }
+
+    private static string ModuleOf(string project) => project.Split('.')[2];
+
+    private static IEnumerable<string> LayersOf(string module, params string[] layers) =>
+        layers.Select(layer => $"AnyShop.Modules.{module}.{layer}");
+
+    private static void AssertNoDependency(string project, params string[] forbidden) =>
+        AssertSuccessful(project, Types.InAssembly(Assemblies.Single(a => a.GetName().Name == project))
+            .Should().NotHaveDependencyOnAny(forbidden).GetResult());
+
+    private static void AssertSuccessful(string what, ArchResult result) =>
+        Assert.True(result.IsSuccessful, $"{what}: these types break the rule: {string.Join(", ", result.FailingTypeNames ?? [])}");
+
+    private static Assembly[] LoadAssemblies()
+    {
+        var folder = Path.GetDirectoryName(typeof(CatalogModule).Assembly.Location)!;
+        return
+        [
+            .. Directory.GetFiles(folder, "AnyShop.Common.*.dll").Concat(Directory.GetFiles(folder, "AnyShop.Modules.*.dll"))
+                .Order(StringComparer.Ordinal).Select(Assembly.LoadFrom),
+        ];
+    }
+}
