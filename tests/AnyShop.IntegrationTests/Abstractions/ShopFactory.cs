@@ -29,6 +29,9 @@ public sealed class ShopFactory(string connectionString) : WebApplicationFactory
 
     /// <summary>Receives what the shop sends to its owner.</summary>
     public Mailbox Mailbox { get; } = new();
+
+    /// <summary>Sends real email, to the server in the settings.</summary>
+    public bool UsesRealMail { get; init; }
     public TestClock Clock { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -46,7 +49,14 @@ public sealed class ShopFactory(string connectionString) : WebApplicationFactory
                 logging.AddProvider(Log);
             }
         });
-        builder.ConfigureTestServices(services => services.AddSingleton<IMessageChannel>(Mailbox).AddSingleton<TimeProvider>(Clock));
+        builder.ConfigureTestServices(services =>
+        {
+            services.AddSingleton<TimeProvider>(Clock);
+            if (!UsesRealMail)
+            {
+                services.AddSingleton<IMessageChannel>(Mailbox);
+            }
+        });
         foreach (var (key, value) in Settings)
         {
             builder.UseSetting(key, value);

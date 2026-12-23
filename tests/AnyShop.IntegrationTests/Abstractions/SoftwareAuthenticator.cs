@@ -21,6 +21,9 @@ public sealed class SoftwareAuthenticator
     /// <summary>False for someone who holds the device but cannot unlock it.</summary>
     public bool IsUnlocked { get; set; } = true;
 
+    /// <summary>Passkeys that are shared between devices never count, so the counter cannot protect them.</summary>
+    public bool IsSynced { get; init; }
+
     public uint SignCount { get; set; }
 
     public string Create(JsonNode options)
@@ -36,7 +39,7 @@ public sealed class SoftwareAuthenticator
 
     public string Get(JsonNode options)
     {
-        SignCount++;
+        SignCount += IsSynced ? 0u : 1u;
         var clientData = ClientData("webauthn.get", options);
         var data = AuthenticatorData(options["rpId"]!.GetValue<string>(), hasCredential: false);
         var signature = _key.SignData([.. data, .. SHA256.HashData(clientData)], HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence);

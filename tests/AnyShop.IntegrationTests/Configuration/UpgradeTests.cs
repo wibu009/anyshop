@@ -3,6 +3,7 @@ using AnyShop.Common.Infrastructure.Data;
 using AnyShop.IntegrationTests.Abstractions;
 using AnyShop.Modules.Catalog.Application.Products;
 using AnyShop.Modules.Configuration.Application.Versions.GetConfiguration;
+using AnyShop.Modules.Identity.Application.Users;
 using AnyShop.Modules.Orders.Application.Orders.GetOrder;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
@@ -80,6 +81,35 @@ public sealed class UpgradeTests
         var added = await owner.SendAsync(HttpMethod.Post, $"/api/products/{product}/variants", new { price = 1 });
         Assert.Equal("no_new_variants", added.ErrorCode);
         await Assert.ThrowsAsync<Npgsql.PostgresException>(() => database.ExecuteAsync("UPDATE return_lines SET amount = 1"));
+    }
+
+    /// <summary>The account from before roles existed stays the owner, with the same password, and an AI account stays an AI.</summary>
+    [Fact]
+    public async Task Accounts_from_before_milestone_4_keep_their_access()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using (var current = new ShopFactory(database.ConnectionString))
+        {
+            await current.SignInAsync();
+        }
+
+        // A real password hash, moved into a database of the old version.
+        var hash = await database.QueryAsync<string>($"SELECT password_hash FROM users WHERE email = '{ShopFactory.OwnerEmail}'");
+        await using var old = await TestDatabase.CreateAsync();
+        await MigrateToAsync(old, "CountAndRegisterRules");
+        await old.ExecuteAsync(
+            $"""
+            INSERT INTO users (id, email, password_hash, type, is_sample) VALUES
+                ('{Guid.CreateVersion7()}', '{ShopFactory.OwnerEmail}', '{hash}', 'Human', false),
+                ('{Guid.CreateVersion7()}', 'ai.owner@anyshop.local', 'x', 'AiAgent', true);
+            """);
+
+        await using var factory = new ShopFactory(old.ConnectionString);
+        var owner = await factory.SignInAsync();
+        var me = (await owner.SendAsync(HttpMethod.Get, "/api/auth/me")).Read<UserResponse>();
+        Assert.True(me is { IsOwner: true, Type: "Human", MustChangePassword: false, LocationIds: null, HasPasskey: false });
+        Assert.Equal(HttpStatusCode.OK, (await owner.SendAsync(HttpMethod.Get, "/api/staff")).Status);
+        Assert.Equal("AiAgent", await old.QueryAsync<string>("SELECT type FROM users WHERE email = 'ai.owner@anyshop.local' AND is_owner"));
     }
 
     private static async Task MigrateToAsync(TestDatabase database, string migration)

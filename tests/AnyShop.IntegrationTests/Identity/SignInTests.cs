@@ -22,7 +22,8 @@ public sealed class SignInTests(Shop shop) : IClassFixture<Shop>
         // Even the right one is refused now, with the same words, so the thief learns nothing.
         Assert.Equal(tries[0].Body.Split("traceId")[0], (await thief.SignInAsync(email, staff.Password)).Body.Split("traceId")[0]);
         await own.RunWorkerAsync();
-        Assert.Contains(email, Assert.Single(own.Factory.Mailbox.Mails).Body);
+        Assert.Contains(email, Assert.Single(own.Factory.Mailbox.Mails, m => m.Subject.Contains("wrong passwords")).Body);
+        Assert.Contains(email, Assert.Single(own.Factory.Mailbox.Mails, m => m.Subject.Contains("new account")).Body);
         // An open session goes on working.
         Assert.Equal(HttpStatusCode.OK, (await staff.Client.SendAsync(HttpMethod.Get, "/api/products")).Status);
 
@@ -57,9 +58,11 @@ public sealed class SignInTests(Shop shop) : IClassFixture<Shop>
         Assert.Equal("passkey_refused", (await client.SignInAsync(device)).ErrorCode);
         device.IsUnlocked = true;
 
-        // A captured answer cannot be used again.
+        // A captured answer cannot be used again, also if the passkey has no counter that would reveal it.
+        var synced = new SoftwareAuthenticator { IsSynced = true };
+        await AddStaffWithPasskeyAsync(synced);
         var (id, options) = await client.StartAsync("/api/auth/sign-in/passkey/start");
-        var answer = new { challengeId = id, credential = device.Get(options) };
+        var answer = new { challengeId = id, credential = synced.Get(options) };
         Assert.Equal(HttpStatusCode.NoContent, (await client.SendAsync(HttpMethod.Post, "/api/auth/sign-in/passkey/finish", answer)).Status);
         Assert.Equal("passkey_refused", (await client.SendAsync(HttpMethod.Post, "/api/auth/sign-in/passkey/finish", answer)).ErrorCode);
 

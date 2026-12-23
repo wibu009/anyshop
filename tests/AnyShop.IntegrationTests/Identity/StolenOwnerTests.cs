@@ -1,9 +1,11 @@
 using System.Net;
 using AnyShop.Common.Application.Access;
 using AnyShop.IntegrationTests.Abstractions;
+using AnyShop.IntegrationTests.Orders;
 using AnyShop.Modules.Identity.Application.Auditing.GetAuditLog;
 using AnyShop.Modules.Identity.Application.Passkeys.GetPasskeys;
 using AnyShop.Modules.Identity.Application.Security;
+using AnyShop.Modules.Orders.Application.Orders.GetOrder;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -173,21 +175,30 @@ public sealed class StolenOwnerTests : IAsyncLifetime
         var owner = await SignInAsync();
         await owner.SetRefundLimitAsync(200_000);
         var book = await _shop.AddBookAsync(stock: 10);
-        var orders = new[] { await _shop.SellOkAsync(book), await _shop.SellOkAsync(book), await _shop.SellOkAsync(book), await _shop.SellOkAsync(book) };
+        // Two drawers, because refunds from one drawer take turns anyway.
+        var drawers = new[] { _shop.ShiftId, await _shop.OpenShiftAsync("Second", 1_000_000) };
+        var orders = new List<OrderResponse>();
+        for (var i = 0; i < 4; i++)
+        {
+            var sale = await PricingTests.SellAsync(_shop, 80_000, new { lines = new[] { new { variantId = book, quantity = 1 } }, cashShiftId = drawers[0] });
+            orders.Add(sale.Read<OrderResponse>());
+        }
 
+        Task<Reply> ReturnAsync(int order, int drawer) => _shop.PostAsync("/api/returns", new
+        {
+            id = Guid.NewGuid(), orderId = orders[order].Id, cashShiftId = drawers[drawer],
+            lines = new[] { new { orderLineId = orders[order].Lines[0].Id, quantity = 1, condition = "Resellable" } },
+        });
+        Assert.Equal(HttpStatusCode.Created, (await ReturnAsync(0, 0)).Status);
         var replies = await _shop.Database.OverlapAsync("SELECT pg_advisory_xact_lock(hashtextextended('daily-refunds', 0))",
-            () => _shop.ReturnAsync(Guid.NewGuid(), orders[0]));
-        Assert.Equal(HttpStatusCode.Created, replies[0].Status);
-        replies = await Task.WhenAll(orders[1..].Select(o => Task.Run(() => _shop.ReturnAsync(Guid.NewGuid(), o))));
+            () => ReturnAsync(1, 0), () => ReturnAsync(2, 1));
 
         Assert.Single(replies, r => r.Status == HttpStatusCode.Created);
-        Assert.Equal(2, replies.Count(r => r.ErrorCode == "daily_refund_limit"));
-        Assert.Contains("only 40000 of it is left", replies.First(r => r.ErrorCode is not null).Body);
+        Assert.Contains("only 40000 of it is left", Assert.Single(replies, r => r.ErrorCode == "daily_refund_limit").Body);
         // Yesterday's refunds no longer count.
         await _shop.Database.ExecuteAsync(
             "ALTER TABLE refunds DISABLE TRIGGER append_only; UPDATE refunds SET created_at = now() - interval '25 hours'; ALTER TABLE refunds ENABLE TRIGGER append_only;");
-        var refused = orders.First(o => _shop.GetOrderAsync(o.Id).Result.Returns.Count == 0);
-        Assert.Equal(HttpStatusCode.Created, (await _shop.ReturnAsync(Guid.NewGuid(), refused)).Status);
+        Assert.Equal(HttpStatusCode.Created, (await ReturnAsync(3, 0)).Status);
     }
 
     [Fact]
