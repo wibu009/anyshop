@@ -178,6 +178,7 @@ public sealed class PricingTests(Shop shop) : IClassFixture<Shop>
             id = Guid.NewGuid(), orderId = order.Id, allowLate = true, lines = new[] { new { orderLineId = order.Lines[0].Id, quantity = 1, condition = "Resellable" } },
         });
         Assert.Equal(88_000, exception.Read<OrderResponse>().Refunds.Single().Amount);
+        Assert.Contains($"Took goods of order {order.Number} back after", await own.Owner.GetStringAsync("/api/audit-log", TestContext.Current.CancellationToken));
     }
 
     [Fact]

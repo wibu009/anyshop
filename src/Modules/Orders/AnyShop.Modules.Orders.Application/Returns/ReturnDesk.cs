@@ -3,6 +3,7 @@ using AnyShop.Common.Application.Data;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Catalog.Contracts;
+using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Inventory.Contracts;
 using AnyShop.Modules.Orders.Domain.Orders;
 using AnyShop.Modules.Orders.Domain.Returns;
@@ -12,7 +13,7 @@ namespace AnyShop.Modules.Orders.Application.Returns;
 
 /// <summary>The steps that a return and an exchange have in common.</summary>
 internal sealed class ReturnDesk(
-    IReturnRepository returns, ICatalog catalog, IInventory inventory, IUnitOfWork unitOfWork, ICurrentActor currentActor, Currency currency,
+    IReturnRepository returns, ICatalog catalog, IInventory inventory, IAuditLog audit, IUnitOfWork unitOfWork, ICurrentActor currentActor, Currency currency,
     TimeProvider clock)
 {
     /// <summary>Calculates a return without saving it.</summary>
@@ -35,6 +36,14 @@ internal sealed class ReturnDesk(
 
         var goodsReturn = prepared.Value;
         returns.Add(goodsReturn);
+        if (goodsReturn.CreatedAt > order.ReturnableUntil)
+        {
+            audit.Record(new AuditEvent("return.late", "Order", order.Id.ToString(), $"Took goods of order {order.Number} back after the time to return them")
+            {
+                After = new { order.ReturnableUntil, goodsReturn.Amount },
+            });
+        }
+
         await unitOfWork.SaveChangesAsync(ct);
 
         var sold = order.Lines.ToDictionary(l => l.Id);

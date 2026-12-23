@@ -11,4 +11,5 @@ namespace AnyShop.Modules.Orders.Application.Orders.GetOrder;
 public sealed record OrderLineResponse(
     Guid Id, Guid VariantId, string ProductName, string Options, string Sku, string? Serial, decimal Quantity, decimal UnitPrice,
     decimal Discount, decimal OrderDiscount, decimal TaxRate, decimal TaxAmount, decimal LineTotal, decimal UnitCost, decimal Profit,
-    decimal ReturnedQuantity);
+    decimal ReturnedQuantity,
+    decimal ReturnableQuantity);

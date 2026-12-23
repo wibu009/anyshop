@@ -36,6 +36,12 @@ internal sealed class EnterCountsCommandHandler(ICountRepository counts) : IComm
                 return CountErrors.NotInCount;
             }
 
+            if (entered.Counted is null && entered.Serials is null)
+            {
+                line.Clear();
+                continue;
+            }
+
             var field = $"lines.{index}";
             if (line.ExpectedSerials is null)
             {

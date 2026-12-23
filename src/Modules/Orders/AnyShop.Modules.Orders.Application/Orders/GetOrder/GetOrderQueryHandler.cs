@@ -41,7 +41,7 @@ internal sealed class GetOrderQueryHandler(IReadDb db, IPayments payments, IActo
             [.. order.Lines.OrderBy(l => l.Position).Select(l => new OrderLineResponse(
                 l.Id, l.VariantId, l.ProductName, l.Options, l.Sku, l.Serial, l.Quantity, l.UnitPrice, l.Discount, l.OrderDiscount,
                 l.TaxRate, l.TaxAmount, l.LineTotal, l.UnitCost, l.LineTotal - l.TaxAmount - currency.Round(l.UnitCost * l.Quantity),
-                returned[l.Id].Sum()))],
+                returned[l.Id].Sum(), l.Quantity - returned[l.Id].Sum()))],
             [.. money.Payments.Select(p => new PaymentResponse(
                 p.Id, p.Method, p.Amount, p.CashReceived, p.CashReceived - p.Amount, p.CreatedAt, names[p.Actor]))],
             [.. money.Refunds.Select(r => new RefundResponse(r.Id, r.ReturnId, r.Method, r.Amount, r.CreatedAt, names[r.Actor]))],

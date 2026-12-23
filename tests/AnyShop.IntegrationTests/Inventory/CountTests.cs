@@ -90,7 +90,7 @@ public sealed class CountTests(Shop shop) : IClassFixture<Shop>
 
         foreach (var line in new object[]
         {
-            new { variantId = book, counted = -1 }, new { variantId = book, counted = 1.5 }, new { variantId = book }, new { variantId = other, counted = 1 },
+            new { variantId = book, counted = -1 }, new { variantId = book, counted = 1.5 }, new { variantId = other, counted = 1 },
             new { variantId = phone, counted = 1 }, new { variantId = phone, serials = new[] { " " } }, new { variantId = book, counted = 1, serials = new[] { "X" } },
         })
         {
@@ -98,6 +98,7 @@ public sealed class CountTests(Shop shop) : IClassFixture<Shop>
         }
 
         await EnterAsync(count, new { variantId = book, counted = 0 });
+        Assert.Null((await EnterAsync(count, new { variantId = book })).Read<CountResponse>().Lines.Single(l => l.VariantId == book).Counted);
         Assert.Equal("Cancelled", (await shop.PostAsync($"/api/stock-counts/{count.Id}/cancel", new { })).Read<CountResponse>().Status);
         Assert.Equal("count_closed", (await PostAsync(count)).ErrorCode);
         Assert.Equal(3, await shop.OnHandAsync(book));

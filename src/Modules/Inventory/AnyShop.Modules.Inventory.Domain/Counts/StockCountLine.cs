@@ -30,5 +30,8 @@ public sealed class StockCountLine
 
     public void Count(IReadOnlyList<string> serials) => (Counted, CountedSerials) = (serials.Count, serials);
 
+    /// <summary>Nobody counted it after all.</summary>
+    public void Clear() => (Counted, CountedSerials) = (null, null);
+
     public void Post(decimal difference) => Difference = difference;
 }

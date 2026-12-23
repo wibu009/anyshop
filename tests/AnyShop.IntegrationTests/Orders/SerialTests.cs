@@ -68,6 +68,21 @@ public sealed class SerialTests(Shop shop) : IClassFixture<Shop>
         Assert.Equal(HttpStatusCode.Created, (await shop.SellSerialAsync(phone, "D-2", 5_000_000)).Status);
     }
 
+    /// <summary>Whichever is first, nothing breaks: the sale charges the price it saw, or notices that it changed.</summary>
+    [Fact]
+    public async Task Changing_the_price_of_a_piece_while_it_is_sold_is_safe()
+    {
+        var phone = await shop.AddPhoneAsync(5_000_000, "F-1");
+        var unit = (await UnitsAsync(phone)).Single();
+        var replies = await shop.Database.OverlapAsync($"SELECT 1 FROM variants WHERE id = '{phone}' FOR UPDATE",
+            () => shop.SellSerialAsync(phone, "F-1", 5_000_000),
+            () => shop.Owner.SendAsync(HttpMethod.Put, $"/api/stock-units/{unit.Id}", new { price = 4_000_000 }));
+
+        Assert.True(replies[0].Status == HttpStatusCode.Created || replies[0].ErrorCode == "total_changed", replies[0].Body);
+        Assert.Equal(HttpStatusCode.OK, replies[1].Status);
+        Assert.Equal(4_000_000, (await UnitsAsync(phone)).Single().Price);
+    }
+
     [Fact]
     public async Task Serial_numbers_are_required_exactly_where_they_belong()
     {
