@@ -60,16 +60,18 @@ A valid key proves which account is calling, not that the caller is really an AI
 
 Every request above 1 MB is refused before it is read, and a draft can have at most 100 changes and 200,000 characters.
 
-Requests without an account are counted per address. Each of these has its own limit in a minute: reading, pictures, orders, signing in, and looking up an order by its number and phone. A browser on a shared address shares its limit. Behind a reverse proxy, the server must know that proxy (`Shop:TrustedProxies`); otherwise all visitors look like one.
+Requests without an account are counted per address. Each of these has its own limit in a minute: reading, pictures, orders, signing in, and looking up an order by its number and phone. A browser on a shared address shares its limit. Behind a reverse proxy, the server must know that proxy (`Shop:TrustedProxies`). Without that setting, it believes nobody who claims to pass on another address, so all visitors look like one.
 
-A web shop order also needs no proof that the phone number is real. The shop should call before it sends something expensive with cash on delivery.
+A web shop order needs no proof that the phone number is real. So a visitor with invented numbers can order many goods with payment on delivery, and hold them as long as nobody cancels. A shop where that happens sets "Hours to confirm" on the page "Shop settings": such an order then ends by itself unless a person keeps or sends it. The shop should also call before it sends something expensive.
+
+Looking up an order needs its number and phone number, at most 10 times an hour for one phone number. It gives a link that can look but not cancel.
 
 Outside bots that prove their identity may read public products within limits. Unknown clients get stricter limits. Public prices can still be copied slowly; customer data, orders and costs are never public.
 
 ## Pages and plugins
 
 - The page builder uses registered blocks. It does not accept raw scripts, and links only to `https`, `mailto`, `tel` and pages of the shop.
-- Uploaded pictures are recognized by their content, and are sent with a header that keeps browsers from reading them as anything else.
+- Uploaded pictures are recognized by their content, and are sent with a header that keeps browsers from reading them as anything else. The owner can delete one for good; browsers may still show it for a day. All pictures together have a limit, which the shop can change.
 - Checkout and sign-in pages cannot load custom code.
 - Custom blocks from outside the trusted code base run in a sandboxed frame.
 

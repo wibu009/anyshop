@@ -131,7 +131,7 @@ test('the web shop and the counter share the last pieces, and a failed delivery 
 
   // It is back, so it can be sold again, and the customer sees what happened.
   await page.goto(order)
-  await page.getByRole('button', { name: 'I have the goods' }).click()
+  await page.getByRole('button', { name: 'Close the delivery' }).click()
   await expect(page.getByText('Back in the shop', { exact: true })).toBeVisible()
   await expect(await stockOf(page, name)).toHaveText('1')
   await late.reload()
@@ -188,6 +188,25 @@ test('an AI agent designs the shop, a person publishes it, and only then visitor
   await page.getByRole('button', { name: 'Redo' }).click()
   await expect(preview.getByRole('heading', { name: heading })).toBeVisible()
 
+  // Undo closes the block, because the blocks may be in another order.
+  await page.getByText('Add a block').click()
+  await page.getByRole('button', { name: 'Opening', exact: true }).click()
+  await page.getByLabel('Second button', { exact: true }).fill(`Second ${heading}`)
+
+  // Another page of the menu does not cost the work.
+  await expect(preview.getByRole('link', { name: `Second ${heading}` })).toBeVisible()
+  await open(page, 'Pictures')
+  await open(page, 'Design')
+  await expect(page.getByText('This is your work from before')).toBeVisible()
+  await expect(preview.getByRole('heading', { name: heading })).toBeVisible()
+
+  // Links work in the preview, and a click then edits the page that is on the screen.
+  await preview.getByRole('banner').getByRole('link', { name: 'Help' }).click()
+  await preview.locator('.block').first().click()
+  await expect(page.getByLabel('Page', { exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'All blocks' }).click()
+  await expect(page.getByLabel('Page', { exact: true })).toHaveValue('help')
+
   const visitor = await (await browser.newContext()).newPage()
   await visitor.goto('/')
   await expect(visitor.getByRole('banner')).toContainText(shopName)
@@ -201,4 +220,6 @@ test('an AI agent designs the shop, a person publishes it, and only then visitor
   await approveAndPublish(owner)
   await visitor.reload()
   await expect(visitor.getByRole('heading', { name: heading })).toBeVisible()
+  await visitor.getByRole('link', { name: `Second ${heading}` }).click()
+  await expect(visitor).toHaveURL(/\/products$/)
 })

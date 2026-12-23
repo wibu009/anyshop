@@ -8,6 +8,12 @@ import { OlderButton } from '../../../shared/ui/older-button'
 
 function OrderTable({ isOpen }: { isOpen: boolean }) {
   const orders = usePages<OnlineOrderSummary>(`/online-orders?open=${isOpen}`, (o) => o.id)
+  const { refresh } = orders
+  // New orders arrive while the page stays open.
+  useEffect(() => {
+    const timer = setInterval(() => document.visibilityState === 'visible' && void refresh(), 60_000)
+    return () => clearInterval(timer)
+  }, [refresh])
   return (
     <>
       <ErrorBox error={orders.error} />
@@ -37,6 +43,7 @@ function OrderTable({ isOpen }: { isOpen: boolean }) {
                         {step}
                       </span>
                       {order.payBefore && <div className="muted">until {formatTime(order.payBefore)}</div>}
+                      {order.confirmBefore && <div className="muted">ends {formatTime(order.confirmBefore)}</div>}
                     </td>
                     <td>
                       {order.customer}
@@ -58,12 +65,6 @@ function OrderTable({ isOpen }: { isOpen: boolean }) {
 
 export function OnlineOrdersPage() {
   const [isOpen, setIsOpen] = useState(true)
-  const [turn, setTurn] = useState(0)
-  // New orders arrive while the page stays open.
-  useEffect(() => {
-    const timer = setInterval(() => document.visibilityState === 'visible' && setTurn((n) => n + 1), 60_000)
-    return () => clearInterval(timer)
-  }, [])
   return (
     <>
       <h1>Online orders</h1>
@@ -75,7 +76,7 @@ export function OnlineOrdersPage() {
           All
         </button>
       </div>
-      <OrderTable key={`${isOpen}-${isOpen ? turn : 0}`} isOpen={isOpen} />
+      <OrderTable key={String(isOpen)} isOpen={isOpen} />
     </>
   )
 }

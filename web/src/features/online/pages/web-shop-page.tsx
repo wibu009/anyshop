@@ -1,5 +1,6 @@
 import { createDraft } from '../../configuration/create-draft'
 import type { Configuration, Setting } from '../../configuration/types'
+import type { Product } from '../../catalog/types'
 import type { Location } from '../../inventory/types'
 import { can, useUser } from '../../account/user-context'
 import { api } from '../../../shared/api/client'
@@ -13,6 +14,7 @@ export function WebShopPage() {
   const configuration = useLoad<Configuration>('/configuration')
   const settings = useLoad<Setting[]>('/configuration/settings')
   const locations = useLoad<Location[]>('/locations')
+  const products = useLoad<Product[]>('/products')
   const { busy, error, run } = useAction()
   const feature = configuration.data?.features.find((f) => f.key === 'web-shop')
   if (!feature || !settings.data || !locations.data) return <ErrorBox error={configuration.error ?? settings.error ?? locations.error} />
@@ -57,6 +59,12 @@ export function WebShopPage() {
             {text}. <a href={link}>{name}</a>
           </li>
         ))}
+        {products.data && (
+          <li>
+            {products.data.filter((p) => p.isOnline).length} of {products.data.length} products are shown. New products are shown too. Hide one on
+            its own page, from <a href="#/stock">Stock</a>.
+          </li>
+        )}
         <li>
           Bank transfers need a bank account. Only the owner can set it on the page <a href="#/security">Security</a>.
         </li>

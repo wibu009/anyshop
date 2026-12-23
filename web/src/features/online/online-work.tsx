@@ -6,11 +6,13 @@ import type { Order } from '../orders/types'
 import { ShiftSelect, useShift } from '../payments/shift-select'
 import { api } from '../../shared/api/client'
 import { useAction } from '../../shared/hooks/use-action'
+import { useSafeSubmit } from '../../shared/hooks/use-safe-submit'
 import { formatMoney, formatTime } from '../../shared/lib/format'
 import { ActorName } from '../../shared/ui/actor-name'
 import { ErrorBox } from '../../shared/ui/error-box'
 import { Field, fieldError } from '../../shared/ui/field'
 import { MoneyInput } from '../../shared/ui/money-input'
+import { UnansweredNotice } from '../../shared/ui/unanswered-notice'
 
 interface Props {
   order: Order
@@ -20,31 +22,31 @@ interface Props {
 
 const shipmentStates = { OnTheWay: 'On the way', Delivered: 'Delivered', Failed: 'Delivery failed, on the way back', CameBack: 'Back in the shop' }
 
-/** Every form keeps one ID until the server says yes, so sending it again never does something twice. */
-function useOnce() {
-  const [id, setId] = useState(() => crypto.randomUUID())
-  return { id, next: () => setId(crypto.randomUUID()) }
+/** Keeps a request with money or goods until the server gives a clear answer, also over a reload. */
+function useOrderRequest<TBody extends object>(name: string, path: string, { order, onChanged }: Props) {
+  const request = useSafeSubmit<TBody, Order>(`${name} of order ${order.id}`, path)
+  return {
+    ...request,
+    send: (body: TBody) => void request.submit(body, onChanged),
+    notice: request.unanswered && <UnansweredNotice what={name} onRetry={() => void request.retry(onChanged)} onDiscard={request.discard} />,
+  }
 }
 
-function TransferForm({ order, online, onChanged }: Props) {
-  const once = useOnce()
+function TransferForm(props: Props) {
+  const { order, online } = props
   const [amount, setAmount] = useState(online.due === '0' ? '' : online.due)
   const [reference, setReference] = useState('')
-  const { busy, error, run } = useAction()
+  const { busy, error, unanswered, notice, send } = useOrderRequest('transfer', '/bank-transfers', props)
   return (
     <form
       className="card"
       onSubmit={(e) => {
         e.preventDefault()
-        void run(async () => {
-          onChanged(await api.post<Order>('/bank-transfers', { id: once.id, orderId: order.id, amount, ...(reference.trim() && { reference }) }))
-          once.next()
-          setAmount('')
-          setReference('')
-        })
+        send({ orderId: order.id, amount, ...(reference.trim() && { reference }) })
       }}
     >
       <h3>Money arrived on the bank account</h3>
+      {notice}
       <p className="muted">Only what you see on the account, even if it is too much or too little.</p>
       <Field label="Amount" error={fieldError(error, 'amount')}>
         <MoneyInput value={amount} onChange={setAmount} required />
@@ -52,37 +54,36 @@ function TransferForm({ order, online, onChanged }: Props) {
       <Field label="Reference of the bank (optional)" error={fieldError(error, 'reference')}>
         <input value={reference} onChange={(e) => setReference(e.target.value)} maxLength={200} />
       </Field>
-      <button disabled={busy}>Record the transfer</button>
+      <button disabled={busy || unanswered}>Record the transfer</button>
       <ErrorBox error={error} />
     </form>
   )
 }
 
-function SendForm({ order, onChanged }: Props) {
-  const once = useOnce()
+function SendForm(props: Props) {
+  const { order, online } = props
   const [carrier, setCarrier] = useState(localStorage.getItem('anyshop.carrier') ?? '')
   const [trackingCode, setTrackingCode] = useState('')
-  const { busy, error, run } = useAction()
+  const { busy, error, unanswered, notice, send } = useOrderRequest('shipment', '/shipments', props)
   return (
     <form
       className="card"
       onSubmit={(e) => {
         e.preventDefault()
-        void run(async () => {
-          const next = await api.post<Order>('/shipments', { id: once.id, orderId: order.id, carrier, ...(trackingCode.trim() && { trackingCode }) })
-          localStorage.setItem('anyshop.carrier', carrier)
-          onChanged(next)
-        })
+        localStorage.setItem('anyshop.carrier', carrier)
+        send({ orderId: order.id, carrier, ...(trackingCode.trim() && { trackingCode }) })
       }}
     >
       <h3>Send it</h3>
+      {notice}
+      {online.due !== '0' && <p>The carrier has to collect {formatMoney(online.due, order.currency)}.</p>}
       <Field label="Carrier" error={fieldError(error, 'carrier')}>
         <input value={carrier} onChange={(e) => setCarrier(e.target.value)} required maxLength={100} />
       </Field>
       <Field label="Tracking code (optional)" error={fieldError(error, 'trackingCode')}>
         <input value={trackingCode} onChange={(e) => setTrackingCode(e.target.value)} maxLength={100} />
       </Field>
-      <button disabled={busy}>The carrier has the goods</button>
+      <button disabled={busy || unanswered}>The carrier has the goods</button>
       <ErrorBox error={error} />
     </form>
   )
@@ -125,11 +126,13 @@ function HandOverForm({ order, online, onChanged }: Props) {
   )
 }
 
-function ShipmentCard({ order, online, shipment, onChanged }: Props & { shipment: Shipment }) {
+function ShipmentCard(props: Props & { shipment: Shipment }) {
+  const { order, shipment, onChanged } = props
   const user = useUser()
-  const once = useOnce()
   const [reason, setReason] = useState('')
-  const [damaged, setDamaged] = useState<string[]>([])
+  const [collected, setCollected] = useState(shipment.toCollect)
+  const [conditions, setConditions] = useState<Record<string, string>>({})
+  const back = useOrderRequest('return', `/shipments/${shipment.id}/came-back`, props)
   const { busy, error, run } = useAction()
   const report = (body: object) => void run(async () => onChanged(await api.post<Order>(`/shipments/${shipment.id}/report`, body)))
   const isOpen = shipment.closedAt === null && can(user, 'ManageOnlineOrders')
@@ -148,9 +151,19 @@ function ShipmentCard({ order, online, shipment, onChanged }: Props & { shipment
       </p>
       {shipment.failureReason && <p>Why it failed: {shipment.failureReason}</p>}
       {isOpen && (
-        <button type="button" disabled={busy} onClick={() => report({ report: 'Delivered' })}>
-          {online.due !== '0' ? `Delivered, and ${formatMoney(online.due, order.currency)} paid to the carrier` : 'Delivered'}
-        </button>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            report({ report: 'Delivered', ...(shipment.toCollect !== '0' && { collected }) })
+          }}
+        >
+          {shipment.toCollect !== '0' && (
+            <Field label="What the customer paid to the carrier" error={fieldError(error, 'collected')}>
+              <MoneyInput value={collected} onChange={setCollected} required />
+            </Field>
+          )}
+          <button disabled={busy}>Delivered</button>
+        </form>
       )}
       {isOpen && shipment.status === 'OnTheWay' && (
         <form
@@ -177,31 +190,23 @@ function ShipmentCard({ order, online, shipment, onChanged }: Props & { shipment
           <form
             onSubmit={(e) => {
               e.preventDefault()
-              void run(async () =>
-                onChanged(
-                  await api.post<Order>(`/shipments/${shipment.id}/came-back`, {
-                    id: once.id,
-                    lines: order.lines.map((l) => ({ orderLineId: l.id, quantity: l.quantity, condition: damaged.includes(l.id) ? 'Damaged' : 'Resellable' })),
-                  }),
-                ),
-              )
+              back.send({ lines: order.lines.map((l) => ({ orderLineId: l.id, quantity: l.quantity, condition: conditions[l.id] ?? 'Resellable' })) })
             }}
           >
             <h3>The goods are back in the shop</h3>
-            <p className="muted">Only now they go back into stock. Mark what is damaged. The order is then cancelled.</p>
+            <p className="muted">Only now they go back into stock. The order is then cancelled, and money that the customer paid is owed back.</p>
+            {back.notice}
             {order.lines.map((line) => (
-              <p key={line.id}>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={damaged.includes(line.id)}
-                    onChange={(e) => setDamaged((all) => (e.target.checked ? [...all, line.id] : all.filter((x) => x !== line.id)))}
-                  />{' '}
-                  {line.productName} is damaged
-                </label>
-              </p>
+              <Field key={line.id} label={[line.productName, line.options, line.serial].filter(Boolean).join(', ')}>
+                <select value={conditions[line.id] ?? 'Resellable'} onChange={(e) => setConditions((all) => ({ ...all, [line.id]: e.target.value }))}>
+                  <option value="Resellable">Can be sold again</option>
+                  <option value="Damaged">Damaged, does not go back into stock</option>
+                  <option value="Lost">The carrier lost it</option>
+                </select>
+              </Field>
             ))}
-            <button disabled={busy}>I have the goods</button>
+            <button disabled={back.busy || back.unanswered}>Close the delivery</button>
+            <ErrorBox error={back.error} />
           </form>
         </>
       )}
@@ -218,7 +223,7 @@ function RefundCard({ order, request, onChanged }: { order: Order; request: Refu
     <section className="card">
       <h3>Refund of {formatMoney(request.amount, order.currency)}</h3>
       <p>
-        {request.destination && <>To: {request.destination}. </>}
+        {request.destination === null ? 'Your role does not show the bank account. ' : request.destination && <>To: {request.destination}. </>}
         <span className="muted">
           Asked for by <ActorName actor={request.requestedBy} />, {formatTime(request.requestedAt)}.
           {request.decidedBy && (
@@ -246,31 +251,28 @@ function RefundCard({ order, request, onChanged }: { order: Order; request: Refu
   )
 }
 
-function RefundForm({ order, online, onChanged }: Props) {
-  const once = useOnce()
+function RefundForm(props: Props) {
+  const { order, online } = props
   const [amount, setAmount] = useState(online.owed)
   const [destination, setDestination] = useState('')
-  const { busy, error, run } = useAction()
+  const { busy, error, unanswered, notice, send } = useOrderRequest('refund', '/refund-requests', props)
   return (
     <form
       className="card"
       onSubmit={(e) => {
         e.preventDefault()
-        void run(async () => {
-          onChanged(await api.post<Order>('/refund-requests', { id: once.id, orderId: order.id, amount, destination }))
-          once.next()
-          setDestination('')
-        })
+        send({ orderId: order.id, amount, destination })
       }}
     >
       <h3>The shop owes the customer {formatMoney(online.owed, order.currency)}</h3>
+      {notice}
       <Field label="Amount to pay back" error={fieldError(error, 'amount')}>
         <MoneyInput value={amount} onChange={setAmount} required />
       </Field>
       <Field label="Bank account of the customer" error={fieldError(error, 'destination')}>
         <input value={destination} onChange={(e) => setDestination(e.target.value)} required maxLength={300} />
       </Field>
-      <button disabled={busy}>Ask for the refund</button>
+      <button disabled={busy || unanswered}>Ask for the refund</button>
       <ErrorBox error={error} />
     </form>
   )
@@ -296,6 +298,20 @@ function CancelForm({ order, onChanged }: Props) {
         <ErrorBox error={error} />
       </form>
     </details>
+  )
+}
+
+function KeepCard({ order, online, onChanged }: Props) {
+  const { busy, error, run } = useAction()
+  return (
+    <section className="card">
+      <h3>Is this order real?</h3>
+      <p>Nobody has paid for it. Without a decision it ends {formatTime(online.confirmBefore!)}, and its goods are free again.</p>
+      <button type="button" disabled={busy} onClick={() => void run(async () => onChanged(await api.post<Order>(`/online-orders/${order.id}/keep`)))}>
+        Keep it
+      </button>
+      <ErrorBox error={error} />
+    </section>
   )
 }
 
@@ -362,6 +378,7 @@ export function OnlineWork(props: Props) {
       </dl>
       {contact.isMasked && !contact.isRemoved && <p className="muted">Your role does not show the full contact details.</p>}
       <div className="columns">
+        {online.confirmBefore && manages && <KeepCard {...props} />}
         {isOpen && !isPacked && !waitsForMoney && manages && (online.delivery === 'Delivery' ? <SendForm {...props} /> : <HandOverForm {...props} />)}
         {online.shipments.map((shipment) => (
           <ShipmentCard key={shipment.id} {...props} shipment={shipment} />
@@ -372,7 +389,7 @@ export function OnlineWork(props: Props) {
             <TransferForm key={online.due} {...props} />
           </details>
         )}
-        {online.owed !== '0' && can(user, 'ConfirmPayments') && <RefundForm key={online.owed} {...props} />}
+        {online.owed !== '0' && can(user, 'ConfirmPayments') && <RefundForm key={`${online.owed} ${online.refundRequests.length}`} {...props} />}
         {online.refundRequests.map((request) => (
           <RefundCard key={request.id} order={order} request={request} onChanged={onChanged} />
         ))}

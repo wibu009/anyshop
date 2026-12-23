@@ -105,6 +105,7 @@ The rules behind these tables are in [BUSINESS_RULES.md](BUSINESS_RULES.md). Tab
 | `returns`, `return_lines` | Returned quantity, condition and amount, linked to order lines | Yes |
 | `order_contacts` | Name, phone and address of an online order, and the hash of its tracking link. Can be emptied | M5 |
 | `shipments` | Who carries an order, and how it ended | M5 |
+| `transfer_references` | What the bank wrote next to a transfer. Apart from the payment, so it can be removed | M5 |
 | `refund_requests` | Refunds to a bank account, who asked and who decided | M5 |
 | `delivery_settlements`, `delivery_settlement_payments` | Payouts of carriers and the payments they cover | M5 |
 | `media_files`, `media_contents` | Pictures and their description. In the database, so one backup holds everything | M5 |

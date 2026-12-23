@@ -16,12 +16,20 @@ export interface OnlineOrderSummary {
   createdAt: string
   payBefore: string | null
   isRefundWaiting: boolean
+  /** Someone in the shop has to keep or send the order before this time. */
+  confirmBefore: string | null
+  /** What the shop still has to pay back. */
+  owed: Decimal
+  /** The status of the last shipment. */
+  shipment: Shipment['status'] | null
 }
 
 export interface Shipment {
   id: string
   carrier: string
   trackingCode: string | null
+  /** What the carrier was told to collect. */
+  toCollect: Decimal
   status: 'OnTheWay' | 'Delivered' | 'Failed' | 'CameBack'
   failureReason: string | null
   sentAt: string
@@ -32,7 +40,8 @@ export interface Shipment {
 export interface RefundRequest {
   id: string
   amount: Decimal
-  destination: string
+  /** null for people who may not see it. */
+  destination: string | null
   status: 'Waiting' | 'Approved' | 'Rejected'
   requestedAt: string
   requestedBy: Actor
@@ -46,6 +55,7 @@ export interface OnlineOrder {
   payment: 'OnReceipt' | 'BankTransfer'
   deliveryFee: Decimal
   payBefore: string | null
+  confirmBefore: string | null
   isOnTheWay: boolean
   /** What the customer still has to pay. */
   due: Decimal
@@ -67,4 +77,15 @@ export interface OwedDeliveryCash {
   currency: string
   amount: Decimal
   collectedAt: string
+}
+
+/** A payout of a carrier. */
+export interface Settlement {
+  id: string
+  payments: number
+  expected: Decimal
+  received: Decimal
+  note: string | null
+  createdAt: string
+  actor: Actor
 }

@@ -8,7 +8,7 @@ namespace AnyShop.Modules.Storefront.Application.Media.GetMedia;
 
 internal sealed class GetMediaQueryHandler(IReadDb db) : IQueryHandler<GetMediaQuery, IReadOnlyList<MediaResponse>>
 {
-    private const int PageSize = 60;
+    private const int PageSize = 100;
 
     public async Task<Result<IReadOnlyList<MediaResponse>>> HandleAsync(GetMediaQuery query, CancellationToken ct)
     {

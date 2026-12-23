@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { local, readStored, store } from '../shared/lib/storage'
 
 export interface CartItem {
   variantId: string
@@ -13,19 +14,15 @@ const cartKey = 'anyshop.cart'
 const listeners = new Set<() => void>()
 
 function read(): CartItem[] {
-  try {
-    const items = JSON.parse(localStorage.getItem(cartKey) ?? '[]') as CartItem[]
-    return Array.isArray(items) ? items.filter((i) => i.variantId && i.quantity > 0) : []
-  } catch {
-    return []
-  }
+  const stored = readStored<CartItem[]>(local, cartKey)
+  return Array.isArray(stored) ? stored.filter((i) => i.variantId && i.quantity > 0) : []
 }
 
 let items = read()
 
 function save(next: CartItem[]) {
   items = next
-  localStorage.setItem(cartKey, JSON.stringify(next))
+  store(local, cartKey, next)
   listeners.forEach((listener) => listener())
 }
 
@@ -57,4 +54,10 @@ export function addToCart(item: CartItem) {
 export const setQuantity = (variantId: string, quantity: number) =>
   save(quantity > 0 ? items.map((i) => (i.variantId === variantId ? { ...i, quantity } : i)) : items.filter((i) => i.variantId !== variantId))
 
-export const emptyCart = () => save([])
+/** What was ordered leaves the cart. Something that was added since then stays. */
+export const removeOrdered = (lines: { variantId: string; quantity: number }[]) =>
+  save(
+    items
+      .map((i) => ({ ...i, quantity: i.quantity - (lines.find((l) => l.variantId === i.variantId)?.quantity ?? 0) }))
+      .filter((i) => i.quantity > 0),
+  )

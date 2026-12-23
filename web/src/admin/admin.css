@@ -193,7 +193,8 @@ button[aria-pressed='true']:hover:not(:disabled) { background: var(--ink); }
 
 /* Designer: tools on the left, the real shop on the right */
 .designer { display: grid; grid-template-columns: 22rem minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); gap: 1rem; height: calc(100dvh - 4.5rem); }
-.designer > .error { grid-column: 1 / -1; margin: 0; }
+.designer-notes { grid-column: 1 / -1; }
+.designer-notes > * { margin: 0 0 .5rem; }
 .designer-bar { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
 .designer-bar h1 { margin: 0 auto 0 0; }
 .designer-panel { grid-row: 3; overflow-y: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 1rem; scrollbar-width: thin; }

@@ -6,9 +6,10 @@ import { blocksOf, complete, type Design, type DesignFields, type Media } from '
 import { useHistory } from '../use-history'
 import type { ProductType } from '../../catalog/types'
 import type { Change, Configuration, Draft, Item, Preset } from '../../configuration/types'
-import { api } from '../../../shared/api/client'
+import { api, ApiError } from '../../../shared/api/client'
 import { useAction } from '../../../shared/hooks/use-action'
 import { useLoad } from '../../../shared/hooks/use-load'
+import { readStored, session, store } from '../../../shared/lib/storage'
 import { ErrorBox } from '../../../shared/ui/error-box'
 
 const widths = { Phone: 390, Tablet: 820, Computer: 1280 }
@@ -36,7 +37,7 @@ function changesTo(design: Design, published: Design): Change[] {
 }
 
 /** The real web shop in a frame. It gets the design by message, so nothing has to be saved to see it. */
-function Preview(props: { draft: unknown; path: string; width: number; selected?: number; onSelect: (block: number) => void }) {
+function Preview(props: { draft: unknown; path: string; width: number; selected?: number; onSelect: (block: number, page: string) => void }) {
   const { draft, path, width, selected, onSelect } = props
   const frame = useRef<HTMLIFrameElement>(null)
   const box = useRef<HTMLDivElement>(null)
@@ -44,10 +45,10 @@ function Preview(props: { draft: unknown; path: string; width: number; selected?
   const [isReady, setIsReady] = useState(false)
   const send = useCallback((message: object) => frame.current?.contentWindow?.postMessage(message, window.location.origin), [])
   useEffect(() => {
-    const receive = (e: MessageEvent<{ type?: string; block?: number }>) => {
+    const receive = (e: MessageEvent<{ type?: string; block?: number; path?: string }>) => {
       if (e.source !== frame.current?.contentWindow || e.origin !== window.location.origin) return
       if (e.data.type === 'ready') setIsReady(true)
-      if (e.data.type === 'select-block' && e.data.block !== undefined) onSelect(e.data.block)
+      if (e.data.type === 'select-block' && e.data.block !== undefined) onSelect(e.data.block, e.data.path === '/' ? 'home' : (e.data.path ?? '').slice(1))
     }
     window.addEventListener('message', receive)
     return () => window.removeEventListener('message', receive)
@@ -82,7 +83,11 @@ export function DesignPage({ draftId }: { draftId?: string }) {
   const types = useLoad<ProductType[]>('/product-types')
   const media = useLoad<Media[]>('/media')
   const [draft, setDraft] = useState<Draft>()
+  const [draftError, setDraftError] = useState<unknown>()
+  const [isRestored, setIsRestored] = useState(false)
   const { now: design, canUndo, canRedo, start, change, undo, redo } = useHistory<Design>()
+  // The blocks may be in another order then, so none stays open.
+  const step = useCallback((go: () => void) => (setSelected(undefined), go()), [])
   const [tab, setTab] = useState<'look' | 'pages'>('look')
   const [pageKey, setPageKey] = useState('home')
   const [showsProducts, setShowsProducts] = useState(false)
@@ -90,23 +95,33 @@ export function DesignPage({ draftId }: { draftId?: string }) {
   const [device, setDevice] = useState<keyof typeof widths>('Computer')
   const { busy, error, run } = useAction()
 
+  const storeKey = `anyshop.design.${draftId ?? 'new'}`
   const sections = configuration.data?.sections
   const published = useMemo(() => sections && designOf(sections), [sections])
   useEffect(() => {
     if (!sections) return
-    if (!draftId) return start(designOf(sections))
-    api.get<Draft>(`/configuration/drafts/${draftId}`).then(
-      (loaded) => {
-        setDraft(loaded)
-        start(designOf(sections, loaded.changes))
-      },
-      () => start(designOf(sections)),
-    )
-  }, [sections, draftId, start])
+    // Work that was not saved, for example because someone opened another page or the session ended.
+    const begin = (saved: Design) => {
+      const unsaved = readStored<Design>(session, storeKey)
+      setIsRestored(unsaved !== undefined && !same(unsaved, saved))
+      start(unsaved ?? saved)
+    }
+    if (!draftId) return begin(designOf(sections))
+    api.get<Draft>(`/configuration/drafts/${draftId}`).then((loaded) => {
+      setDraft(loaded)
+      if (loaded.status === 'Open') begin(designOf(sections, loaded.changes))
+    }, setDraftError)
+  }, [sections, draftId, storeKey, start])
 
   const changes = design && published ? changesTo(design, published) : []
   const saved = published && designOf(sections!, draft?.changes)
   const isChanged = Boolean(design && saved && !same(design, saved))
+  useEffect(() => {
+    if (design) store(session, storeKey, isChanged ? design : undefined)
+  }, [design, isChanged, storeKey])
+  // Undoing "Add page" removes the page that is open.
+  const isPageGone = design !== undefined && pageKey !== 'home' && !design.pages[pageKey]
+  if (isPageGone) setPageKey('home')
   useEffect(() => {
     if (!isChanged) return
     const warn = (e: BeforeUnloadEvent) => e.preventDefault()
@@ -117,15 +132,24 @@ export function DesignPage({ draftId }: { draftId?: string }) {
     const keys = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z' || (e.target as Element).matches('input:not([type=range], [type=color]), textarea')) return
       e.preventDefault()
-      if (e.shiftKey) redo()
-      else undo()
+      step(e.shiftKey ? redo : undo)
     }
     window.addEventListener('keydown', keys)
     return () => window.removeEventListener('keydown', keys)
-  }, [undo, redo])
+  }, [step, undo, redo])
 
   const shown = useMemo(() => {
-    if (!design || !fields.data) return undefined
+    if (draft && draft.status !== 'Open') {
+    return (
+      <>
+        <h1>Design</h1>
+        <p className="warning">
+          This draft is {draft.status.toLowerCase()}, so it cannot change any more. <a href="#/design">Start from the published design</a>.
+        </p>
+      </>
+    )
+  }
+  if (!design || !fields.data) return undefined
     const pages = Object.entries(design.pages).map(([key, page]) => ({
       key,
       page: {
@@ -151,15 +175,16 @@ export function DesignPage({ draftId }: { draftId?: string }) {
   }, [design, fields.data, media.data])
 
   const loadError = configuration.error ?? fields.error ?? presets.error ?? types.error ?? media.error
-  if (!design || !fields.data || !presets.data || !types.data || !shown) return <ErrorBox error={loadError} />
+  if (!design || !fields.data || !presets.data || !types.data || !shown) return <ErrorBox error={draftError ?? loadError} />
 
-  const save = () =>
+  const save = (draft?: Draft) =>
     run(async () => {
       const others = draft?.changes.filter((c) => c.section !== 'theme' && c.section !== 'pages') ?? []
       const body = { title: draft?.title ?? 'New design of the web shop', changes: [...others, ...changes] }
       const next = draft
         ? await api.put<Draft>(`/configuration/drafts/${draft.id}`, { ...body, revision: draft.revision })
         : await api.post<Draft>('/configuration/drafts', body)
+      store(session, storeKey, undefined)
       setDraft(next)
       window.location.hash = `#/configuration/drafts/${next.id}`
     })
@@ -175,17 +200,33 @@ export function DesignPage({ draftId }: { draftId?: string }) {
             </button>
           ))}
         </div>
-        <button type="button" className="secondary" disabled={!canUndo} onClick={undo}>
+        <button type="button" className="secondary" disabled={!canUndo} onClick={() => step(undo)}>
           Undo
         </button>
-        <button type="button" className="secondary" disabled={!canRedo} onClick={redo}>
+        <button type="button" className="secondary" disabled={!canRedo} onClick={() => step(redo)}>
           Redo
         </button>
-        <button type="button" disabled={busy || changes.length === 0 || (Boolean(draft) && !isChanged)} onClick={() => void save()}>
+        <button type="button" disabled={busy || (draft ? !isChanged : changes.length === 0)} onClick={() => void save(draft)}>
           Save as draft
         </button>
       </div>
-      <ErrorBox error={error ?? loadError} />
+      <div className="designer-notes">
+        <ErrorBox error={error ?? loadError} />
+        {draft && error instanceof ApiError && error.status === 409 && (
+          <button type="button" className="secondary" disabled={busy} onClick={() => void save()}>
+            Save my work as a new draft
+          </button>
+        )}
+        {draft?.isOutdated && <p className="warning">The shop published something else since this draft began. You can go on here, and move the draft to the current version later.</p>}
+        {isRestored && isChanged && saved && (
+          <p className="warning">
+            This is your work from before, which was not saved.{' '}
+            <button type="button" className="secondary" onClick={() => (setIsRestored(false), step(() => start(saved)))}>
+              Throw it away
+            </button>
+          </p>
+        )}
+      </div>
       <aside className="designer-panel">
         <div className="tabs" role="group" aria-label="What to design">
           <button type="button" className="secondary" aria-pressed={tab === 'look'} onClick={() => setTab('look')}>
@@ -231,9 +272,12 @@ export function DesignPage({ draftId }: { draftId?: string }) {
         path={showsProducts ? '/products?preview=1' : `/${pageKey === 'home' ? '' : pageKey}?preview=1`}
         width={widths[device]}
         selected={tab === 'pages' ? selected : undefined}
-        onSelect={(block) => {
-          if (showsProducts) return
+        onSelect={(block, page) => {
+          // Links work in the preview, so it may show another page than the one that is open here.
+          if (page !== 'home' && !design.pages[page]) return
           setTab('pages')
+          setShowsProducts(false)
+          setPageKey(page)
           setSelected(block)
         }}
       />

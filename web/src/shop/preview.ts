@@ -27,7 +27,7 @@ export function usePreview() {
     // A click on a block selects it in the designer.
     const select = (e: MouseEvent) => {
       const block = (e.target as Element).closest<HTMLElement>('.block')
-      if (block) window.parent.postMessage({ type: 'select-block', block: Number(block.dataset.index) }, window.location.origin)
+      if (block) window.parent.postMessage({ type: 'select-block', block: Number(block.dataset.index), path: window.location.pathname }, window.location.origin)
     }
     window.addEventListener('message', receive)
     document.addEventListener('click', select, true)

@@ -18,10 +18,23 @@ async function shrink(file: File): Promise<Blob> {
     const canvas = document.createElement('canvas')
     canvas.width = Math.round(bitmap.width * scale)
     canvas.height = Math.round(bitmap.height * scale)
-    canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', quality))
-    if (blob && blob.size <= maxBytes) return blob
+    const context = canvas.getContext('2d')!
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+    const encode = (type: string) => new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality))
+    let blob = await encode('image/webp')
+    // Some browsers cannot write WebP and silently give a PNG, which is far too large for a photo.
+    if (blob && blob.type !== 'image/webp' && blob.size > maxBytes) {
+      context.globalCompositeOperation = 'destination-over'
+      context.fillStyle = '#fff'
+      context.fillRect(0, 0, canvas.width, canvas.height)
+      blob = await encode('image/jpeg')
+    }
+    if (blob && blob.size <= maxBytes) {
+      bitmap.close()
+      return blob
+    }
   }
+  bitmap.close()
   throw new Error(`“${file.name}” is too large, even after making it smaller.`)
 }
 

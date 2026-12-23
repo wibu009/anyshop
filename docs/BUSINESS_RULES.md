@@ -52,7 +52,7 @@ An order has three separate statuses because payment and delivery do not happen 
 - 5.1 Payment and fulfillment statuses are calculated from payments, refunds and handovers. Nobody sets them by hand.
 - 5.2 An order is completed when it is fully handed over and paid. Goods with a carrier are not handed over to the customer yet, so an online order is completed when the delivery is reported. A counter sale does this in one transaction. A later return or refund does not undo it: the order stays `Completed` and `Fulfilled`, and only its payment status changes.
 - 5.3 Confirming an online order reserves stock. Handing goods over consumes the reservation and writes the movement in the same transaction.
-- 5.4 An unpaid prepaid order expires after a configured time and releases its reservation. Cash-on-delivery orders do not expire this way. To keep anyone from holding all goods this way, one phone number can have at most 5 open orders, and an order has a limit per product.
+- 5.4 An unpaid prepaid order expires after a configured time and releases its reservation. Cash-on-delivery orders do not expire this way. A shop can set a time in which someone has to keep or send such an order; without that setting, they stay until a person cancels them. To keep anyone from holding all goods this way, one phone number can have at most 5 open orders, and an order has a limit per product.
 - 5.5 Only an order with nothing handed over can be cancelled. After that, use a return. Any money already received must be refunded.
 - 5.6 Lines copy the product name, SKU, options, price, discount, tax and cost.
 - 5.7 A confirmed order is not edited in place. Changes are recorded, and totals and reservations are recalculated together.
@@ -67,12 +67,12 @@ An order has three separate statuses because payment and delivery do not happen 
 - 6.1 One order can have several payments and refunds. They are never edited after they succeed.
 - 6.2 A gateway payment counts only after the server verifies the signature, currency and order. It counts for the amount the gateway confirms, which may differ from the amount due (see 6.4).
 - 6.3 A bank transfer without a verified notification must be confirmed by a person with permission, and the actor is recorded.
-- 6.4 Underpayment leaves the order partially paid. Overpayment is recorded and flagged. A payment that arrives after cancellation is recorded and queued for refund, never ignored.
+- 6.4 Underpayment leaves the order partially paid. Overpayment is recorded and flagged. A payment that arrives after cancellation is recorded and queued for refund, never ignored: the order stays in the list of work until the money is paid back.
 - 6.5 Refunds can never exceed the amount received, including when two refunds are requested at once.
 - 6.6 Gateway payments are refunded to the original source. Cash is refunded from an open cash shift. Refunds of bank transfers and cash on delivery to a bank account need approval from a second person, or a fresh passkey check when the shop has only one manager.
 - 6.7 A gateway refund is pending until the gateway confirms it. A timeout means unknown: check its status before trying again.
-- 6.8 With cash on delivery, the carrier owes the shop the money until it is reconciled. A failed delivery returns stock only when the goods physically arrive.
-- 6.9 Refunds have limits: each role has one for all cash refunds of one order, and the shop can have one for all refunds of 24 hours, cash and bank transfers together, which also holds for the owner. An exchange counts only with the cash that is paid out.
+- 6.8 With cash on delivery, the carrier owes the shop the money until it is reconciled. What the carrier has to collect is fixed when the goods leave, so money that arrives another way later is owed to the customer and does not hide the carrier's debt. A payout of another amount needs a reason. A failed delivery returns stock only when the goods physically arrive. What the carrier lost never returns to stock, but the customer still gets the money back.
+- 6.9 Refunds have limits: each role has one for all cash refunds of one order, and the same for refunds to a bank account, and the shop can have one for all refunds of 24 hours, cash and bank transfers together, which also holds for the owner. An exchange counts only with the cash that is paid out.
 
 ## 7. Returns, exchanges and shifts
 
@@ -109,7 +109,7 @@ An order has three separate statuses because payment and delivery do not happen 
 - 10.4 A failed invoice request does not undo a sale. It is retried and shown to the owner.
 - 10.5 Times are stored in UTC. The shop's time zone and closing hour decide the business day.
 - 10.6 Every order, payment, refund, return, goods receipt, movement and audit entry records its actor: type (`Human`, `AiAgent`, `Integration` or `System`), ID, and the person it acted for, if any.
-- 10.7 The name, phone number and address of an online order are kept apart from the order. People without the permission to see them get a masked phone number and no address.
+- 10.7 The name, phone number and address of an online order are kept apart from the order. People without the permission to see them get a masked phone number and no address. Removing them (10.2) also removes the words of the bank next to a transfer, bank accounts, tracking codes and the reasons people typed. It has to wait while the shop owes the customer money.
 
 ## Edge cases that need tests
 

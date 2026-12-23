@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Totals } from './cart-page'
-import { emptyCart, useCart } from '../cart'
+import { removeOrdered, useCart } from '../cart'
 import { forgetPending, newToken, pendingOrder, sendOrder } from '../orders'
 import { Link, navigate } from '../router'
 import { useQuote } from '../use-quote'
 import { useTitle } from '../use-title'
 import { ApiError } from '../../shared/api/client'
+import { readStored, session, store } from '../../shared/lib/storage'
 import { useAction } from '../../shared/hooks/use-action'
 import { ErrorBox } from '../../shared/ui/error-box'
 import { Field, fieldError } from '../../shared/ui/field'
@@ -28,15 +29,21 @@ function Choice(props: { name: string; value: string; checked: boolean; label: s
   )
 }
 
+const contactKey = 'anyshop.contact'
+const noContact = { name: '', phone: '', email: '', address: '', note: '' }
+
 export function CheckoutPage() {
   const items = useCart()
   const [delivery, setDelivery] = useState<'Delivery' | 'Pickup'>('Delivery')
   const [payment, setPayment] = useState<'OnReceipt' | 'BankTransfer'>('OnReceipt')
-  const [contact, setContact] = useState({ name: '', phone: '', email: '', address: '', note: '' })
+  const [contact, setContact] = useState(() => ({ ...noContact, ...readStored<typeof noContact>(session, contactKey) }))
   const [pending, setPending] = useState(pendingOrder)
   const { quote, error: quoteError, reload } = useQuote(items, delivery)
   const { busy, error, run, setError } = useAction()
   useTitle('Order')
+
+  // Someone who goes back to the cart does not have to type everything again. It is gone when the tab is closed.
+  useEffect(() => store(session, contactKey, contact), [contact])
 
   // What the shop does not offer cannot be chosen.
   useEffect(() => {
@@ -49,7 +56,8 @@ export function CheckoutPage() {
     void run(async () => {
       try {
         await sendOrder(body)
-        emptyCart()
+        removeOrdered(body.lines)
+        store(session, contactKey, undefined)
         navigate(`/order#${body.trackingToken}`)
       } catch (e) {
         setPending(pendingOrder())
@@ -71,7 +79,7 @@ export function CheckoutPage() {
           type="button"
           className="plain"
           onClick={() => {
-            forgetPending()
+            forgetPending(pending.id)
             setPending(undefined)
             setError(undefined)
           }}

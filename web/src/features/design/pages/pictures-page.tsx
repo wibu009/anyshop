@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { UploadButton } from '../picture-picker'
 import { pictureUrl } from '../pictures'
 import type { Media } from '../types'
+import { useUser } from '../../account/user-context'
 import { api } from '../../../shared/api/client'
 import { useAction } from '../../../shared/hooks/use-action'
 import { usePages } from '../../../shared/hooks/use-pages'
@@ -11,6 +12,7 @@ function PictureCard({ media, onHidden }: { media: Media; onHidden: () => void }
   const [description, setDescription] = useState(media.description)
   const [saved, setSaved] = useState(media.description)
   const { busy, error, run } = useAction()
+  const user = useUser()
   const save = (isArchived: boolean) =>
     run(async () => {
       await api.put<Media>(`/media/${media.id}`, { description, isArchived })
@@ -32,6 +34,22 @@ function PictureCard({ media, onHidden }: { media: Media; onHidden: () => void }
         <button type="button" className="plain" disabled={busy} onClick={() => void save(true)}>
           Hide
         </button>
+        {user.isOwner && user.type === 'Human' && (
+          <button
+            type="button"
+            className="plain"
+            disabled={busy}
+            onClick={() =>
+              confirm('Delete this picture for good? Products and pages that use it show a gap.') &&
+              void run(async () => {
+                await api.delete<Media>(`/media/${media.id}`)
+                onHidden()
+              })
+            }
+          >
+            Delete
+          </button>
+        )}
         <small className="muted">
           {media.width} × {media.height}
         </small>
@@ -53,7 +71,11 @@ export function PicturesPage() {
         For products and pages. Large pictures are made smaller, and hidden data such as the place of a photo is removed. The words under a
         picture are read aloud to people who cannot see it. A hidden picture stays where it is used already.
       </p>
-      <UploadButton multiple onUploaded={(files) => setAdded((all) => [...files.filter((f) => all.every((a) => a.id !== f.id)), ...all])} />
+      <UploadButton multiple onUploaded={(files) => {
+          const ids = files.map((f) => f.id)
+          setHidden((all) => all.filter((id) => !ids.includes(id)))
+          setAdded((all) => [...files, ...all.filter((a) => !ids.includes(a.id))])
+        }} />
       <ErrorBox error={media.error} />
       {media.items && shown.length === 0 && <p>There are no pictures yet.</p>}
       <div className="picture-grid">

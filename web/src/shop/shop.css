@@ -123,7 +123,7 @@ fieldset { border: 0; min-width: 0; }
 .price { font-variant-numeric: tabular-nums; }
 .price .from { color: var(--muted); font-size: .85em; }
 .badge { position: absolute; left: .6rem; top: .6rem; background: var(--surface); color: var(--highlight); font-size: .8em; font-weight: 600; padding: .15rem .55rem; border-radius: var(--radius-small); }
-.second { position: absolute; inset: 0; opacity: 0; }
+.second-picture { position: absolute; inset: 0; opacity: 0; }
 [data-card='framed'] .product-card a { border: max(1px, var(--border)) solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--surface); box-shadow: var(--shadow); }
 [data-card='framed'] .card-picture, [data-card='panel'] .card-picture { border-radius: 0; }
 [data-card='framed'] .picture, [data-card='panel'] .picture { border-radius: 0; }
@@ -373,14 +373,14 @@ main > .inner { padding-block: clamp(1.5rem, 4vw, 3rem); }
 
 /* Motion. Nobody who asked for less of it sees any. */
 @media (prefers-reduced-motion: no-preference) {
-  .shop:not([data-motion='none']) :is(.product-card a, .card-picture .picture img, .second, .button) { transition: transform .35s, opacity .35s, box-shadow .35s, filter .35s; }
+  .shop:not([data-motion='none']) :is(.product-card a, .card-picture .picture img, .second-picture, .button) { transition: transform .35s, opacity .35s, box-shadow .35s, filter .35s; }
   .shop[data-hover='zoom'] .product-card a:hover .picture img { transform: scale(1.05); }
   .shop[data-hover='lift'] .product-card a:hover { transform: translateY(-5px); }
   .shop[data-motion='lively'] .block > .inner { animation: rise both; animation-timeline: view(); animation-range: entry 0% entry 35%; }
   .shop[data-motion='lively'] .button:hover { transform: translateY(-2px); }
   .shop[data-motion='lively'] .added:not(:empty) { animation: pop .35s; }
 }
-.shop[data-hover='swap'] .product-card a:is(:hover, :focus-visible) .second { opacity: 1; }
+.shop[data-hover='swap'] .product-card a:is(:hover, :focus-visible) .second-picture { opacity: 1; }
 .shop[data-hover='tint'] .product-card a:hover .picture { background-color: var(--accent); }
 .shop[data-hover='tint'] .product-card a:hover .picture img { mix-blend-mode: luminosity; }
 .shop[data-motion='none'] .ticker ul { animation: none; }

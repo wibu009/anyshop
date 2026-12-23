@@ -22,7 +22,7 @@ export function ProductCard({ product }: { product: ProductSummary }) {
         <span className="card-picture">
           <ProductPicture id={product.imageIds[0]} name={product.name} />
           {second && (
-            <span className="second">
+            <span className="second-picture">
               <ProductPicture id={second} name={product.name} />
             </span>
           )}
