@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 namespace AnyShop.Modules.Identity.Application.Security.GetSecurity;
 
 internal sealed class GetSecurityQueryHandler(
-    IReadDb db, SecurityMessages messages, IMessageChannel channel, IShopActivity shop, IActorNames actorNames)
+    IReadDb db, SecurityMessages messages, IMessageChannel channel, IShopActivity shop, IPayoutAccount payout, IActorNames actorNames)
     : IQueryHandler<GetSecurityQuery, SecurityResponse>
 {
     private const int MaxItems = 50;
@@ -24,6 +24,7 @@ internal sealed class GetSecurityQueryHandler(
         var sent = await db.Query<Notification>().OrderByDescending(n => n.CreatedAt).Take(MaxItems)
             .Select(n => new MessageResponse(n.Id, n.Subject, n.Body, n.CreatedAt, n.SentAt)).ToListAsync(ct);
         return new SecurityResponse(limit, await messages.GetAddressAsync(ct), channel.IsConfigured, await shop.HasStartedAsync(ct),
+            await payout.GetAsync(ct),
             changes.ConvertAll(c => new PendingChangeResponse(
                 c.Id, c.Summary, c.Status.ToString(), names[c.RequestedBy], c.RequestedAt, c.EffectiveAt, c.ClosedAt)), sent);
     }

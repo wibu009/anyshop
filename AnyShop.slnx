@@ -49,6 +49,13 @@
     <Project Path="src/Modules/Payments/AnyShop.Modules.Payments.Infrastructure/AnyShop.Modules.Payments.Infrastructure.csproj" />
     <Project Path="src/Modules/Payments/AnyShop.Modules.Payments.Presentation/AnyShop.Modules.Payments.Presentation.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/Storefront/">
+    <Project Path="src/Modules/Storefront/AnyShop.Modules.Storefront.Application/AnyShop.Modules.Storefront.Application.csproj" />
+    <Project Path="src/Modules/Storefront/AnyShop.Modules.Storefront.Contracts/AnyShop.Modules.Storefront.Contracts.csproj" />
+    <Project Path="src/Modules/Storefront/AnyShop.Modules.Storefront.Domain/AnyShop.Modules.Storefront.Domain.csproj" />
+    <Project Path="src/Modules/Storefront/AnyShop.Modules.Storefront.Infrastructure/AnyShop.Modules.Storefront.Infrastructure.csproj" />
+    <Project Path="src/Modules/Storefront/AnyShop.Modules.Storefront.Presentation/AnyShop.Modules.Storefront.Presentation.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/AnyShop.ArchitectureTests/AnyShop.ArchitectureTests.csproj" />
     <Project Path="tests/AnyShop.IntegrationTests/AnyShop.IntegrationTests.csproj" />

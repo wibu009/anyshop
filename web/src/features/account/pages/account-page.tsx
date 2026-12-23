@@ -5,6 +5,7 @@ import { canUsePasskeys, createPasskey } from '../passkeys'
 import type { ChangeOutcome, Passkey } from '../types'
 import { useSensitiveAction } from '../use-sensitive-action'
 import { useUser } from '../user-context'
+import { DisplayForm } from '../../../admin/display-form'
 import { api } from '../../../shared/api/client'
 import { useLoad } from '../../../shared/hooks/use-load'
 import { formatTime } from '../../../shared/lib/format'
@@ -83,6 +84,9 @@ export function AccountPage({ onChanged }: { onChanged: () => Promise<void> }) {
       )}
       <ErrorBox error={error} />
       <OutcomeNotice outcome={outcome} />
+
+      <h2>Display on this device</h2>
+      <DisplayForm />
 
       <h2>Password</h2>
       <NewPasswordForm />

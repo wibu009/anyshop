@@ -69,6 +69,10 @@ internal sealed class SensitiveChanges(
             case ChangeKind.NotificationEmail:
                 (await security.GetAsync(ct)).ChangeNotificationEmail(Read<NewNotificationEmail>().Email);
                 break;
+            case ChangeKind.PayoutAccount:
+                var account = Read<NewPayoutAccount>().Account;
+                (await security.GetAsync(ct)).ChangePayoutAccount(account?.BankName, account?.BankCode, account?.AccountNumber, account?.Holder);
+                break;
             case ChangeKind.OwnerPassword:
                 var password = Read<NewPassword>();
                 (await users.LockAsync(password.UserId, ct))!.ChangePassword(password.PasswordHash);

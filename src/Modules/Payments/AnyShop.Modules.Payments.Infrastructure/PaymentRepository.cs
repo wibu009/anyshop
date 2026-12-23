@@ -16,6 +16,16 @@ internal sealed class PaymentRepository(AnyShopDbContext db) : IPaymentRepositor
         return new OrderAccount(orderId, payments, refunds);
     }
 
+    public Task<Payment?> FindAsync(Guid id, CancellationToken ct) => db.Set<Payment>().SingleOrDefaultAsync(p => p.Id == id, ct);
+
+    public Task<TransferReference?> FindReferenceAsync(Guid paymentId, CancellationToken ct) =>
+        db.Set<TransferReference>().SingleOrDefaultAsync(r => r.PaymentId == paymentId, ct);
+
+    public Task ForgetReferencesAsync(Guid orderId, CancellationToken ct) =>
+        db.Set<TransferReference>().Where(r => db.Set<Payment>().Any(p => p.Id == r.PaymentId && p.OrderId == orderId)).ExecuteDeleteAsync(ct);
+
+    public void Add(TransferReference reference) => db.Add(reference);
+
     public void Add(Payment payment) => db.Add(payment);
 
     public void Add(Refund refund) => db.Add(refund);

@@ -1,0 +1,52 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using AnyShop.Common.Application.Data;
+using AnyShop.Common.Application.Messaging;
+using AnyShop.Common.Domain;
+using AnyShop.Common.Domain.Results;
+using AnyShop.Modules.Catalog.Contracts;
+using AnyShop.Modules.Catalog.Domain.Products;
+using AnyShop.Modules.Storefront.Contracts;
+using Microsoft.EntityFrameworkCore;
+
+namespace AnyShop.Modules.Catalog.Application.Shop.GetShopProduct;
+
+internal sealed class GetShopProductQueryHandler(IReadDb db, IWebShop shop, IAvailability availability) : IQueryHandler<GetShopProductQuery, ShopProductResponse>
+{
+    public async Task<Result<ShopProductResponse>> HandleAsync(GetShopProductQuery query, CancellationToken ct)
+    {
+        if (!await shop.IsVisibleAsync(ct))
+        {
+            return ShopErrors.Closed;
+        }
+
+        var product = query.Slug.Contains('\0') ? null : await db.Query<Product>().Include(p => p.Type).Include(p => p.Variants).SingleOrDefaultAsync(p => p.Slug == query.Slug && p.IsOnline, ct);
+        var variants = product?.Variants.Where(v => !v.IsArchived).OrderBy(v => v.Id).ToList() ?? [];
+        if (variants.Count == 0)
+        {
+            return ShopErrors.ProductNotFound;
+        }
+
+        var type = product!.Type;
+        var most = await shop.GetMostPiecesAsync(ct);
+        var available = await availability.GetAsync([.. variants.Select(v => v.Id)], ct);
+        return new ShopProductResponse(product.Slug!, product.Name, product.Description, type.Key, type.Name, product.ImageIds,
+            [.. type.Attributes.Where(a => !a.IsArchived && product.Attributes[a.Key] is not null).Select(a => new ShopFact(a.Name, Show(product.Attributes[a.Key]!)))],
+            [
+                .. type.Options.Select(o =>
+                {
+                    var used = variants.Select(v => v.OptionValues.GetValueOrDefault(o.Key)).OfType<string>().Distinct().ToList();
+                    return new ShopOption(o.Key, o.Name, [.. o.Values.Where(used.Contains).Concat(used.Except(o.Values))]);
+                }).Where(o => o.Values.Count > 0),
+            ],
+            variants.ConvertAll(v => new ShopVariant(v.Id, v.OptionValues, v.Price, Math.Min(most, available.GetValueOrDefault(v.Id)))));
+    }
+
+    private static string Show(JsonNode value) => value.GetValueKind() switch
+    {
+        JsonValueKind.True => "Yes",
+        JsonValueKind.False => "No",
+        JsonValueKind.Number => DecimalText.Format(value.GetValue<decimal>()),
+        _ => value.ToString(),
+    };
+}

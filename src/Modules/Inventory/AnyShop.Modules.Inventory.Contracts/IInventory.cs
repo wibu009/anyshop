@@ -17,13 +17,30 @@ public interface IInventory
 
     /// <summary>The pieces with these serial numbers. Refused if one of them is not in stock at the location.</summary>
     Task<Result<IReadOnlyDictionary<SerialNumber, UnitInfo>>> FindUnitsAsync(
-        Guid locationId, IReadOnlyCollection<SerialNumber> serials, CancellationToken ct);
+        Guid locationId, IReadOnlyCollection<SerialNumber> serials, CancellationToken ct, bool alsoReserved = false);
 
     /// <summary>The piece in stock at the location whose serial number was scanned.</summary>
     Task<UnitInfo?> FindUnitAsync(Guid locationId, string serial, CancellationToken ct);
 
     /// <summary>Takes sold goods out of stock. Refused if there is not enough (rule 3.4).</summary>
     Task<Result> IssueForSaleAsync(Guid orderId, Guid locationId, IReadOnlyCollection<StockLine> lines, CancellationToken ct);
+
+    /// <summary>The location whose stock the web shop sells.</summary>
+    Task<Guid?> FindOnlineLocationAsync(CancellationToken ct);
+
+    /// <summary>The oldest pieces that nobody holds. Pieces with a price of their own are only sold at the counter.</summary>
+    Task<IReadOnlyList<UnitInfo>> FindFreeUnitsAsync(Guid locationId, Guid variantId, int count, CancellationToken ct);
+
+    /// <summary>Holds goods for an online order. Refused if there is not enough left (rules 3.4 and 5.3).</summary>
+    Task<Result> ReserveAsync(Guid orderId, Guid locationId, IReadOnlyCollection<StockLine> lines, CancellationToken ct);
+
+    /// <summary>Gives up what an order still holds. Safe to repeat.</summary>
+    Task ReleaseAsync(Guid orderId, CancellationToken ct);
+
+    /// <summary>
+    /// Takes goods out of stock that the order holds. Refused if they turned out to be broken or lost in the meantime.
+    /// </summary>
+    Task<Result> IssueReservedAsync(Guid orderId, Guid locationId, IReadOnlyCollection<StockLine> lines, CancellationToken ct);
 
     /// <summary>Puts returned goods back into stock at their original cost, unless they are damaged (rules 4.4 and 7.2).</summary>
     Task<Result> TakeBackAsync(

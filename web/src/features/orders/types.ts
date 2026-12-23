@@ -1,4 +1,5 @@
 import type { Actor, Decimal } from '../../shared/api/types'
+import type { OnlineOrder } from '../online/types'
 import type { Discount } from '../../shared/lib/discount'
 
 export interface SaleLine {
@@ -35,6 +36,7 @@ export interface Scan {
 export interface OrderSummary {
   id: string
   number: string
+  channel: 'Counter' | 'Online'
   status: string
   paymentStatus: string
   fulfillmentStatus: string
@@ -76,6 +78,8 @@ export interface MoneyRecord {
 export interface Payment extends MoneyRecord {
   cashReceived: Decimal | null
   change: Decimal | null
+  /** What the bank wrote next to a transfer. */
+  reference: string | null
 }
 
 export interface OrderLink {
@@ -93,7 +97,6 @@ export interface GoodsReturn {
 }
 
 export interface Order extends OrderSummary {
-  channel: string
   locationId: string
   subtotal: Decimal
   discount: Decimal
@@ -106,4 +109,6 @@ export interface Order extends OrderSummary {
   payments: Payment[]
   refunds: MoneyRecord[]
   returns: GoodsReturn[]
+  /** null for a counter sale. */
+  online: OnlineOrder | null
 }

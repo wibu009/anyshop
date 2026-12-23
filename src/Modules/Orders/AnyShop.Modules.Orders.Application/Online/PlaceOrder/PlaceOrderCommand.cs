@@ -1,0 +1,18 @@
+using AnyShop.Common.Application.Access;
+using AnyShop.Common.Application.Idempotency;
+using AnyShop.Common.Application.Messaging;
+using AnyShop.Modules.Orders.Domain.Online;
+
+namespace AnyShop.Modules.Orders.Application.Online.PlaceOrder;
+
+/// <summary>A guest orders in the web shop. The order holds its goods from this moment (rule 5.3).</summary>
+/// <param name="Id">Chosen by the browser, so it can repeat the command safely (rule 5.9).</param>
+/// <param name="TrackingToken">A secret that the browser makes. See <see cref="Online.TrackingToken"/>.</param>
+/// <param name="ExpectedTotal">The total the customer saw (rule 5.10).</param>
+[Public]
+public sealed record PlaceOrderCommand(
+    Guid Id, List<CartLine>? Lines, DeliveryMethod? Delivery, PaymentChoice? Payment, ContactInput? Contact, string? TrackingToken,
+    decimal? ExpectedTotal) : ICommand<SaveOutcome>, ITransactionalCommand
+{
+    string ITransactionalCommand.LockKey => $"order:{Id}";
+}

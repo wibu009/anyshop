@@ -56,4 +56,10 @@ export interface Product {
   name: string
   attributes: Record<string, string | number | boolean>
   variants: Variant[]
+  description: string
+  /** Customers of the web shop see it. */
+  isOnline: boolean
+  imageIds: string[]
+  /** Its address in the web shop. */
+  slug: string | null
 }

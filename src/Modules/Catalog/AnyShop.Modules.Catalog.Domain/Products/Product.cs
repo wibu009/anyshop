@@ -23,6 +23,25 @@ public sealed class Product
     /// <summary>What the owner typed. The SKUs of the variants start with it.</summary>
     public string Sku { get; private set; } = null!;
     public JsonObject Attributes { get; private set; } = null!;
+
+    /// <summary>For customers of the web shop, in plain text.</summary>
+    public string Description { get; private set; } = "";
+
+    /// <summary>The web shop shows it. The counter sells everything.</summary>
+    public bool IsOnline { get; private set; }
+
+    /// <summary>The pictures, the main one first.</summary>
+    public IReadOnlyList<Guid> ImageIds { get; private set; } = [];
+
+    /// <summary>The address in the web shop. It stays when the name changes, so links keep working.</summary>
+    public string? Slug { get; private set; }
+
+    /// <summary>What customers find the product by, in plain letters.</summary>
+    public string SearchText { get; private set; } = "";
+
+    /// <summary>What customers can filter by.</summary>
+    public IReadOnlyList<string> Facets { get; private set; } = [];
+
     public IReadOnlyCollection<Variant> Variants => _variants;
 
     /// <summary>Every product has at least one variant (rule 2.1). Options make one for every combination of values.</summary>
@@ -52,6 +71,7 @@ public sealed class Product
         var product = new Product
         {
             Id = Guid.CreateVersion7(), ProductTypeId = type.Id, Type = type, Name = productName, Sku = productSku, Attributes = values,
+            IsOnline = true,
         };
         var added = product.AddVariants(combinations, price!.Value, []);
         if (!added.IsSuccess)
@@ -83,6 +103,21 @@ public sealed class Product
         return checks.Error is { } error ? error : AddVariants(combinations, price!.Value, takenSkus);
     }
 
+    public void Change(string name, string description, bool isOnline, IReadOnlyList<Guid> imageIds)
+    {
+        (Name, Description, IsOnline, ImageIds) = (name, description, isOnline, imageIds);
+        UpdateSearch();
+    }
+
+    /// <param name="slug">One that no other product has.</param>
+    public void SetSlug(string slug)
+    {
+        Slug = slug;
+        UpdateSearch();
+    }
+
+    private void UpdateSearch() => (SearchText, Facets) = (ProductSearch.TextOf(this), ProductSearch.FacetsOf(this));
+
     private Result AddVariants(
         IReadOnlyList<IReadOnlyDictionary<string, string>> combinations, decimal price, IEnumerable<string> takenSkus)
     {
@@ -104,6 +139,8 @@ public sealed class Product
             taken.Add(sku);
             _variants.Add(new Variant(this, sku, values, price));
         }
+
+        UpdateSearch();
 
         return Result.Success;
     }

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { OptionFields } from '../option-fields'
+import { ShopWindowForm } from '../shop-window-form'
 import type { Variant } from '../types'
 import { useCatalog, type CatalogItem } from '../use-catalog'
 import { can, useUser } from '../../account/user-context'
@@ -137,6 +138,13 @@ export function ProductPage({ id }: { id: string }) {
             )
           })}
       </dl>
+      {can(user, 'ManageProducts') && (
+        <>
+          <h2>In the web shop</h2>
+          <ShopWindowForm key={product.id} product={product} onSaved={catalog.reload} />
+        </>
+      )}
+
       <h2>Variants</h2>
       <div className="table">
         <table>

@@ -1,0 +1,82 @@
+import { useEffect, useState } from 'react'
+import { nextStep } from '../next-step'
+import type { OnlineOrderSummary } from '../types'
+import { usePages } from '../../../shared/hooks/use-pages'
+import { formatMoney, formatTime } from '../../../shared/lib/format'
+import { ErrorBox } from '../../../shared/ui/error-box'
+import { OlderButton } from '../../../shared/ui/older-button'
+
+function OrderTable({ isOpen }: { isOpen: boolean }) {
+  const orders = usePages<OnlineOrderSummary>(`/online-orders?open=${isOpen}`, (o) => o.id)
+  const { refresh } = orders
+  // New orders arrive while the page stays open.
+  useEffect(() => {
+    const timer = setInterval(() => document.visibilityState === 'visible' && void refresh(), 60_000)
+    return () => clearInterval(timer)
+  }, [refresh])
+  return (
+    <>
+      <ErrorBox error={orders.error} />
+      {orders.items?.length === 0 && <p>{isOpen ? 'Nothing to do. New orders from the web shop appear here.' : 'There are no online orders yet.'}</p>}
+      {orders.items && orders.items.length > 0 && (
+        <div className="table">
+          <table>
+            <thead>
+              <tr>
+                <th>Number</th>
+                <th>Next step</th>
+                <th>Customer</th>
+                <th>Ordered</th>
+                <th className="number">Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {orders.items.map((order) => {
+                const [step, tone] = nextStep(order)
+                return (
+                  <tr key={order.id}>
+                    <td>
+                      <a href={`#/orders/${order.id}`}>{order.number}</a>
+                    </td>
+                    <td>
+                      <span className="state" data-tone={tone}>
+                        {step}
+                      </span>
+                      {order.payBefore && <div className="muted">until {formatTime(order.payBefore)}</div>}
+                      {order.confirmBefore && <div className="muted">ends {formatTime(order.confirmBefore)}</div>}
+                    </td>
+                    <td>
+                      {order.customer}
+                      <div className="muted">{order.phone}</div>
+                    </td>
+                    <td>{formatTime(order.createdAt)}</td>
+                    <td className="number">{formatMoney(order.total, order.currency)}</td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <OlderButton list={orders} />
+    </>
+  )
+}
+
+export function OnlineOrdersPage() {
+  const [isOpen, setIsOpen] = useState(true)
+  return (
+    <>
+      <h1>Online orders</h1>
+      <div className="tabs" role="group" aria-label="Which orders">
+        <button type="button" className="secondary" aria-pressed={isOpen} onClick={() => setIsOpen(true)}>
+          To do
+        </button>
+        <button type="button" className="secondary" aria-pressed={!isOpen} onClick={() => setIsOpen(false)}>
+          All
+        </button>
+      </div>
+      <OrderTable key={String(isOpen)} isOpen={isOpen} />
+    </>
+  )
+}

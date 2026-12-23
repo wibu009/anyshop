@@ -45,7 +45,9 @@ internal sealed class WriteOffStockCommandHandler(
         }
 
         var units = await inventory.FindUnitsAsync(
-            command.LocationId, [.. lines.Where(l => l.Serial is not null).Select(l => new SerialNumber(l.VariantId, l.Serial!))], ct);
+            command.LocationId, [.. lines.Where(l => l.Serial is not null).Select(l => new SerialNumber(l.VariantId, l.Serial!))], ct,
+            // A piece that an order holds can break as well (rule 5.11).
+            alsoReserved: true);
         if (!units.IsSuccess)
         {
             return units.Error;
@@ -62,7 +64,7 @@ internal sealed class WriteOffStockCommandHandler(
             stockLines.Select(l => StockWriteOffLine.Create(l.Variant.Id, l.UnitId, l.Quantity, l.UnitCost)), currentActor.Get(), fingerprint,
             clock.GetUtcNow()));
         var taken = await keeper.TakeOutAsync(MovementReason.WriteOff, command.Id, command.LocationId, stockLines,
-            command.Reason == WriteOffReason.Damaged ? UnitStatus.Damaged : UnitStatus.Lost, ct);
+            command.Reason == WriteOffReason.Damaged ? UnitStatus.Damaged : UnitStatus.Lost, leaveReserved: false, ct);
         return taken.IsSuccess ? SaveOutcome.Created : taken.Error;
     }
 }

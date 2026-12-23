@@ -25,7 +25,7 @@ public sealed class StockUnit
     public string? Note { get; private set; }
     public Guid GoodsReceiptId { get; private set; }
 
-    /// <summary>The last order that sold it. Only this order can bring it back (rule 7.5).</summary>
+    /// <summary>The order that holds it, or the last one that sold it. Only this order can bring it back (rule 7.5).</summary>
     public Guid? OrderId { get; private set; }
 
     public static StockUnit Receive(Guid variantId, string serial, Guid locationId, decimal unitCost, decimal? price, Guid receiptId) =>
@@ -37,10 +37,33 @@ public sealed class StockUnit
 
     public bool IsInStockAt(Guid locationId) => Status == UnitStatus.InStock && LocationId == locationId;
 
+    /// <summary>In the building, also if an order holds it.</summary>
+    public bool IsOnHandAt(Guid locationId) => Status is UnitStatus.InStock or UnitStatus.Reserved && LocationId == locationId;
+
+    public bool TryReserve(Guid locationId, Guid orderId)
+    {
+        if (!IsInStockAt(locationId))
+        {
+            return false;
+        }
+
+        (Status, OrderId) = (UnitStatus.Reserved, orderId);
+        return true;
+    }
+
+    /// <summary>Does nothing if the piece got lost while the order held it.</summary>
+    public void Release(Guid orderId)
+    {
+        if (Status == UnitStatus.Reserved && OrderId == orderId)
+        {
+            (Status, OrderId) = (UnitStatus.InStock, null);
+        }
+    }
+
     /// <summary>The shop gets a piece again that it had before, such as a phone it bought back or had repaired.</summary>
     public bool TryReceiveAgain(Guid locationId, decimal unitCost, decimal? price, Guid receiptId)
     {
-        if (Status == UnitStatus.InStock)
+        if (Status is UnitStatus.InStock or UnitStatus.Reserved)
         {
             return false;
         }
@@ -52,7 +75,8 @@ public sealed class StockUnit
     /// <param name="orderId">Only if it is sold.</param>
     public bool TryLeave(Guid locationId, UnitStatus reason, Guid? orderId)
     {
-        if (!IsInStockAt(locationId))
+        // A piece that an order holds can break or get lost, but nobody else can buy it.
+        if (reason == UnitStatus.Sold ? !IsInStockAt(locationId) : !IsOnHandAt(locationId))
         {
             return false;
         }
@@ -62,14 +86,14 @@ public sealed class StockUnit
     }
 
     /// <summary>The customer brings it back. It must still belong to this order, so one piece never comes back twice.</summary>
-    public bool TryTakeBack(Guid orderId, Guid locationId, bool isResellable)
+    public bool TryTakeBack(Guid orderId, Guid locationId, UnitStatus becomes)
     {
         if (Status != UnitStatus.Sold || OrderId != orderId)
         {
             return false;
         }
 
-        (Status, LocationId, OrderId) = (isResellable ? UnitStatus.InStock : UnitStatus.Damaged, locationId, null);
+        (Status, LocationId, OrderId) = (becomes, locationId, null);
         return true;
     }
 

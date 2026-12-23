@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Orders.Application.Orders.GetOrder;
 
-internal sealed class GetOrderQueryHandler(IReadDb db, IPayments payments, IActorNames actorNames, ICurrentAccess currentAccess, Currency currency)
+internal sealed class GetOrderQueryHandler(IReadDb db, OnlineOrderReader online, IPayments payments, IActorNames actorNames, ICurrentAccess currentAccess, Currency currency)
     : IQueryHandler<GetOrderQuery, OrderResponse>
 {
     public async Task<Result<OrderResponse>> HandleAsync(GetOrderQuery query, CancellationToken ct)
@@ -36,6 +36,8 @@ internal sealed class GetOrderQueryHandler(IReadDb db, IPayments payments, IActo
             .Join(db.Query<Order>(), r => r.OrderId, o => o.Id, (_, o) => new OrderLink(o.Id, o.Number)).SingleAsync(ct);
 
         var seesCosts = access.Has(Permission.ViewCosts);
+        // Banks write the full name of the customer into it.
+        var seesReferences = access.Has(Permission.ViewContacts) || access.Has(Permission.ConfirmPayments);
         return new OrderResponse(order.Id, order.Number, order.Channel.ToString(), order.LocationId,
             order.Status.ToString(), order.PaymentStatus.ToString(), order.FulfillmentStatus.ToString(), order.Currency,
             order.Lines.Sum(l => currency.Round(l.UnitPrice * l.Quantity)), order.Lines.Sum(l => l.Discount + l.OrderDiscount),
@@ -47,9 +49,10 @@ internal sealed class GetOrderQueryHandler(IReadDb db, IPayments payments, IActo
                 seesCosts ? l.LineTotal - l.TaxAmount - currency.Round(l.UnitCost * l.Quantity) : null,
                 returned[l.Id].Sum(), l.Quantity - returned[l.Id].Sum()))],
             [.. money.Payments.Select(p => new PaymentResponse(
-                p.Id, p.Method, p.Amount, p.CashReceived, p.CashReceived - p.Amount, p.CreatedAt, names[p.Actor]))],
+                p.Id, p.Method, p.Amount, p.CashReceived, p.CashReceived - p.Amount, seesReferences ? p.Reference : null, p.CreatedAt, names[p.Actor]))],
             [.. money.Refunds.Select(r => new RefundResponse(r.Id, r.ReturnId, r.Method, r.Amount, r.CreatedAt, names[r.Actor]))],
             [.. returns.Select(r => new ReturnResponse(r.Id, r.LocationId, r.Amount, exchangedFor.GetValueOrDefault(r.Id), r.CreatedAt, names[r.Actor],
-                [.. r.Lines.Select(l => new ReturnLineResponse(l.OrderLineId, l.Quantity, l.Condition.ToString(), l.Amount))]))]);
+                [.. r.Lines.Select(l => new ReturnLineResponse(l.OrderLineId, l.Quantity, l.Condition.ToString(), l.Amount))]))],
+            await online.ReadAsync(order, ct));
     }
 }

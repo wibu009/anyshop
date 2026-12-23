@@ -80,7 +80,7 @@ public sealed class McpTests(Shop shop) : IClassFixture<Shop>
         });
 
         Assert.True(result.IsError);
-        Assert.Contains("The section must be one of: features, productTypes, settings.", Text(result));
+        Assert.Contains("The section must be one of: features, pages, productTypes, settings, theme.", Text(result));
     }
 
     [Fact]

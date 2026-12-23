@@ -76,7 +76,7 @@ internal sealed class ReturnDesk(
             {
                 var line = sold[l.OrderLineId];
                 return new TakenBackLine(
-                    new StockLine(variants.Value[line.VariantId], l.Quantity, line.UnitCost, line.UnitId), l.Condition == ReturnCondition.Resellable);
+                    new StockLine(variants.Value[line.VariantId], l.Quantity, line.UnitCost, line.UnitId), l.Condition == ReturnCondition.Resellable, l.Condition == ReturnCondition.Lost);
             }),
         ], ct);
         return stocked.IsSuccess ? goodsReturn : stocked.Error;

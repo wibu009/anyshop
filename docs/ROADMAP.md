@@ -60,13 +60,14 @@ The goal is one thin, working path. It may look plain.
 
 ## Milestone 5: Web shop
 
-- [ ] Search, cart, guest checkout and order tracking
-- [ ] New interface design for the web shop, counter and admin, following "Look and feel" in `CUSTOMIZATION.md`
-- [ ] Page builder and themes on the draft path
-- [ ] A finished look for each preset
-- [ ] Stock reservations that expire
-- [ ] Cash on delivery and manually confirmed bank transfer QR
-- [ ] Bot limits on public endpoints
+- [x] Search, cart, guest checkout and order tracking
+- [x] New interface design for the web shop, counter and admin, following "Look and feel" in `CUSTOMIZATION.md`
+- [x] Page builder and themes on the draft path
+- [x] Pictures for products and pages, and videos from YouTube or Vimeo
+- [x] A finished look for each preset
+- [x] Stock reservations that expire
+- [x] Cash on delivery and manually confirmed bank transfer QR
+- [x] Bot limits on public endpoints
 
 **Acceptance check:** the web shop and the counter sell from the same stock without overselling, and a failed delivery returns stock only after the goods arrive.
 

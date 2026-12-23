@@ -13,8 +13,15 @@ public static class StockErrors
             $"Not enough stock of \"{product}\" ({sku}): {DecimalText.Format(onHand)} available, "
             + $"{DecimalText.Format(requested)} requested.");
 
+    /// <summary>For customers, who do not know the codes of the shop.</summary>
+    public static Error NotEnoughToReserve(string product, decimal available) =>
+        Error.Conflict("insufficient_stock", available == 0 ? $"\"{product}\" is sold out." : $"There are only {DecimalText.Format(available)} of \"{product}\" left.");
+
     public static Error SerialNotInStock(string serial) =>
         Error.Conflict("serial_not_in_stock", $"The piece with serial number {serial} is not in stock at this location.");
+
+    public static Error SerialReserved(string serial) =>
+        Error.Conflict("serial_reserved", $"The piece with serial number {serial} belongs to an online order. Take another one, or cancel that order first.");
 
     public static Error SerialExists(string serial) =>
         Error.Conflict("serial_exists", $"The piece with serial number {serial} is already in stock.");

@@ -1,4 +1,3 @@
-using System.Text.Json.Serialization;
 using AnyShop.Api.Extensions;
 using AnyShop.Api.Middleware;
 using AnyShop.Common.Application.Serialization;
@@ -13,6 +12,8 @@ using AnyShop.Modules.Inventory.Application.Locations;
 using AnyShop.Modules.Inventory.Infrastructure;
 using AnyShop.Modules.Orders.Infrastructure;
 using AnyShop.Modules.Payments.Infrastructure;
+using AnyShop.Modules.Storefront.Infrastructure;
+using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -40,6 +41,7 @@ var webUrl = builder.Configuration.GetValue<Uri>("Shop:WebUrl")
     ?? throw new InvalidOperationException("Set Shop:WebUrl to the address of the web app.");
 builder.Services
     .AddConfigurationModule(webUrl)
+    .AddStorefrontModule()
     .AddCatalogModule()
     .AddInventoryModule(new InventorySettings(identity.AiAgentAccounts ? ["Main shop", AiAgentAccounts.LocationName] : ["Main shop"]))
     .AddPaymentsModule()
@@ -48,6 +50,7 @@ builder.Services
     .AddIdentityModule(identity, builder.Configuration.GetSection("Mail").Get<MailSettings>() ?? new MailSettings(), webUrl,
         allowHttpCookies: builder.Environment.IsDevelopment());
 
+builder.Services.AddRateLimits(builder.Configuration);
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ErrorHandler>();
 // Unreadable requests also go through ErrorHandler, in every environment.
@@ -72,8 +75,10 @@ if (args is ["recover-owner"])
     return;
 }
 
+app.UseForwardedHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 

@@ -1,5 +1,6 @@
 {
   "key": "clothing-shop",
+  "kind": "Shop",
   "name": "Clothing shop",
   "description": "Clothes and shoes in sizes and colors, plus accessories. Goods can come back or be exchanged for 30 days. Prices include tax; set your tax rate on each product type.",
   "changes": [
@@ -48,6 +49,9 @@
       }
     },
     { "section": "settings", "key": "return-days", "value": { "value": 30 } },
-    { "section": "settings", "key": "receipt-footer", "value": { "value": "Thank you! Unworn items can be exchanged within 30 days with this receipt." } }
+    { "section": "settings", "key": "receipt-footer", "value": { "value": "Thank you! Unworn items can be exchanged within 30 days with this receipt." } },
+    {"section": "theme", "key": "theme", "value": {"page": "#ffffff", "surface": "#f1f1ee", "text": "#0e0e0e", "muted": "#55554f", "line": "#0e0e0e", "accent": "#1b36e0", "onAccent": "#ffffff", "highlight": "#c4163a", "headerBackground": "#ffffff", "headerText": "#0e0e0e", "footerBackground": "#0e0e0e", "footerText": "#ffffff", "headingFont": "archivo", "bodyFont": "inter", "headingScale": 1.44, "headingWeight": 800, "headingCase": "upper", "letterSpacing": -0.03, "lineHeight": 1.45, "radius": 0, "borderWidth": 2, "buttonShape": "square", "header": "split", "columns": 3, "imageShape": "3/4", "card": "overlay", "productList": "editorial", "hover": "swap", "motion": "lively", "productPage": "gallery", "pageWidth": 1440}},
+    {"section": "pages", "key": "home", "value": {"title": "Home", "inMenu": false, "blocks": [{"type": "ticker", "items": [{"text": "New this week"}, {"text": "Try it on at home"}, {"text": "Exchange any size"}], "speed": "normal", "size": "small", "background": "accent", "space": "none", "width": "full"}, {"type": "hero", "title": "Wear it out.", "text": "Clothes that are made to be worn, washed and worn again.", "button": "Shop everything", "link": "/products", "layout": "type", "height": "screen", "width": "full"}, {"type": "products", "title": "New in", "sort": "newest", "count": 7, "button": "See all", "layout": "feature"}, {"type": "split", "title": "The wrong size is no problem", "text": "Order what you like. If it does not fit, bring it back or change it for another size.\n\n- Exchange in the shop\n- Refund for clothes that were not worn", "side": "right", "button": "How it works", "link": "/help", "background": "dark"}, {"type": "kinds", "title": "By kind", "layout": "tiles", "items": [{"kind": "clothing", "label": "Clothing"}, {"kind": "shoes", "label": "Shoes"}, {"kind": "accessory", "label": "Accessory"}]}]}},
+    {"section": "pages", "key": "help", "value": {"title": "Help", "inMenu": true, "inFooter": true, "position": 50, "blocks": [{"type": "text", "title": "How ordering works", "text": "Put what you like into the cart and tell us where it should go. You do not need an account.\n\n- Pay on delivery, when you collect the order, or by bank transfer\n- You get a link that always shows where your order is\n- You can cancel until we pack it", "width": "narrow"}, {"type": "questions", "title": "Bringing something back", "items": [{"question": "How long do I have?", "answer": "The page of your order shows the last day."}, {"question": "How do I get my money?", "answer": "In cash at the counter, or to your bank account."}], "width": "narrow"}]}}
   ]
 }

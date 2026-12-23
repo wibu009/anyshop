@@ -16,7 +16,7 @@ public sealed class LayerTests
 {
     private const string EntityFramework = "Microsoft.EntityFrameworkCore";
     private const string AspNetCore = "Microsoft.AspNetCore";
-    private static readonly string[] ModuleNames = ["Catalog", "Configuration", "Identity", "Inventory", "Orders", "Payments"];
+    private static readonly string[] ModuleNames = ["Catalog", "Configuration", "Identity", "Inventory", "Orders", "Payments", "Storefront"];
     private static readonly Assembly[] Assemblies = LoadAssemblies();
 
     public static TheoryData<string> Projects(string layer) =>
@@ -83,7 +83,9 @@ public sealed class LayerTests
         Assert.Empty(requests.Where(t => t.GetCustomAttribute<AccessAttribute>() is null).Select(t => t.Name));
 
         // Only these work without signing in.
-        Assert.Equal(["CancelChangeByLinkCommand", "FinishPasskeySignInCommand", "SignInCommand", "StartPasskeySignInCommand"],
+        Assert.Equal(["CancelByCustomerCommand", "CancelChangeByLinkCommand", "FindTrackingCommand", "FinishPasskeySignInCommand", "GetFrontPageQuery",
+                "GetFrontQuery", "GetKindsQuery", "GetMediaContentQuery", "GetShopProductQuery", "GetShopProductsQuery", "PlaceOrderCommand", "QuoteCartQuery",
+                "SignInCommand", "StartPasskeySignInCommand", "TrackOrderQuery"],
             requests.Where(t => t.GetCustomAttribute<PublicAttribute>() is not null).Select(t => t.Name).Order());
     }
 

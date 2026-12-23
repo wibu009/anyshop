@@ -132,7 +132,7 @@ test('a sale in another tab does not hide a sale whose answer was lost', async (
   const { book, option } = await createBook(page)
   await receive(page, option, '5', '50000')
   const other = await context.newPage()
-  await other.goto('/')
+  await other.goto('/admin/')
   await fillCart(other, option, '5')
   await fillCart(page, option, '5')
 
@@ -178,7 +178,7 @@ test('leaving the page during a sale does not lose or repeat it', async ({ page 
 })
 
 test('mistakes get a clear message', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/admin/')
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password').fill('not the password')
   await page.getByRole('button', { name: 'Sign in' }).click()

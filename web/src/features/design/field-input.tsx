@@ -1,0 +1,177 @@
+import { useId, useState } from 'react'
+import { PicturePicker } from './picture-picker'
+import { pictureUrl } from './pictures'
+import type { Field } from './types'
+import type { ProductType } from '../catalog/types'
+import type { Item } from '../configuration/types'
+
+interface Props {
+  field: Field
+  value: unknown
+  types: ProductType[]
+  onChange: (value: unknown) => void
+}
+
+function ImageInput({ value, onChange, label }: { value: string; onChange: (value: string) => void; label: string }) {
+  const [isChoosing, setIsChoosing] = useState(false)
+  return (
+    <div className="image-input">
+      {value && <img src={pictureUrl(value)} alt="" />}
+      <button type="button" className="secondary" aria-label={`Choose: ${label}`} onClick={() => setIsChoosing(true)}>
+        {value ? 'Change' : 'Choose a picture'}
+      </button>
+      {value && (
+        <button type="button" className="plain" aria-label={`Remove: ${label}`} onClick={() => onChange('')}>
+          Remove
+        </button>
+      )}
+      {isChoosing && (
+        <PicturePicker
+          onClose={() => setIsChoosing(false)}
+          onChoose={(media) => {
+            onChange(media.id)
+            setIsChoosing(false)
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+function ListInput({ field, value, types, onChange }: Props) {
+  const items = value as Item[]
+  const replace = (index: number, change: (item: Item) => Item | undefined) =>
+    onChange(items.flatMap((item, i) => (i === index ? (change(item) ?? []) : item)))
+  const move = (index: number, by: number) => {
+    const next = [...items]
+    const [item] = next.splice(index, 1)
+    next.splice(index + by, 0, item!)
+    onChange(next)
+  }
+  return (
+    <fieldset className="list-input">
+      <legend>{field.name}</legend>
+      {items.map((item, index) => (
+        <details key={index} open={items.length < 4}>
+          <summary>
+            {index + 1}. {String(item.title ?? item.question ?? item.label ?? item.text ?? item.name ?? item.caption ?? '').slice(0, 40)}
+          </summary>
+          <FieldInputs fields={field.fields ?? []} value={item} types={types} onChange={(key, next) => replace(index, (old) => ({ ...old, [key]: next }))} />
+          <div className="tools">
+            <button type="button" className="plain" disabled={index === 0} onClick={() => move(index, -1)}>
+              Up
+            </button>
+            <button type="button" className="plain" disabled={index === items.length - 1} onClick={() => move(index, 1)}>
+              Down
+            </button>
+            <button type="button" className="plain" onClick={() => replace(index, () => undefined)}>
+              Remove
+            </button>
+          </div>
+        </details>
+      ))}
+      <button type="button" className="secondary" disabled={items.length >= (field.maxItems ?? 0)} onClick={() => onChange([...items, {}])}>
+        Add to {field.name.toLowerCase()}
+      </button>
+    </fieldset>
+  )
+}
+
+/** The input follows from the kind of field, so something new on the server needs no change here. */
+function FieldInput(props: Props) {
+  const { field, value, types, onChange } = props
+  const id = useId()
+  if (field.kind === 'List') return <ListInput {...props} />
+  const text = String(value ?? '')
+  const input = () => {
+    switch (field.kind) {
+      case 'Color':
+        return (
+          <span className="color-input">
+            <input id={id} type="color" value={text} onChange={(e) => onChange(e.target.value.toLowerCase())} />
+            <code>{text}</code>
+          </span>
+        )
+      case 'Number':
+        return (
+          <span className="range-input">
+            <input
+              id={id}
+              type="range"
+              min={Number(field.min)}
+              max={Number(field.max)}
+              step={Number(field.step)}
+              value={text}
+              // 1.1 + 2 × 0.02 is not exactly 1.14 for a computer.
+              onChange={(e) => onChange(Number(Number(e.target.value).toFixed(4)))}
+            />
+            <output htmlFor={id}>
+              {text}
+              {field.unit}
+            </output>
+          </span>
+        )
+      case 'YesNo':
+        return <input id={id} type="checkbox" checked={value === true} onChange={(e) => onChange(e.target.checked)} />
+      case 'Choice':
+        return (
+          <select id={id} value={text} onChange={(e) => onChange(e.target.value)}>
+            {field.choices?.map((choice) => (
+              <option key={choice.value} value={choice.value}>
+                {choice.name}
+              </option>
+            ))}
+          </select>
+        )
+      case 'ProductType':
+        return (
+          <select id={id} value={text} onChange={(e) => onChange(e.target.value)}>
+            <option value="">All products</option>
+            {types.filter((t) => !t.isArchived).map((type) => (
+              <option key={type.key} value={type.key}>
+                {type.name}
+              </option>
+            ))}
+          </select>
+        )
+      case 'LongText':
+        return <textarea id={id} rows={4} value={text} maxLength={field.maxLength ?? undefined} onChange={(e) => onChange(e.target.value)} />
+      case 'Image':
+        return <ImageInput value={text} onChange={onChange} label={field.name} />
+      default:
+        return (
+          <input
+            id={id}
+            value={text}
+            maxLength={field.maxLength ?? 500}
+            placeholder={field.kind === 'Link' ? '/products or https://…' : field.kind === 'Video' ? 'https://www.youtube.com/watch?v=…' : undefined}
+            onChange={(e) => onChange(field.kind === 'Link' || field.kind === 'Video' ? e.target.value.trim() : e.target.value)}
+          />
+        )
+    }
+  }
+  return (
+    <div className="design-field" data-kind={field.kind}>
+      <label htmlFor={id}>{field.name}</label>
+      {input()}
+      {field.description && <small className="muted">{field.description}</small>}
+    </div>
+  )
+}
+
+/** All fields, in their groups. */
+export function FieldInputs(props: { fields: Field[]; value: Item; types: ProductType[]; onChange: (key: string, value: unknown) => void }) {
+  const { fields, value, types, onChange } = props
+  const groups = [...new Set(fields.map((f) => f.group))]
+  const inputs = (group: string) =>
+    fields
+      .filter((f) => f.group === group)
+      .map((f) => <FieldInput key={f.key} field={f} value={value[f.key] ?? f.default} types={types} onChange={(next) => onChange(f.key, next)} />)
+  if (groups.length === 1) return inputs(groups[0]!)
+  return groups.map((group, i) => (
+    <details key={group} className="field-group" open={i === 0}>
+      <summary>{group}</summary>
+      {inputs(group)}
+    </details>
+  ))
+}

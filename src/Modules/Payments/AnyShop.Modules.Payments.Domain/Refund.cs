@@ -23,10 +23,10 @@ public sealed class Refund
     public Actor Actor { get; private set; } = null!;
 
     internal static Refund Create(
-        Guid orderId, Guid? returnId, PaymentMethod method, decimal amount, Guid? cashShiftId, Actor actor, DateTimeOffset now) =>
+        Guid orderId, Guid? returnId, PaymentMethod method, decimal amount, Guid? cashShiftId, Actor actor, DateTimeOffset now, Guid? id) =>
         new()
         {
-            Id = Guid.CreateVersion7(), OrderId = orderId, ReturnId = returnId, Method = method, Amount = amount,
+            Id = id ?? Guid.CreateVersion7(), OrderId = orderId, ReturnId = returnId, Method = method, Amount = amount,
             CashShiftId = cashShiftId, Actor = actor, CreatedAt = now,
         };
 }

@@ -10,5 +10,8 @@ public static class DependencyInjection
     public static IServiceCollection AddPaymentsApplication(this IServiceCollection services) =>
         services
             .AddHandlers(typeof(DependencyInjection).Assembly)
-            .AddScoped<IPayments, PaymentService>();
+            .AddScoped<DailyRefunds>()
+            .AddScoped<IPayments, PaymentService>()
+            .AddScoped<ITransferRefunds, TransferRefunds>()
+            .AddScoped<IDeliveryCash, DeliveryCash>();
 }

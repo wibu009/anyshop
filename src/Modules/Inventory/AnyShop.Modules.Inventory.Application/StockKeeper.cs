@@ -15,8 +15,10 @@ internal sealed class StockKeeper(IStockRepository stock, ICatalog catalog, ICur
 {
     /// <summary>Takes goods out. Refused if there is not enough (rule 3.4).</summary>
     /// <param name="unitStatus">What pieces with a serial number become.</param>
+    /// <param name="leaveReserved">Do not touch goods that online orders hold.</param>
     public async Task<Result> TakeOutAsync(
-        MovementReason reason, Guid sourceId, Guid locationId, IReadOnlyCollection<StockLine> lines, UnitStatus unitStatus, CancellationToken ct)
+        MovementReason reason, Guid sourceId, Guid locationId, IReadOnlyCollection<StockLine> lines, UnitStatus unitStatus,
+        bool leaveReserved, CancellationToken ct)
     {
         var levels = await GetLevelsAsync(lines, ct);
         var units = await GetUnitsAsync(lines, ct);
@@ -28,9 +30,9 @@ internal sealed class StockKeeper(IStockRepository stock, ICatalog catalog, ICur
             }
 
             var level = levels.SingleOrDefault(l => l.VariantId == line.Variant.Id && l.LocationId == locationId);
-            if (level?.TryRemove(line.Quantity) != true)
+            if (level?.TryRemove(line.Quantity, leaveReserved) != true)
             {
-                return StockErrors.Insufficient(line.Variant.Label, line.Variant.Sku, level?.OnHand ?? 0, line.Quantity);
+                return StockErrors.Insufficient(line.Variant.Label, line.Variant.Sku, Math.Max(0, (leaveReserved ? level?.Available : level?.OnHand) ?? 0), line.Quantity);
             }
 
             Record(line, locationId, -line.Quantity, reason, sourceId);

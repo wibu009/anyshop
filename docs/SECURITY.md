@@ -31,9 +31,12 @@ The most valuable target is where the money goes.
 - Staff see only their assigned locations and tasks. The owner defines the roles. Costs and profit are a permission of their own. The audit log is not split by location, so its permission covers the whole shop.
 - Discounts, voids and refunds have limits. Larger ones need a manager.
 - Taking cash out of a drawer for another reason, such as the bank, has no limit. It is recorded with a reason, in the shift and in the audit log.
-- Customer phone numbers are masked, and bulk export is not available.
+- Customer phone numbers are masked for everyone without the permission to see them, and bulk export is not available.
+- Confirming a bank transfer and approving a refund to a bank account are permissions of their own.
 
 ## Stolen customer account
+
+There are no customer accounts yet. An order is opened by a link with a random secret, of which the server keeps only a hash. The secret is in the part of the address that browsers do not send, so it is not in any server log.
 
 - Card numbers are never stored or handled by AnyShop.
 - Changing an email address or spending points requires confirmation.
@@ -57,11 +60,18 @@ A valid key proves which account is calling, not that the caller is really an AI
 
 Every request above 1 MB is refused before it is read, and a draft can have at most 100 changes and 200,000 characters.
 
+Requests without an account are counted per address. Each of these has its own limit in a minute: reading, pictures, orders, signing in, and looking up an order by its number and phone. A browser on a shared address shares its limit. Behind a reverse proxy, the server must know that proxy (`Shop:TrustedProxies`). Without that setting, it believes nobody who claims to pass on another address, so all visitors look like one.
+
+A web shop order needs no proof that the phone number is real. So a visitor with invented numbers can order many goods with payment on delivery, and hold them as long as nobody cancels. A shop where that happens sets "Hours to confirm" on the page "Shop settings": such an order then ends by itself unless a person keeps or sends it. The shop should also call before it sends something expensive.
+
+Looking up an order needs its number and phone number, at most 10 times an hour for one phone number. It gives a link that can look but not cancel.
+
 Outside bots that prove their identity may read public products within limits. Unknown clients get stricter limits. Public prices can still be copied slowly; customer data, orders and costs are never public.
 
 ## Pages and plugins
 
-- The page builder uses registered blocks. It does not accept raw scripts.
+- The page builder uses registered blocks. It does not accept raw scripts, and links only to `https`, `mailto`, `tel` and pages of the shop.
+- Uploaded pictures are recognized by their content, and are sent with a header that keeps browsers from reading them as anything else. The owner can delete one for good; browsers may still show it for a day. All pictures together have a limit, which the shop can change.
 - Checkout and sign-in pages cannot load custom code.
 - Custom blocks from outside the trusted code base run in a sandboxed frame.
 

@@ -8,6 +8,6 @@ namespace AnyShop.Modules.Configuration.Application.Shop.GetShop;
 internal sealed class GetShopQueryHandler(ISettings settings, Currency currency) : IQueryHandler<GetShopQuery, ShopResponse>
 {
     public async Task<Result<ShopResponse>> HandleAsync(GetShopQuery query, CancellationToken ct) =>
-        new ShopResponse(await settings.GetAsync(ShopSettings.Name, ct), currency.Code, currency.Decimals,
-            await settings.GetAsync(ShopSettings.NumberFormat, ct), await settings.GetAsync(ShopSettings.CurrencyDisplay, ct));
+        new ShopResponse(await settings.GetAsync(ShopFormat.Name, ct), currency.Code, currency.Decimals,
+            await settings.GetAsync(ShopFormat.NumberFormat, ct), await settings.GetAsync(ShopFormat.CurrencyDisplay, ct));
 }

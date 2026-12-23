@@ -1,0 +1,19 @@
+using AnyShop.Common.Application.Access;
+using AnyShop.Common.Application.Messaging;
+using AnyShop.Common.Domain;
+using AnyShop.Modules.Orders.Domain.Orders;
+
+namespace AnyShop.Modules.Orders.Application.Online.GetOnlineOrders;
+
+/// <param name="OpenOnly">Only orders that still need work.</param>
+/// <param name="Before">The last order of the previous page.</param>
+[Requires(Permission.ManageOnlineOrders, Permission.ConfirmPayments, Permission.ApproveRefunds)]
+public sealed record GetOnlineOrdersQuery(bool OpenOnly, Guid? Before) : IQuery<IReadOnlyList<OnlineOrderSummary>>;
+
+/// <param name="Owed">What the shop still has to pay back.</param>
+/// <param name="Shipment">The status of the last shipment.</param>
+/// <param name="IsRefundWaiting">Someone asked for a refund, and it is not approved yet.</param>
+public sealed record OnlineOrderSummary(
+    Guid Id, string Number, string Status, string PaymentStatus, string FulfillmentStatus, bool IsOnTheWay, string Delivery, string Payment,
+    string Customer, string Phone, string Currency, decimal Total, DateTimeOffset CreatedAt, DateTimeOffset? PayBefore, bool IsRefundWaiting,
+    DateTimeOffset? ConfirmBefore, decimal Owed, string? Shipment);

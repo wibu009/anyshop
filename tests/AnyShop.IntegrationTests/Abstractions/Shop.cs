@@ -192,6 +192,18 @@ public sealed class Shop : IAsyncLifetime
         }
     }
 
+    /// <summary>The same check that runs after a restore: stock, reservations, orders and refunds add up.</summary>
+    public async Task CheckBooksAsync()
+    {
+        var folder = new DirectoryInfo(AppContext.BaseDirectory);
+        while (!File.Exists(Path.Combine(folder.FullName, "ops", "check.sql")))
+        {
+            folder = folder.Parent ?? throw new InvalidOperationException("ops/check.sql was not found.");
+        }
+
+        await Database.ExecuteAsync(await File.ReadAllTextAsync(Path.Combine(folder.FullName, "ops", "check.sql")));
+    }
+
     public Task SetAsync(string setting, object value) => Owner.PublishAsync(new Change("settings", setting, new { value }));
 
     /// <summary>Adds a phone with a serial number on every piece. Returns the ID of its variant.</summary>

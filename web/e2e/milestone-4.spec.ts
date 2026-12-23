@@ -44,7 +44,7 @@ test('the owner creates a cashier, who gets in with a passkey and sees only thei
   // The cashier replaces the password from the owner, and then adds a passkey.
   const till = await (await browser.newContext()).newPage()
   await addDevice(till)
-  await till.goto('/')
+  await till.goto('/admin/')
   await till.getByLabel('Email').fill(email)
   await till.getByLabel('Password').fill('first-password')
   await till.getByRole('button', { name: 'Sign in' }).click()
@@ -54,7 +54,7 @@ test('the owner creates a cashier, who gets in with a passkey and sees only thei
   await till.getByRole('button', { name: 'Change password' }).click()
   await till.getByLabel('Your password').fill('first-password')
   await till.getByRole('button', { name: 'Confirm' }).click()
-  await expect(till.getByRole('navigation').getByRole('link')).toHaveText(['Stock', 'Sell', 'Orders', 'My account'])
+  await expect(till.getByRole('navigation').getByRole('link')).toHaveText(['Sell', 'Orders', 'Stock', 'My account'])
 
   await open(till, 'My account')
   await till.getByLabel('Name of the device').fill('Till tablet')
@@ -125,14 +125,14 @@ test('a new passkey for the owner waits, and stopping it signs everyone out', as
 })
 
 test('the link from a message opens without signing in and explains itself', async ({ page }) => {
-  await page.goto('/#/cancel-change/not-a-real-token')
+  await page.goto('/admin/#/cancel-change/not-a-real-token')
   await page.getByRole('button', { name: 'Cancel the change' }).click()
   await expect(page.getByRole('alert')).toContainText('the link is not valid')
 })
 
 test('an AI agent signs in as staff with its fixed development authenticator', async ({ page }) => {
   await addFixedDevice(page, staffAgent)
-  await page.goto('/')
+  await page.goto('/admin/')
   await page.getByRole('button', { name: 'Use a passkey' }).click()
   await expect(page.getByText(staffAgent.email)).toBeVisible()
   await expect(page.getByRole('link', { name: 'Staff', exact: true })).toHaveCount(0)

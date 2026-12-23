@@ -1,0 +1,43 @@
+import { NotFound } from './not-found'
+import { BlockView } from '../blocks/block-view'
+import { useShop } from '../shop-context'
+import type { Block, FrontPage } from '../types'
+import { ApiError } from '../../shared/api/client'
+import { useLoad } from '../../shared/hooks/use-load'
+import { useTitle } from '../use-title'
+import { shopName } from '../../shared/lib/format'
+
+export function Blocks({ page }: { page: FrontPage }) {
+  return page.page.blocks.map((block, index) => <BlockView key={`${block.type}-${index}`} block={block} images={page.images} index={index} />)
+}
+
+function PublishedPage({ pageKey }: { pageKey: string }) {
+  const { data, error } = useLoad<FrontPage>(`/web-shop/pages/${encodeURIComponent(pageKey)}`)
+  useTitle(pageKey === 'home' ? undefined : data?.page.title, data?.page.description)
+  if (error instanceof ApiError && error.status === 404) return pageKey === 'home' ? <PlainHome /> : <NotFound />
+  if (error) return <p className="notice">The page could not be loaded. Check your connection and try again.</p>
+  return data ? <Blocks page={data} /> : <div className="loading" aria-busy="true" />
+}
+
+const standard = { background: 'none', space: 'normal', width: 'normal' }
+
+/** A shop that has not designed a start page yet still shows its name and its products. */
+function PlainHome() {
+  const { kinds } = useShop()
+  useTitle()
+  const blocks: Block[] = [
+    { ...standard, type: 'hero', eyebrow: '', title: shopName(), text: '', button: 'See all products', link: '/products', layout: 'type', height: 'normal' },
+    { ...standard, type: 'products', title: 'New', kind: '', sort: 'newest', count: 12, layout: 'theme', button: '' },
+    ...(kinds.length > 1
+      ? [{ ...standard, type: 'kinds', title: 'What are you looking for?', layout: 'chips', items: kinds.map((k) => ({ kind: k.key, label: k.name })) }]
+      : []),
+  ]
+  return <Blocks page={{ key: 'home', page: { title: shopName(), description: '', blocks }, images: [] }} />
+}
+
+export function ContentPage({ pageKey }: { pageKey: string }) {
+  const { draftPages } = useShop()
+  if (!draftPages) return <PublishedPage key={pageKey} pageKey={pageKey} />
+  const draft = draftPages.find((p) => p.key === pageKey)
+  return draft ? <Blocks page={draft} /> : pageKey === 'home' ? <PlainHome /> : <NotFound />
+}

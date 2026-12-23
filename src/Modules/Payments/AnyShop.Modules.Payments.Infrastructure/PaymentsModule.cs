@@ -15,5 +15,7 @@ public static class PaymentsModule
             .AddPaymentsApplication()
             .AddEndpoints(Presentation.AssemblyReference.Assembly)
             .AddScoped<ICashShiftRepository, CashShiftRepository>()
+            .AddScoped<ITransferRefundRepository, TransferRefundRepository>()
+            .AddScoped<IDeliverySettlementRepository, DeliverySettlementRepository>()
             .AddScoped<IPaymentRepository, PaymentRepository>();
 }

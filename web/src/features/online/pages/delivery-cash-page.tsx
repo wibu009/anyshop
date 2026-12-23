@@ -1,0 +1,139 @@
+import { useState } from 'react'
+import type { OwedDeliveryCash, Settlement } from '../types'
+import { useLoad } from '../../../shared/hooks/use-load'
+import { useSafeSubmit } from '../../../shared/hooks/use-safe-submit'
+import { formatMoney, formatTime, shopCurrency } from '../../../shared/lib/format'
+import { addAmounts } from '../../../shared/lib/amounts'
+import { ActorName } from '../../../shared/ui/actor-name'
+import { ErrorBox } from '../../../shared/ui/error-box'
+import { Field, fieldError } from '../../../shared/ui/field'
+import { MoneyInput } from '../../../shared/ui/money-input'
+import { UnansweredNotice } from '../../../shared/ui/unanswered-notice'
+
+/** Customers paid the carrier. Until the carrier pays it out, it owes the money to the shop. */
+export function DeliveryCashPage() {
+  const owed = useLoad<OwedDeliveryCash[]>('/delivery-cash')
+  const [chosen, setChosen] = useState<string[]>([])
+  const [received, setReceived] = useState('')
+  const [note, setNote] = useState('')
+  const [isSaved, setIsSaved] = useState(false)
+  const settlements = useLoad<Settlement[]>('/delivery-cash/settlements')
+  const payout = useSafeSubmit<object, void>('payout', '/delivery-cash/settle')
+  const { busy, error } = payout
+  const payments = owed.data?.filter((p) => chosen.includes(p.paymentId)) ?? []
+  const expected = addAmounts(payments.map((p) => p.amount))
+  const done = () => {
+    setChosen([])
+    setReceived('')
+    setNote('')
+    setIsSaved(true)
+    void owed.reload()
+    void settlements.reload()
+  }
+  return (
+    <>
+      <h1>Money from carriers</h1>
+      <p className="muted">Customers paid these orders to the carrier. Choose the ones that a payout covers, and enter what arrived.</p>
+      <ErrorBox error={owed.error} />
+      {payout.unanswered && <UnansweredNotice what="payout" onRetry={() => void payout.retry(done)} onDiscard={payout.discard} />}
+      {isSaved && (
+        <div className="success" role="status">
+          The payout is recorded.
+        </div>
+      )}
+      {owed.data?.length === 0 && <p>No carrier owes the shop money.</p>}
+      {owed.data && owed.data.length > 0 && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            setIsSaved(false)
+            void payout.submit({ paymentIds: chosen, received, ...(note.trim() && { note }) }, done)
+          }}
+        >
+          <div className="table">
+            <table>
+              <thead>
+                <tr>
+                  <th />
+                  <th>Order</th>
+                  <th>Carrier</th>
+                  <th>Paid by the customer</th>
+                  <th className="number">Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                {owed.data.map((p) => (
+                  <tr key={p.paymentId}>
+                    <td>
+                      <input
+                        type="checkbox"
+                        aria-label={`Payout covers ${p.number}`}
+                        checked={chosen.includes(p.paymentId)}
+                        onChange={(e) => setChosen((all) => (e.target.checked ? [...all, p.paymentId] : all.filter((x) => x !== p.paymentId)))}
+                      />
+                    </td>
+                    <td>
+                      <a href={`#/orders/${p.orderId}`}>{p.number}</a>
+                    </td>
+                    <td>
+                      {p.carrier} {p.trackingCode && <span className="muted">{p.trackingCode}</span>}
+                    </td>
+                    <td>{formatTime(p.collectedAt)}</td>
+                    <td className="number">{formatMoney(p.amount, p.currency)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {payments.length > 0 && (
+            <div className="card">
+              <p className="total">{formatMoney(expected, shopCurrency())}</p>
+              <Field label="What arrived at the shop" error={fieldError(error, 'received')}>
+                <MoneyInput value={received} onChange={setReceived} required />
+              </Field>
+              <Field label="Why, if it is another amount. For example the fee of the carrier" error={fieldError(error, 'note')}>
+                <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} />
+              </Field>
+              <button disabled={busy || payout.unanswered}>Record the payout</button>
+              <ErrorBox error={error} />
+            </div>
+          )}
+        </form>
+      )}
+
+      {settlements.data && settlements.data.length > 0 && (
+        <>
+          <h2>Payouts</h2>
+          <div className="table">
+            <table>
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  <th className="number">Orders</th>
+                  <th className="number">Customers paid</th>
+                  <th className="number">Arrived</th>
+                  <th>Note</th>
+                  <th>By</th>
+                </tr>
+              </thead>
+              <tbody>
+                {settlements.data.map((s) => (
+                  <tr key={s.id}>
+                    <td>{formatTime(s.createdAt)}</td>
+                    <td className="number">{s.payments}</td>
+                    <td className="number">{formatMoney(s.expected)}</td>
+                    <td className="number">{formatMoney(s.received)}</td>
+                    <td>{s.note}</td>
+                    <td>
+                      <ActorName actor={s.actor} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </>
+  )
+}

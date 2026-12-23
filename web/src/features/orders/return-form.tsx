@@ -27,6 +27,8 @@ interface ReturnBody {
   lines: ReturnedLine[]
   cashShiftId?: string
   allowLate: boolean
+  /** The shop owes the money until a refund to a bank account is approved. */
+  refundLater?: boolean
 }
 
 interface ExchangeBody {
@@ -54,6 +56,7 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
   const [isScanning, setIsScanning] = useState(false)
   const [allowLate, setAllowLate] = useState(false)
   const [cashReceived, setCashReceived] = useState('')
+  const [refundLater, setRefundLater] = useState(order.online !== null)
   const [refund, setRefund] = useState<string>()
   const [quote, setQuote] = useState<ExchangeQuote>()
   const [quoteError, setQuoteError] = useState<unknown>()
@@ -92,7 +95,7 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
   }
   const returned = () => {
     reset()
-    onSaved('Goods are taken back and the cash is refunded.')
+    onSaved(refundLater ? 'Goods are taken back. The shop owes the customer the money.' : 'Goods are taken back and the cash is refunded.')
   }
   const exchanged = (newOrder: Order) => {
     reset()
@@ -103,8 +106,9 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
   const change = (id: string, patch: Partial<ReturnedLine>) =>
     setChosen((all) => all.map((l) => (l.orderLineId === id ? { ...l, ...patch } : l)))
   const settle = () => {
-    const shared = { orderId: order.id, allowLate: isLate && allowLate, ...(shift.id && { cashShiftId: shift.id }) }
-    if (!isExchange) return goodsReturn.submit({ ...shared, lines: chosen }, returned)
+    const late = { orderId: order.id, allowLate: isLate && allowLate }
+    const shared = { ...late, ...(shift.id && { cashShiftId: shift.id }) }
+    if (!isExchange) return goodsReturn.submit(refundLater ? { ...late, lines: chosen, refundLater } : { ...shared, lines: chosen }, returned)
     if (!content || !quote) return undefined
     return exchange.submit(
       {
@@ -209,7 +213,15 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
                   quote={quote?.sale}
                 />
               )}
-              <ShiftSelect shift={shift} />
+              {order.online && !isExchange && (
+                <p>
+                  <label>
+                    <input type="checkbox" checked={refundLater} onChange={(e) => setRefundLater(e.target.checked)} /> Refund to a bank
+                    account later, not in cash
+                  </label>
+                </p>
+              )}
+              {(isExchange || !refundLater) && <ShiftSelect shift={shift} />}
             </>
           )}
           <ErrorBox error={quoteError ?? catalog.error ?? lastError} />
@@ -230,7 +242,7 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
             </>
           )}
           <button disabled={isExchange ? !quote || isScanning : refund === undefined}>
-            {isExchange ? 'Complete exchange' : 'Take back and refund cash'}
+            {isExchange ? 'Complete exchange' : refundLater ? 'Take the goods back' : 'Take back and refund cash'}
           </button>
         </fieldset>
       </form>

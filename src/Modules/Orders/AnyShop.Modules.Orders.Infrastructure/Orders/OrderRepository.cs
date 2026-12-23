@@ -14,11 +14,11 @@ internal sealed class OrderRepository(AnyShopDbContext db) : IOrderRepository
         return await db.Set<Order>().Include(o => o.Lines).SingleOrDefaultAsync(o => o.Id == id, ct);
     }
 
-    public async Task<string> NextNumberAsync(CancellationToken ct)
+    public async Task<string> NextNumberAsync(string prefix, CancellationToken ct)
     {
         // LINQ has no way to read a sequence.
         var next = await db.Database.SqlQuery<long>($"SELECT nextval('order_numbers') AS \"Value\"").SingleAsync(ct);
-        return $"C-{next:D6}";
+        return $"{prefix}-{next:D6}";
     }
 
     public void Add(Order order) => db.Add(order);

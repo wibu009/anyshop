@@ -1,0 +1,21 @@
+using AnyShop.Common.Application.Access;
+using AnyShop.Common.Application.Messaging;
+using AnyShop.Common.Domain;
+using AnyShop.Modules.Orders.Domain.Online;
+
+namespace AnyShop.Modules.Orders.Application.Online.QuoteCart;
+
+/// <summary>What the cart costs now, and whether everything in it can be ordered. Saves and reserves nothing.</summary>
+[Public]
+public sealed record QuoteCartQuery(List<CartLine>? Lines, DeliveryMethod? Delivery) : IQuery<CartResponse>;
+
+/// <param name="Problems">What the customer has to change before ordering.</param>
+/// <param name="FreeDeliveryFrom">Empty if the shop does not offer that.</param>
+public sealed record CartResponse(
+    string Currency, IReadOnlyList<CartLineResponse> Lines, decimal GoodsTotal, decimal Tax, bool PricesIncludeTax, decimal DeliveryFee, decimal Total,
+    decimal? FreeDeliveryFrom, IReadOnlyList<DeliveryMethod> DeliveryMethods, IReadOnlyList<PaymentChoice> PaymentChoices, decimal HoursToPay,
+    IReadOnlyList<string> Problems);
+
+/// <param name="Available">How many the customer can order at most.</param>
+public sealed record CartLineResponse(
+    Guid VariantId, string ProductName, string Options, decimal Quantity, decimal Available, decimal UnitPrice, decimal LineTotal);

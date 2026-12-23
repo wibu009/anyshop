@@ -1,6 +1,6 @@
 namespace AnyShop.Modules.Inventory.Domain.Stock;
 
-/// <summary>The sum of the ledger per variant and location, kept for speed. It can always be rebuilt.</summary>
+/// <summary>The sums of the ledger and of the active reservations, kept for speed. They can always be rebuilt (rule 3.1).</summary>
 public sealed class StockLevel
 {
     private StockLevel()
@@ -11,14 +11,23 @@ public sealed class StockLevel
     public Guid LocationId { get; private set; }
     public decimal OnHand { get; private set; }
 
+    /// <summary>The part of the goods that online orders hold.</summary>
+    public decimal Reserved { get; private set; }
+
+    /// <summary>
+    /// What can still be sold. Negative if goods that an order holds turned out to be broken or lost.
+    /// </summary>
+    public decimal Available => OnHand - Reserved;
+
     public static StockLevel Empty(Guid variantId, Guid locationId) => new() { VariantId = variantId, LocationId = locationId };
 
     public void Add(decimal quantity) => OnHand += quantity;
 
     /// <summary>Refuses to go below zero (rule 3.4).</summary>
-    public bool TryRemove(decimal quantity)
+    /// <param name="leaveReserved">Sales leave the goods of online orders alone. Broken and lost goods are gone in any case.</param>
+    public bool TryRemove(decimal quantity, bool leaveReserved)
     {
-        if (OnHand < quantity)
+        if ((leaveReserved ? Available : OnHand) < quantity)
         {
             return false;
         }
@@ -26,4 +35,17 @@ public sealed class StockLevel
         OnHand -= quantity;
         return true;
     }
+
+    public bool TryReserve(decimal quantity)
+    {
+        if (Available < quantity)
+        {
+            return false;
+        }
+
+        Reserved += quantity;
+        return true;
+    }
+
+    public void Release(decimal quantity) => Reserved -= quantity;
 }

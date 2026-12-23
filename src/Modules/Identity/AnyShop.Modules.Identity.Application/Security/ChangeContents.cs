@@ -1,3 +1,4 @@
+using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Identity.Domain.Passkeys;
 
 namespace AnyShop.Modules.Identity.Application.Security;
@@ -12,3 +13,5 @@ internal sealed record RemovedPasskey(Guid UserId, Guid PasskeyId);
 internal sealed record NewDailyRefundLimit(decimal? Limit);
 
 internal sealed record NewNotificationEmail(string Email);
+
+internal sealed record NewPayoutAccount(PayoutAccount? Account);

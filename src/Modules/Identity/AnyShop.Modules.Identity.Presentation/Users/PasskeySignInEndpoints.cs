@@ -16,10 +16,10 @@ internal sealed class PasskeySignInEndpoints : IEndpoint
         api.MapPost("/auth/sign-in/passkey/start", async (
             ICommandHandler<StartPasskeySignInCommand, PasskeyChallenge> handler, CancellationToken ct) =>
             (await handler.HandleAsync(new StartPasskeySignInCommand(), ct)).ToOk())
-            .AllowAnonymous();
+            .AllowAnonymous().RequireRateLimiting(RateLimits.SignIn);
         api.MapPost("/auth/sign-in/passkey/finish", async (
             FinishPasskeySignInCommand command, ICommandHandler<FinishPasskeySignInCommand, Guid> handler, CancellationToken ct) =>
             (await handler.HandleAsync(command, ct)).ToNoContent())
-            .AllowAnonymous();
+            .AllowAnonymous().RequireRateLimiting(RateLimits.SignIn);
     }
 }

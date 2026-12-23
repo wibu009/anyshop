@@ -85,6 +85,14 @@ export function DraftPage({ id }: { id: string }) {
           <ProblemList problems={draft.problems} />
           <DifferenceList key={revision} differences={draft.preview} problems={draft.problems} preview />
 
+          {draft.changes.some((c) => c.section === 'theme' || c.section === 'pages') && (
+            <p>
+              <a className="button secondary" href={`#/design/${draft.id}`}>
+                See and change it in the designer
+              </a>
+            </p>
+          )}
+
           <h2>Edit the draft</h2>
           <p className="muted">Any edit cancels an approval.</p>
           <ul>

@@ -20,23 +20,36 @@ Approval applies to one exact version of a draft. Editing it afterwards cancels 
 
 A preset is a complete starting point for one kind of shop: product types with their attributes, options and the way stock is counted, and the settings that fit. The page "Quick start" puts one into a draft, and from there it takes the same path as every other change. Applying a second preset adds to the first; where both set the same thing, the later one wins, and the preview shows it.
 
-There are presets for a book shop, a clothing shop and a phone shop. They leave the tax rate at 0, because it depends on the country. To add one, add a file `<name>.preset.json` next to the others in the configuration module. A test publishes every listed preset and receives, sells and returns its products.
+There are presets for a book shop, a clothing shop and a phone shop, each with a theme, a start page and a help page. They leave the tax rate at 0, because it depends on the country. To add one, add a file `<name>.preset.json` next to the others in the configuration module. A test publishes every listed preset and receives, sells and returns its products.
+
+A preset with `"kind": "Look"` only sets the theme. The designer offers these ten as a starting point.
 
 ## Three levels
 
 1. **Settings:** attributes, toggles, limits and theme values. No code.
-2. **Pages:** registered blocks arranged in Puck and stored as versioned JSON.
+2. **Theme and pages:** about 50 theme values and pages of registered blocks, arranged in the designer and stored in the configuration.
 3. **Plugins:** code for payment gateways, carriers, invoices and other integrations. Plugins declare their settings and permissions, and run outside the core process.
 
 ## Look and feel
 
-The current screens are plain on purpose. When the interface is designed, these are the owner's requirements:
+The owner's requirements for the interface:
 
 - **A new design of its own.** Do not reuse or adapt the interface of another project, including the owner's own Evently. Only its architecture was a model for AnyShop.
 - **Very deep customization** for people who like to tinker. It goes far beyond a logo and a few colors: layout, components, type, spacing, motion and pages. Two shops should not look like the same template.
 - **A quick start** for people who do not. They choose a kind of shop and get a complete setup: the usual selling processes, product types and a finished, good-looking interface. They can stop there, or change any part later.
 
 Both ways write the same configuration through drafts, so a quick start is a starting point and never a separate mode. Deep customization stays inside the limits in [SECURITY.md](SECURITY.md): registered blocks and theme values, no raw scripts, and no custom code on checkout and sign-in pages.
+
+### The designer
+
+- **Theme:** colors, type, shapes, spacing, motion, the header, the footer, and the form of product lists and product pages. The draft warns about texts that are hard to read on their background.
+- **Pages:** the start page and as many others as you like, from 15 blocks such as an opening, products, pictures, text, questions, a video or a price list. The page with the key `home` is the start page.
+- **Pictures:** JPEG, PNG, WebP and GIF. The browser makes them smaller before sending them, which also removes hidden data such as the place of a photo. SVG is refused, because it can contain code.
+- **Videos** stay at YouTube or Vimeo. Their player loads only after a click, so nobody follows a visitor before that.
+
+The admin area is not part of the configuration. Every person chooses its colors, spacing and size of text on their own device, on the page "My account".
+
+**Why not Puck:** the first plan was the page builder Puck. Its package brings a rich text editor, a simulated browser and a command line tool that is always the newest version. The forms already follow from the field definitions, so a small builder of our own needs none of that, and the server checks every value either way.
 
 ## Payment gateways
 

@@ -6,7 +6,7 @@ namespace AnyShop.Modules.Orders.Application.Returns;
 /// <summary>Part of an order line that comes back. One line can come back in two conditions.</summary>
 public sealed record ReturnLineInput(Guid OrderLineId, decimal? Quantity, ReturnCondition? Condition)
 {
-    internal static void Validate(IReadOnlyList<ReturnLineInput>? input, string field, InputChecks checks)
+    internal static void Validate(IReadOnlyList<ReturnLineInput>? input, string field, InputChecks checks, bool canBeLost = false)
     {
         var lines = checks.Items(input, field);
         checks.That(lines.Count is > 0 and <= 400, field, "Choose at least one product to return.");
@@ -14,7 +14,7 @@ public sealed record ReturnLineInput(Guid OrderLineId, decimal? Quantity, Return
         foreach (var (index, line) in lines.Index())
         {
             AnyShop.Common.Domain.Quantity.Check(checks, line.Quantity, $"{field}.{index}.quantity");
-            checks.That(line.Condition is { } condition && Enum.IsDefined(condition), $"{field}.{index}.condition",
+            checks.That(line.Condition is { } condition && Enum.IsDefined(condition) && (canBeLost || condition != ReturnCondition.Lost), $"{field}.{index}.condition",
                 "Choose whether the goods can be sold again or are damaged.");
         }
     }

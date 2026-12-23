@@ -18,7 +18,7 @@ export const staffAgent = { email: constant('StaffEmail'), password: constant('S
 export const sandbox = constant('LocationName')
 
 export async function signIn(page: Page, account = agent) {
-  await page.goto('/')
+  await page.goto('/admin/')
   await page.getByLabel('Email').fill(account.email)
   await page.getByLabel('Password').fill(account.password)
   await page.getByRole('button', { name: 'Sign in' }).click()

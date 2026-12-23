@@ -11,7 +11,7 @@ export function CancelChangePage({ token }: { token: string }) {
   const { busy, error, run } = useAction()
   const [isDone, setIsDone] = useState(false)
   return (
-    <main>
+    <main className="alone">
       <h1>Cancel a security change</h1>
       {isDone ? (
         <div className="success" role="status">

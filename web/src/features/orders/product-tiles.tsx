@@ -1,0 +1,33 @@
+import { useState } from 'react'
+import type { CatalogItem } from '../catalog/use-catalog'
+import { pictureUrl } from '../design/pictures'
+import { formatMoney } from '../../shared/lib/format'
+
+const most = 24
+const plain = (text: string) => text.toLowerCase().replaceAll('đ', 'd').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+
+/** For products without a barcode: find them with a few letters, and tap. */
+export function ProductTiles({ items, onChoose }: { items: CatalogItem[]; onChoose: (item: CatalogItem) => void }) {
+  const [text, setText] = useState('')
+  const words = plain(text).split(/\s+/).filter(Boolean)
+  const found = items.filter((item) => !item.isArchived && words.every((word) => plain(`${item.name} ${item.sku}`).includes(word)))
+  return (
+    <section aria-label="Products to tap">
+      <input type="search" aria-label="Find a product to tap" placeholder="Find a product" value={text} onChange={(e) => setText(e.target.value)} />
+      <div className="tiles">
+        {found.slice(0, most).map((item) => {
+          const image = item.product.imageIds[0]
+          return (
+            <button key={item.id} type="button" className="tile" onClick={() => onChoose(item)}>
+              {image ? <img src={pictureUrl(image)} alt="" loading="lazy" /> : <span className="letters" aria-hidden="true">{item.product.name.slice(0, 2)}</span>}
+              <span>{item.name}</span>
+              <strong>{formatMoney(item.price)}</strong>
+            </button>
+          )
+        })}
+      </div>
+      {found.length > most && <p className="muted">{found.length - most} more. Type a few letters.</p>}
+      {found.length === 0 && <p className="muted">No product fits.</p>}
+    </section>
+  )
+}

@@ -12,5 +12,9 @@ export const permissionNames: Record<string, string> = {
   ManageProducts: 'Add products, change prices and barcodes',
   PrepareConfiguration: 'Prepare changes of the configuration',
   PublishConfiguration: 'Approve and publish the configuration',
+  ManageOnlineOrders: 'Pack, send, hand over and cancel online orders',
+  ViewContacts: 'See full phone numbers and addresses of customers, and remove them',
+  ConfirmPayments: 'Record bank transfers and payouts of carriers, and ask for refunds',
+  ApproveRefunds: 'Approve refunds to bank accounts that someone else asked for',
   ViewAuditLog: 'See the audit log of the whole shop, also of other locations',
 }

@@ -9,6 +9,22 @@ internal sealed class ProductRepository(AnyShopDbContext db) : IProductRepositor
 {
     public void Add(Product product) => db.Add(product);
 
+    public async Task<string> FindFreeSlugAsync(string name, CancellationToken ct)
+    {
+        var slug = ProductSearch.SlugOf(name);
+        var taken = (await db.Set<Product>().Where(p => p.Slug == slug || p.Slug!.StartsWith(slug + "-")).Select(p => p.Slug!).ToListAsync(ct)).ToHashSet();
+        var free = slug;
+        for (var n = 2; taken.Contains(free); n++)
+        {
+            free = $"{slug}-{n}";
+        }
+
+        return free;
+    }
+
+    public async Task<IReadOnlyList<Product>> GetWithoutSlugAsync(int count, CancellationToken ct) =>
+        await db.Set<Product>().Include(p => p.Type).Include(p => p.Variants).Where(p => p.Slug == null).OrderBy(p => p.Id).Take(count).ToListAsync(ct);
+
     public async Task<Product?> LockAsync(Guid id, CancellationToken ct)
     {
         // The type first, as when a product is created: then a configuration cannot be published at the same moment.

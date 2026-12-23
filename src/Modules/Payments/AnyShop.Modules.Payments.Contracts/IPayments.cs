@@ -8,6 +8,15 @@ public interface IPayments
     /// <summary>Records the full payment of a new counter sale. Refused if cash has no open shift to go to (rule 7.6).</summary>
     Task<Result<OrderBalance>> RecordSaleAsync(SalePayment payment, CancellationToken ct);
 
+    /// <summary>A person saw this money on the bank account (rule 6.3). It counts even if it is too much, too little or too late.</summary>
+    /// <param name="id">Chosen by the client. Recording the same one again changes nothing.</param>
+    Task<Result<OrderBalance>> RecordTransferAsync(Guid id, Guid orderId, decimal amount, string? reference, CancellationToken ct);
+
+    /// <summary>The customer paid the carrier.</summary>
+    Task<OrderBalance> RecordCashOnDeliveryAsync(Guid orderId, decimal amount, CancellationToken ct);
+
+    Task<OrderBalance> GetBalanceAsync(Guid orderId, CancellationToken ct);
+
     /// <summary>
     /// Records a refund. Refused if refunds would exceed the money received (rule 6.5), if the drawer does not
     /// hold that much cash, or if a refund limit is reached.

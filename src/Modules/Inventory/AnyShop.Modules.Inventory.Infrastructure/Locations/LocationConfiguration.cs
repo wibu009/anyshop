@@ -12,5 +12,6 @@ internal sealed class LocationConfiguration : IEntityTypeConfiguration<Location>
         builder.Property(l => l.Id).ValueGeneratedNever();
         builder.Property(l => l.Name).HasMaxLength(100);
         builder.HasIndex(l => l.Name).IsUnique();
+        builder.HasIndex(l => l.SellsOnline).IsUnique().HasFilter("sells_online");
     }
 }

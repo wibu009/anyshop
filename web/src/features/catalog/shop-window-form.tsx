@@ -1,0 +1,82 @@
+import { useState } from 'react'
+import type { Product } from './types'
+import { PicturePicker } from '../design/picture-picker'
+import { pictureUrl } from '../design/pictures'
+import { api } from '../../shared/api/client'
+import { useAction } from '../../shared/hooks/use-action'
+import { ErrorBox } from '../../shared/ui/error-box'
+import { Field, fieldError } from '../../shared/ui/field'
+
+/** What customers of the web shop see of a product. */
+export function ShopWindowForm({ product, onSaved }: { product: Product; onSaved: () => Promise<void> }) {
+  const [name, setName] = useState(product.name)
+  const [description, setDescription] = useState(product.description)
+  const [isOnline, setIsOnline] = useState(product.isOnline)
+  const [imageIds, setImageIds] = useState(product.imageIds)
+  const [isChoosing, setIsChoosing] = useState(false)
+  const [isSaved, setIsSaved] = useState(false)
+  const { busy, error, run } = useAction()
+  const toFront = (id: string) => setImageIds((all) => [id, ...all.filter((x) => x !== id)])
+  return (
+    <form
+      className="card wide"
+      onChange={() => setIsSaved(false)}
+      onSubmit={(e) => {
+        e.preventDefault()
+        void run(async () => {
+          await api.put<Product>(`/products/${product.id}`, { name, description, isOnline, imageIds })
+          setIsSaved(true)
+          await onSaved()
+        })
+      }}
+    >
+      <Field label="Name" error={fieldError(error, 'name')}>
+        <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={200} />
+      </Field>
+      <Field label="Description" error={fieldError(error, 'description')}>
+        <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={6} maxLength={5000} />
+        <small className="muted">Empty lines make paragraphs, lines that start with - make a list, and **stars** make bold text.</small>
+      </Field>
+      <h3>Pictures</h3>
+      <div className="picture-row">
+        {imageIds.map((id, i) => (
+          <figure key={id}>
+            <img src={pictureUrl(id)} alt={`Picture ${i + 1}`} />
+            <button type="button" className="plain" disabled={i === 0} onClick={() => toFront(id)} aria-label={`Make picture ${i + 1} the main one`}>
+              {i === 0 ? 'Main' : 'To the front'}
+            </button>
+            <button type="button" className="plain" onClick={() => setImageIds((all) => all.filter((x) => x !== id))} aria-label={`Remove picture ${i + 1}`}>
+              Remove
+            </button>
+          </figure>
+        ))}
+        <button type="button" className="secondary" onClick={() => setIsChoosing(true)}>
+          Add a picture
+        </button>
+      </div>
+      <p>
+        <label>
+          <input type="checkbox" checked={isOnline} onChange={(e) => setIsOnline(e.target.checked)} /> Show it in the web shop
+        </label>{' '}
+        {product.isOnline && product.slug && <a href={`/product/${product.slug}`}>Look at it</a>}
+      </p>
+      <button disabled={busy}>Save product</button>
+      <ErrorBox error={error} />
+      {isSaved && (
+        <p className="success" role="status">
+          Saved.
+        </p>
+      )}
+      {isChoosing && (
+        <PicturePicker
+          onClose={() => setIsChoosing(false)}
+          onChoose={(media) => {
+            setImageIds((all) => [...all.filter((x) => x !== media.id), media.id])
+            setIsSaved(false)
+            setIsChoosing(false)
+          }}
+        />
+      )}
+    </form>
+  )
+}

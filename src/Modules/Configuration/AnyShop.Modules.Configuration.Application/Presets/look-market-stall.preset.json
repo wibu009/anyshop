@@ -1,0 +1,42 @@
+{
+  "key": "look-market-stall",
+  "kind": "Look",
+  "name": "Market stall",
+  "description": "Sunny yellow, red buttons and hard shadows. Loud and friendly.",
+  "changes": [
+    {
+      "section": "theme",
+      "key": "theme",
+      "value": {
+        "page": "#ffe7a0",
+        "surface": "#fffaf0",
+        "text": "#2b1d00",
+        "muted": "#664d15",
+        "line": "#2b1d00",
+        "accent": "#a81e12",
+        "onAccent": "#ffffff",
+        "highlight": "#1c5c2e",
+        "headerBackground": "#a81e12",
+        "headerText": "#fff4d6",
+        "footerBackground": "#2b1d00",
+        "footerText": "#ffe7a0",
+        "headingFont": "baloo",
+        "bodyFont": "be-vietnam",
+        "headingScale": 1.32,
+        "headingWeight": 800,
+        "radius": 14,
+        "borderWidth": 2,
+        "shadow": "hard",
+        "buttonShape": "pill",
+        "buttonStyle": "raised",
+        "header": "left",
+        "columns": 4,
+        "imageShape": "4/3",
+        "card": "framed",
+        "cardAlign": "center",
+        "hover": "lift",
+        "motion": "lively"
+      }
+    }
+  ]
+}

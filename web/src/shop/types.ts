@@ -1,0 +1,147 @@
+import type { Decimal } from '../shared/api/types'
+
+export type ThemeValue = string | number | boolean
+export type Theme = Record<string, ThemeValue>
+
+export interface PageLink {
+  key: string
+  title: string
+  inMenu: boolean
+  inFooter: boolean
+}
+
+export interface Front {
+  name: string
+  currency: string
+  currencyDecimals: number
+  numberFormat: string
+  currencyDisplay: string
+  /** False while only people with an account see the web shop. */
+  isOpen: boolean
+  theme: Theme
+  logoText: string | null
+  pages: PageLink[]
+}
+
+export type BlockItem = Record<string, string>
+
+/** A building block of a page. The server filled in every default, so all fields are there. */
+export interface Block {
+  type: string
+  background: string
+  space: string
+  width: string
+  items?: BlockItem[]
+  [field: string]: unknown
+}
+
+export interface Page {
+  title: string
+  description: string
+  blocks: Block[]
+}
+
+export interface PageImage {
+  id: string
+  description: string
+  width: number
+  height: number
+}
+
+export interface FrontPage {
+  key: string
+  page: Page
+  images: PageImage[]
+}
+
+export interface ProductSummary {
+  slug: string
+  name: string
+  kind: string
+  price: Decimal
+  priceTo: Decimal
+  isInStock: boolean
+  /** Only if there is nothing to choose. */
+  variantId: string | null
+  imageIds: string[]
+}
+
+export interface ProductList {
+  total: number
+  products: ProductSummary[]
+}
+
+export interface Kind {
+  key: string
+  name: string
+  products: number
+  filters: { key: string; name: string; values: string[] }[]
+}
+
+export interface ProductVariant {
+  id: string
+  options: Record<string, string>
+  price: Decimal
+  available: Decimal
+}
+
+export interface Product {
+  slug: string
+  name: string
+  description: string
+  kindKey: string
+  kind: string
+  imageIds: string[]
+  facts: { name: string; value: string }[]
+  options: { key: string; name: string; values: string[] }[]
+  variants: ProductVariant[]
+}
+
+export interface CartQuote {
+  currency: string
+  lines: {
+    variantId: string
+    productName: string
+    options: string
+    quantity: Decimal
+    available: Decimal
+    unitPrice: Decimal
+    lineTotal: Decimal
+  }[]
+  goodsTotal: Decimal
+  tax: Decimal
+  pricesIncludeTax: boolean
+  deliveryFee: Decimal
+  total: Decimal
+  freeDeliveryFrom: Decimal | null
+  deliveryMethods: ('Delivery' | 'Pickup')[]
+  paymentChoices: ('OnReceipt' | 'BankTransfer')[]
+  hoursToPay: Decimal
+  problems: string[]
+}
+
+export type Stage = 'WaitingForPayment' | 'Preparing' | 'OnTheWay' | 'DeliveryFailed' | 'Done' | 'Cancelled'
+
+export interface TrackedOrder {
+  number: string
+  stage: Stage
+  delivery: 'Delivery' | 'Pickup'
+  payment: 'OnReceipt' | 'BankTransfer'
+  currency: string
+  goodsTotal: Decimal
+  deliveryFee: Decimal
+  total: Decimal
+  amountPaid: Decimal
+  amountRefunded: Decimal
+  amountDue: Decimal
+  createdAt: string
+  payBefore: string | null
+  returnableUntil: string | null
+  cancelReason: string | null
+  canCancel: boolean
+  contactName: string
+  contactPhone: string
+  transfer: { bankName: string; accountNumber: string; holder: string; amount: Decimal; message: string; qrText: string | null } | null
+  shipment: { carrier: string; trackingCode: string | null; sentAt: string } | null
+  lines: { productName: string; options: string; serial: string | null; quantity: Decimal; unitPrice: Decimal; lineTotal: Decimal }[]
+}

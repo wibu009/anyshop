@@ -1,7 +1,8 @@
-using System.Collections.ObjectModel;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
+using AnyShop.Modules.Orders.Domain.Online;
 using AnyShop.Modules.Orders.Domain.Returns;
+using System.Collections.ObjectModel;
 
 namespace AnyShop.Modules.Orders.Domain.Orders;
 
@@ -18,6 +19,9 @@ public sealed class Order
     public OrderChannel Channel { get; private set; }
     public Guid LocationId { get; private set; }
     public OrderStatus Status { get; private set; }
+
+    /// <summary>What the shop owes the customer. It follows from the money and the goods, like the payment status.</summary>
+    public decimal Owed { get; private set; }
     public PaymentStatus PaymentStatus { get; private set; }
     public FulfillmentStatus FulfillmentStatus { get; private set; }
     public string Currency { get; private set; } = null!;
@@ -28,6 +32,32 @@ public sealed class Order
 
     /// <summary>The goods that came back in the same exchange (rule 7.4).</summary>
     public Guid? ExchangeReturnId { get; private set; }
+
+    /// <summary>The rest is only for orders from the web shop.</summary>
+    public DeliveryMethod? Delivery { get; private set; }
+    public PaymentChoice? PaymentChoice { get; private set; }
+    public decimal DeliveryFee { get; private set; }
+
+    /// <summary>Without the money, the order expires at this moment (rule 5.4). Empty once money arrived.</summary>
+    public DateTimeOffset? PayBefore { get; private set; }
+
+    /// <summary>When an order without any payment ends, unless a person in the shop keeps it or sends it.</summary>
+    public DateTimeOffset? ConfirmBefore { get; private set; }
+
+    /// <summary>How many days the customer has to bring goods back, copied when ordering.</summary>
+    public int ReturnDays { get; private set; }
+
+    /// <summary>The hash of the secret in the customer's link (rule 10.1).</summary>
+    public string? TrackingHash { get; private set; }
+
+    /// <summary>The same for a link that somebody got with the order number and the phone number. It can look, but not cancel.</summary>
+    public string? FoundTrackingHash { get; private set; }
+
+    /// <summary>A carrier has the goods. They left the stock, but the customer does not have them yet.</summary>
+    public bool IsOnTheWay { get; private set; }
+    public DateTimeOffset? CancelledAt { get; private set; }
+    public string? CancelReason { get; private set; }
+
     public DateTimeOffset CreatedAt { get; private set; }
     public Actor Actor { get; private set; } = null!;
     public string Fingerprint { get; private set; } = null!;
@@ -53,13 +83,138 @@ public sealed class Order
         return order;
     }
 
+    /// <summary>A customer orders in the web shop. The caller reserves the goods in the same transaction (rule 5.3).</summary>
+    public static Order PlaceOnline(
+        Guid id, string number, Guid locationId, Currency currency, IEnumerable<OrderLine> lines, OnlineTerms terms, string fingerprint,
+        DateTimeOffset now)
+    {
+        var order = new Order
+        {
+            Id = id, Number = number, Channel = OrderChannel.Online, LocationId = locationId, Status = OrderStatus.Confirmed,
+            PaymentStatus = PaymentStatus.Unpaid, FulfillmentStatus = FulfillmentStatus.Unfulfilled, Currency = currency.Code,
+            PricesIncludeTax = terms.PricesIncludeTax, Delivery = terms.Delivery, PaymentChoice = terms.Payment, DeliveryFee = terms.DeliveryFee,
+            PayBefore = terms.PayBefore, ConfirmBefore = terms.ConfirmBefore, ReturnDays = terms.ReturnDays, TrackingHash = terms.TrackingHash,
+            CreatedAt = now, Actor = Actor.Customer, Fingerprint = fingerprint,
+        };
+        order._lines.AddRange(lines);
+        order.Total = order._lines.Sum(l => l.LineTotal) + terms.DeliveryFee;
+        return order;
+    }
+
+    /// <summary>Only while the shop still has the goods (rule 5.5). The caller releases them.</summary>
+    public Result Cancel(string reason, DateTimeOffset now)
+    {
+        if (Status != OrderStatus.Confirmed)
+        {
+            return OnlineOrderErrors.Closed;
+        }
+
+        if (FulfillmentStatus != FulfillmentStatus.Unfulfilled)
+        {
+            return OnlineOrderErrors.HandedOver;
+        }
+
+        Close(reason, now);
+        return Result.Success;
+    }
+
+    /// <summary>The goods leave with a carrier. The caller takes them out of stock.</summary>
+    /// <param name="due">What the customer still has to pay.</param>
+    public Result HandToCarrier(decimal due)
+    {
+        if (Status != OrderStatus.Confirmed || FulfillmentStatus != FulfillmentStatus.Unfulfilled)
+        {
+            return OnlineOrderErrors.Closed;
+        }
+
+        if (PaymentChoice == Domain.Online.PaymentChoice.BankTransfer && due > 0)
+        {
+            return OnlineOrderErrors.NotPaid;
+        }
+
+        (FulfillmentStatus, IsOnTheWay, ConfirmBefore) = (FulfillmentStatus.Fulfilled, true, null);
+        return Result.Success;
+    }
+
+    /// <summary>The customer takes the goods at the counter. The caller takes them out of stock and records the payment.</summary>
+    public Result HandToCustomer(DateTimeOffset now)
+    {
+        if (Status != OrderStatus.Confirmed || FulfillmentStatus != FulfillmentStatus.Unfulfilled)
+        {
+            return OnlineOrderErrors.Closed;
+        }
+
+        (FulfillmentStatus, ConfirmBefore) = (FulfillmentStatus.Fulfilled, null);
+        StartReturnTime(now);
+        return Result.Success;
+    }
+
+    /// <summary>The carrier brought the goods to the customer.</summary>
+    public void Arrive(DateTimeOffset now)
+    {
+        IsOnTheWay = false;
+        StartReturnTime(now);
+    }
+
+    /// <summary>The goods of a failed delivery are back. The customer never had them, so the order is cancelled after all.</summary>
+    public void CancelAfterFailedDelivery(string reason, DateTimeOffset now)
+    {
+        (FulfillmentStatus, IsOnTheWay) = (FulfillmentStatus.Unfulfilled, false);
+        Close(reason, now);
+    }
+
+    /// <summary>A person in the shop looked at the order, for example called the customer, so it no longer ends by itself.</summary>
+    public Result Keep()
+    {
+        if (Status != OrderStatus.Confirmed)
+        {
+            return OnlineOrderErrors.Closed;
+        }
+
+        ConfirmBefore = null;
+        return Result.Success;
+    }
+
+    /// <summary>Adds a second link, for someone who knows the number and the phone number. The first link stays valid.</summary>
+    public void AllowFinding(string hash) => FoundTrackingHash = hash;
+
+    /// <summary>Free text may name the customer (rule 10.2).</summary>
+    public void ForgetCancelReason() => CancelReason = null;
+
+    public void UpdateOwed(decimal paid, decimal refunded, decimal returned) => Owed = Owes(paid, refunded, returned);
+
+    /// <summary>
+    /// What the shop owes the customer: everything that was paid, minus what was paid back and what the customer keeps.
+    /// </summary>
+    /// <param name="returned">The value of the goods that came back.</param>
+    public decimal Owes(decimal paid, decimal refunded, decimal returned) =>
+        Math.Max(0, paid - refunded - (Status == OrderStatus.Cancelled ? 0 : Total - returned));
+
+    private void Close(string reason, DateTimeOffset now) =>
+        (Status, CancelReason, CancelledAt, PayBefore, ConfirmBefore) = (OrderStatus.Cancelled, reason, now, null, null);
+
+    private void StartReturnTime(DateTimeOffset now) => ReturnableUntil = ReturnDays > 0 ? now.AddDays(ReturnDays) : null;
+
     /// <summary>The payment status follows from the money received and given back. Nobody sets it by hand (rule 5.1).</summary>
-    public void UpdatePaymentStatus(decimal paid, decimal refunded) =>
+    /// <remarks>An order that is paid and handed over is completed, and stays so (rule 5.2).</remarks>
+    public void UpdatePaymentStatus(decimal paid, decimal refunded)
+    {
         PaymentStatus =
             refunded > 0 ? (refunded >= paid ? PaymentStatus.Refunded : PaymentStatus.PartiallyRefunded)
             : paid >= Total ? PaymentStatus.Paid
             : paid > 0 ? PaymentStatus.PartiallyPaid
             : PaymentStatus.Unpaid;
+        if (paid > 0)
+        {
+            // Even too little money keeps the order. A person decides what happens.
+            (PayBefore, ConfirmBefore) = (null, null);
+        }
+
+        if (Status == OrderStatus.Confirmed && FulfillmentStatus == FulfillmentStatus.Fulfilled && !IsOnTheWay && paid - refunded >= Total)
+        {
+            Status = OrderStatus.Completed;
+        }
+    }
 
     /// <summary>
     /// Takes goods back. Never more than was sold (rule 7.1). Goods return to the location that sold them.
@@ -70,6 +225,16 @@ public sealed class Order
         Guid returnId, IReadOnlyList<ReturnedItem> items, IReadOnlyDictionary<Guid, decimal> alreadyReturned, bool allowLate,
         Currency currency, Actor actor, string fingerprint, DateTimeOffset now)
     {
+        if (FulfillmentStatus != FulfillmentStatus.Fulfilled)
+        {
+            return OnlineOrderErrors.NotHandedOver;
+        }
+
+        if (IsOnTheWay)
+        {
+            return OnlineOrderErrors.OnTheWay;
+        }
+
         if (!allowLate && now > ReturnableUntil)
         {
             return OrderErrors.TooLate(ReturnableUntil.Value);

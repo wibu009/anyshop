@@ -8,12 +8,16 @@ BEGIN
             SELECT variant_id, location_id, sum(quantity) AS quantity FROM stock_movements GROUP BY variant_id, location_id) m
             FULL JOIN stock_levels l USING (variant_id, location_id) WHERE coalesce(m.quantity, 0) <> coalesce(l.on_hand, 0)
         UNION ALL
+        SELECT 'reserved goods that no order holds', count(*) FROM (
+            SELECT variant_id, location_id, sum(quantity) AS quantity FROM stock_reservations WHERE closed_at IS NULL GROUP BY variant_id, location_id) r
+            FULL JOIN stock_levels l USING (variant_id, location_id) WHERE coalesce(r.quantity, 0) <> coalesce(l.reserved, 0)
+        UNION ALL
         SELECT 'serial numbers that differ from the stock level', count(*) FROM (
-            SELECT variant_id, location_id, count(*) FILTER (WHERE status = 'InStock') AS pieces FROM stock_units GROUP BY variant_id, location_id) u
+            SELECT variant_id, location_id, count(*) FILTER (WHERE status IN ('InStock', 'Reserved')) AS pieces FROM stock_units GROUP BY variant_id, location_id) u
             JOIN stock_levels l USING (variant_id, location_id) WHERE u.pieces <> l.on_hand
         UNION ALL
         SELECT 'orders whose lines do not add up', count(*) FROM orders o
-            WHERE o.total <> (SELECT coalesce(sum(line_total), 0) FROM order_lines WHERE order_id = o.id)
+            WHERE o.total <> o.delivery_fee + (SELECT coalesce(sum(line_total), 0) FROM order_lines WHERE order_id = o.id)
         UNION ALL
         SELECT 'orders with more refunds than payments', count(*) FROM orders o
             WHERE (SELECT coalesce(sum(amount), 0) FROM refunds WHERE order_id = o.id)
@@ -22,9 +26,38 @@ BEGIN
         SELECT 'order lines with more returned than sold', count(*) FROM order_lines l
             WHERE l.quantity < (SELECT coalesce(sum(quantity), 0) FROM return_lines WHERE order_line_id = l.id)
         UNION ALL
-        SELECT 'missing locks on finished records', 8 - count(*) FROM pg_trigger
+        SELECT 'orders that owe another amount than their money and goods say', count(*) FROM orders o
+            CROSS JOIN LATERAL (SELECT
+                (SELECT coalesce(sum(amount), 0) FROM payments WHERE order_id = o.id) AS paid,
+                (SELECT coalesce(sum(amount), 0) FROM refunds WHERE order_id = o.id) AS refunded,
+                (SELECT coalesce(sum(l.amount), 0) FROM return_lines l JOIN returns r ON r.id = l.return_id WHERE r.order_id = o.id) AS returned) m
+            WHERE o.channel = 'Online'
+                AND o.owed <> greatest(0, m.paid - m.refunded - CASE WHEN o.status = 'Cancelled' THEN 0 ELSE o.total - m.returned END)
+        UNION ALL
+        SELECT 'online orders that hold other goods than they wait for', count(*) FROM orders o
+            WHERE (CASE WHEN o.channel = 'Online' AND o.status = 'Confirmed' AND o.fulfillment_status = 'Unfulfilled'
+                    THEN (SELECT coalesce(sum(quantity), 0) FROM order_lines WHERE order_id = o.id) ELSE 0 END)
+                <> (SELECT coalesce(sum(quantity), 0) FROM stock_reservations WHERE order_id = o.id AND closed_at IS NULL)
+        UNION ALL
+        SELECT 'pieces that are free although an order waits for them, or the other way round', count(*) FROM stock_units u
+            LEFT JOIN stock_reservations r ON r.unit_id = u.id AND r.closed_at IS NULL
+            WHERE (u.status = 'Reserved' AND r.order_id IS DISTINCT FROM u.order_id) OR (u.status = 'InStock' AND r.id IS NOT NULL)
+        UNION ALL
+        SELECT 'approved refunds without the same amount paid back', count(*) FROM refund_requests q
+            LEFT JOIN refunds r ON r.id = q.id WHERE q.status = 'Approved' AND r.amount IS DISTINCT FROM q.amount
+        UNION ALL
+        SELECT 'payouts of carriers that do not match their payments', count(*) FROM delivery_settlements s
+            WHERE s.expected <> (SELECT coalesce(sum(p.amount), 0) FROM delivery_settlement_payments x JOIN payments p ON p.id = x.payment_id
+                WHERE x.settlement_id = s.id)
+        UNION ALL
+        SELECT 'missing locks on records that stay', 5 - count(*) FROM pg_trigger
+            WHERE tgname = 'no_delete' AND tgenabled = 'O' AND tgrelid::regclass::text IN (
+                'orders', 'stock_reservations', 'refund_requests', 'shipments', 'order_contacts')
+        UNION ALL
+        SELECT 'missing locks on finished records', 10 - count(*) FROM pg_trigger
             WHERE tgname = 'append_only' AND tgenabled = 'O' AND tgrelid::regclass::text IN (
-                'stock_movements', 'payments', 'refunds', 'order_lines', 'returns', 'return_lines', 'audit_entries', 'configuration_versions')
+                'stock_movements', 'payments', 'refunds', 'order_lines', 'returns', 'return_lines', 'audit_entries', 'configuration_versions',
+                'delivery_settlements', 'delivery_settlement_payments')
     ) checks WHERE wrong <> 0;
     IF problem IS NOT NULL THEN
         RAISE EXCEPTION 'The books are not correct: %', problem;

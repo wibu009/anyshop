@@ -30,6 +30,19 @@ public sealed class Payment
             CashShiftId = cashShiftId, Actor = actor, CreatedAt = now,
         };
 
+    /// <param name="id">Chosen by the client, so nobody records one transfer twice.</param>
+    public static Payment Transfer(Guid id, Guid orderId, decimal amount, Actor actor, DateTimeOffset now) =>
+        new()
+        {
+            Id = id, OrderId = orderId, Method = PaymentMethod.BankTransfer, Amount = amount, Actor = actor, CreatedAt = now,
+        };
+
+    public static Payment CashOnDelivery(Guid orderId, decimal amount, Actor actor, DateTimeOffset now) =>
+        new()
+        {
+            Id = Guid.CreateVersion7(), OrderId = orderId, Method = PaymentMethod.CashOnDelivery, Amount = amount, Actor = actor, CreatedAt = now,
+        };
+
     public static Payment Exchange(Guid orderId, decimal amount, Actor actor, DateTimeOffset now) =>
         new()
         {

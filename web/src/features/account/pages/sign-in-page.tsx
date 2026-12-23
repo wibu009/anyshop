@@ -10,7 +10,7 @@ export function SignInPage({ onSignedIn }: { onSignedIn: () => Promise<void> }) 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   return (
-    <main>
+    <main className="alone">
       <h1>Sign in to AnyShop</h1>
       <form
         className="card"

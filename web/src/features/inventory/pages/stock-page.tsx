@@ -110,11 +110,15 @@ export function StockPage() {
                   )}
                 </td>
                 <td className="number">{item.hasSerials ? 'Per piece' : item.averageCost ? formatMoney(item.averageCost) : '—'}</td>
-                {locations.data?.map((l) => (
-                  <td key={l.id} className="number">
-                    {formatNumber(levels.data?.find((x) => x.variantId === item.id && x.locationId === l.id)?.onHand ?? '0')}
-                  </td>
-                ))}
+                {locations.data?.map((l) => {
+                  const level = levels.data?.find((x) => x.variantId === item.id && x.locationId === l.id)
+                  return (
+                    <td key={l.id} className="number">
+                      {formatNumber(level?.onHand ?? '0')}
+                      {level && level.reserved !== '0' && <div className="muted">{formatNumber(level.reserved)} reserved</div>}
+                    </td>
+                  )
+                })}
               </tr>
             ))}
           </tbody>

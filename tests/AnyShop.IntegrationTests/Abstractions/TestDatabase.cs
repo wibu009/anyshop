@@ -48,7 +48,12 @@ public sealed class TestDatabase : IAsyncDisposable
     /// Holds a lock, starts all requests, waits until PostgreSQL reports that every one of them is waiting
     /// for a lock, and only then lets them go. This makes the requests overlap on every run, not by luck.
     /// </summary>
-    public async Task<T[]> OverlapAsync<T>(string lockSql, params Func<Task<T>>[] requests)
+    public Task<T[]> OverlapAsync<T>(string lockSql, params Func<Task<T>>[] requests) => OverlapAsync(lockSql, inOrder: false, requests);
+
+    /// <summary>The same, but the requests queue up for the lock one after another, so the first one also gets it first.</summary>
+    public Task<T[]> OverlapInOrderAsync<T>(string lockSql, params Func<Task<T>>[] requests) => OverlapAsync(lockSql, inOrder: true, requests);
+
+    private async Task<T[]> OverlapAsync<T>(string lockSql, bool inOrder, Func<Task<T>>[] requests)
     {
         await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
@@ -58,17 +63,30 @@ public sealed class TestDatabase : IAsyncDisposable
             await command.ExecuteNonQueryAsync();
         }
 
-        var running = requests.Select(request => Task.Run(request)).ToArray();
-        var deadline = DateTime.UtcNow.AddSeconds(20);
-        while (await QueryAsync<long>(
-            "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'") < requests.Length)
+        var running = new List<Task<T>>();
+        foreach (var request in requests)
         {
-            Assert.True(DateTime.UtcNow < deadline, "The requests did not all wait for the lock, so they would not overlap.");
-            await Task.Delay(20);
+            running.Add(Task.Run(request));
+            if (inOrder)
+            {
+                await WaitForAsync(running.Count);
+            }
         }
 
+        await WaitForAsync(running.Count);
         await transaction.CommitAsync();
         return await Task.WhenAll(running);
+
+        async Task WaitForAsync(int count)
+        {
+            var deadline = DateTime.UtcNow.AddSeconds(20);
+            while (await QueryAsync<long>(
+                "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'") < count)
+            {
+                Assert.True(DateTime.UtcNow < deadline, "The requests did not all wait for the lock, so they would not overlap.");
+                await Task.Delay(20);
+            }
+        }
     }
 
     public async ValueTask DisposeAsync()

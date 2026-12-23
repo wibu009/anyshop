@@ -1,0 +1,27 @@
+using AnyShop.Common.Infrastructure.Data;
+using AnyShop.Modules.Payments.Domain;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace AnyShop.Modules.Payments.Infrastructure;
+
+internal sealed class DeliverySettlementConfiguration : IEntityTypeConfiguration<DeliverySettlement>, IEntityTypeConfiguration<SettledPayment>
+{
+    public void Configure(EntityTypeBuilder<DeliverySettlement> builder)
+    {
+        builder.ToTable("delivery_settlements");
+        builder.Property(s => s.Id).ValueGeneratedNever();
+        builder.Property(s => s.Note).HasMaxLength(200);
+        builder.Property(s => s.Fingerprint).HasMaxLength(64);
+        builder.HasActor(s => s.Actor);
+        builder.HasMany(s => s.Payments).WithOne().HasForeignKey(p => p.SettlementId).OnDelete(DeleteBehavior.Restrict);
+    }
+
+    public void Configure(EntityTypeBuilder<SettledPayment> builder)
+    {
+        builder.ToTable("delivery_settlement_payments");
+        builder.HasKey(p => p.PaymentId);
+        builder.Property(p => p.PaymentId).ValueGeneratedNever();
+        builder.HasOne<Payment>().WithOne().HasForeignKey<SettledPayment>(p => p.PaymentId).OnDelete(DeleteBehavior.Restrict);
+    }
+}

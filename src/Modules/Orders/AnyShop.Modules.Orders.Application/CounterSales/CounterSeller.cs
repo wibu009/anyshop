@@ -66,7 +66,7 @@ internal sealed class CounterSeller(
         var now = clock.GetUtcNow();
         var returnDays = await settings.GetAsync(OrderSettings.ReturnDays, ct);
         var terms = new SaleTerms(await settings.GetAsync(OrderSettings.PricesIncludeTax, ct), returnDays > 0 ? now.AddDays((double)returnDays) : null);
-        return Order.SellAtCounter(id, await orders.NextNumberAsync(ct), locationId, currency, lines.Value, terms,
+        return Order.SellAtCounter(id, await orders.NextNumberAsync("C", ct), locationId, currency, lines.Value, terms,
             sale.HasDiscount ? sale.DiscountReason : null, exchangeReturnId, currentActor.Get(), fingerprint, now);
     }
 

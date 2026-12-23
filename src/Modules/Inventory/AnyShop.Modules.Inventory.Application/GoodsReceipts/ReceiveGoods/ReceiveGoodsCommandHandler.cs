@@ -1,3 +1,4 @@
+using AnyShop.Modules.Inventory.Application.Stock;
 using AnyShop.Common.Application;
 using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Idempotency;
@@ -12,7 +13,7 @@ using AnyShop.Modules.Inventory.Domain.Suppliers;
 namespace AnyShop.Modules.Inventory.Application.GoodsReceipts.ReceiveGoods;
 
 internal sealed class ReceiveGoodsCommandHandler(
-    IGoodsReceiptRepository receipts, ISupplierRepository suppliers, IStockRepository stock, StockKeeper keeper, IInventory inventory,
+    IGoodsReceiptRepository receipts, ISupplierRepository suppliers, IStockRepository stock, Reservations reservations, StockKeeper keeper, IInventory inventory,
     ICatalog catalog, ICurrentAccess access, ICurrentActor currentActor, TimeProvider clock) : ICommandHandler<ReceiveGoodsCommand, SaveOutcome>
 {
     public async Task<Result<SaveOutcome>> HandleAsync(ReceiveGoodsCommand command, CancellationToken ct)
@@ -103,6 +104,10 @@ internal sealed class ReceiveGoodsCommandHandler(
             else if (!unit.TryReceiveAgain(command.LocationId, line.UnitCost!.Value, line.Price, command.Id))
             {
                 return StockErrors.SerialExists(serial);
+            }
+            else
+            {
+                await reservations.HoldAgainAsync(unit, ct);
             }
 
             stockLines.Add(new StockLine(variant, 1, unit.UnitCost, unit.Id));

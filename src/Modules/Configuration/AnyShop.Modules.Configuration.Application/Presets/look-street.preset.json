@@ -1,0 +1,45 @@
+{
+  "key": "look-street",
+  "kind": "Look",
+  "name": "Street",
+  "description": "Big capital letters, thick lines and one loud blue. For clothes that want attention.",
+  "changes": [
+    {
+      "section": "theme",
+      "key": "theme",
+      "value": {
+        "page": "#ffffff",
+        "surface": "#f1f1ee",
+        "text": "#0e0e0e",
+        "muted": "#55554f",
+        "line": "#0e0e0e",
+        "accent": "#1b36e0",
+        "onAccent": "#ffffff",
+        "highlight": "#c4163a",
+        "headerBackground": "#ffffff",
+        "headerText": "#0e0e0e",
+        "footerBackground": "#0e0e0e",
+        "footerText": "#ffffff",
+        "headingFont": "archivo",
+        "bodyFont": "inter",
+        "headingScale": 1.44,
+        "headingWeight": 800,
+        "headingCase": "upper",
+        "letterSpacing": -0.03,
+        "lineHeight": 1.45,
+        "radius": 0,
+        "borderWidth": 2,
+        "buttonShape": "square",
+        "header": "split",
+        "columns": 3,
+        "imageShape": "3/4",
+        "card": "overlay",
+        "productList": "editorial",
+        "hover": "swap",
+        "motion": "lively",
+        "productPage": "gallery",
+        "pageWidth": 1440
+      }
+    }
+  ]
+}

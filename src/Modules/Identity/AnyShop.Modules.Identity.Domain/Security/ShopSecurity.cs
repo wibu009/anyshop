@@ -17,9 +17,18 @@ public sealed class ShopSecurity
     /// <summary>Where security messages go. Empty for the email of the owner's account.</summary>
     public string? NotificationEmail { get; private set; }
 
+    /// <summary>The bank account that customers pay to. All parts are empty if there is none.</summary>
+    public string? PayoutBankName { get; private set; }
+    public string? PayoutBankCode { get; private set; }
+    public string? PayoutAccountNumber { get; private set; }
+    public string? PayoutHolder { get; private set; }
+
     public static ShopSecurity Default() => new() { Id = OnlyId };
 
     public void ChangeDailyRefundLimit(decimal? limit) => DailyRefundLimit = limit;
+
+    public void ChangePayoutAccount(string? bankName, string? bankCode, string? accountNumber, string? holder) =>
+        (PayoutBankName, PayoutBankCode, PayoutAccountNumber, PayoutHolder) = (bankName, bankCode, accountNumber, holder);
 
     public void ChangeNotificationEmail(string email) => NotificationEmail = email;
 }

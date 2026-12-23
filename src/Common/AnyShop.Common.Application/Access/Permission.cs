@@ -39,4 +39,16 @@ public enum Permission
     PublishConfiguration,
 
     ViewAuditLog,
+
+    /// <summary>Pack, send, hand over and cancel orders from the web shop.</summary>
+    ManageOnlineOrders,
+
+    /// <summary>See full phone numbers and addresses of customers, and remove them.</summary>
+    ViewContacts,
+
+    /// <summary>Record money that arrived by bank transfer or from a carrier, and ask for refunds.</summary>
+    ConfirmPayments,
+
+    /// <summary>Approve refunds to bank accounts that someone else asked for (rule 6.6).</summary>
+    ApproveRefunds,
 }

@@ -1,0 +1,39 @@
+{
+  "key": "look-garden",
+  "kind": "Look",
+  "name": "Garden",
+  "description": "Leaf green on pale lime with a lively headline font. For food, plants and handmade things.",
+  "changes": [
+    {
+      "section": "theme",
+      "key": "theme",
+      "value": {
+        "page": "#f3f8e3",
+        "surface": "#ffffff",
+        "text": "#1d2a12",
+        "muted": "#53633f",
+        "line": "#cbdba6",
+        "accent": "#2f6410",
+        "onAccent": "#ffffff",
+        "highlight": "#a33a1a",
+        "headerBackground": "#2f6410",
+        "headerText": "#f6fbe9",
+        "footerBackground": "#1d3a0c",
+        "footerText": "#e6f2cd",
+        "headingFont": "bricolage",
+        "bodyFont": "be-vietnam",
+        "headingScale": 1.34,
+        "headingWeight": 800,
+        "letterSpacing": -0.02,
+        "radius": 18,
+        "header": "left",
+        "columns": 3,
+        "imageShape": "4/3",
+        "card": "panel",
+        "productList": "editorial",
+        "hover": "zoom",
+        "pattern": "grain"
+      }
+    }
+  ]
+}

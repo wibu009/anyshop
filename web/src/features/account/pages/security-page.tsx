@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { OutcomeNotice } from '../outcome-notice'
+import { PayoutForm } from '../payout-form'
 import type { ChangeOutcome, Security } from '../types'
 import { useSensitiveAction } from '../use-sensitive-action'
 import { useUser } from '../user-context'
@@ -119,6 +120,21 @@ export function SecurityPage() {
         </Field>
         <button disabled={busy || !user.hasPasskey}>Change address</button>
       </form>
+
+      <h2>Where customers send their money</h2>
+      <p>
+        Now:{' '}
+        {security.payoutAccount
+          ? `${security.payoutAccount.accountNumber} at ${security.payoutAccount.bankName} (${security.payoutAccount.holder})`
+          : 'nowhere. The web shop does not offer bank transfers.'}
+      </p>
+      <PayoutForm
+        key={JSON.stringify(security.payoutAccount)}
+        account={security.payoutAccount}
+        busy={busy || !user.hasPasskey}
+        error={error}
+        onSave={(account) => change('/security/payout-account', account)}
+      />
 
       <h2>Messages</h2>
       {security.messages.length === 0 && <p>There are none.</p>}

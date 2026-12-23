@@ -14,6 +14,9 @@ internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.ToTable("products");
         builder.Property(p => p.Id).ValueGeneratedNever();
         builder.Property(p => p.Name).HasMaxLength(200);
+        builder.Property(p => p.Description).HasMaxLength(5000);
+        builder.Property(p => p.Slug).HasMaxLength(100);
+        builder.HasIndex(p => p.Slug).IsUnique();
         builder.Property(p => p.Sku).HasMaxLength(64);
         builder.HasOne(p => p.Type).WithMany().HasForeignKey(p => p.ProductTypeId).OnDelete(DeleteBehavior.Restrict)
             .HasConstraintName("fk_products_product_type_product_type_id");

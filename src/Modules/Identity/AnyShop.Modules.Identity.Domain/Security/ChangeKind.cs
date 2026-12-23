@@ -8,4 +8,5 @@ public enum ChangeKind
     OwnerPassword,
     OwnerPasskeyAdded,
     LastOwnerPasskeyRemoved,
+    PayoutAccount,
 }

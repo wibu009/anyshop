@@ -8,6 +8,8 @@ public static class AccessErrors
 
     public static readonly Error OwnerOnly = Error.Forbidden("Only the owner of the shop can do this.");
 
+    public static readonly Error PeopleOnly = Error.Forbidden("Only a person can do this.");
+
     /// <summary>The web app answers this code by asking for the passkey or password, and then sends the request again.</summary>
     public static readonly Error ConfirmationNeeded = new(
         "confirmation_needed", "Confirm first that it is you.", ErrorType.Forbidden);

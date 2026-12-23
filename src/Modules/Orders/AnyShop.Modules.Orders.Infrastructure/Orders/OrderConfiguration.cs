@@ -23,6 +23,16 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.HasActor(o => o.Actor);
         builder.Property(o => o.Fingerprint).HasMaxLength(64);
         builder.Property(o => o.Currency).HasMaxLength(3);
+        builder.Property(o => o.Delivery).HasConversion<string>().HasMaxLength(20);
+        builder.Property(o => o.PaymentChoice).HasConversion<string>().HasMaxLength(20);
+        builder.Property(o => o.TrackingHash).HasMaxLength(64);
+        builder.HasIndex(o => o.TrackingHash).IsUnique();
+        builder.Property(o => o.FoundTrackingHash).HasMaxLength(64);
+        builder.HasIndex(o => o.FoundTrackingHash).IsUnique();
+        builder.HasIndex(o => o.Owed).HasFilter("owed > 0");
+        builder.HasIndex(o => o.ConfirmBefore).HasFilter("confirm_before IS NOT NULL");
+        builder.HasIndex(o => o.PayBefore).HasFilter("pay_before IS NOT NULL");
+        builder.Property(o => o.CancelReason).HasMaxLength(300);
         builder.HasOne<Return>().WithOne().HasForeignKey<Order>(o => o.ExchangeReturnId).OnDelete(DeleteBehavior.Restrict);
         builder.HasMany(o => o.Lines).WithOne().HasForeignKey(l => l.OrderId).OnDelete(DeleteBehavior.Restrict);
     }

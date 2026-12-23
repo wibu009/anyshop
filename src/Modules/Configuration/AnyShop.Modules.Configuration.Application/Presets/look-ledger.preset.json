@@ -1,0 +1,43 @@
+{
+  "key": "look-ledger",
+  "kind": "Look",
+  "name": "Ledger",
+  "description": "Typewriter letters, thin lines and rows with every detail. For people who compare.",
+  "changes": [
+    {
+      "section": "theme",
+      "key": "theme",
+      "value": {
+        "page": "#f3f3ef",
+        "surface": "#ffffff",
+        "text": "#161616",
+        "muted": "#565650",
+        "line": "#8c8c84",
+        "accent": "#161616",
+        "onAccent": "#ffffff",
+        "highlight": "#a3260f",
+        "headerBackground": "#f3f3ef",
+        "headerText": "#161616",
+        "footerBackground": "#f3f3ef",
+        "footerText": "#161616",
+        "headingFont": "jetbrains-mono",
+        "bodyFont": "jetbrains-mono",
+        "textSize": 14,
+        "headingScale": 1.18,
+        "headingWeight": 700,
+        "letterSpacing": -0.02,
+        "radius": 0,
+        "header": "bar",
+        "footer": "minimal",
+        "productList": "rows",
+        "columns": 2,
+        "imageShape": "1/1",
+        "card": "framed",
+        "buttonStyle": "outline",
+        "motion": "none",
+        "hover": "none",
+        "pattern": "lines"
+      }
+    }
+  ]
+}

@@ -1,0 +1,206 @@
+import { useEffect, useMemo, useState } from 'react'
+import { renderSVG } from 'uqr'
+import { NotFound } from './not-found'
+import { knownOrders, rememberOrder } from '../orders'
+import { Link } from '../router'
+import type { Stage, TrackedOrder } from '../types'
+import { useTitle } from '../use-title'
+import { api, ApiError } from '../../shared/api/client'
+import { useAction } from '../../shared/hooks/use-action'
+import { formatMoney, formatNumber, formatTime } from '../../shared/lib/format'
+import { ErrorBox } from '../../shared/ui/error-box'
+
+const messages: Record<Stage, [title: string, text: string]> = {
+  WaitingForPayment: ['Please pay to complete your order', 'We hold the goods for you until the money arrives.'],
+  Preparing: ['Thank you! We have your order', 'We are getting it ready.'],
+  OnTheWay: ['Your order is on the way', ''],
+  DeliveryFailed: ['The delivery did not work', 'The carrier could not hand over the goods. Please contact the shop.'],
+  Done: ['Everything is done', 'Enjoy it!'],
+  Cancelled: ['This order is cancelled', ''],
+}
+
+function steps(order: TrackedOrder) {
+  const all = [
+    ...(order.payment === 'BankTransfer' ? [['WaitingForPayment', 'Pay']] : []),
+    ['Preparing', 'Get ready'],
+    ...(order.delivery === 'Delivery' ? [['OnTheWay', 'Deliver']] : []),
+    ['Done', 'Done'],
+  ]
+  const now = all.findIndex(([stage]) => stage === (order.stage === 'DeliveryFailed' ? 'OnTheWay' : order.stage))
+  return all.map(([stage, name], i) => ({ stage, name, state: i < now || order.stage === 'Done' ? 'past' : i === now ? 'now' : 'later' }))
+}
+
+function Transfer({ order }: { order: TrackedOrder }) {
+  const { transfer } = order
+  const code = useMemo(() => transfer?.qrText && renderSVG(transfer.qrText, { border: 2 }), [transfer?.qrText])
+  if (!transfer) return null
+  const rows = [
+    ['Bank', transfer.bankName],
+    ['Account', transfer.accountNumber],
+    ['Name', transfer.holder],
+    ['Amount', formatMoney(transfer.amount, order.currency)],
+    ['Message', transfer.message],
+  ]
+  return (
+    <section className="panel transfer">
+      <h2>Send the money here</h2>
+      {code && <img src={`data:image/svg+xml,${encodeURIComponent(code)}`} alt="Code for your banking app" width="220" height="220" />}
+      <dl>
+        {rows.map(([name, value]) => (
+          <div key={name}>
+            <dt>{name}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="muted">Write the message exactly like this, so we find your payment. {order.payBefore && `Please pay before ${formatTime(order.payBefore)}.`}</p>
+    </section>
+  )
+}
+
+export function OrderPage({ token }: { token: string }) {
+  const [order, setOrder] = useState<TrackedOrder>()
+  const [error, setError] = useState<unknown>()
+  const cancelling = useAction()
+  const [turn, setTurn] = useState(0)
+  useTitle(order ? `Order ${order.number}` : 'Order')
+  useEffect(() => {
+    let current = true
+    const load = () =>
+      api.post<TrackedOrder>('/web-shop/orders/track', { token }).then(
+        (found) => {
+          if (!current) return
+          rememberOrder(token, found)
+          setOrder(found)
+          setError(undefined)
+        },
+        (e: unknown) => current && setError(e),
+      )
+    void load()
+    // The page often stays open while the customer pays or waits.
+    const timer = setInterval(() => document.visibilityState === 'visible' && void load(), 30_000)
+    return () => {
+      current = false
+      clearInterval(timer)
+    }
+  }, [token, turn])
+
+  if (!order) {
+    if (error instanceof ApiError && error.status === 404) return <NotFound what="order" />
+    return error ? <div className="inner simple"><ErrorBox error={error} /></div> : <div className="loading" aria-busy="true" />
+  }
+  const money = (value: string) => formatMoney(value, order.currency)
+  const [title, text] = messages[order.stage]
+  return (
+    <div className="inner order-page">
+      <p className="eyebrow">Order {order.number}</p>
+      <h1>{title}</h1>
+      <p className="lead">{order.stage === 'Cancelled' ? order.cancelReason : text}</p>
+      {order.stage !== 'Cancelled' && (
+        <ol className="steps">
+          {steps(order).map((step) => (
+            <li key={step.stage} data-state={step.state} aria-current={step.state === 'now' ? 'step' : undefined}>
+              {step.name}
+            </li>
+          ))}
+        </ol>
+      )}
+      <div className="two-columns">
+        <div>
+          <Transfer order={order} />
+          {order.shipment && (
+            <p>
+              Sent with {order.shipment.carrier}
+              {order.shipment.trackingCode && <>, number {order.shipment.trackingCode}</>}, {formatTime(order.shipment.sentAt)}.
+            </p>
+          )}
+          <ul className="cart-lines">
+            {order.lines.map((line, i) => (
+              <li className="order-line" key={i}>
+                <span>
+                  {formatNumber(line.quantity)} × {line.productName}
+                  {(line.options || line.serial) && <small className="muted"> {[line.options, line.serial].filter(Boolean).join(', ')}</small>}
+                </span>
+                <strong>{money(line.lineTotal)}</strong>
+              </li>
+            ))}
+          </ul>
+          {order.returnableUntil && <p className="muted">You can bring the goods back until {formatTime(order.returnableUntil)}.</p>}
+        </div>
+        <aside className="panel">
+          <dl className="totals">
+            <div>
+              <dt>Products</dt>
+              <dd>{money(order.goodsTotal)}</dd>
+            </div>
+            {order.delivery === 'Delivery' && (
+              <div>
+                <dt>Delivery</dt>
+                <dd>{order.deliveryFee === '0' ? 'Free' : money(order.deliveryFee)}</dd>
+              </div>
+            )}
+            <div className="sum">
+              <dt>Total</dt>
+              <dd>{money(order.total)}</dd>
+            </div>
+            {order.amountPaid !== '0' && (
+              <div>
+                <dt>Paid</dt>
+                <dd>{money(order.amountPaid)}</dd>
+              </div>
+            )}
+            {order.amountRefunded !== '0' && (
+              <div>
+                <dt>Paid back</dt>
+                <dd>{money(order.amountRefunded)}</dd>
+              </div>
+            )}
+            {order.amountDue !== '0' && (
+              <div>
+                <dt>Still to pay</dt>
+                <dd>{money(order.amountDue)}</dd>
+              </div>
+            )}
+          </dl>
+          <p className="muted">
+            For {order.contactName}, {order.contactPhone}. Keep the address of this page: it always shows how far your order is.
+          </p>
+          {order.canCancel && (
+            <button
+              type="button"
+              className="plain"
+              disabled={cancelling.busy}
+              onClick={() =>
+                confirm('Cancel this order?') &&
+                void cancelling.run(async () => {
+                  await api.post<void>('/web-shop/orders/cancel', { token })
+                  setTurn((n) => n + 1)
+                })
+              }
+            >
+              Cancel the order
+            </button>
+          )}
+          <ErrorBox error={cancelling.error} />
+        </aside>
+      </div>
+    </div>
+  )
+}
+
+export function KnownOrders() {
+  const orders = knownOrders()
+  if (orders.length === 0) return null
+  return (
+    <>
+      <h2>Ordered with this device</h2>
+      <ul className="short-list">
+        {orders.map((order) => (
+          <li key={order.token}>
+            <Link href={`/order#${order.token}`}>{order.number}</Link> <span className="muted">{formatTime(order.placedAt)}</span>
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+}

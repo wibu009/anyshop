@@ -1,0 +1,185 @@
+import { useEffect, useState } from 'react'
+import { Totals } from './cart-page'
+import { removeOrdered, useCart } from '../cart'
+import { forgetPending, newToken, pendingOrder, sendOrder } from '../orders'
+import { Link, navigate } from '../router'
+import { useQuote } from '../use-quote'
+import { useTitle } from '../use-title'
+import { ApiError } from '../../shared/api/client'
+import { readStored, session, store } from '../../shared/lib/storage'
+import { useAction } from '../../shared/hooks/use-action'
+import { ErrorBox } from '../../shared/ui/error-box'
+import { Field, fieldError } from '../../shared/ui/field'
+
+const deliveryNames = { Delivery: ['Delivery', 'We send it to you.'], Pickup: ['Pick up', 'You collect it in the shop.'] } as const
+const payNames = {
+  OnReceipt: { Delivery: ['Pay on delivery', 'In cash, when you get the goods.'], Pickup: ['Pay in the shop', 'When you collect the goods.'] },
+  BankTransfer: { Delivery: ['Bank transfer', 'In advance. You see the account after ordering.'], Pickup: ['Bank transfer', 'In advance. You see the account after ordering.'] },
+} as const
+
+function Choice(props: { name: string; value: string; checked: boolean; label: string; hint: string; onChange: () => void }) {
+  return (
+    <label className="choice">
+      <input type="radio" name={props.name} value={props.value} checked={props.checked} onChange={props.onChange} />
+      <span>
+        <strong>{props.label}</strong>
+        <small>{props.hint}</small>
+      </span>
+    </label>
+  )
+}
+
+const contactKey = 'anyshop.contact'
+const noContact = { name: '', phone: '', email: '', address: '', note: '' }
+
+export function CheckoutPage() {
+  const items = useCart()
+  const [delivery, setDelivery] = useState<'Delivery' | 'Pickup'>('Delivery')
+  const [payment, setPayment] = useState<'OnReceipt' | 'BankTransfer'>('OnReceipt')
+  const [contact, setContact] = useState(() => ({ ...noContact, ...readStored<typeof noContact>(session, contactKey) }))
+  const [pending, setPending] = useState(pendingOrder)
+  const { quote, error: quoteError, reload } = useQuote(items, delivery)
+  const { busy, error, run, setError } = useAction()
+  useTitle('Order')
+
+  // Someone who goes back to the cart does not have to type everything again. It is gone when the tab is closed.
+  useEffect(() => store(session, contactKey, contact), [contact])
+
+  // What the shop does not offer cannot be chosen.
+  useEffect(() => {
+    if (!quote) return
+    if (!quote.deliveryMethods.includes(delivery) && quote.deliveryMethods[0]) setDelivery(quote.deliveryMethods[0])
+    if (!quote.paymentChoices.includes(payment) && quote.paymentChoices[0]) setPayment(quote.paymentChoices[0])
+  }, [quote, delivery, payment])
+
+  const send = (body: NonNullable<typeof pending>) =>
+    void run(async () => {
+      try {
+        await sendOrder(body)
+        removeOrdered(body.lines)
+        store(session, contactKey, undefined)
+        navigate(`/order#${body.trackingToken}`)
+      } catch (e) {
+        setPending(pendingOrder())
+        // A price or the stock may have changed. The new total is on the screen before the customer tries again.
+        if (e instanceof ApiError) reload()
+        throw e
+      }
+    })
+
+  if (pending && !busy) {
+    return (
+      <div className="inner simple">
+        <h1>Did your order arrive?</h1>
+        <p>The connection broke while you were ordering, so we do not know. Send it again: it never becomes a second order.</p>
+        <button type="button" className="button" onClick={() => send(pending)}>
+          Send again
+        </button>{' '}
+        <button
+          type="button"
+          className="plain"
+          onClick={() => {
+            forgetPending(pending.id)
+            setPending(undefined)
+            setError(undefined)
+          }}
+        >
+          Forget it
+        </button>
+        <ErrorBox error={error} />
+      </div>
+    )
+  }
+  if (items.length === 0 && !busy) {
+    return (
+      <div className="inner simple">
+        <h1>Your cart is empty</h1>
+        <Link className="button" href="/products">
+          Look around
+        </Link>
+      </div>
+    )
+  }
+
+  const set = (field: keyof typeof contact) => (e: { target: { value: string } }) => setContact((all) => ({ ...all, [field]: e.target.value }))
+  const canOrder = quote && quote.problems.length === 0 && quote.deliveryMethods.length > 0 && quote.paymentChoices.length > 0
+  return (
+    <div className="inner checkout-page">
+      <h1>Your order</h1>
+      <form
+        className="two-columns"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (!canOrder) return
+          const body = {
+            id: crypto.randomUUID(),
+            trackingToken: newToken(),
+            lines: items.map((i) => ({ variantId: i.variantId, quantity: i.quantity })),
+            delivery,
+            payment,
+            contact: Object.fromEntries(Object.entries(contact).filter(([key, value]) => value.trim() && (key !== 'address' || delivery === 'Delivery'))),
+            expectedTotal: quote.total,
+          }
+          send(body)
+        }}
+      >
+        <div>
+          <fieldset>
+            <legend>How do you want to get it?</legend>
+            {quote?.deliveryMethods.map((method) => (
+              <Choice key={method} name="delivery" value={method} checked={delivery === method} onChange={() => setDelivery(method)} label={deliveryNames[method][0]} hint={deliveryNames[method][1]} />
+            ))}
+          </fieldset>
+          <fieldset>
+            <legend>Who are you?</legend>
+            <Field label="Name" error={fieldError(error, 'contact.name')}>
+              <input value={contact.name} onChange={set('name')} autoComplete="name" required maxLength={100} />
+            </Field>
+            <Field label="Phone number" error={fieldError(error, 'contact.phone')}>
+              <input value={contact.phone} onChange={set('phone')} type="tel" autoComplete="tel" required maxLength={20} />
+            </Field>
+            <Field label="Email (optional)" error={fieldError(error, 'contact.email')}>
+              <input value={contact.email} onChange={set('email')} type="email" autoComplete="email" maxLength={254} />
+            </Field>
+            {delivery === 'Delivery' && (
+              <Field label="Address" error={fieldError(error, 'contact.address')}>
+                <textarea value={contact.address} onChange={set('address')} autoComplete="street-address" required maxLength={500} rows={3} />
+              </Field>
+            )}
+            <Field label="Note for the shop (optional)" error={fieldError(error, 'contact.note')}>
+              <textarea value={contact.note} onChange={set('note')} maxLength={500} rows={2} />
+            </Field>
+          </fieldset>
+          <fieldset>
+            <legend>How do you want to pay?</legend>
+            {quote?.paymentChoices.map((choice) => (
+              <Choice key={choice} name="payment" value={choice} checked={payment === choice} onChange={() => setPayment(choice)} label={payNames[choice][delivery][0]} hint={payNames[choice][delivery][1]} />
+            ))}
+            {quote?.paymentChoices.length === 0 && <p className="notice">The shop cannot take orders at the moment. Please contact it.</p>}
+          </fieldset>
+        </div>
+        <aside className="panel">
+          <ul className="short-list">
+            {quote?.lines.map((line) => (
+              <li key={line.variantId}>
+                {line.quantity} × {line.productName}
+                {line.options && <span className="muted"> ({line.options})</span>}
+              </li>
+            ))}
+          </ul>
+          {quote && <Totals quote={quote} showDelivery />}
+          {quote?.problems.map((problem) => (
+            <p className="notice" key={problem}>
+              {problem} <Link href="/cart">Change the cart</Link>
+            </p>
+          ))}
+          <button className="button wide" disabled={busy || !canOrder}>
+            {busy ? 'Sending…' : 'Order now'}
+          </button>
+          <ErrorBox error={error ?? quoteError} />
+          <p className="muted">The shop only uses your details for this order.</p>
+        </aside>
+      </form>
+    </div>
+  )
+}

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { emptyCart, readCart, type Cart } from '../cart'
+import { addToCart, emptyCart, readCart, type Cart } from '../cart'
 import { CartEditor } from '../cart-editor'
+import { ProductTiles } from '../product-tiles'
 import type { Order, Quote, SaleLine } from '../types'
 import { useCatalog } from '../../catalog/use-catalog'
 import { LocationSelect } from '../../inventory/location-select'
@@ -10,7 +11,7 @@ import { api } from '../../../shared/api/client'
 import { useLoad } from '../../../shared/hooks/use-load'
 import { useSafeSubmit } from '../../../shared/hooks/use-safe-submit'
 import type { Discount } from '../../../shared/lib/discount'
-import { formatMoney } from '../../../shared/lib/format'
+import { formatMoney, formatNumber } from '../../../shared/lib/format'
 import { ErrorBox } from '../../../shared/ui/error-box'
 import { Field, fieldError } from '../../../shared/ui/field'
 import { MoneyInput } from '../../../shared/ui/money-input'
@@ -82,7 +83,6 @@ export function SellPage() {
       {sale.unanswered && <UnansweredNotice what="sale" onRetry={() => void sale.retry(done)} onDiscard={sale.discard} />}
       {sold && <SoldNotice order={sold} />}
       <form
-        className="card wide"
         onSubmit={(e) => {
           e.preventDefault()
           if (!quote || !content) return
@@ -100,7 +100,8 @@ export function SellPage() {
           )
         }}
       >
-        <fieldset disabled={sale.busy || sale.unanswered} style={{ border: 0, padding: 0, margin: 0 }}>
+        <fieldset className="counter" disabled={sale.busy || sale.unanswered} style={{ border: 0, padding: 0, margin: 0 }}>
+          <div className="card wide">
           <LocationSelect
             locations={locations.data}
             value={locationId}
@@ -121,8 +122,27 @@ export function SellPage() {
                 locationId={locationId}
                 quote={quote}
               />
+              <ProductTiles
+                items={catalog.items}
+                onChoose={(item) => {
+                  setSold(undefined)
+                  setCart((now) => addToCart(now, item))
+                }}
+              />
             </>
           )}
+          </div>
+          <aside className="slip">
+          <ul className="slip-lines">
+            {quote?.lines.map((line, i) => (
+              <li key={i}>
+                <span>
+                  {formatNumber(line.quantity)} × {catalog.find(line.variantId)?.name}
+                </span>
+                <span>{formatMoney(line.lineTotal)}</span>
+              </li>
+            ))}
+          </ul>
           <ErrorBox error={quoteError ?? sale.error} />
           <p className="total">Total: {quote ? formatMoney(quote.total, quote.currency) : '—'}</p>
           {quote && (
@@ -131,6 +151,7 @@ export function SellPage() {
             </Field>
           )}
           <button disabled={!quote || !locationId || isScanning}>Take cash and complete sale</button>
+          </aside>
         </fieldset>
       </form>
     </>
