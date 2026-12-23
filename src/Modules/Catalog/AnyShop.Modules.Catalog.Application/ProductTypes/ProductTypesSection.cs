@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
@@ -6,7 +5,6 @@ using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Catalog.Domain.ProductTypes;
 using AnyShop.Modules.Catalog.Domain.Products;
 using AnyShop.Modules.Configuration.Contracts;
-using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Catalog.Application.ProductTypes;
 

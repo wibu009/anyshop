@@ -26,22 +26,20 @@ internal sealed class ConfigurationEngine(IEnumerable<IConfigurationSection> sec
         var changes = checks.Items(inputs, "changes");
         checks.That(changes.Count <= MaxChanges, "changes", $"A draft can have at most {MaxChanges} changes.");
         checks.That(changes.DistinctBy(c => (c.Section, c.Key)).Count() == changes.Count, "changes", "An item appears twice.");
+        var result = new List<ConfigurationChange>();
         foreach (var (index, change) in changes.Index())
         {
             checks.That(change.Section is not null && _sections.ContainsKey(change.Section), $"changes.{index}.section",
                 $"The section must be one of: {string.Join(", ", Sections.Select(s => s.Name))}.");
             checks.That(ConfigurationKey.IsValid(change.Key), $"changes.{index}.key", ConfigurationKey.Requirement);
-            checks.That(change.Value is null or { ValueKind: JsonValueKind.Object or JsonValueKind.Null }, $"changes.{index}.value",
-                "The value must be a JSON object, or null to remove the item.");
+            JsonObject? value = null;
+            checks.That(change.Value is null or { ValueKind: JsonValueKind.Null } || DraftValue.TryRead(change.Value.Value, out value),
+                $"changes.{index}.value", "The value must be a valid JSON object without repeated fields, or null to remove the item.");
+            result.Add(new ConfigurationChange(change.Section ?? "", change.Key ?? "", value));
         }
 
         checks.That(changes.Sum(c => c.Value?.GetRawText().Length ?? 0) <= MaxJsonLength, "changes", "The draft is too large.");
-        checks.That(changes.All(c => c.Value?.GetRawText().Contains("\\u0000", StringComparison.Ordinal) != true), "changes",
-            "Text cannot contain a NUL character.");
-        return checks.Error is { } error
-            ? error
-            : Result.From<IReadOnlyList<ConfigurationChange>>([.. changes.Select(c =>
-                new ConfigurationChange(c.Section!, c.Key!, c.Value is { ValueKind: JsonValueKind.Object } value ? JsonObject.Create(value) : null))]);
+        return checks.Error is { } error ? error : Result.From<IReadOnlyList<ConfigurationChange>>(result);
     }
 
     public async Task<IReadOnlyList<ConfigurationProblem>> ValidateAsync(ConfigurationSnapshot candidate, CancellationToken ct)

@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using System.Text.Json.Nodes;
 
 namespace AnyShop.Modules.Configuration.Contracts;

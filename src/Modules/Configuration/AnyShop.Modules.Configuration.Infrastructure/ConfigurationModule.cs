@@ -1,4 +1,3 @@
-using System.Reflection;
 using AnyShop.Common.Presentation.Endpoints;
 using AnyShop.Modules.Configuration.Application;
 using AnyShop.Modules.Configuration.Domain.Drafts;
@@ -11,7 +10,6 @@ using AnyShop.Modules.Identity.Contracts;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.AspNetCore;
-using ModelContextProtocol.Server;
 
 namespace AnyShop.Modules.Configuration.Infrastructure;
 

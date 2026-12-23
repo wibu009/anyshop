@@ -4,7 +4,6 @@ using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Identity.Domain.Assistants;
-using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Identity.Application.Assistants.RevokeAiAssistant;
 

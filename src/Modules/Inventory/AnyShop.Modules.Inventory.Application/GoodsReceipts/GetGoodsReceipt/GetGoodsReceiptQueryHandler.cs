@@ -18,8 +18,8 @@ internal sealed class GetGoodsReceiptQueryHandler(IReadDb db, IActorNames actorN
             return Error.NotFound("This goods receipt does not exist.");
         }
 
-        var name = await actorNames.LoadAsync([receipt.Actor], ct);
-        return new ReceiptResponse(receipt.Id, receipt.LocationId, receipt.CreatedAt, name(receipt.Actor),
+        var names = await actorNames.LoadAsync([receipt.Actor], ct);
+        return new ReceiptResponse(receipt.Id, receipt.LocationId, receipt.CreatedAt, names[receipt.Actor],
             [.. receipt.Lines.Select(l => new ReceiptLineResponse(l.VariantId, l.Quantity, l.UnitCost))]);
     }
 }

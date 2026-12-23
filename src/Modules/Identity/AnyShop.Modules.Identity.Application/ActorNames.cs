@@ -9,9 +9,10 @@ namespace AnyShop.Modules.Identity.Application;
 
 internal sealed class ActorNames(IReadDb db) : IActorNames
 {
-    public async Task<Func<Actor, ActorResponse>> LoadAsync(IEnumerable<Actor> actors, CancellationToken ct)
+    public async Task<IReadOnlyDictionary<Actor, ActorResponse>> LoadAsync(IEnumerable<Actor> actors, CancellationToken ct)
     {
-        var ids = actors.SelectMany(a => new[] { a.Id, a.OnBehalfOfId ?? a.Id }).Distinct().ToList();
+        var all = actors.Distinct().ToList();
+        var ids = all.SelectMany(a => new[] { a.Id, a.OnBehalfOfId ?? a.Id }).Distinct().ToList();
         var emails = await db.Query<User>()
             .Where(u => ids.Contains(u.Id))
             .Select(u => new { u.Id, u.Email })
@@ -20,8 +21,8 @@ internal sealed class ActorNames(IReadDb db) : IActorNames
             .Where(a => ids.Contains(a.Id))
             .Select(a => new { a.Id, a.Name })
             .ToDictionaryAsync(a => a.Id, a => a.Name, ct);
-        return actor => new ActorResponse(
-            actor.Type.ToString(), Name(actor.Id), actor.OnBehalfOfId is { } person ? Name(person) : null);
+        return all.ToDictionary(actor => actor, actor => new ActorResponse(
+            actor.Type.ToString(), Name(actor.Id), actor.OnBehalfOfId is { } person ? Name(person) : null));
 
         string Name(Guid id) =>
             id == Actor.System.Id ? "AnyShop" : emails.GetValueOrDefault(id) ?? assistants.GetValueOrDefault(id, "Unknown account");

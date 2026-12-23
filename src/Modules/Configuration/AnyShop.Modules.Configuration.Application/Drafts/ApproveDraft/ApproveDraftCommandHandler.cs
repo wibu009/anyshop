@@ -5,7 +5,6 @@ using AnyShop.Modules.Configuration.Domain;
 using AnyShop.Modules.Configuration.Domain.Drafts;
 using AnyShop.Modules.Configuration.Domain.Versions;
 using AnyShop.Modules.Identity.Contracts;
-using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Configuration.Application.Drafts.ApproveDraft;
 

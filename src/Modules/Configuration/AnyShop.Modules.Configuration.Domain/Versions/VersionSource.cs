@@ -1,5 +1,3 @@
-using AnyShop.Modules.Configuration.Domain.Drafts;
-
 namespace AnyShop.Modules.Configuration.Domain.Versions;
 
 public enum VersionSource

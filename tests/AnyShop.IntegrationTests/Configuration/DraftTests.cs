@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 using AnyShop.IntegrationTests.Abstractions;
 using AnyShop.Modules.Catalog.Application.Products;
 using AnyShop.Modules.Catalog.Application.ProductTypes;

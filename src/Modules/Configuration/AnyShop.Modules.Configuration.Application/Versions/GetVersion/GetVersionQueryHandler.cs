@@ -22,9 +22,9 @@ internal sealed class GetVersionQueryHandler(IReadDb db, ConfigurationEngine eng
 
         var previous = await versions.SingleOrDefaultAsync(v => v.Number == query.Number - 1, ct);
         var current = await versions.OrderByDescending(v => v.Number).FirstAsync(ct);
-        var name = await actorNames.LoadAsync([version.PublishedBy], ct);
+        var names = await actorNames.LoadAsync([version.PublishedBy], ct);
         return new VersionResponse(version.Number, current.Number, version.Source.ToString(), version.DraftId, version.RestoredVersion,
-            version.PublishedAt, name(version.PublishedBy),
+            version.PublishedAt, names[version.PublishedBy],
             DifferenceResponse.Between(previous?.Snapshot ?? ConfigurationSnapshot.Create([]), version.Snapshot),
             DifferenceResponse.Between(current.Snapshot, version.Snapshot), await engine.ValidateAsync(version.Snapshot, ct));
     }

@@ -1,7 +1,6 @@
 using AnyShop.Common.Presentation.Endpoints;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
-using ModelContextProtocol.Server;
 
 namespace AnyShop.Modules.Configuration.Presentation.Mcp;
 

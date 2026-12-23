@@ -1,10 +1,8 @@
-using System.Collections.ObjectModel;
 using System.Text.Json.Nodes;
 using AnyShop.Common.Application;
 using AnyShop.Common.Application.Data;
 using AnyShop.Modules.Configuration.Domain;
 using AnyShop.Modules.Configuration.Domain.Versions;
-using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Configuration.Application;
 

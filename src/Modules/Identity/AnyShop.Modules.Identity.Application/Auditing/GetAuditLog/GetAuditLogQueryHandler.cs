@@ -22,8 +22,8 @@ internal sealed class GetAuditLogQueryHandler(IReadDb db, IActorNames actorNames
         }
 
         var page = await entries.OrderByDescending(e => e.Id).Take(PageSize).ToListAsync(ct);
-        var name = await actorNames.LoadAsync(page.Select(e => e.Actor), ct);
-        return page.ConvertAll(e => new AuditEntryResponse(e.Id, e.CreatedAt, name(e.Actor), e.Action, e.SubjectType, e.SubjectId,
+        var names = await actorNames.LoadAsync(page.Select(e => e.Actor), ct);
+        return page.ConvertAll(e => new AuditEntryResponse(e.Id, e.CreatedAt, names[e.Actor], e.Action, e.SubjectType, e.SubjectId,
             e.Summary, Parse(e.Before), Parse(e.After)));
     }
 

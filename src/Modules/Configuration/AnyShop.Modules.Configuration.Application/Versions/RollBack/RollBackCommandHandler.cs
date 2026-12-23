@@ -4,7 +4,6 @@ using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Configuration.Domain;
 using AnyShop.Modules.Configuration.Domain.Versions;
 using AnyShop.Modules.Identity.Contracts;
-using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Configuration.Application.Versions.RollBack;
 

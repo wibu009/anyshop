@@ -1,5 +1,3 @@
-using AnyShop.Modules.Configuration.Domain.Drafts;
-
 namespace AnyShop.Modules.Configuration.Presentation.Mcp;
 
 public sealed class WebLinks(Uri webUrl)

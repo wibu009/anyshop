@@ -35,11 +35,11 @@ internal sealed class GetDraftQueryHandler(IReadDb db, ConfigurationEngine engin
         var publishedVersion = await db.Query<ConfigurationVersion>().Where(v => v.DraftId == draft.Id)
             .Select(v => (int?)v.Number).SingleOrDefaultAsync(ct);
         var approver = draft.ApprovedById is { } id ? new Actor(ActorType.Human, id, OnBehalfOfId: null) : null;
-        var name = await actorNames.LoadAsync(approver is null ? [draft.CreatedBy] : [draft.CreatedBy, approver], ct);
+        var names = await actorNames.LoadAsync(approver is null ? [draft.CreatedBy] : [draft.CreatedBy, approver], ct);
         return new DraftResponse(draft.Id, draft.Title, draft.Status.ToString(), draft.Revision, draft.BaseVersion, current.Number,
             draft.Status == DraftStatus.Open && draft.BaseVersion != current.Number,
             [.. draft.Changes.Select(c => new ChangeResponse(c.Section, c.Key, c.Value))], preview, problems,
-            approver is null ? null : new ApprovalResponse(name(approver), draft.ApprovedAt!.Value), publishedVersion,
-            name(draft.CreatedBy), draft.CreatedAt, draft.UpdatedAt);
+            approver is null ? null : new ApprovalResponse(names[approver], draft.ApprovedAt!.Value), publishedVersion,
+            names[draft.CreatedBy], draft.CreatedAt, draft.UpdatedAt);
     }
 }
