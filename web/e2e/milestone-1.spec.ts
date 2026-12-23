@@ -1,42 +1,13 @@
-import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
+import { agent, open, publishType, sandbox, signIn } from './helpers'
 
 // The browser steps of the milestone 1 acceptance check in docs/ROADMAP.md, done with the AI account.
-// Its public credentials have one source: the constants in the server code.
-const accounts = readFileSync(new URL('../../src/Modules/Identity/AnyShop.Modules.Identity.Application/Accounts/AiAgentAccounts.cs', import.meta.url), 'utf8')
-const constant = (name: string) => {
-  const value = accounts.match(new RegExp(`const string ${name} = "([^"]+)"`))?.[1]
-  if (!value) throw new Error(`AiAgentAccounts.${name} was not found.`)
-  return value
-}
-const email = constant('OwnerEmail')
-const sandbox = constant('LocationName')
-
-async function signIn(page: Page) {
-  await page.goto('/')
-  await page.getByLabel('Email').fill(email)
-  await page.getByLabel('Password').fill(constant('OwnerPassword'))
-  await page.getByRole('button', { name: 'Sign in' }).click()
-  await expect(page.getByText(email)).toBeVisible()
-}
-
-/** Waits for the new page, so the next step cannot act on a field of the old one. */
-async function open(page: Page, name: string) {
-  const link = page.getByRole('link', { name, exact: true })
-  await link.click()
-  await expect(link).toHaveAttribute('aria-current', 'page')
-}
+const { email } = agent
 
 async function createBook(page: Page) {
   const id = Date.now().toString(36)
   const [type, book] = [`AI - Book ${id}`, `AI - Dune ${id}`]
-  await open(page, 'Product types')
-  await page.getByLabel('Type name').fill(type)
-  await page.getByRole('button', { name: 'Add attribute' }).click()
-  await page.getByLabel('Attribute name').fill('Author')
-  await page.getByLabel('Required').check()
-  await page.getByRole('button', { name: 'Create product type' }).click()
-  await expect(page.getByText(`Created “${type}”`)).toBeVisible()
+  await publishType(page.context().browser()!, type)
 
   await open(page, 'New product')
   await page.getByLabel('Product type').selectOption({ label: type })

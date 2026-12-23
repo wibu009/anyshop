@@ -6,7 +6,7 @@ import { ErrorBox } from '../../../shared/ui/error-box'
 import { OlderButton } from '../../../shared/ui/older-button'
 
 export function OrdersPage() {
-  const orders = usePages<OrderSummary>('/orders')
+  const orders = usePages<OrderSummary>('/orders', (o) => o.id)
   return (
     <>
       <h1>Orders</h1>

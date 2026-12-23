@@ -8,7 +8,7 @@ import { ErrorBox } from '../../../shared/ui/error-box'
 import { OlderButton } from '../../../shared/ui/older-button'
 
 export function LedgerPage() {
-  const movements = usePages<Movement>('/stock-movements')
+  const movements = usePages<Movement>('/stock-movements', (m) => m.id)
   const products = useLoad<Product[]>('/products')
   const locations = useLoad<Location[]>('/locations')
 
