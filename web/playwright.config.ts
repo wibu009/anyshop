@@ -25,6 +25,9 @@ export default defineConfig({
         Owner__Email: owner.email,
         Owner__Password: owner.password,
         Shop__WebUrl: web,
+        // One address signs in for everybody here, faster than people do. The server tests check the real limits.
+        RateLimits__SignIn: '1000',
+        RateLimits__Read: '5000',
       },
     },
     { command: 'npx vite build && npx vite preview --port 5174', url: web, env: { ANYSHOP_API: api } },

@@ -362,7 +362,7 @@ test('the owner decides how the shop writes amounts and what a receipt says', as
 
   await open(page, 'Shop settings')
   await page.getByLabel('Numbers').selectOption('1.234,56')
-  await page.getByLabel('Currency').selectOption('Symbol')
+  await page.getByLabel(/^Currency/).selectOption('Symbol')
   await page.getByLabel('Below the shop name').fill(`1 Book Street ${id}\nPhone 0123`)
   await page.getByRole('button', { name: 'Save as draft' }).click()
   await approveAndPublish(page)
@@ -378,7 +378,7 @@ test('the owner decides how the shop writes amounts and what a receipt says', as
     await expect(receipt).toContainText('Books can be returned within 7 days')
   } finally {
     // The other checks read amounts in the usual format.
-    await page.goto(`/#/configuration/versions/${version - 1}`)
+    await page.goto(`/admin/#/configuration/versions/${version - 1}`)
     await page.getByRole('button', { name: `Roll back to version ${version - 1}` }).click()
     await expect(page.getByText(`Rolled back to version ${version - 1}.`)).toBeVisible()
   }

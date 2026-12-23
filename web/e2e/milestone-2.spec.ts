@@ -74,7 +74,7 @@ test('an AI drafts a product type, the owner publishes it and rolls it back', as
   await open(page, 'Configuration')
   await page.getByRole('link', { name: `Sell ${type}` }).click()
   const version = Number((await page.getByRole('link', { name: /^version \d+$/ }).innerText()).split(' ')[1])
-  await page.goto(`/#/configuration/versions/${version - 1}`)
+  await page.goto(`/admin/#/configuration/versions/${version - 1}`)
   await expect(page.getByRole('heading', { name: `Removed: Product type "${type}"` })).toBeVisible()
   await page.getByRole('button', { name: `Roll back to version ${version - 1}` }).click()
   await expect(page.getByText(`Rolled back to version ${version - 1}.`)).toBeVisible()
@@ -117,7 +117,7 @@ test('a draft with any mistake can still be reviewed and discarded', async ({ br
   const response = await page.request.post('/api/configuration/drafts', {
     data: { title: `Broken ${id}`, changes: broken.map(([key, value]) => ({ section: 'productTypes', key: `${key}-${id}`, value })) },
   })
-  await page.goto(`/#/configuration/drafts/${((await response.json()) as { id: string }).id}`)
+  await page.goto(`/admin/#/configuration/drafts/${((await response.json()) as { id: string }).id}`)
 
   await expect(page.getByRole('alert')).toContainText('Fix this first')
   for (const [key] of broken) {
