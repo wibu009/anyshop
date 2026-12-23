@@ -11,6 +11,8 @@ public sealed class OrderAccount(Guid orderId, IReadOnlyCollection<Payment> paym
     public decimal Paid => payments.Sum(p => p.Amount);
     public decimal Refunded => _refunds.Sum(r => r.Amount);
 
+    public decimal RefundedIn(PaymentMethod method) => _refunds.Where(r => r.Method == method).Sum(r => r.Amount);
+
     /// <summary>Refunds can never exceed the money received (rule 6.5).</summary>
     public Result<Refund> Refund(Guid? returnId, PaymentMethod method, decimal amount, Guid? cashShiftId, Actor actor, DateTimeOffset now)
     {

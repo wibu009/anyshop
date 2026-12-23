@@ -17,7 +17,8 @@ internal sealed class GetCashShiftsQueryHandler(IReadDb db, IActorNames actorNam
     {
         var locationIds = access.Get().LocationIds;
         var shifts = db.Query<CashShift>().Where(s => locationIds == null || locationIds.Contains(s.LocationId));
-        if (query.OpenOnly)
+        // What a closed drawer held is only for people who manage cash. Others need to know which ones are open.
+        if (query.OpenOnly || !access.Get().Has(Permission.ManageCash))
         {
             shifts = shifts.Where(s => s.ClosedAt == null);
         }

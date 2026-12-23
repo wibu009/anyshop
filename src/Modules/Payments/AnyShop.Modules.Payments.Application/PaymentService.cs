@@ -47,11 +47,6 @@ internal sealed class PaymentService(
         CashShift? shift = null;
         if (refund.Cash > 0)
         {
-            if (refund.Cash > access.Get().MaxRefund)
-            {
-                return PaymentErrors.RefundOverRole(access.Get().MaxRefund!.Value);
-            }
-
             var found = await FindShiftAsync(refund.LocationId, refund.CashShiftId, shifts.LockAsync, ct);
             if (!found.IsSuccess)
             {
@@ -79,6 +74,12 @@ internal sealed class PaymentService(
         }
 
         var account = await payments.LockAccountAsync(refund.OrderId, ct);
+        // All refunds of the order count together, so splitting a return does not get around the limit.
+        if (refund.Cash > 0 && account.RefundedIn(PaymentMethod.Cash) + refund.Cash > access.Get().MaxRefund)
+        {
+            return PaymentErrors.RefundOverRole(access.Get().MaxRefund!.Value);
+        }
+
         foreach (var (method, amount) in new[] { (PaymentMethod.Exchange, refund.ExchangeCredit), (PaymentMethod.Cash, refund.Cash) })
         {
             if (amount == 0)

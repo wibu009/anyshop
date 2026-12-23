@@ -4,12 +4,13 @@ using AnyShop.Common.Application.Idempotency;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
+using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Payments.Domain.CashShifts;
 
 namespace AnyShop.Modules.Payments.Application.CashShifts.MoveCash;
 
 internal sealed class MoveCashCommandHandler(
-    ICashShiftRepository shifts, ICurrentAccess access, ICurrentActor currentActor, Currency currency, TimeProvider clock)
+    ICashShiftRepository shifts, ICurrentAccess access, ICurrentActor currentActor, IAuditLog audit, Currency currency, TimeProvider clock)
     : ICommandHandler<MoveCashCommand, SaveOutcome>
 {
     public async Task<Result<SaveOutcome>> HandleAsync(MoveCashCommand command, CancellationToken ct)
@@ -49,6 +50,12 @@ internal sealed class MoveCashCommandHandler(
 
         shifts.Add(CashMovement.Create(
             command.Id, shift.Id, command.Kind!.Value, amount, reason, currentActor.Get(), fingerprint, clock.GetUtcNow()));
+        if (command.Kind == CashMovementKind.Removed)
+        {
+            audit.Record(new AuditEvent("cash.removed", "Cash shift", shift.Id.ToString(),
+                $"Took {DecimalText.Format(amount)} {currency.Code} out of the cash register {shift.Register}: {reason}"));
+        }
+
         return SaveOutcome.Created;
     }
 }
