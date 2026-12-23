@@ -42,7 +42,7 @@ function PictureCard({ media, onHidden }: { media: Media; onHidden: () => void }
             onClick={() =>
               confirm('Delete this picture for good? Products and pages that use it show a gap.') &&
               void run(async () => {
-                await api.delete<Media>(`/media/${media.id}`)
+                await api.post<Media>(`/media/${media.id}/delete`)
                 onHidden()
               })
             }

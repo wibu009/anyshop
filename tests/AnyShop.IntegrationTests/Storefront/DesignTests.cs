@@ -45,7 +45,7 @@ public sealed class DesignTests(Shop shop) : IClassFixture<Shop>
 
         // Deleting is for good, but the same picture can be added again on purpose.
         Task<HttpResponseMessage> ShowAsync() => shop.Factory.CreateBrowser().GetAsync($"/api/web-shop/media/{first.Id}");
-        Assert.Equal(HttpStatusCode.OK, (await shop.Owner.SendAsync(HttpMethod.Delete, $"/api/media/{first.Id}")).Status);
+        Assert.Equal(HttpStatusCode.OK, (await shop.Owner.SendAsync(HttpMethod.Post, $"/api/media/{first.Id}/delete")).Status);
         Assert.Equal((HttpStatusCode.NotFound, 0), ((await ShowAsync()).StatusCode, await shop.CountAsync("media_contents", $"id = '{first.Id}'")));
         Assert.Equal(first.Id, (await shop.UploadAsync(Png(3, 2), "Again")).Read<MediaResponse>().Id);
         Assert.Equal(HttpStatusCode.OK, (await ShowAsync()).StatusCode);

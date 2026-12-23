@@ -31,7 +31,7 @@ internal sealed class MediaEndpoints : IEndpoint
         api.MapPut("/media/{id:guid}", async (
             Guid id, ChangeRequest body, ICommandHandler<ChangeMediaCommand, MediaResponse> handler, CancellationToken ct) =>
             (await handler.HandleAsync(new ChangeMediaCommand(id, body.Description, body.IsArchived), ct)).ToOk());
-        api.MapDelete("/media/{id:guid}", async (Guid id, ICommandHandler<DeleteMediaCommand, MediaResponse> handler, CancellationToken ct) =>
+        api.MapPost("/media/{id:guid}/delete", async (Guid id, ICommandHandler<DeleteMediaCommand, MediaResponse> handler, CancellationToken ct) =>
             (await handler.HandleAsync(new DeleteMediaCommand(id), ct)).ToOk());
         api.MapGet("/web-shop/media/{id:guid}", async (
             Guid id, HttpResponse response, IQueryHandler<GetMediaContentQuery, MediaContentResponse> handler, CancellationToken ct) =>
