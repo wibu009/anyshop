@@ -11,6 +11,22 @@ internal sealed class ProductRepository(AnyShopDbContext db) : IProductRepositor
     public async Task<Variant?> FindVariantAsync(Guid variantId, CancellationToken ct) =>
         await db.Set<Variant>().FindAsync([variantId], ct);
 
+    // LINQ cannot look inside the JSON of a converted column.
+    public Task<bool> AnyWithAttributeAsync(Guid productTypeId, string attributeKey, CancellationToken ct) =>
+        db.Database.SqlQuery<bool>(
+            $"""
+            SELECT EXISTS (
+                SELECT 1 FROM products WHERE product_type_id = {productTypeId} AND jsonb_exists(attributes, {attributeKey})) AS "Value"
+            """).SingleAsync(ct);
+
+    public Task<string?> FindUsedChoiceAsync(
+        Guid productTypeId, string attributeKey, IReadOnlyCollection<string> choices, CancellationToken ct) =>
+        db.Database.SqlQuery<string?>(
+            $"""
+            SELECT attributes ->> {attributeKey} AS "Value" FROM products
+            WHERE product_type_id = {productTypeId} AND attributes ->> {attributeKey} = ANY({choices.ToArray()}) LIMIT 1
+            """).FirstOrDefaultAsync(ct);
+
     public async Task<IReadOnlyList<Variant>> LockVariantsAsync(IReadOnlyCollection<Guid> variantIds, CancellationToken ct)
     {
         await db.LockRowsAsync<Variant>(variantIds, ct);

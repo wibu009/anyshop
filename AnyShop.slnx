@@ -15,6 +15,13 @@
     <Project Path="src/Modules/Catalog/AnyShop.Modules.Catalog.Infrastructure/AnyShop.Modules.Catalog.Infrastructure.csproj" />
     <Project Path="src/Modules/Catalog/AnyShop.Modules.Catalog.Presentation/AnyShop.Modules.Catalog.Presentation.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/Configuration/">
+    <Project Path="src/Modules/Configuration/AnyShop.Modules.Configuration.Application/AnyShop.Modules.Configuration.Application.csproj" />
+    <Project Path="src/Modules/Configuration/AnyShop.Modules.Configuration.Contracts/AnyShop.Modules.Configuration.Contracts.csproj" />
+    <Project Path="src/Modules/Configuration/AnyShop.Modules.Configuration.Domain/AnyShop.Modules.Configuration.Domain.csproj" />
+    <Project Path="src/Modules/Configuration/AnyShop.Modules.Configuration.Infrastructure/AnyShop.Modules.Configuration.Infrastructure.csproj" />
+    <Project Path="src/Modules/Configuration/AnyShop.Modules.Configuration.Presentation/AnyShop.Modules.Configuration.Presentation.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Identity/">
     <Project Path="src/Modules/Identity/AnyShop.Modules.Identity.Application/AnyShop.Modules.Identity.Application.csproj" />
     <Project Path="src/Modules/Identity/AnyShop.Modules.Identity.Contracts/AnyShop.Modules.Identity.Contracts.csproj" />

@@ -31,10 +31,10 @@ public sealed class Shop : IAsyncLifetime
         Factory = new ShopFactory(Database.ConnectionString);
         Owner = await Factory.SignInAsync();
         LocationId = (await GetAsync<List<LocationResponse>>("/api/locations")).Single().Id;
-        _bookType = (await PostAsync("/api/product-types", new
+        _bookType = await AddTypeAsync("book", new
         {
-            name = "Book", attributes = new[] { new { name = "Author", kind = "Text", required = true } },
-        })).Read<ProductTypeResponse>();
+            name = "Book", attributes = new[] { new { key = "a1", name = "Author", kind = "Text", required = true } },
+        });
     }
 
     public async ValueTask DisposeAsync()
@@ -49,6 +49,13 @@ public sealed class Shop : IAsyncLifetime
     {
         using var response = await Owner.PostAsJsonAsync(path, body, ShopFactory.Json);
         return new Reply(response.StatusCode, await response.Content.ReadAsStringAsync());
+    }
+
+    /// <summary>Publishes a product type the way an owner does: draft, approve, publish.</summary>
+    public async Task<ProductTypeResponse> AddTypeAsync(string key, object value)
+    {
+        await Owner.PublishAsync(new Change("productTypes", key, value));
+        return (await GetAsync<List<ProductTypeResponse>>("/api/product-types")).Single(t => t.Key == key);
     }
 
     public async Task ChangePriceAsync(Guid variantId, decimal price) =>

@@ -2,6 +2,8 @@
   <ItemGroup>
     <ProjectReference Include="../../../Common/AnyShop.Common.Application/AnyShop.Common.Application.csproj" />
     <ProjectReference Include="../AnyShop.Modules.Catalog.Domain/AnyShop.Modules.Catalog.Domain.csproj" />
+    <ProjectReference Include="../../Configuration/AnyShop.Modules.Configuration.Contracts/AnyShop.Modules.Configuration.Contracts.csproj" />
+    <ProjectReference Include="../../Identity/AnyShop.Modules.Identity.Contracts/AnyShop.Modules.Identity.Contracts.csproj" />
     <ProjectReference Include="../AnyShop.Modules.Catalog.Contracts/AnyShop.Modules.Catalog.Contracts.csproj" />
   </ItemGroup>
 </Project>

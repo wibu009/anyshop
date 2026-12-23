@@ -2,6 +2,7 @@ using System.Reflection;
 using AnyShop.Common.Infrastructure;
 using AnyShop.Common.Infrastructure.Data;
 using AnyShop.Modules.Catalog.Infrastructure;
+using AnyShop.Modules.Configuration.Infrastructure;
 using AnyShop.Modules.Identity.Infrastructure;
 using AnyShop.Modules.Inventory.Infrastructure;
 using AnyShop.Modules.Orders.Infrastructure;
@@ -16,6 +17,7 @@ internal static class DatabaseExtensions
     private static readonly Assembly[] Mappings =
     [
         typeof(IdentityModule).Assembly,
+        typeof(ConfigurationModule).Assembly,
         typeof(CatalogModule).Assembly,
         typeof(InventoryModule).Assembly,
         typeof(PaymentsModule).Assembly,

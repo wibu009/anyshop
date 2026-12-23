@@ -25,11 +25,16 @@ public sealed class Product
         ProductType type, string? name, IReadOnlyDictionary<string, JsonElement>? attributes, string? sku, decimal? price,
         Currency currency)
     {
+        if (type.IsArchived)
+        {
+            return ProductTypeErrors.Archived(type.Name);
+        }
+
         var checks = new InputChecks();
         var productName = checks.Text(name, "name", "Name", 200);
         var variantSku = checks.Text(sku, "sku", "SKU", 64).ToUpperInvariant();
         currency.CheckUnitAmount(checks, price, "price", "Price");
-        var values = AttributeValues.Validate(type.Attributes, attributes, checks);
+        var values = AttributeValues.Validate([.. type.Attributes.Where(a => !a.IsArchived)], attributes, checks);
         if (checks.Error is { } error)
         {
             return error;

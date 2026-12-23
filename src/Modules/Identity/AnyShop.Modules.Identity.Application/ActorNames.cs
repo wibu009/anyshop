@@ -1,6 +1,7 @@
 using AnyShop.Common.Application.Data;
 using AnyShop.Common.Domain;
 using AnyShop.Modules.Identity.Contracts;
+using AnyShop.Modules.Identity.Domain.Assistants;
 using AnyShop.Modules.Identity.Domain.Users;
 using Microsoft.EntityFrameworkCore;
 
@@ -15,9 +16,14 @@ internal sealed class ActorNames(IReadDb db) : IActorNames
             .Where(u => ids.Contains(u.Id))
             .Select(u => new { u.Id, u.Email })
             .ToDictionaryAsync(u => u.Id, u => u.Email, ct);
+        var assistants = await db.Query<AiAssistant>()
+            .Where(a => ids.Contains(a.Id))
+            .Select(a => new { a.Id, a.Name })
+            .ToDictionaryAsync(a => a.Id, a => a.Name, ct);
         return actor => new ActorResponse(
             actor.Type.ToString(), Name(actor.Id), actor.OnBehalfOfId is { } person ? Name(person) : null);
 
-        string Name(Guid id) => emails.GetValueOrDefault(id, "Unknown account");
+        string Name(Guid id) =>
+            id == Actor.System.Id ? "AnyShop" : emails.GetValueOrDefault(id) ?? assistants.GetValueOrDefault(id, "Unknown account");
     }
 }

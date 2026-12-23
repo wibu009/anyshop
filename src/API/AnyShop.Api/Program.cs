@@ -5,6 +5,7 @@ using AnyShop.Common.Application.Serialization;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Presentation.Endpoints;
 using AnyShop.Modules.Catalog.Infrastructure;
+using AnyShop.Modules.Configuration.Infrastructure;
 using AnyShop.Modules.Identity.Application.Accounts;
 using AnyShop.Modules.Identity.Infrastructure;
 using AnyShop.Modules.Inventory.Application.Locations;
@@ -33,6 +34,8 @@ builder.Services.AddAnyShopDatabase(connectionString);
 builder.Services.AddSingleton(Currency.FromCode(builder.Configuration["Shop:Currency"]));
 builder.Services
     .AddIdentityModule(identity, allowHttpCookies: builder.Environment.IsDevelopment())
+    .AddConfigurationModule(builder.Configuration.GetValue<Uri>("Shop:WebUrl")
+        ?? throw new InvalidOperationException("Set Shop:WebUrl to the address of the web app."))
     .AddCatalogModule()
     .AddInventoryModule(new InventorySettings(identity.AiAgentAccounts ? ["Main shop", AiAgentAccounts.LocationName] : ["Main shop"]))
     .AddPaymentsModule()

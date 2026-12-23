@@ -30,7 +30,9 @@ public sealed class AccountTests : IAsyncLifetime
         var sandbox = (await agent.GetFromJsonAsync<List<LocationResponse>>("/api/locations"))!
             .Single(l => l.Name == AiAgentAccounts.LocationName).Id;
 
-        var type = await SendAsync<IdOnly>(agent, "/api/product-types", new { name = "AI - Book" });
+        // Publishing is a decision, so the person does it even in local development.
+        await owner.PublishAsync(new Change("productTypes", "ai-book", new { name = "AI - Book", attributes = Array.Empty<object>() }));
+        var type = (await agent.GetFromJsonAsync<List<IdOnly>>("/api/product-types"))!.Single();
         var product = await SendAsync<ProductResponse>(agent, "/api/products",
             new { productTypeId = type.Id, name = "AI - Dune", sku = "AI-DUNE", price = 80_000 });
         var variantId = product.Variants.Single().Id;
@@ -135,8 +137,8 @@ public sealed class AccountTests : IAsyncLifetime
 
         foreach (var route in routes)
         {
-            var method = route.Metadata.GetRequiredMetadata<HttpMethodMetadata>().HttpMethods.Single();
-            var path = route.RoutePattern.RawText!.Replace("{id:guid}", Guid.NewGuid().ToString());
+            var method = route.Metadata.GetRequiredMetadata<HttpMethodMetadata>().HttpMethods[0];
+            var path = route.RoutePattern.RawText!.Replace("{id:guid}", Guid.NewGuid().ToString()).Replace("{number:int}", "1");
             using var request = new HttpRequestMessage(new HttpMethod(method), path);
             request.Content = method == "GET" ? null : JsonContent.Create(new { });
             var response = await client.SendAsync(request);

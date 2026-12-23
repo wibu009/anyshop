@@ -11,6 +11,7 @@ public static class ActorMapping
         where T : class =>
         builder.ComplexProperty(property!, actor =>
         {
+            actor.Ignore(a => a.IsHuman);
             actor.Property(a => a.Type).HasColumnName("actor_type").HasConversion<string>().HasMaxLength(20);
             actor.Property(a => a.Id).HasColumnName("actor_id");
             actor.Property(a => a.OnBehalfOfId).HasColumnName("actor_on_behalf_of_id");
