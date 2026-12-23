@@ -21,7 +21,7 @@ These docs are a starting point, not a cage. Use your judgment for small choices
 4. Money and quantities are `decimal`, never floating point.
 5. The server decides prices, totals and permissions. The only exception is a synced offline sale (rule 8.1).
 6. Repeating a request never creates a second order, payment or refund.
-7. Secrets are encrypted, never returned by the API, and never logged, committed or shown to an AI tool.
+7. Secrets are encrypted, never returned by the API, and never logged, committed or shown to an AI tool. The only exception is a new key for an AI assistant: the owner sees it once, when creating it, and only its hash is stored.
 
 ## Accounts
 
