@@ -4,21 +4,21 @@ This is the source of truth for how selling works. If another document disagrees
 
 ## 1. Money
 
-- 1.1 A shop has one currency. It cannot change after the first order.
+- 1.1 A shop has one currency, chosen when it is installed. It cannot change after the first order. How amounts are written, such as `1,234 VND` or `1.234 ₫`, is a setting and never changes the amounts.
 - 1.2 Amounts are decimals, rounded to the currency's smallest unit. VND has no decimal places. Halves round away from zero.
-- 1.3 An order total equals the sum of its rounded lines plus fees. Never calculate the total a second way.
-- 1.4 Prices include tax by default. Each line copies its tax rate and tax amount.
-- 1.5 An order-level discount is split across the lines, so a partial return refunds the right amount. The last line takes the rounding difference.
+- 1.3 An order total equals the sum of its rounded lines, after discounts and with tax, plus fees. Never calculate the total a second way.
+- 1.4 Prices include tax by default. A shop can decide to add the tax to the price instead. The rate belongs to the product type. Each line copies its tax rate and tax amount, and the line total always contains the tax.
+- 1.5 An order-level discount is split across the lines in proportion to their price, so a partial return refunds the right amount. Each part is the difference between two rounded running totals. So the parts add up exactly, and rounding never makes a part negative or larger than its line. Returns split a line total over its pieces in the same way.
 - 1.6 Discounts never make a line or an order negative.
 
 ## 2. Products
 
 - 2.1 Orders and stock refer to variants. Every product has at least one.
-- 2.2 A product type has one tracking mode: `None` for services and digital goods, `Quantity`, `Serial` or `Batch`. The mode cannot change once stock exists.
-- 2.3 Vehicles and other one-off items use `Serial`, with attributes and an optional price on the individual unit.
+- 2.2 A product type has one tracking mode: `None` for services and digital goods, `Quantity`, `Serial` or `Batch`. The mode cannot change once there was stock, even if it is sold out. `None` and `Batch` do not exist yet.
+- 2.3 Vehicles and other one-off items use `Serial`, with attributes and an optional price and note on the individual unit.
 - 2.4 Quantities are decimals with a unit of measure. Whole numbers are required unless the product type allows fractions, such as goods sold by weight. Until that toggle exists, every quantity is a whole number of pieces.
 - 2.5 An attribute, product type, variant or product already in use is archived, not deleted. Products of an archived type can still be received, sold and returned. A published change can never alter the kind of a value that products already have, or remove a choice they use.
-- 2.6 SKUs are unique. A barcode points to at most one active variant.
+- 2.6 A product has one variant for each combination of its option values, such as size and color. SKUs are unique. A barcode points to at most one active variant.
 
 ## 3. Stock
 
@@ -29,13 +29,14 @@ This is the source of truth for how selling works. If another document disagrees
 - 3.5 When an operation touches several variants, lock their stock rows in a fixed order to avoid deadlocks.
 - 3.6 A stock count records the expected quantity when counting starts, then posts the difference while keeping movements made during the count.
 - 3.7 A transfer between locations has two steps: sent and received. Goods in between are in transit and cannot be sold.
-- 3.8 A serial number is unique within its variant. A unit is in one place and one state at a time: in stock, reserved, sold, returned, damaged or in transit.
+- 3.8 A serial number is unique within its variant. A unit is in one place and one state at a time: in stock, reserved, sold, damaged, lost or in transit. A unit that left can be received again, for example a used phone that the shop buys back, at its new cost.
+- 3.9 Goods that get damaged or lost in the shop leave the stock with a write-off that says why.
 
 ## 4. Cost and profit
 
 - 4.1 A goods receipt records the unit cost.
 - 4.2 `Quantity` items use a moving average cost across the shop. `Serial` items use their actual cost. If stock is zero or negative before a receipt, the new average is the receipt's cost. The average is a unit cost, not an amount, so it keeps six decimal places; only amounts calculated from it are rounded.
-- 4.3 An order line copies its unit cost at the time of sale. Later receipts do not change past profit.
+- 4.3 An order line copies its unit cost at the time of sale. Later receipts do not change past profit. Profit is the line total without tax, minus the cost.
 - 4.4 Returned goods go back into stock at the cost copied on the original line. This updates the moving average in the same way as a receipt at that cost.
 
 ## 5. Orders
@@ -56,7 +57,7 @@ An order has three separate statuses because payment and delivery do not happen 
 - 5.6 Lines copy the product name, SKU, options, price, discount, tax and cost.
 - 5.7 A confirmed order is not edited in place. Changes are recorded, and totals and reservations are recalculated together.
 - 5.8 An order has a technical ID and a readable number. Offline devices use their own number prefix, so numbers never collide. Numbers are unique but may have gaps.
-- 5.9 Sending the same order ID with the same content returns the first result. The same ID with different content is rejected. Goods receipts and returns follow the same rule with their own IDs.
+- 5.9 Sending the same order ID with the same content returns the first result. The same ID with different content is rejected. Goods receipts, write-offs, returns, exchanges and cash movements follow the same rule with their own IDs.
 - 5.10 A counter sale includes the total shown to the customer. If the server calculates a different total, for example because a price just changed, it saves nothing and the cashier confirms the new total. The server's prices always win.
 
 ## 6. Payments and refunds
@@ -75,10 +76,11 @@ An order has three separate statuses because payment and delivery do not happen 
 - 7.1 A return is its own document linked to the original lines. It can be partial, and the total returned can never exceed the quantity sold.
 - 7.2 Returned goods are inspected: resellable goods go back to available stock; damaged goods do not.
 - 7.3 A return and its refund are separate. Goods can come back before the money is sent, or the other way round.
-- 7.4 An exchange is a return plus a new sale, with one amount to collect or refund.
-- 7.5 A `Serial` return must match a unit sold on that order.
-- 7.6 Cash is handled in a shift. Expected cash is the opening float, plus cash sales and cash added, minus cash refunds and cash removed. The counted difference is recorded, not hidden.
+- 7.4 An exchange is a return plus a new sale, with one amount to collect or refund. Both are saved in one transaction. The returned goods pay for the new ones as far as they go, recorded as the method `Exchange` on both orders. Only the difference moves as cash.
+- 7.5 A `Serial` return must match a unit sold on that order. If the shop bought the unit back and sold it again, only the new order can return it.
+- 7.6 Cash is handled in a shift, so without an open one, cash is neither taken nor paid out. Each cash register has at most one open shift. Expected cash is the opening float, plus cash sales and cash added, minus cash refunds and cash removed. The counted difference is recorded, not hidden. A refund or removal of more cash than expected in the drawer is refused; add cash first.
 - 7.7 A closed shift does not change. A later refund belongs to the current shift.
+- 7.8 A shop can limit the days in which goods can come back. The last day is copied to the order when it is sold. A person can make an exception, which goes to the audit log.
 
 ## 8. Offline sales
 

@@ -2,7 +2,7 @@
 
 A configurable shop template built on .NET. Deploy it once, then set up any kind of shop from the UI: books, clothes, phones and more, sold online and at the counter from the same core.
 
-> **Status:** milestones 1 and 2 of the [roadmap](docs/ROADMAP.md) work: create a product, receive stock, sell it for cash and take it back, and change the configuration through drafts, approval, versions and rollback, with help from an AI assistant if you want. It is not ready for a real shop or the internet; that needs milestone 4.
+> **Status:** milestones 1 to 3 of the [roadmap](docs/ROADMAP.md) work: set up a book, clothing or phone shop from a preset, receive goods, sell them with discounts and tax, print a receipt, take goods back or exchange them, count the stock and close the cash register. Every change of the configuration goes through a draft, an approval and a version that can be rolled back, with help from an AI assistant if you want. It is not ready for a real shop or the internet; that needs milestone 4.
 
 ## The idea
 
@@ -43,6 +43,16 @@ You need the [.NET 10 SDK](https://dotnet.microsoft.com/download), [Node.js 22](
    ```
 
 The owner account is created only while no owner exists. Changing the setting later does not change its password. AI agents use their own account; see [the rules](.claude/rules/ai-agent-accounts.md).
+
+## First steps in the shop
+
+1. **Quick start:** choose the kind of shop, look at the draft, approve and publish it.
+2. **New product**, then **Receive goods**.
+3. **Cash shifts:** open a shift with the cash that is in the drawer. Without one, nothing can be sold for cash.
+4. **Sell:** scan or choose products. Returns and exchanges are on the page of the order.
+5. **Shop settings:** the name on the receipt, tax, discounts, days to return goods and how amounts are written.
+
+The currency is set once, before the first order, with `Shop__Currency` (`VND` by default).
 
 ## Let an AI assistant prepare changes
 

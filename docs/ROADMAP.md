@@ -40,13 +40,13 @@ The goal is one thin, working path. It may look plain.
 
 ## Milestone 3: Three shops, one code base
 
-- [ ] Variant generation from options such as size and color
-- [ ] `Serial` tracking for phones
-- [ ] Tax and discounts
-- [ ] Suppliers and stock counts
-- [ ] Barcode search, cash shifts and receipts
-- [ ] Partial returns, damaged goods and exchanges
-- [ ] Book, clothing and phone presets, complete enough to start selling without further setup
+- [x] Variant generation from options such as size and color
+- [x] `Serial` tracking for phones
+- [x] Tax and discounts
+- [x] Suppliers and stock counts
+- [x] Barcode search, cash shifts and receipts
+- [x] Partial returns, damaged goods and exchanges
+- [x] Book, clothing and phone presets, complete enough to start selling without further setup
 
 **Acceptance check:** all three presets can receive, sell and return an item with no code changes between them. Edge case 7 passes, and a shift's expected cash matches its sales and refunds.
 

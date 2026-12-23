@@ -6,12 +6,12 @@ AnyShop is a modular monolith: one application and one PostgreSQL database, spli
 
 | Module | Responsibility |
 |---|---|
-| Catalog | Product types, attributes, products, variants |
-| Inventory | Locations, receipts, movements, reservations, serial units |
-| Orders | Carts, orders, handovers, returns |
+| Catalog | Product types, attributes, options, products, variants |
+| Inventory | Locations, suppliers, receipts, write-offs, counts, movements, reservations, serial units |
+| Orders | Carts, prices, orders, handovers, returns, exchanges |
 | Payments | Payments, refunds, cash shifts, gateway connectors |
 | Storefront | Pages, themes, public shop |
-| Configuration | Drafts, versions, feature toggles, presets |
+| Configuration | Drafts, versions, feature toggles, settings, presets |
 | Identity | Users, AI agents, roles, permissions, audit log |
 
 Each module owns its tables. Other modules use its public contracts, not its tables. Because it is one database, a use case may span modules in a single transaction. All modules share one `DbContext` and one connection. A module cannot reference another module's domain project, so the compiler keeps it out of the other module's tables.
@@ -52,6 +52,8 @@ Project references enforce most of this, so code that breaks it does not compile
 - **Reads** are LINQ projections on `IReadDb`, which tracks nothing.
 - **Expected refusals** are `Result` and `Error` values, not exceptions. An exception means a bug.
 - **Configuration sections:** a module that has something to configure implements `IConfigurationSection`: a schema, checks and applying. The configuration module owns drafts, approval, versions and rollback, and does not know what is inside a section.
+- **Settings:** something that shops decide differently is a `YesNoSetting`, `NumberSetting`, `TextSetting` or `ChoiceSetting` that its module registers. It gets a default, checks, a preview, rollback and a field on the page "Shop settings" without more code. What must stay true when an order is old, such as the last day to return goods, is copied to the order. Rules about money and stock are not settings.
+- **Presets** are the files `*.preset.json` in the configuration module. A new one needs no code.
 - **SQL** is written by hand only where LINQ has no equivalent: row locks (`RowLocks`), the lock on a request ID (`UnitOfWork`), the order number sequence, searching inside attribute JSON, and migrations. The application layer cannot reach the raw SQL methods.
 - **Packages** must be free to use commercially. The new versions of MediatR, MassTransit and AutoMapper are commercial products, so do not add them.
 
@@ -73,7 +75,7 @@ Moving a module out would still need this work, and none of it should be done in
 
 ## Data model
 
-The rules behind these tables are in [BUSINESS_RULES.md](BUSINESS_RULES.md). Tables marked M1 are needed for milestone 1. Add the others, and columns such as tax, discount, barcode, option values, archived status and reserved stock, when their milestone arrives.
+The rules behind these tables are in [BUSINESS_RULES.md](BUSINESS_RULES.md). Tables marked M1 are needed for milestone 1. Add the others, and columns such as reserved stock, when their milestone arrives.
 
 | Table | Purpose | M1 |
 |---|---|---|
@@ -85,12 +87,15 @@ The rules behind these tables are in [BUSINESS_RULES.md](BUSINESS_RULES.md). Tab
 | `stock_movements` | Append-only ledger: variant, location, signed quantity, reason, source, actor | Yes |
 | `stock_levels` | On-hand and reserved totals, updated with their sources | Yes |
 | `stock_reservations` | Stock held for confirmed orders, with expiry | |
-| `stock_units` | One row per serial-numbered item | |
+| `stock_units` | One row per serial-numbered item: status, cost, own price, the order that has it | M3 |
+| `suppliers` | Name, phone, note | M3 |
+| `stock_write_offs`, `stock_write_off_lines` | Damaged and lost goods | M3 |
+| `stock_counts`, `stock_count_lines` | Expected, counted and corrected quantities | M3 |
 | `orders` | ID, number, channel, location, status, totals, currency, actor | Yes |
-| `order_lines` | Copied name, SKU, price, cost and quantity | Yes |
+| `order_lines` | Copied name, options, SKU, serial number, price, discounts, tax, cost and quantity | Yes |
 | `payments`, `refunds` | Method, amount, status, reference, actor | Yes |
-| `returns`, `return_lines` | Returned quantity and condition, linked to order lines | Yes |
-| `cash_shifts` | Opening float, expected and counted cash | |
+| `returns`, `return_lines` | Returned quantity, condition and amount, linked to order lines | Yes |
+| `cash_shifts`, `cash_movements` | Opening float, expected and counted cash, and cash added or removed | M3 |
 | `configuration_versions` | Every published configuration, complete, append-only | M2 |
 | `configuration_drafts` | Changes, revision, approval | M2 |
 | `audit_entries` | Append-only log of sensitive actions | M2 |
@@ -101,7 +106,8 @@ The server validates attribute values against the product type. A test must be a
 ## Consistency
 
 - A counter sale saves its order, lines, payment and movements in one transaction.
-- Every operation that changes stock first locks the rows of its variants, in ID order. This also protects the stock levels and the moving average cost. A row version on `stock_levels` makes the save fail if code ever forgets that lock.
+- Every operation that changes stock first locks the rows of its variants, in ID order. This also protects the stock levels and the moving average cost. A row version on `stock_levels` and `stock_units` makes the save fail if code ever forgets that lock.
+- Rows are locked in one order everywhere: the order, its variants, the cash shift, the payments. Sales share the lock on the shift. Closing it, and taking cash out of it, waits for them.
 - Database triggers reject updates and deletes on the ledger, payments, refunds and other finished documents.
 - Calls to gateways, carriers and invoice providers happen after the transaction commits, through an outbox table: the request is saved with the business change, then sent and retried by a background worker.
 - Every external call can be repeated safely.
