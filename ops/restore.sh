@@ -28,6 +28,11 @@ case $file in
   *.gpg) gpg --batch --output "$work/backup.dump" --decrypt "$file"; file="$work/backup.dump" ;;
 esac
 
-pg_restore --exit-on-error --single-transaction --no-owner --dbname="$target" "$file"
+# pg_restore 17 and newer always set transaction_timeout, which older servers do not know. Zero is the default anyway, so
+# the line can go. Only the lines before the first table are touched, never the data.
+pg_restore --no-owner --file="$work/backup.sql" "$file"
+sed '1,/^CREATE /{/^SET transaction_timeout = 0;$/d}' "$work/backup.sql" > "$work/restore.sql"
+rm "$work/backup.sql"
+psql "$target" -X --quiet --set ON_ERROR_STOP=1 --single-transaction --file "$work/restore.sql" > /dev/null
 psql "$target" -X --quiet --set ON_ERROR_STOP=1 --file "$here/check.sql"
 echo "Restored, and the books are correct."
