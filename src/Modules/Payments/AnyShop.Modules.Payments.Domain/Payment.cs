@@ -17,6 +17,9 @@ public sealed class Payment
     /// <summary>What the customer handed over, before change. Only for the receipt.</summary>
     public decimal? CashReceived { get; private set; }
 
+    /// <summary>What the bank wrote next to a transfer.</summary>
+    public string? Reference { get; private set; }
+
     /// <summary>The drawer that got the cash.</summary>
     public Guid? CashShiftId { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
@@ -28,6 +31,19 @@ public sealed class Payment
         {
             Id = Guid.CreateVersion7(), OrderId = orderId, Method = PaymentMethod.Cash, Amount = amount, CashReceived = cashReceived,
             CashShiftId = cashShiftId, Actor = actor, CreatedAt = now,
+        };
+
+    /// <param name="id">Chosen by the client, so nobody records one transfer twice.</param>
+    public static Payment Transfer(Guid id, Guid orderId, decimal amount, string? reference, Actor actor, DateTimeOffset now) =>
+        new()
+        {
+            Id = id, OrderId = orderId, Method = PaymentMethod.BankTransfer, Amount = amount, Reference = reference, Actor = actor, CreatedAt = now,
+        };
+
+    public static Payment CashOnDelivery(Guid orderId, decimal amount, Actor actor, DateTimeOffset now) =>
+        new()
+        {
+            Id = Guid.CreateVersion7(), OrderId = orderId, Method = PaymentMethod.CashOnDelivery, Amount = amount, Actor = actor, CreatedAt = now,
         };
 
     public static Payment Exchange(Guid orderId, decimal amount, Actor actor, DateTimeOffset now) =>

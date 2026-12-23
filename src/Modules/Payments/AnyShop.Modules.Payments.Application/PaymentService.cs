@@ -1,6 +1,7 @@
 using AnyShop.Common.Application;
 using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Data;
+using AnyShop.Common.Application.Idempotency;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Payments.Contracts;
@@ -12,7 +13,7 @@ namespace AnyShop.Modules.Payments.Application;
 
 internal sealed class PaymentService(
     IPaymentRepository payments, ICashShiftRepository shifts, IReadDb db, IUnitOfWork unitOfWork, ICurrentActor currentActor,
-    ICurrentAccess access, IRefundLimit dailyLimit, TimeProvider clock) : IPayments
+    ICurrentAccess access, DailyRefunds daily, TimeProvider clock) : IPayments
 {
     public async Task<Result<OrderBalance>> RecordSaleAsync(SalePayment payment, CancellationToken ct)
     {
@@ -39,8 +40,34 @@ internal sealed class PaymentService(
         }
 
         await unitOfWork.SaveChangesAsync(ct);
-        return new OrderBalance(payment.Cash + payment.ExchangeCredit, Refunded: 0);
+        return await GetBalanceAsync(payment.OrderId, ct);
     }
+
+    public async Task<Result<OrderBalance>> RecordTransferAsync(Guid id, Guid orderId, decimal amount, string? reference, CancellationToken ct)
+    {
+        if (await payments.FindAsync(id, ct) is not { } existing)
+        {
+            payments.Add(Payment.Transfer(id, orderId, amount, reference, currentActor.Get(), clock.GetUtcNow()));
+            await unitOfWork.SaveChangesAsync(ct);
+        }
+        else if ((existing.OrderId, existing.Method, existing.Amount, existing.Reference) != (orderId, PaymentMethod.BankTransfer, amount, reference))
+        {
+            return RequestFingerprint.Reused;
+        }
+
+        return await GetBalanceAsync(orderId, ct);
+    }
+
+    public async Task<OrderBalance> RecordCashOnDeliveryAsync(Guid orderId, decimal amount, CancellationToken ct)
+    {
+        payments.Add(Payment.CashOnDelivery(orderId, amount, currentActor.Get(), clock.GetUtcNow()));
+        await unitOfWork.SaveChangesAsync(ct);
+        return await GetBalanceAsync(orderId, ct);
+    }
+
+    public async Task<OrderBalance> GetBalanceAsync(Guid orderId, CancellationToken ct) =>
+        new(await db.Query<Payment>().Where(p => p.OrderId == orderId).SumAsync(p => p.Amount, ct),
+            await db.Query<Refund>().Where(r => r.OrderId == orderId).SumAsync(r => r.Amount, ct));
 
     public async Task<Result<OrderBalance>> RefundAsync(ReturnRefund refund, CancellationToken ct)
     {
@@ -61,15 +88,12 @@ internal sealed class PaymentService(
             }
         }
 
-        if (refund.Cash > 0 && await dailyLimit.GetAsync(ct) is { } limit)
+        if (refund.Cash > 0)
         {
-            // Two refunds at once must not both fit under the limit.
-            await unitOfWork.LockAsync("daily-refunds", ct);
-            var since = clock.GetUtcNow().AddDays(-1);
-            var refunded = await db.Query<Refund>().Where(r => r.Method == PaymentMethod.Cash && r.CreatedAt > since).SumAsync(r => r.Amount, ct);
-            if (refunded + refund.Cash > limit)
+            var withinLimit = await daily.CheckAsync(refund.Cash, ct);
+            if (!withinLimit.IsSuccess)
             {
-                return PaymentErrors.RefundOverDailyLimit(Math.Max(0, limit - refunded));
+                return withinLimit.Error;
             }
         }
 
@@ -104,7 +128,7 @@ internal sealed class PaymentService(
     public async Task<OrderMoney> GetMoneyAsync(Guid orderId, CancellationToken ct) =>
         new(
             await db.Query<Payment>().Where(p => p.OrderId == orderId).OrderBy(p => p.Id)
-                .Select(p => new PaymentInfo(p.Id, p.Method.ToString(), p.Amount, p.CashReceived, p.CreatedAt, p.Actor)).ToListAsync(ct),
+                .Select(p => new PaymentInfo(p.Id, p.OrderId, p.Method.ToString(), p.Amount, p.CashReceived, p.Reference, p.CreatedAt, p.Actor)).ToListAsync(ct),
             await db.Query<Refund>().Where(r => r.OrderId == orderId).OrderBy(r => r.Id)
                 .Select(r => new RefundInfo(r.Id, r.ReturnId, r.Method.ToString(), r.Amount, r.CreatedAt, r.Actor)).ToListAsync(ct));
 

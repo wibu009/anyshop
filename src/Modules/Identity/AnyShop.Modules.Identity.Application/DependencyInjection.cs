@@ -18,6 +18,8 @@ public static class DependencyInjection
             .AddScoped<IActorNames, ActorNames>()
             .AddScoped<IAuditLog, AuditLog>()
             .AddScoped<IRefundLimit, RefundLimit>()
+            .AddScoped<IPayoutAccount, PayoutAccountReader>()
+            .AddScoped<IColleagues, Colleagues>()
             .AddScoped<PasswordCheck>()
             .AddScoped<OwnAccount>()
             .AddScoped<IOwnerRecovery, OwnerRecovery>()

@@ -12,5 +12,5 @@ internal sealed class SignInEndpoint : IEndpoint
     public void Map(IEndpointRouteBuilder api) =>
         api.MapPost("/auth/sign-in", async (SignInCommand command, ICommandHandler<SignInCommand, Guid> handler, CancellationToken ct) =>
             (await handler.HandleAsync(command, ct)).ToNoContent())
-            .AllowAnonymous();
+            .AllowAnonymous().RequireRateLimiting(RateLimits.SignIn);
 }

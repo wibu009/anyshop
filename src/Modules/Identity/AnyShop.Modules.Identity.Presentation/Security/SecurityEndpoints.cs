@@ -5,6 +5,7 @@ using AnyShop.Modules.Identity.Application.Security;
 using AnyShop.Modules.Identity.Application.Security.CancelChange;
 using AnyShop.Modules.Identity.Application.Security.CancelChangeByLink;
 using AnyShop.Modules.Identity.Application.Security.ChangeNotificationEmail;
+using AnyShop.Modules.Identity.Application.Security.ChangePayoutAccount;
 using AnyShop.Modules.Identity.Application.Security.ChangeRefundLimit;
 using AnyShop.Modules.Identity.Application.Security.GetSecurity;
 using Microsoft.AspNetCore.Builder;
@@ -21,6 +22,9 @@ internal sealed class SecurityEndpoints : IEndpoint
         api.MapPut("/security/daily-refund-limit", async (
             ChangeRefundLimitCommand command, ICommandHandler<ChangeRefundLimitCommand, ChangeOutcome> handler, CancellationToken ct) =>
             (await handler.HandleAsync(command, ct)).ToOk());
+        api.MapPut("/security/payout-account", async (
+            ChangePayoutAccountCommand command, ICommandHandler<ChangePayoutAccountCommand, ChangeOutcome> handler, CancellationToken ct) =>
+            (await handler.HandleAsync(command, ct)).ToOk());
         api.MapPut("/security/notification-email", async (
             ChangeNotificationEmailCommand command, ICommandHandler<ChangeNotificationEmailCommand, ChangeOutcome> handler, CancellationToken ct) =>
             (await handler.HandleAsync(command, ct)).ToOk());
@@ -30,6 +34,6 @@ internal sealed class SecurityEndpoints : IEndpoint
         api.MapPost("/security/cancel-by-link", async (
             CancelChangeByLinkCommand command, ICommandHandler<CancelChangeByLinkCommand, Guid> handler, CancellationToken ct) =>
             (await handler.HandleAsync(command, ct)).ToNoContent())
-            .AllowAnonymous();
+            .AllowAnonymous().RequireRateLimiting(RateLimits.Guess);
     }
 }

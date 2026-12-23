@@ -16,6 +16,8 @@ internal sealed class PaymentRepository(AnyShopDbContext db) : IPaymentRepositor
         return new OrderAccount(orderId, payments, refunds);
     }
 
+    public Task<Payment?> FindAsync(Guid id, CancellationToken ct) => db.Set<Payment>().SingleOrDefaultAsync(p => p.Id == id, ct);
+
     public void Add(Payment payment) => db.Add(payment);
 
     public void Add(Refund refund) => db.Add(refund);
