@@ -1,0 +1,37 @@
+# Customization
+
+## One path for every change
+
+```text
+Create draft -> Validate -> Preview -> Human approval -> Publish -> Roll back if needed
+```
+
+The admin UI, industry presets and MCP tools use the same application commands and permission checks. A published version is never edited. Rolling back publishes an earlier version again.
+
+Configuration covers product types, attributes, feature toggles, themes and pages. Orders, payments and stock are business records, so rolling back configuration never changes them. Validation rejects a rollback that would break existing records.
+
+## Three levels
+
+1. **Settings:** attributes, toggles, limits and theme values. No code.
+2. **Pages:** registered blocks arranged in Puck and stored as versioned JSON.
+3. **Plugins:** code for payment gateways, carriers, invoices and other integrations. Plugins declare their settings and permissions, and run outside the core process.
+
+## Payment gateways
+
+- **Known gateway:** choose it, enter its keys, run a test payment, then enable it. The security delay applies.
+- **Unknown gateway:** build a connector that implements the AnyShop contract: create payment, check status, refund and verify notification. It must pass the contract tests before it can be enabled.
+
+## MCP server
+
+The MCP server lets an owner's AI assistant configure the shop. It is a thin adapter over the same commands as the UI.
+
+| Allowed | Not allowed |
+|---|---|
+| Read the configuration schema and published configuration | Read secrets or customer personal data |
+| Create and edit drafts | Approve or publish its own draft |
+| Validate a draft and get a preview link | Change payout details, keys or security settings |
+| Suggest product types, pages and toggles | Create payments or refunds |
+
+Suggested first tools: `describe_shop`, `get_configuration_schema`, `create_draft`, `update_draft`, `validate_draft`, `preview_draft`.
+
+Tokens are scoped, expire and can be revoked. Tool results mark customer-written text, such as reviews, as untrusted data, because it may contain instructions aimed at the AI. Human approval limits the damage if the AI follows them.

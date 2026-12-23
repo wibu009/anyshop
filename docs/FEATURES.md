@@ -1,0 +1,25 @@
+# Feature catalog
+
+This is the full picture, not a to-do list for one release. The [roadmap](ROADMAP.md) decides the order.
+
+- **Core:** always present.
+- **Toggle:** built in, off until the owner needs it.
+- **Plugin:** added as an integration.
+
+| Area | Core | Toggle | Plugin |
+|---|---|---|---|
+| Products | Types, attributes, variants, images, categories, barcodes | Bundles, pre-orders, digital goods, services, sale by weight | |
+| Pricing | Sale price, cost, tax | Wholesale, group and location prices, scheduled prices | |
+| Stock | Receive, issue, count, reserve | Multiple locations, transfers, serials, batches, low-stock alerts | |
+| Purchasing | Suppliers, goods receipts | Supplier debt, supplier returns | |
+| Orders | Create, cancel, return, refund | Exchanges, deposits, split orders, quotes | |
+| Counter sales | Scan, receipt, open and close shift, cash count | Held orders, offline sales, split payments | |
+| Web shop | Search, filter, cart, guest checkout, order tracking | Wish list, reviews, blog, SEO, languages | |
+| Payments | Cash, cash on delivery, bank transfer QR | | Payment gateways, installments |
+| Delivery | Shipping fees, store pickup | | Carriers, COD reconciliation |
+| Promotions | | Coupons, flash sales, buy X get Y, points, gift cards | |
+| Customers | Profile, order history | Groups, customer debt, warranty, repairs, complaints | |
+| Staff | Roles, permissions, audit log | Commission, timekeeping | |
+| Reports | Revenue, gross profit, stock, shift totals | Slow-moving stock, spreadsheet export | |
+| Integrations | | | E-invoices, marketplaces, messaging, accounting |
+| Operations | Backup, restore, import, export | | |
