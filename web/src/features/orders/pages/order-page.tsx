@@ -1,7 +1,11 @@
 import { useState } from 'react'
-import type { Order } from '../api'
-import { useLoad, useSafeSubmit } from '../hooks'
-import { ActorName, ErrorBox, formatMoney, formatNumber, formatTime, UnansweredNotice } from '../ui'
+import type { Order } from '../types'
+import { useLoad } from '../../../shared/hooks/use-load'
+import { useSafeSubmit } from '../../../shared/hooks/use-safe-submit'
+import { formatMoney, formatNumber, formatTime } from '../../../shared/lib/format'
+import { ActorName } from '../../../shared/ui/actor-name'
+import { ErrorBox } from '../../../shared/ui/error-box'
+import { UnansweredNotice } from '../../../shared/ui/unanswered-notice'
 
 interface ReturnBody {
   orderId: string

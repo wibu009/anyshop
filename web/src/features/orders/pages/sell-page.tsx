@@ -1,7 +1,14 @@
 import { useEffect, useState } from 'react'
-import { api, type Location, type Order, type Product, type Quote, type StockLevel } from '../api'
-import { useLoad, useSafeSubmit } from '../hooks'
-import { ErrorBox, Field, formatMoney, formatNumber, UnansweredNotice } from '../ui'
+import type { Product } from '../../catalog/types'
+import type { Location, StockLevel } from '../../inventory/types'
+import type { Order, Quote } from '../types'
+import { api } from '../../../shared/api/client'
+import { useLoad } from '../../../shared/hooks/use-load'
+import { useSafeSubmit } from '../../../shared/hooks/use-safe-submit'
+import { formatMoney, formatNumber } from '../../../shared/lib/format'
+import { ErrorBox } from '../../../shared/ui/error-box'
+import { Field } from '../../../shared/ui/field'
+import { UnansweredNotice } from '../../../shared/ui/unanswered-notice'
 
 interface CartLine {
   variantId: string

@@ -1,7 +1,11 @@
 import { useState } from 'react'
-import type { Location, Product } from '../api'
-import { useLoad, useSafeSubmit } from '../hooks'
-import { ErrorBox, Field, fieldError, UnansweredNotice } from '../ui'
+import type { Product } from '../../catalog/types'
+import type { Location } from '../types'
+import { useLoad } from '../../../shared/hooks/use-load'
+import { useSafeSubmit } from '../../../shared/hooks/use-safe-submit'
+import { ErrorBox } from '../../../shared/ui/error-box'
+import { Field, fieldError } from '../../../shared/ui/field'
+import { UnansweredNotice } from '../../../shared/ui/unanswered-notice'
 
 interface ReceiveBody {
   locationId: string

@@ -1,6 +1,11 @@
-import type { Location, Movement, Product } from '../api'
-import { useLoad, usePages } from '../hooks'
-import { ActorName, ErrorBox, formatMoney, formatNumber, formatTime, OlderButton } from '../ui'
+import type { Product } from '../../catalog/types'
+import type { Location, Movement } from '../types'
+import { useLoad } from '../../../shared/hooks/use-load'
+import { usePages } from '../../../shared/hooks/use-pages'
+import { formatMoney, formatNumber, formatTime } from '../../../shared/lib/format'
+import { ActorName } from '../../../shared/ui/actor-name'
+import { ErrorBox } from '../../../shared/ui/error-box'
+import { OlderButton } from '../../../shared/ui/older-button'
 
 export function LedgerPage() {
   const movements = usePages<Movement>('/stock-movements')

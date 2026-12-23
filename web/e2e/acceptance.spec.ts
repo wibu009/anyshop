@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 
 // The browser steps of the milestone 1 acceptance check in docs/ROADMAP.md, done with the AI account.
 // Its public credentials have one source: the constants in the server code.
-const accounts = readFileSync(new URL('../../src/AnyShop.Modules.Identity/AiAgentAccounts.cs', import.meta.url), 'utf8')
+const accounts = readFileSync(new URL('../../src/Modules/Identity/AnyShop.Modules.Identity.Application/Accounts/AiAgentAccounts.cs', import.meta.url), 'utf8')
 const constant = (name: string) => {
   const value = accounts.match(new RegExp(`const string ${name} = "([^"]+)"`))?.[1]
   if (!value) throw new Error(`AiAgentAccounts.${name} was not found.`)
@@ -69,6 +69,7 @@ async function fillCart(page: Page, option: string, stock: string) {
 async function expectStock(page: Page, book: string, expected: { price: string; cost: string; onHand: string }) {
   await open(page, 'Stock')
   const row = page.getByRole('row', { name: book })
+  await expect(page.getByRole('columnheader', { name: sandbox })).toBeVisible()
   const column = (await page.getByRole('columnheader').allInnerTexts()).indexOf(sandbox)
   await expect(row.getByRole('cell').nth(2)).toContainText(expected.price)
   await expect(row.getByRole('cell').nth(3)).toHaveText(expected.cost)
@@ -85,6 +86,7 @@ test('sell one book and take it back', async ({ page }) => {
   await expect(page.getByText('Total: 80,000 VND')).toBeVisible()
   await page.getByRole('button', { name: 'Take cash and complete sale' }).click()
   await expect(page.getByText('80,000 VND in cash.')).toBeVisible()
+  const number = await page.getByRole('status').getByRole('link').innerText()
   await expectStock(page, book, { price: '80,000', cost: '50,000', onHand: '9' })
 
   // 3: a new price and a new cost do not change the old order.
@@ -94,7 +96,7 @@ test('sell one book and take it back', async ({ page }) => {
   await receive(page, option, '10', '60000')
   await expectStock(page, book, { price: '90,000', cost: '55,263.16', onHand: '19' })
   await open(page, 'Orders')
-  await page.getByRole('table').getByRole('link').first().click()
+  await page.getByRole('link', { name: number, exact: true }).click()
   const line = page.getByRole('row', { name: book })
   await expect(line.getByRole('cell').nth(4)).toHaveText('80,000')
   await expect(line.getByRole('cell').nth(6)).toHaveText('50,000')

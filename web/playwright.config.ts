@@ -13,7 +13,7 @@ export default defineConfig({
   use: { baseURL: web, screenshot: 'only-on-failure', actionTimeout: 10_000 },
   webServer: [
     {
-      command: `dotnet run --project ../src/AnyShop.Api -- --urls ${api}`,
+      command: `dotnet run --project ../src/API/AnyShop.Api -- --urls ${api}`,
       url: `${api}/api/auth/me`,
       timeout: 120_000,
       env: { ConnectionStrings__AnyShop: database },

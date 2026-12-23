@@ -1,7 +1,9 @@
 import { useState } from 'react'
-import { api, type User } from '../api'
-import { useAction } from '../hooks'
-import { ErrorBox, Field } from '../ui'
+import type { User } from '../types'
+import { api } from '../../../shared/api/client'
+import { useAction } from '../../../shared/hooks/use-action'
+import { ErrorBox } from '../../../shared/ui/error-box'
+import { Field } from '../../../shared/ui/field'
 
 export function SignInPage({ onSignedIn }: { onSignedIn: (user: User) => void }) {
   const { busy, error, run } = useAction()

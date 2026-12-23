@@ -1,7 +1,10 @@
 import { useState } from 'react'
-import { api, type AttributeKind, type ProductType } from '../api'
-import { useAction, useLoad } from '../hooks'
-import { ErrorBox, Field, fieldError } from '../ui'
+import type { AttributeKind, ProductType } from '../types'
+import { api } from '../../../shared/api/client'
+import { useAction } from '../../../shared/hooks/use-action'
+import { useLoad } from '../../../shared/hooks/use-load'
+import { ErrorBox } from '../../../shared/ui/error-box'
+import { Field, fieldError } from '../../../shared/ui/field'
 
 interface Draft {
   id: number

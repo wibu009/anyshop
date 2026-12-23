@@ -1,6 +1,9 @@
-import type { OrderSummary } from '../api'
-import { usePages } from '../hooks'
-import { ActorName, ErrorBox, formatMoney, formatTime, OlderButton } from '../ui'
+import type { OrderSummary } from '../types'
+import { usePages } from '../../../shared/hooks/use-pages'
+import { formatMoney, formatTime } from '../../../shared/lib/format'
+import { ActorName } from '../../../shared/ui/actor-name'
+import { ErrorBox } from '../../../shared/ui/error-box'
+import { OlderButton } from '../../../shared/ui/older-button'
 
 export function OrdersPage() {
   const orders = usePages<OrderSummary>('/orders')

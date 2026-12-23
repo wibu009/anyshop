@@ -1,7 +1,11 @@
 import { useState } from 'react'
-import { api, type Location, type Product, type ProductType, type StockLevel, type Variant } from '../api'
-import { useAction, useLoad } from '../hooks'
-import { ErrorBox, formatMoney, formatNumber } from '../ui'
+import type { Product, ProductType, Variant } from '../../catalog/types'
+import type { Location, StockLevel } from '../types'
+import { api } from '../../../shared/api/client'
+import { useAction } from '../../../shared/hooks/use-action'
+import { useLoad } from '../../../shared/hooks/use-load'
+import { formatMoney, formatNumber } from '../../../shared/lib/format'
+import { ErrorBox } from '../../../shared/ui/error-box'
 
 function PriceCell({ variant, name, onSaved }: { variant: Variant; name: string; onSaved: () => Promise<void> }) {
   const [price, setPrice] = useState<string>()
