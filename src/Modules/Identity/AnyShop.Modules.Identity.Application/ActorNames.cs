@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using AnyShop.Common.Application.Data;
 using AnyShop.Common.Domain;
 using AnyShop.Modules.Identity.Contracts;

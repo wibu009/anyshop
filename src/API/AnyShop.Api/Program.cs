@@ -8,6 +8,7 @@ using AnyShop.Modules.Catalog.Infrastructure;
 using AnyShop.Modules.Configuration.Infrastructure;
 using AnyShop.Modules.Identity.Application.Accounts;
 using AnyShop.Modules.Identity.Infrastructure;
+using AnyShop.Modules.Identity.Infrastructure.Security;
 using AnyShop.Modules.Inventory.Application.Locations;
 using AnyShop.Modules.Inventory.Infrastructure;
 using AnyShop.Modules.Orders.Infrastructure;
@@ -35,14 +36,17 @@ var connectionString = builder.Configuration.GetConnectionString("AnyShop")
     ?? throw new InvalidOperationException("Set the connection string ConnectionStrings:AnyShop.");
 builder.Services.AddAnyShopDatabase(connectionString);
 builder.Services.AddSingleton(Currency.FromCode(builder.Configuration["Shop:Currency"]));
+var webUrl = builder.Configuration.GetValue<Uri>("Shop:WebUrl")
+    ?? throw new InvalidOperationException("Set Shop:WebUrl to the address of the web app.");
 builder.Services
-    .AddIdentityModule(identity, allowHttpCookies: builder.Environment.IsDevelopment())
-    .AddConfigurationModule(builder.Configuration.GetValue<Uri>("Shop:WebUrl")
-        ?? throw new InvalidOperationException("Set Shop:WebUrl to the address of the web app."))
+    .AddConfigurationModule(webUrl)
     .AddCatalogModule()
     .AddInventoryModule(new InventorySettings(identity.AiAgentAccounts ? ["Main shop", AiAgentAccounts.LocationName] : ["Main shop"]))
     .AddPaymentsModule()
-    .AddOrdersModule();
+    .AddOrdersModule()
+    // After inventory, because the sample staff account needs a location.
+    .AddIdentityModule(identity, builder.Configuration.GetSection("Mail").Get<MailSettings>() ?? new MailSettings(), webUrl,
+        allowHttpCookies: builder.Environment.IsDevelopment());
 
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ErrorHandler>();

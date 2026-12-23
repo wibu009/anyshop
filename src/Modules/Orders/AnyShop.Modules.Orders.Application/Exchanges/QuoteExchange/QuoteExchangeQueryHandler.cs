@@ -1,3 +1,4 @@
+using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Data;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain;
@@ -10,12 +11,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Orders.Application.Exchanges.QuoteExchange;
 
-internal sealed class QuoteExchangeQueryHandler(IReadDb db, ReturnDesk desk, CounterSeller seller, Currency currency)
+internal sealed class QuoteExchangeQueryHandler(IReadDb db, ReturnDesk desk, ICurrentAccess access, CounterSeller seller, Currency currency)
     : IQueryHandler<QuoteExchangeQuery, ExchangeQuoteResponse>
 {
     public async Task<Result<ExchangeQuoteResponse>> HandleAsync(QuoteExchangeQuery query, CancellationToken ct)
     {
-        if (await db.Query<Order>().Include(o => o.Lines).SingleOrDefaultAsync(o => o.Id == query.OrderId, ct) is not { } order)
+        if (await db.Query<Order>().Include(o => o.Lines).SingleOrDefaultAsync(o => o.Id == query.OrderId, ct) is not { } order || !access.Get().CanUse(order.LocationId))
         {
             return OrderErrors.NotFound;
         }

@@ -1,3 +1,4 @@
+using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Catalog.Contracts;
@@ -8,12 +9,12 @@ using AnyShop.Modules.Inventory.Domain.Stock;
 namespace AnyShop.Modules.Inventory.Application.Counts.PostCount;
 
 internal sealed class PostCountCommandHandler(
-    ICountRepository counts, IStockRepository stock, StockKeeper keeper, ICatalog catalog, TimeProvider clock)
+    ICountRepository counts, ICurrentAccess access, IStockRepository stock, StockKeeper keeper, ICatalog catalog, TimeProvider clock)
     : ICommandHandler<PostCountCommand, Guid>
 {
     public async Task<Result<Guid>> HandleAsync(PostCountCommand command, CancellationToken ct)
     {
-        if (await counts.LockAsync(command.Id, ct) is not { } count)
+        if (await counts.LockAsync(command.Id, ct) is not { } count || !access.Get().CanUse(count.LocationId))
         {
             return CountErrors.NotFound;
         }

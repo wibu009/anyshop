@@ -1,4 +1,5 @@
 using System.Reflection;
+using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Behaviors;
 using AnyShop.Common.Application.Data;
 using AnyShop.Common.Application.Messaging;
@@ -62,6 +63,9 @@ public static class HandlerRegistration
                 handler = new ValidationBehavior.Command<TCommand, TResponse>(handler, validator);
             }
 
+            handler = new AccessBehavior.Command<TCommand, TResponse>(
+                handler, provider.GetRequiredService<ICurrentAccess>(), provider.GetRequiredService<TimeProvider>());
+
             return new LoggingBehavior<TCommand, TResponse>(
                 handler, provider.GetRequiredService<ILogger<LoggingBehavior<TCommand, TResponse>>>());
         });
@@ -75,9 +79,13 @@ public static class HandlerRegistration
         services.AddScoped<IQueryHandler<TQuery, TResponse>>(provider =>
         {
             IQueryHandler<TQuery, TResponse> handler = provider.GetRequiredService<THandler>();
-            return provider.GetService<IValidator<TQuery>>() is { } validator
-                ? new ValidationBehavior.Query<TQuery, TResponse>(handler, validator)
-                : handler;
+            if (provider.GetService<IValidator<TQuery>>() is { } validator)
+            {
+                handler = new ValidationBehavior.Query<TQuery, TResponse>(handler, validator);
+            }
+
+            return new AccessBehavior.Query<TQuery, TResponse>(
+                handler, provider.GetRequiredService<ICurrentAccess>(), provider.GetRequiredService<TimeProvider>());
         });
     }
 }

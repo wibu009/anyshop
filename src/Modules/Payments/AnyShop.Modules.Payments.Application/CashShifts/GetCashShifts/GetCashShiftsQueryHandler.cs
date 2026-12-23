@@ -1,3 +1,4 @@
+using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Data;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain.Results;
@@ -7,14 +8,15 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Payments.Application.CashShifts.GetCashShifts;
 
-internal sealed class GetCashShiftsQueryHandler(IReadDb db, IActorNames actorNames)
+internal sealed class GetCashShiftsQueryHandler(IReadDb db, IActorNames actorNames, ICurrentAccess access)
     : IQueryHandler<GetCashShiftsQuery, IReadOnlyList<CashShiftSummaryResponse>>
 {
     private const int PageSize = 100;
 
     public async Task<Result<IReadOnlyList<CashShiftSummaryResponse>>> HandleAsync(GetCashShiftsQuery query, CancellationToken ct)
     {
-        var shifts = db.Query<CashShift>();
+        var locationIds = access.Get().LocationIds;
+        var shifts = db.Query<CashShift>().Where(s => locationIds == null || locationIds.Contains(s.LocationId));
         if (query.OpenOnly)
         {
             shifts = shifts.Where(s => s.ClosedAt == null);

@@ -1,3 +1,4 @@
+using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Data;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain.Results;
@@ -9,14 +10,15 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Inventory.Application.GoodsReceipts.GetGoodsReceipts;
 
-internal sealed class GetGoodsReceiptsQueryHandler(IReadDb db, IActorNames actorNames)
+internal sealed class GetGoodsReceiptsQueryHandler(IReadDb db, IActorNames actorNames, ICurrentAccess access)
     : IQueryHandler<GetGoodsReceiptsQuery, IReadOnlyList<ReceiptResponse>>
 {
     private const int PageSize = 100;
 
     public async Task<Result<IReadOnlyList<ReceiptResponse>>> HandleAsync(GetGoodsReceiptsQuery query, CancellationToken ct)
     {
-        var receipts = db.Query<GoodsReceipt>();
+        var locationIds = access.Get().LocationIds;
+        var receipts = db.Query<GoodsReceipt>().Where(r => locationIds == null || locationIds.Contains(r.LocationId));
         if (query.Before is { } lastId)
         {
             var lastTime = await db.Query<GoodsReceipt>().Where(r => r.Id == lastId).Select(r => r.CreatedAt).SingleOrDefaultAsync(ct);

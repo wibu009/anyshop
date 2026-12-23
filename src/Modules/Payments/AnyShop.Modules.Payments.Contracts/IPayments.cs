@@ -9,8 +9,8 @@ public interface IPayments
     Task<Result<OrderBalance>> RecordSaleAsync(SalePayment payment, CancellationToken ct);
 
     /// <summary>
-    /// Records a refund. Refused if refunds would exceed the money received (rule 6.5), or if the drawer does not
-    /// hold that much cash.
+    /// Records a refund. Refused if refunds would exceed the money received (rule 6.5), if the drawer does not
+    /// hold that much cash, or if a refund limit is reached.
     /// </summary>
     Task<Result<OrderBalance>> RefundAsync(ReturnRefund refund, CancellationToken ct);
 

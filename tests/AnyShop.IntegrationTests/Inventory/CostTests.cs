@@ -42,7 +42,7 @@ public sealed class CostTests(Shop shop) : IClassFixture<Shop>
 
         Assert.All(replies, r => Assert.Equal(HttpStatusCode.Created, r.Status));
         Assert.Equal(8, await shop.OnHandAsync(book));
-        Assert.Equal(45_000m, Math.Round((await shop.GetVariantAsync(book)).AverageCost, 2));
+        Assert.Equal(45_000m, Math.Round((await shop.GetVariantAsync(book)).AverageCost!.Value, 2));
     }
 
     [Fact]
@@ -72,6 +72,6 @@ public sealed class CostTests(Shop shop) : IClassFixture<Shop>
     private async Task<(decimal Price, decimal Cost)> PriceAndCostAsync(Guid book)
     {
         var variant = await shop.GetVariantAsync(book);
-        return (variant.Price, variant.AverageCost);
+        return (variant.Price, variant.AverageCost!.Value);
     }
 }

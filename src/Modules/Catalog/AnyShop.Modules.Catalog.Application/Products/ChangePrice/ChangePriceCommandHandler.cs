@@ -1,13 +1,14 @@
+using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Data;
 using AnyShop.Common.Application.Messaging;
+using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Catalog.Domain.Products;
 using AnyShop.Modules.Identity.Contracts;
-using AnyShop.Common.Domain;
 
 namespace AnyShop.Modules.Catalog.Application.Products.ChangePrice;
 
-internal sealed class ChangePriceCommandHandler(IProductRepository products, IAuditLog audit, IUnitOfWork unitOfWork)
+internal sealed class ChangePriceCommandHandler(IProductRepository products, IAuditLog audit, IUnitOfWork unitOfWork, ICurrentAccess access)
     : ICommandHandler<ChangePriceCommand, VariantResponse>
 {
     public async Task<Result<VariantResponse>> HandleAsync(ChangePriceCommand command, CancellationToken ct)
@@ -30,6 +31,6 @@ internal sealed class ChangePriceCommandHandler(IProductRepository products, IAu
         }
 
         await unitOfWork.SaveChangesAsync(ct);
-        return VariantResponse.From(variant);
+        return VariantResponse.From(variant, access.Get());
     }
 }

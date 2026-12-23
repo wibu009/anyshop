@@ -1,9 +1,11 @@
+using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Modules.Configuration.Contracts;
 using AnyShop.Modules.Identity.Contracts;
 
 namespace AnyShop.Modules.Configuration.Application.Versions.GetVersion;
 
+[Requires(Permission.PrepareConfiguration, Permission.PublishConfiguration)]
 public sealed record GetVersionQuery(int Number) : IQuery<VersionResponse>;
 
 /// <param name="Changes">What this version changed when it was published.</param>

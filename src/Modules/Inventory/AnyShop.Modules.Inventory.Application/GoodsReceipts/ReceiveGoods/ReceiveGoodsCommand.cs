@@ -1,3 +1,4 @@
+using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Idempotency;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain;
@@ -11,6 +12,7 @@ public sealed record ReceiptLine(
     Guid VariantId, decimal? Quantity, decimal? UnitCost, List<string>? Serials = null, decimal? Price = null);
 
 /// <param name="Id">Chosen by the client, so it can repeat the command safely (rule 5.9).</param>
+[Requires(Permission.ReceiveGoods)]
 public sealed record ReceiveGoodsCommand(
     Guid Id, Guid LocationId, List<ReceiptLine>? Lines, Guid? SupplierId = null, string? SupplierReference = null)
     : ICommand<SaveOutcome>, ITransactionalCommand

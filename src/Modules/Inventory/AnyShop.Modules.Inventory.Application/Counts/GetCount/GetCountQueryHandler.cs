@@ -1,3 +1,4 @@
+using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Data;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain.Results;
@@ -7,12 +8,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Inventory.Application.Counts.GetCount;
 
-internal sealed class GetCountQueryHandler(IReadDb db, IActorNames actorNames) : IQueryHandler<GetCountQuery, CountResponse>
+internal sealed class GetCountQueryHandler(IReadDb db, IActorNames actorNames, ICurrentAccess access) : IQueryHandler<GetCountQuery, CountResponse>
 {
     public async Task<Result<CountResponse>> HandleAsync(GetCountQuery query, CancellationToken ct)
     {
         var count = await db.Query<StockCount>().Include(c => c.Lines).SingleOrDefaultAsync(c => c.Id == query.Id, ct);
-        if (count is null)
+        if (count is null || !access.Get().CanUse(count.LocationId))
         {
             return CountErrors.NotFound;
         }

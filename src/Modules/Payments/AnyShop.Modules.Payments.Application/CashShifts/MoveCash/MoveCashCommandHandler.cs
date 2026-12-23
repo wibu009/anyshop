@@ -1,4 +1,5 @@
 using AnyShop.Common.Application;
+using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Idempotency;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain;
@@ -8,7 +9,7 @@ using AnyShop.Modules.Payments.Domain.CashShifts;
 namespace AnyShop.Modules.Payments.Application.CashShifts.MoveCash;
 
 internal sealed class MoveCashCommandHandler(
-    ICashShiftRepository shifts, ICurrentActor currentActor, Currency currency, TimeProvider clock)
+    ICashShiftRepository shifts, ICurrentAccess access, ICurrentActor currentActor, Currency currency, TimeProvider clock)
     : ICommandHandler<MoveCashCommand, SaveOutcome>
 {
     public async Task<Result<SaveOutcome>> HandleAsync(MoveCashCommand command, CancellationToken ct)
@@ -31,7 +32,7 @@ internal sealed class MoveCashCommandHandler(
             return RequestFingerprint.Compare(existing.Fingerprint, fingerprint);
         }
 
-        if (await shifts.LockAsync(command.CashShiftId, ct) is not { } shift)
+        if (await shifts.LockAsync(command.CashShiftId, ct) is not { } shift || !access.Get().CanUse(shift.LocationId))
         {
             return CashShiftErrors.NotFound;
         }

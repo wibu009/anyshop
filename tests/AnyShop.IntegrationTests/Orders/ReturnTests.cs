@@ -1,5 +1,6 @@
 using System.Net;
 using System.Security.Claims;
+using AnyShop.Common.Application.Access;
 using AnyShop.Common.Domain;
 using AnyShop.IntegrationTests.Abstractions;
 using AnyShop.Modules.Orders.Application.Orders.GetOrder;
@@ -124,13 +125,14 @@ public sealed class ReturnTests(Shop shop) : IClassFixture<Shop>
     private async Task<string> RefundAsync(Guid orderId, decimal amount)
     {
         await using var scope = shop.Factory.Services.CreateAsyncScope();
-        scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext = new DefaultHttpContext
+        var actor = new Actor(ActorType.Human, Guid.NewGuid(), OnBehalfOfId: null);
+        var context = new DefaultHttpContext
         {
             User = new ClaimsPrincipal(new ClaimsIdentity(
-            [
-                new Claim(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString()), new Claim("actor_type", nameof(ActorType.Human)),
-            ])),
+                [new Claim(ClaimTypes.NameIdentifier, actor.Id.ToString()), new Claim("actor_type", nameof(ActorType.Human))])),
         };
+        context.Features.Set(Access.ForOwner(actor, hasPasskey: false, confirmation: null));
+        scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext = context;
         var payments = scope.ServiceProvider.GetRequiredService<IPayments>();
         var result = await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().InTransactionAsync<string>(
             $"test:{Guid.NewGuid()}",

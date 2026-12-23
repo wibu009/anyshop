@@ -1,7 +1,11 @@
+using System.Reflection;
 using AnyShop.Common.Application;
 using AnyShop.Modules.Identity.Application.Accounts;
-using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Identity.Application.Auditing;
+using AnyShop.Modules.Identity.Application.Security;
+using AnyShop.Modules.Identity.Application.Staff;
+using AnyShop.Modules.Identity.Application.Users;
+using AnyShop.Modules.Identity.Contracts;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace AnyShop.Modules.Identity.Application;
@@ -13,5 +17,12 @@ public static class DependencyInjection
             .AddHandlers(typeof(DependencyInjection).Assembly)
             .AddScoped<IActorNames, ActorNames>()
             .AddScoped<IAuditLog, AuditLog>()
+            .AddScoped<IRefundLimit, RefundLimit>()
+            .AddScoped<PasswordCheck>()
+            .AddScoped<SecurityMessages>()
+            .AddScoped<SensitiveChanges>()
+            .AddScoped<ISecurityWorker, SecurityWorker>()
+            .AddScoped<StaffInput>()
+            .AddScoped<StaffDesk>()
             .AddScoped<IStartupTask, AccountSeeder>();
 }

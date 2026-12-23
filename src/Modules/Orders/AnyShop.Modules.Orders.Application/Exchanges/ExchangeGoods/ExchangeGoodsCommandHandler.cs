@@ -1,3 +1,4 @@
+using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Idempotency;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain;
@@ -13,7 +14,7 @@ namespace AnyShop.Modules.Orders.Application.Exchanges.ExchangeGoods;
 
 /// <summary>Saves both halves of an exchange together, or nothing at all.</summary>
 internal sealed class ExchangeGoodsCommandHandler(
-    IOrderRepository orders, IReturnRepository returns, ReturnDesk desk, CounterSeller seller, ICatalog catalog, IPayments payments,
+    IOrderRepository orders, IReturnRepository returns, ReturnDesk desk, ICurrentAccess access, CounterSeller seller, ICatalog catalog, IPayments payments,
     Currency currency) : ICommandHandler<ExchangeGoodsCommand, SaveOutcome>
 {
     public async Task<Result<SaveOutcome>> HandleAsync(ExchangeGoodsCommand command, CancellationToken ct)
@@ -35,7 +36,7 @@ internal sealed class ExchangeGoodsCommandHandler(
             return RequestFingerprint.Compare(otherReturn.Fingerprint, fingerprint);
         }
 
-        if (await orders.LockAsync(command.OrderId, ct) is not { } oldOrder)
+        if (await orders.LockAsync(command.OrderId, ct) is not { } oldOrder || !access.Get().CanUse(oldOrder.LocationId))
         {
             return OrderErrors.NotFound;
         }

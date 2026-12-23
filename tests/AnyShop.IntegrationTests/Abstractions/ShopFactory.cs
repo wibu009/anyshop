@@ -2,8 +2,11 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using AnyShop.Common.Application.Serialization;
+using AnyShop.Modules.Identity.Application.Abstractions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace AnyShop.IntegrationTests.Abstractions;
@@ -24,6 +27,10 @@ public sealed class ShopFactory(string connectionString) : WebApplicationFactory
 
     public ILoggerProvider? Log { get; init; }
 
+    /// <summary>Receives what the shop sends to its owner.</summary>
+    public Mailbox Mailbox { get; } = new();
+    public TestClock Clock { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment(EnvironmentName);
@@ -39,6 +46,7 @@ public sealed class ShopFactory(string connectionString) : WebApplicationFactory
                 logging.AddProvider(Log);
             }
         });
+        builder.ConfigureTestServices(services => services.AddSingleton<IMessageChannel>(Mailbox).AddSingleton<TimeProvider>(Clock));
         foreach (var (key, value) in Settings)
         {
             builder.UseSetting(key, value);

@@ -1,3 +1,4 @@
+using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Data;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain.Results;
@@ -7,14 +8,15 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Orders.Application.Orders.GetOrders;
 
-internal sealed class GetOrdersQueryHandler(IReadDb db, IActorNames actorNames)
+internal sealed class GetOrdersQueryHandler(IReadDb db, IActorNames actorNames, ICurrentAccess access)
     : IQueryHandler<GetOrdersQuery, IReadOnlyList<OrderSummaryResponse>>
 {
     private const int PageSize = 100;
 
     public async Task<Result<IReadOnlyList<OrderSummaryResponse>>> HandleAsync(GetOrdersQuery query, CancellationToken ct)
     {
-        var orders = db.Query<Order>();
+        var locationIds = access.Get().LocationIds;
+        var orders = db.Query<Order>().Where(o => locationIds == null || locationIds.Contains(o.LocationId));
         if (query.Before is { } lastId)
         {
             var lastTime = await db.Query<Order>().Where(o => o.Id == lastId)

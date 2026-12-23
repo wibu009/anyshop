@@ -1,4 +1,5 @@
 using System.Text.Encodings.Web;
+using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Data;
 using AnyShop.Modules.Identity.Application.Assistants;
 using AnyShop.Modules.Identity.Domain.Assistants;
@@ -26,8 +27,15 @@ internal sealed class AiAssistantKeyHandler(
 
         var hash = AssistantKeys.Hash(header[Bearer.Length..].Trim());
         var assistant = await db.Query<AiAssistant>().SingleOrDefaultAsync(a => a.KeyHash == hash, Context.RequestAborted);
-        return assistant?.CanConnect(clock.GetUtcNow()) == true
-            ? AuthenticateResult.Success(new AuthenticationTicket(SessionClaims.For(assistant.ToActor(), Scheme.Name), Scheme.Name))
-            : AuthenticateResult.Fail("The key is unknown, expired or revoked.");
+        if (assistant?.CanConnect(clock.GetUtcNow()) != true)
+        {
+            return AuthenticateResult.Fail("The key is unknown, expired or revoked.");
+        }
+
+        // The one thing an assistant does. Everything else is refused, whatever tool or endpoint it finds.
+        var actor = assistant.ToActor();
+        Context.Features.Set(new Access(actor, IsOwner: false, new HashSet<Permission> { Permission.PrepareConfiguration }, LocationIds: [],
+            MaxDiscountPercent: 0, MaxRefund: 0, HasPasskey: false, Confirmation: null));
+        return AuthenticateResult.Success(new AuthenticationTicket(SessionClaims.For(actor, Scheme.Name), Scheme.Name));
     }
 }

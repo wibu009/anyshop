@@ -1,4 +1,5 @@
 using AnyShop.Common.Application;
+using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Data;
 using AnyShop.Common.Application.Idempotency;
 using AnyShop.Common.Domain;
@@ -14,7 +15,8 @@ namespace AnyShop.Modules.Orders.Application.Returns;
 
 /// <summary>The steps that a return and an exchange have in common.</summary>
 internal sealed class ReturnDesk(
-    IReturnRepository returns, ICatalog catalog, IInventory inventory, IAuditLog audit, IUnitOfWork unitOfWork, ICurrentActor currentActor, Currency currency,
+    IReturnRepository returns, ICatalog catalog, IInventory inventory, IAuditLog audit, ICurrentAccess access,
+    IUnitOfWork unitOfWork, ICurrentActor currentActor, Currency currency,
     TimeProvider clock)
 {
     /// <summary>Calculates a return without saving it.</summary>
@@ -38,9 +40,9 @@ internal sealed class ReturnDesk(
         var goodsReturn = prepared.Value;
         if (goodsReturn.CreatedAt > order.ReturnableUntil)
         {
-            if (!goodsReturn.Actor.IsHuman)
+            if (!goodsReturn.Actor.IsHuman || !access.Get().Has(Permission.AllowLateReturns))
             {
-                return OrderErrors.LateReturnNeedsPerson;
+                return OrderErrors.LateReturnNotAllowed;
             }
 
             audit.Record(new AuditEvent("return.late", "Order", order.Id.ToString(), $"Took goods of order {order.Number} back after the time to return them")

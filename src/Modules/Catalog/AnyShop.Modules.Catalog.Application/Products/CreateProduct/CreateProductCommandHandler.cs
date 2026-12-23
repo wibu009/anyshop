@@ -1,14 +1,15 @@
+using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Data;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
-using AnyShop.Modules.Catalog.Domain.ProductTypes;
 using AnyShop.Modules.Catalog.Domain.Products;
+using AnyShop.Modules.Catalog.Domain.ProductTypes;
 
 namespace AnyShop.Modules.Catalog.Application.Products.CreateProduct;
 
 internal sealed class CreateProductCommandHandler(
-    IProductTypeRepository types, IProductRepository products, IUnitOfWork unitOfWork, Currency currency)
+    IProductTypeRepository types, IProductRepository products, IUnitOfWork unitOfWork, ICurrentAccess access, Currency currency)
     : ICommandHandler<CreateProductCommand, ProductResponse>
 {
     public async Task<Result<ProductResponse>> HandleAsync(CreateProductCommand command, CancellationToken ct)
@@ -27,6 +28,6 @@ internal sealed class CreateProductCommandHandler(
         }
 
         products.Add(product.Value);
-        return await unitOfWork.SaveProductAsync(product.Value, ct) is { } error ? error : ProductResponse.From(product.Value);
+        return await unitOfWork.SaveProductAsync(product.Value, ct) is { } error ? error : ProductResponse.From(product.Value, access.Get());
     }
 }

@@ -1,3 +1,4 @@
+using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Data;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain;
@@ -6,7 +7,7 @@ using AnyShop.Modules.Catalog.Domain.Products;
 
 namespace AnyShop.Modules.Catalog.Application.Products.ChangeBarcode;
 
-internal sealed class ChangeBarcodeCommandHandler(IProductRepository products, IUnitOfWork unitOfWork)
+internal sealed class ChangeBarcodeCommandHandler(IProductRepository products, IUnitOfWork unitOfWork, ICurrentAccess access)
     : ICommandHandler<ChangeBarcodeCommand, VariantResponse>
 {
     public async Task<Result<VariantResponse>> HandleAsync(ChangeBarcodeCommand command, CancellationToken ct)
@@ -24,6 +25,6 @@ internal sealed class ChangeBarcodeCommandHandler(IProductRepository products, I
         }
 
         variant.ChangeBarcode(barcode);
-        return await unitOfWork.SaveProductAsync(variant.Product, ct) is { } error ? error : VariantResponse.From(variant);
+        return await unitOfWork.SaveProductAsync(variant.Product, ct) is { } error ? error : VariantResponse.From(variant, access.Get());
     }
 }

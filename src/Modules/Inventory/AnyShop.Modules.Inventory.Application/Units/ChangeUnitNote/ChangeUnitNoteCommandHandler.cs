@@ -21,6 +21,6 @@ internal sealed class ChangeUnitNoteCommandHandler(UnitDesk desk) : ICommandHand
         }
 
         unit.ChangeNote(note);
-        return UnitResponse.From(unit);
+        return desk.Show(unit);
     }
 }

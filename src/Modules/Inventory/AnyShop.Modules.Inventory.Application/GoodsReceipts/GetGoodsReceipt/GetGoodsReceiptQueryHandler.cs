@@ -1,3 +1,4 @@
+using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Data;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain.Results;
@@ -8,13 +9,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Inventory.Application.GoodsReceipts.GetGoodsReceipt;
 
-internal sealed class GetGoodsReceiptQueryHandler(IReadDb db, IActorNames actorNames)
+internal sealed class GetGoodsReceiptQueryHandler(IReadDb db, IActorNames actorNames, ICurrentAccess access)
     : IQueryHandler<GetGoodsReceiptQuery, ReceiptResponse>
 {
     public async Task<Result<ReceiptResponse>> HandleAsync(GetGoodsReceiptQuery query, CancellationToken ct)
     {
         var receipt = await db.Query<GoodsReceipt>().Include(r => r.Lines).SingleOrDefaultAsync(r => r.Id == query.Id, ct);
-        if (receipt is null)
+        if (receipt is null || !access.Get().CanUse(receipt.LocationId))
         {
             return Error.NotFound("This goods receipt does not exist.");
         }

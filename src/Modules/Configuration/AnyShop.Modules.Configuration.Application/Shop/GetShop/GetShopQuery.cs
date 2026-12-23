@@ -1,8 +1,10 @@
+using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain;
 
 namespace AnyShop.Modules.Configuration.Application.Shop.GetShop;
 
+[SignedIn]
 public sealed record GetShopQuery : IQuery<ShopResponse>;
 
 /// <summary>What every page needs to show amounts the way this shop writes them.</summary>
