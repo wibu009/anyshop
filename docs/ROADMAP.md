@@ -31,10 +31,10 @@ The goal is one thin, working path. It may look plain.
 
 ## Milestone 2: Safe configuration
 
-- [ ] Drafts, validation, preview, approval, publishing and rollback
-- [ ] Move product types and feature toggles to this path
-- [ ] Audit log
-- [ ] MCP server that can create drafts but cannot approve or publish them
+- [x] Drafts, validation, preview, approval, publishing and rollback
+- [x] Move product types and feature toggles to this path
+- [x] Audit log
+- [x] MCP server that can create drafts but cannot approve or publish them
 
 **Acceptance check:** an AI assistant drafts a new product type through MCP, the owner previews and publishes it, and then rolls it back. Publishing through MCP fails, and so does publishing a draft edited after approval.
 

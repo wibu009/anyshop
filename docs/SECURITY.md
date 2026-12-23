@@ -11,7 +11,7 @@ The most valuable target is where the money goes.
 - Changing a payout account, gateway key or refund limit requires a fresh passkey check, waits 24 hours, and notifies the owner through a separate channel with a cancel link.
 - Adding another payout account or gateway counts as a change. During first setup, before the shop opens, there is no delay. Turning a gateway off is always immediate.
 - Changing the owner's sign-in or notification channel has the same delay, and the old channel is notified.
-- Saved secrets can be replaced or removed but never viewed.
+- Saved secrets can be replaced or removed but never viewed. The one exception is a new access key for an AI assistant: AnyShop makes it, shows it once, and keeps only a hash.
 - Admins cannot permanently delete orders, payments or audit records through the application.
 - Bulk customer exports require a fresh passkey check and notify the owner.
 
@@ -55,6 +55,7 @@ Outside bots that prove their identity may read public products within limits. U
 
 - Deleting a customer's personal data keeps the anonymized transaction records.
 - Sensitive actions record who, what, when, and the values before and after, without secrets.
+- An entry is saved in the same transaction as the change it describes.
 - The audit log is append-only and can be sent to storage the shop admin cannot change.
 - Backups are stored outside the shop's own account. Restoring one must be tested.
 

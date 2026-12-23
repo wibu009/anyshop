@@ -20,6 +20,7 @@ This is the full picture, not a to-do list for one release. The [roadmap](ROADMA
 | Promotions | | Coupons, flash sales, buy X get Y, points, gift cards | |
 | Customers | Profile, order history | Groups, customer debt, warranty, repairs, complaints | |
 | Staff | Roles, permissions, audit log | Commission, timekeeping | |
+| AI assistant | | Prepares configuration drafts through MCP | |
 | AI workers | | Reorder suggestions, product descriptions, reply drafts, unusual order alerts | |
 | Reports | Revenue, gross profit, stock, shift totals | Slow-moving stock, spreadsheet export | |
 | Integrations | | | E-invoices, marketplaces, messaging, accounting |

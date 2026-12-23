@@ -51,10 +51,25 @@ Project references enforce most of this, so code that breaks it does not compile
 - **Writes** go through entities and repositories. Entities have private setters and are created by factory methods that check the business rules. `IUnitOfWork` saves the changes.
 - **Reads** are LINQ projections on `IReadDb`, which tracks nothing.
 - **Expected refusals** are `Result` and `Error` values, not exceptions. An exception means a bug.
-- **SQL** is written by hand only where LINQ has no equivalent: row locks (`RowLocks`), the lock on a request ID (`UnitOfWork`), the order number sequence, and migrations. The application layer cannot reach the raw SQL methods.
+- **Configuration sections:** a module that has something to configure implements `IConfigurationSection`: a schema, checks and applying. The configuration module owns drafts, approval, versions and rollback, and does not know what is inside a section.
+- **SQL** is written by hand only where LINQ has no equivalent: row locks (`RowLocks`), the lock on a request ID (`UnitOfWork`), the order number sequence, searching inside attribute JSON, and migrations. The application layer cannot reach the raw SQL methods.
 - **Packages** must be free to use commercially. The new versions of MediatR, MassTransit and AutoMapper are commercial products, so do not add them.
 
 Modules call each other directly through contracts, because a counter sale must be saved in one transaction. Domain events and an outbox arrive with the first work that happens after the commit (milestone 6).
+
+## Splitting a module later
+
+AnyShop stays one application until there is a real reason to change that, such as one module needing its own release cycle or much more load than the rest. Until then, only the cheap preparation is done, and the architecture tests keep it in place:
+
+- Modules know each other only through `Contracts`, which carry IDs and plain data. Nothing in them depends on running in the same process.
+- A table belongs to one module, and no module reads another module's tables.
+- Requests that change money or stock carry their own ID, so repeating them over an unreliable network is safe.
+
+Moving a module out would still need this work, and none of it should be done in advance:
+
+1. An implementation of its contract that calls the new service, and the module's own database.
+2. A replacement for the shared transaction: an outbox and a compensating action for each step. Orders, inventory and payments share a transaction on every sale, so they would move last, or together.
+3. Dropping the foreign keys that cross the new border. They are listed in the migrations.
 
 ## Data model
 
@@ -76,6 +91,10 @@ The rules behind these tables are in [BUSINESS_RULES.md](BUSINESS_RULES.md). Tab
 | `payments`, `refunds` | Method, amount, status, reference, actor | Yes |
 | `returns`, `return_lines` | Returned quantity and condition, linked to order lines | Yes |
 | `cash_shifts` | Opening float, expected and counted cash | |
+| `configuration_versions` | Every published configuration, complete, append-only | M2 |
+| `configuration_drafts` | Changes, revision, approval | M2 |
+| `audit_entries` | Append-only log of sensitive actions | M2 |
+| `ai_assistants` | Name, responsible person, key hash, expiry | M2 |
 
 The server validates attribute values against the product type. A test must be able to rebuild `stock_levels` from movements and active reservations.
 
