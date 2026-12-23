@@ -4,7 +4,7 @@ AnyShop is a hobby project: a configurable .NET shop template.
 
 - `docs/ROADMAP.md`: what to build now. Work on the first unfinished milestone only.
 - `docs/BUSINESS_RULES.md`: how selling works. It wins over the other documents.
-- `docs/ARCHITECTURE.md`, `docs/SECURITY.md`, `docs/CUSTOMIZATION.md`: read when the work touches them.
+- `docs/ARCHITECTURE.md`, `docs/SECURITY.md`, `docs/CUSTOMIZATION.md`, `docs/OPERATIONS.md`: read when the work touches them.
 
 These docs are a starting point, not a cage. Use your judgment for small choices and look for simpler ways. If a business rule seems wrong or impossible, explain the trade-off and ask the owner before changing it.
 
@@ -52,6 +52,7 @@ First-time setup is in `README.md`. PostgreSQL must be running.
 | Run the web app | `npm run dev` in `web/` (http://localhost:5173) |
 | Web checks | `npm run lint` and `npm run build` in `web/` |
 | Browser checks | `npm run e2e` in `web/`; it starts its own server and database |
+| Backup and restore | `ops/test-restore.sh <url>`; see `docs/OPERATIONS.md` |
 | New migration | `dotnet tool restore`, then `dotnet ef migrations add <Name> --project src/API/AnyShop.Api -o Migrations` |
 
 ## Lessons

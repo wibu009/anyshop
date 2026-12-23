@@ -12,7 +12,7 @@ AnyShop is a modular monolith: one application and one PostgreSQL database, spli
 | Payments | Payments, refunds, cash shifts, gateway connectors |
 | Storefront | Pages, themes, public shop |
 | Configuration | Drafts, versions, feature toggles, settings, presets |
-| Identity | Users, AI agents, roles, permissions, audit log |
+| Identity | Users, passkeys, AI agents, roles, permissions, security settings, messages to the owner, audit log |
 
 Each module owns its tables. Other modules use its public contracts, not its tables. Because it is one database, a use case may span modules in a single transaction. All modules share one `DbContext` and one connection. A module cannot reference another module's domain project, so the compiler keeps it out of the other module's tables.
 
@@ -26,10 +26,11 @@ src/Modules/<Module>/
   AnyShop.Modules.<Module>.Contracts/       What other modules may use
   AnyShop.Modules.<Module>.Application/     One folder per use case: command or query, validator, handler, response
   AnyShop.Modules.<Module>.Infrastructure/  Table mappings, repositories, module registration
-  AnyShop.Modules.<Module>.Presentation/    One class per HTTP endpoint
+  AnyShop.Modules.<Module>.Presentation/    HTTP endpoints
 tests/AnyShop.ArchitectureTests/      Layer and module rules
 tests/AnyShop.IntegrationTests/       Business rules against PostgreSQL, one folder per module
 web/src/features/<feature>/           React pages and types of one feature
+ops/                                  Backup, restore and other work on the server
 web/src/shared/                       API client, hooks and UI used by several features
 ```
 
@@ -52,6 +53,9 @@ Project references enforce most of this, so code that breaks it does not compile
 - **Reads** are LINQ projections on `IReadDb`, which tracks nothing.
 - **Expected refusals** are `Result` and `Error` values, not exceptions. An exception means a bug.
 - **Configuration sections:** a module that has something to configure implements `IConfigurationSection`: a schema, checks and applying. The configuration module owns drafts, approval, versions and rollback, and does not know what is inside a section.
+- **Access:** every command and query carries an attribute that says who may use it: `Requires`, `OwnerOnly`, `SignedIn` or `Public`, and `Confirmed` for sensitive ones. The check runs before the handler, no matter how the request arrives. Handlers ask `ICurrentAccess` for locations and limits. A test fails if an attribute is missing.
+- **Sensitive changes** go through `SensitiveChanges`: request, tell the owner, wait, apply. A new kind needs a `ChangeKind` and a case in `ApplyAsync`.
+- **Messages** are saved with the change they are about, and a background worker sends them after the commit. This is the first small outbox; milestone 6 needs a general one.
 - **Settings:** something that shops decide differently is a `YesNoSetting`, `NumberSetting`, `TextSetting` or `ChoiceSetting` that its module registers. It gets a default, checks, a preview, rollback and a field on the page "Shop settings" without more code. What must stay true when an order is old, such as the last day to return goods, is copied to the order. Rules about money and stock are not settings.
 - **Presets** are the files `*.preset.json` in the configuration module. A new one needs no code.
 - **SQL** is written by hand only where LINQ has no equivalent: row locks (`RowLocks`), the lock on a request ID (`UnitOfWork`), the order number sequence, searching inside attribute JSON, and migrations. The application layer cannot reach the raw SQL methods.
@@ -96,6 +100,8 @@ The rules behind these tables are in [BUSINESS_RULES.md](BUSINESS_RULES.md). Tab
 | `payments`, `refunds` | Method, amount, status, reference, actor | Yes |
 | `returns`, `return_lines` | Returned quantity, condition and amount, linked to order lines | Yes |
 | `cash_shifts`, `cash_movements` | Opening float, expected and counted cash, and cash added or removed | M3 |
+| `users`, `roles`, `passkeys` | Accounts, what they may do and where, and the public half of their passkeys | M4 |
+| `shop_security`, `pending_changes`, `notifications` | Security settings, changes that wait, and messages to the owner | M4 |
 | `configuration_versions` | Every published configuration, complete, append-only | M2 |
 | `configuration_drafts` | Changes, revision, approval | M2 |
 | `audit_entries` | Append-only log of sensitive actions | M2 |
@@ -107,7 +113,7 @@ The server validates attribute values against the product type. A test must be a
 
 - A counter sale saves its order, lines, payment and movements in one transaction.
 - Every operation that changes stock first locks the rows of its variants, in ID order. This also protects the stock levels and the moving average cost. A row version on `stock_levels` and `stock_units` makes the save fail if code ever forgets that lock.
-- Rows are locked in one order everywhere: the order, its variants, the cash shift, the payments. Sales share the lock on the shift. Closing it, and taking cash out of it, waits for them.
+- Rows are locked in one order everywhere: the order, its variants, the cash shift, the daily refund limit, the payments. Sales share the lock on the shift. Closing it, and taking cash out of it, waits for them.
 - Database triggers reject updates and deletes on the ledger, payments, refunds and other finished documents.
 - Calls to gateways, carriers and invoice providers happen after the transaction commits, through an outbox table: the request is saved with the business change, then sent and retried by a background worker.
 - Every external call can be repeated safely.
