@@ -18,6 +18,7 @@ export function OrdersPage() {
             <tr>
               <th>Number</th>
               <th>Time</th>
+              <th>From</th>
               <th>Order</th>
               <th>Payment</th>
               <th className="number">Total</th>
@@ -31,6 +32,7 @@ export function OrdersPage() {
                   <a href={`#/orders/${order.id}`}>{order.number}</a>
                 </td>
                 <td>{formatTime(order.createdAt)}</td>
+                <td>{order.channel === 'Online' ? 'Web shop' : 'Counter'}</td>
                 <td>{order.status}</td>
                 <td>{order.paymentStatus}</td>
                 <td className="number">{formatMoney(order.total, order.currency)}</td>

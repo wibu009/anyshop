@@ -406,3 +406,6 @@ main > .inner { padding-block: clamp(1.5rem, 4vw, 3rem); }
   .shop-footer[data-layout='minimal'] nav { justify-content: start; }
   .transfer { grid-template-columns: 1fr; }
 }
+
+/* A small remark under a button. */
+.shop button + small, .shop button + p, .shop .button + small, .shop .button + p { margin-top: .6rem; }

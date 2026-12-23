@@ -48,8 +48,11 @@ export interface Setting {
 
 export interface Preset {
   key: string
+  kind: 'Shop' | 'Look'
   name: string
   description: string
+  /** The theme that the preset sets. */
+  theme: Item | null
 }
 
 export interface Configuration {

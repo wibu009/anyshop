@@ -81,7 +81,15 @@ export interface PendingChange {
   closedAt: string | null
 }
 
+export interface PayoutAccount {
+  bankName: string
+  bankCode: string | null
+  accountNumber: string
+  holder: string
+}
+
 export interface Security {
+  payoutAccount: PayoutAccount | null
   dailyRefundLimit: Decimal | null
   notificationEmail: string | null
   canSendMessages: boolean

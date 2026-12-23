@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { ReturnForm } from '../return-form'
 import { can, useUser } from '../../account/user-context'
+import { OnlineWork } from '../../online/online-work'
 import type { Order, OrderLine } from '../types'
 import { useLoad } from '../../../shared/hooks/use-load'
 import { formatMoney, formatNumber, formatTime } from '../../../shared/lib/format'
 import { ActorName } from '../../../shared/ui/actor-name'
 import { ErrorBox } from '../../../shared/ui/error-box'
 
+const methods: Record<string, string> = { BankTransfer: 'Bank transfer', CashOnDelivery: 'Cash to the carrier' }
 const conditions: Record<string, string> = { Resellable: 'back in stock', Damaged: 'damaged' }
 
 function returnedText(line: OrderLine) {
@@ -15,7 +17,10 @@ function returnedText(line: OrderLine) {
 }
 
 export function OrderPage({ id }: { id: string }) {
-  const { data: order, error, reload } = useLoad<Order>(`/orders/${id}`)
+  const { data: loaded, error, reload } = useLoad<Order>(`/orders/${id}`)
+  // Work on an online order answers with the order as it is then.
+  const [changed, setChanged] = useState<Order>()
+  const order = changed ?? loaded
   const user = useUser()
   const [message, setMessage] = useState('')
   if (!order) return <ErrorBox error={error} />
@@ -30,10 +35,14 @@ export function OrderPage({ id }: { id: string }) {
       <dl>
         <dt>Time</dt>
         <dd>{formatTime(order.createdAt)}</dd>
-        <dt>Sold by</dt>
-        <dd>
-          <ActorName actor={order.actor} />
-        </dd>
+        {!order.online && (
+          <>
+            <dt>Sold by</dt>
+            <dd>
+              <ActorName actor={order.actor} />
+            </dd>
+          </>
+        )}
         <dt>Order status</dt>
         <dd>{order.status}</dd>
         <dt>Payment status</dt>
@@ -86,6 +95,8 @@ export function OrderPage({ id }: { id: string }) {
         <a href={`#/receipt/${order.id}`}>Print the receipt</a>
       </p>
 
+      {order.online && <OnlineWork order={order} online={order.online} onChanged={setChanged} />}
+
       <h2>Products</h2>
       <div className="table">
         <table>
@@ -125,7 +136,7 @@ export function OrderPage({ id }: { id: string }) {
           {message}
         </div>
       )}
-      {can(user, 'TakeReturns') && order.lines.some((l) => l.returnableQuantity !== '0') && (
+      {can(user, 'TakeReturns') && order.fulfillmentStatus === 'Fulfilled' && !order.online?.isOnTheWay && order.lines.some((l) => l.returnableQuantity !== '0') && (
         <>
           <h2>Return or exchange</h2>
           <ReturnForm
@@ -133,6 +144,7 @@ export function OrderPage({ id }: { id: string }) {
             order={order}
             onSaved={(text) => {
               setMessage(text)
+              setChanged(undefined)
               void reload()
             }}
           />
@@ -154,12 +166,15 @@ export function OrderPage({ id }: { id: string }) {
           <tbody>
             {[
               ...order.payments.map((p) => ({ ...p, kind: 'Payment', sign: '' })),
-              ...order.refunds.map((r) => ({ ...r, kind: 'Refund', sign: '−' })),
+              ...order.refunds.map((r) => ({ ...r, reference: null, kind: 'Refund', sign: '−' })),
             ].map((m) => (
               <tr key={m.id}>
                 <td>{formatTime(m.createdAt)}</td>
                 <td>{m.kind}</td>
-                <td>{m.method}</td>
+                <td>
+                  {methods[m.method] ?? m.method}
+                  {m.reference && <div className="muted">{m.reference}</div>}
+                </td>
                 <td className="number">
                   {m.sign}
                   {formatMoney(m.amount, order.currency)}

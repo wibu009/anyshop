@@ -1,70 +1,47 @@
-import { useCallback, useEffect, useState } from 'react'
-import { NewPasswordForm } from './features/account/new-password-form'
-import { AccountPage } from './features/account/pages/account-page'
-import { AiAssistantsPage } from './features/account/pages/ai-assistants-page'
-import { AuditLogPage } from './features/account/pages/audit-log-page'
-import { CancelChangePage } from './features/account/pages/cancel-change-page'
-import { RolesPage } from './features/account/pages/roles-page'
-import { SecurityPage } from './features/account/pages/security-page'
-import { SignInPage } from './features/account/pages/sign-in-page'
-import { StaffPage } from './features/account/pages/staff-page'
-import type { User } from './features/account/types'
-import { can, UserContext } from './features/account/user-context'
-import { NewProductPage } from './features/catalog/pages/new-product-page'
-import { ProductPage } from './features/catalog/pages/product-page'
-import { ProductTypesPage } from './features/catalog/pages/product-types-page'
-import { ConfigurationPage } from './features/configuration/pages/configuration-page'
-import { DraftPage } from './features/configuration/pages/draft-page'
-import { QuickStartPage } from './features/configuration/pages/quick-start-page'
-import { SettingsPage } from './features/configuration/pages/settings-page'
-import { VersionPage } from './features/configuration/pages/version-page'
-import { CountPage } from './features/inventory/pages/count-page'
-import { CountsPage } from './features/inventory/pages/counts-page'
-import { LedgerPage } from './features/inventory/pages/ledger-page'
-import { ReceivePage } from './features/inventory/pages/receive-page'
-import { StockPage } from './features/inventory/pages/stock-page'
-import { SuppliersPage } from './features/inventory/pages/suppliers-page'
-import { WriteOffPage } from './features/inventory/pages/write-off-page'
-import { OrderPage } from './features/orders/pages/order-page'
-import { OrdersPage } from './features/orders/pages/orders-page'
-import { ReceiptPage } from './features/orders/pages/receipt-page'
-import { SellPage } from './features/orders/pages/sell-page'
-import { CashPage } from './features/payments/pages/cash-page'
-import { ShiftPage } from './features/payments/pages/shift-page'
-import { accountChangedEvent, api, ApiError, signedOutEvent } from './shared/api/client'
-import { setShopFormat, shopName, type Shop } from './shared/lib/format'
-import { UserIdContext } from './shared/hooks/use-safe-submit'
-import { ErrorBoundary } from './shared/ui/error-boundary'
-import { ErrorBox } from './shared/ui/error-box'
-
-/** The menu shows what the person may use. The server checks every request again. */
-const pages: [key: string, label: string, isShown: (user: User) => boolean][] = [
-  ['stock', 'Stock', () => true],
-  ['sell', 'Sell', (u) => can(u, 'Sell')],
-  ['cash', 'Cash shifts', (u) => can(u, 'ManageCash')],
-  ['orders', 'Orders', (u) => can(u, 'Sell', 'TakeReturns', 'ViewOrders')],
-  ['receive', 'Receive goods', (u) => can(u, 'ReceiveGoods')],
-  ['write-off', 'Damaged or lost', (u) => can(u, 'AdjustStock')],
-  ['count', 'Count stock', (u) => can(u, 'AdjustStock')],
-  ['ledger', 'Stock ledger', (u) => can(u, 'ViewLedger')],
-  ['suppliers', 'Suppliers', (u) => can(u, 'ReceiveGoods')],
-  ['new-product', 'New product', (u) => can(u, 'ManageProducts')],
-  ['product-types', 'Product types', (u) => can(u, 'PrepareConfiguration')],
-  ['quick-start', 'Quick start', (u) => can(u, 'PrepareConfiguration')],
-  ['settings', 'Shop settings', (u) => can(u, 'PrepareConfiguration')],
-  ['configuration', 'Configuration', (u) => can(u, 'PrepareConfiguration', 'PublishConfiguration')],
-  ['staff', 'Staff', isOwnerInPerson],
-  ['roles', 'Roles', isOwnerInPerson],
-  ['security', 'Security', isOwnerInPerson],
-  ['ai-assistants', 'AI assistants', isOwnerInPerson],
-  ['audit-log', 'Audit log', (u) => can(u, 'ViewAuditLog')],
-  ['account', 'My account', () => true],
-]
-
-/** An AI with the access of an owner does not manage people or security. */
-function isOwnerInPerson(user: User) {
-  return user.isOwner && user.type === 'Human'
-}
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { GoTo, Menu } from './menu'
+import { NewPasswordForm } from '../features/account/new-password-form'
+import { AccountPage } from '../features/account/pages/account-page'
+import { AiAssistantsPage } from '../features/account/pages/ai-assistants-page'
+import { AuditLogPage } from '../features/account/pages/audit-log-page'
+import { CancelChangePage } from '../features/account/pages/cancel-change-page'
+import { RolesPage } from '../features/account/pages/roles-page'
+import { SecurityPage } from '../features/account/pages/security-page'
+import { SignInPage } from '../features/account/pages/sign-in-page'
+import { StaffPage } from '../features/account/pages/staff-page'
+import type { User } from '../features/account/types'
+import { UserContext } from '../features/account/user-context'
+import { NewProductPage } from '../features/catalog/pages/new-product-page'
+import { ProductPage } from '../features/catalog/pages/product-page'
+import { ProductTypesPage } from '../features/catalog/pages/product-types-page'
+import { ConfigurationPage } from '../features/configuration/pages/configuration-page'
+import { DraftPage } from '../features/configuration/pages/draft-page'
+import { QuickStartPage } from '../features/configuration/pages/quick-start-page'
+import { SettingsPage } from '../features/configuration/pages/settings-page'
+import { VersionPage } from '../features/configuration/pages/version-page'
+import { DesignPage } from '../features/design/pages/design-page'
+import { PicturesPage } from '../features/design/pages/pictures-page'
+import { CountPage } from '../features/inventory/pages/count-page'
+import { CountsPage } from '../features/inventory/pages/counts-page'
+import { LedgerPage } from '../features/inventory/pages/ledger-page'
+import { ReceivePage } from '../features/inventory/pages/receive-page'
+import { StockPage } from '../features/inventory/pages/stock-page'
+import { SuppliersPage } from '../features/inventory/pages/suppliers-page'
+import { WriteOffPage } from '../features/inventory/pages/write-off-page'
+import { DeliveryCashPage } from '../features/online/pages/delivery-cash-page'
+import { OnlineOrdersPage } from '../features/online/pages/online-orders-page'
+import { WebShopPage } from '../features/online/pages/web-shop-page'
+import { OrderPage } from '../features/orders/pages/order-page'
+import { OrdersPage } from '../features/orders/pages/orders-page'
+import { ReceiptPage } from '../features/orders/pages/receipt-page'
+import { SellPage } from '../features/orders/pages/sell-page'
+import { CashPage } from '../features/payments/pages/cash-page'
+import { ShiftPage } from '../features/payments/pages/shift-page'
+import { accountChangedEvent, api, ApiError, signedOutEvent } from '../shared/api/client'
+import { setShopFormat, shopName, type Shop } from '../shared/lib/format'
+import { UserIdContext } from '../shared/hooks/use-safe-submit'
+import { ErrorBoundary } from '../shared/ui/error-boundary'
+import { ErrorBox } from '../shared/ui/error-box'
 
 function usePath() {
   const read = () => window.location.hash.replace(/^#\/?/, '') || 'stock'
@@ -84,6 +61,16 @@ function Page({ path, onAccountChanged }: { path: string[]; onAccountChanged: ()
       if (id === 'drafts' && item) return <DraftPage key={item} id={item} />
       if (id === 'versions' && item) return <VersionPage key={item} number={item} />
       return <ConfigurationPage />
+    case 'online-orders':
+      return <OnlineOrdersPage />
+    case 'delivery-cash':
+      return <DeliveryCashPage />
+    case 'web-shop':
+      return <WebShopPage />
+    case 'design':
+      return <DesignPage key={id} draftId={id} />
+    case 'pictures':
+      return <PicturesPage />
     case 'account':
       return <AccountPage onChanged={onAccountChanged} />
     case 'staff':
@@ -181,11 +168,12 @@ export function App() {
   const path = usePath()
   const { user, setUser, reload, error } = useSession(path.join('/'))
   const shop = useShop(Boolean(user), path.join('/'))
+  const menu = useRef<HTMLDialogElement>(null)
   if (path[0] === 'cancel-change') return <CancelChangePage key={path[1]} token={path[1] ?? ''} />
   if (user === null) return <SignInPage onSignedIn={reload} />
   if (!user || !shop.isReady) {
     const failure = error ?? shop.error
-    return <main>{failure ? <ErrorBox error={failure} /> : <p>Loading…</p>}</main>
+    return <main className="alone">{failure ? <ErrorBox error={failure} /> : <p>Loading…</p>}</main>
   }
 
   const signOut = () =>
@@ -196,7 +184,7 @@ export function App() {
 
   if (user.mustChangePassword) {
     return (
-      <main>
+      <main className="alone">
         <UserContext value={user}>
           <h1>Welcome, {user.name}</h1>
           <p>Choose your own password first. After that, you can start working.</p>
@@ -210,22 +198,30 @@ export function App() {
   }
 
   return (
-    <>
+    <div className="frame">
       <header>
-        <strong>{shopName()}</strong>
-        <nav aria-label="Main">
-          {pages.filter(([, , isShown]) => isShown(user)).map(([key, label]) => (
-            <a key={key} href={`#/${key}`} aria-current={key === path[0] ? 'page' : undefined}>
-              {label}
-            </a>
-          ))}
-        </nav>
-        <span>{user.email}</span>
-        <button type="button" className="secondary" onClick={() => void signOut()}>
-          Sign out
+        <a className="shop-name" href="#/stock">
+          {shopName()}
+        </a>
+        <button type="button" className="secondary open-menu" aria-label="Menu" onClick={() => menu.current?.showModal()}>
+          Menu
         </button>
+        <Menu user={user} current={path[0]} />
+        <div className="who">
+          <GoTo user={user} />
+          <span>{user.email}</span>
+          <button type="button" className="secondary" onClick={() => void signOut()}>
+            Sign out
+          </button>
+        </div>
       </header>
-      <main>
+      <dialog ref={menu} className="menu-dialog" aria-label="Menu" onClick={(e) => (e.target as Element).closest('a, .close') && menu.current?.close()}>
+        <button type="button" className="secondary close">
+          Close
+        </button>
+        <Menu user={user} current={path[0]} />
+      </dialog>
+      <main data-page={path[0]}>
         <UserContext value={user}>
           <UserIdContext value={user.id}>
             {user.isOwner && user.type === 'Human' && !user.hasPasskey && path[0] !== 'account' && (
@@ -239,6 +235,6 @@ export function App() {
           </UserIdContext>
         </UserContext>
       </main>
-    </>
+    </div>
   )
 }

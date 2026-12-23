@@ -3,12 +3,16 @@ import type { Actor, Decimal } from '../../shared/api/types'
 export interface Location {
   id: string
   name: string
+  /** The web shop sells the stock of this location. */
+  sellsOnline: boolean
 }
 
 export interface StockLevel {
   variantId: string
   locationId: string
   onHand: Decimal
+  /** The part that online orders hold. */
+  reserved: Decimal
 }
 
 export interface Movement {
