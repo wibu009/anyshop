@@ -15,6 +15,12 @@ public static class PaymentErrors
     public static readonly Error SecondPersonNeeded = Error.Forbidden(
         "You asked for this refund, so another person has to approve it.");
 
+    public static Error DifferenceNeedsReason(decimal expected) => Error.InvalidField("note",
+        $"The customers paid {DecimalText.Format(expected)}. Write why another amount arrived, for example the fee of the carrier.");
+
+    public static readonly Error RefundWithoutDestination = Error.Conflict("no_destination",
+        "The bank account of this refund was removed. Reject it, and ask for a new one.");
+
     public static readonly Error AlreadySettled = Error.Conflict(
         "already_settled", "One of these payments was already paid out by the carrier. Load the page again.");
 

@@ -39,7 +39,8 @@ internal sealed class SendOrderCommandHandler(OnlineDesk desk, IOnlineOrderRepos
             return OnlineOrderErrors.ForPickup;
         }
 
-        var handedOver = order.HandToCarrier(await desk.GetDueAsync(order, ct));
+        var due = await desk.GetDueAsync(order, ct);
+        var handedOver = order.HandToCarrier(due);
         if (!handedOver.IsSuccess)
         {
             return handedOver.Error;
@@ -51,7 +52,7 @@ internal sealed class SendOrderCommandHandler(OnlineDesk desk, IOnlineOrderRepos
             return taken.Error;
         }
 
-        online.Add(Shipment.Send(command.Id, order.Id, carrier, trackingCode, currentActor.Get(), clock.GetUtcNow()));
+        online.Add(Shipment.Send(command.Id, order.Id, carrier, trackingCode, due, currentActor.Get(), clock.GetUtcNow()));
         return order.Id;
     }
 }

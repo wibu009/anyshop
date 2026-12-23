@@ -49,6 +49,11 @@ internal sealed class TransferRefunds(
             return PaymentErrors.RefundRequestNotFound;
         }
 
+        if (request.Destination.Length == 0)
+        {
+            return PaymentErrors.RefundWithoutDestination;
+        }
+
         if (!access.Actor.IsHuman)
         {
             return AccessErrors.PeopleOnly;
@@ -67,11 +72,6 @@ internal sealed class TransferRefunds(
             }
         }
 
-        if (request.Amount > access.MaxRefund)
-        {
-            return PaymentErrors.RefundOverRole(access.MaxRefund.Value);
-        }
-
         var decided = request.Decide(isApproved: true, access.Actor, clock.GetUtcNow());
         if (!decided.IsSuccess)
         {
@@ -85,7 +85,13 @@ internal sealed class TransferRefunds(
         }
 
         var account = await payments.LockAccountAsync(request.OrderId, ct);
-        var refund = account.Refund(returnId: null, PaymentMethod.BankTransfer, request.Amount, cashShiftId: null, access.Actor, clock.GetUtcNow());
+        // All refunds of the order count together, so splitting one does not get around the limit.
+        if (account.RefundedIn(PaymentMethod.BankTransfer) + request.Amount > access.MaxRefund)
+        {
+            return PaymentErrors.RefundOverRole(access.MaxRefund.Value);
+        }
+
+        var refund = account.Refund(returnId: null, PaymentMethod.BankTransfer, request.Amount, cashShiftId: null, access.Actor, clock.GetUtcNow(), request.Id);
         if (!refund.IsSuccess)
         {
             return refund.Error;
@@ -93,7 +99,7 @@ internal sealed class TransferRefunds(
 
         payments.Add(refund.Value);
         audit.Record(new AuditEvent("refund.approved", "Order", request.OrderId.ToString(),
-            $"Approved a refund of {DecimalText.Format(request.Amount)} to a bank account"));
+            $"Approved a refund of {DecimalText.Format(request.Amount)} to {request.ShortDestination}"));
         await unitOfWork.SaveChangesAsync(ct);
         return new OrderBalance(account.Paid, account.Refunded);
     }
@@ -106,6 +112,12 @@ internal sealed class TransferRefunds(
         }
 
         var decided = request.Decide(isApproved: false, currentAccess.Get().Actor, clock.GetUtcNow());
+        if (decided.IsSuccess)
+        {
+            audit.Record(new AuditEvent("refund.rejected", "Order", request.OrderId.ToString(),
+                $"Rejected a refund of {DecimalText.Format(request.Amount)} to {request.ShortDestination}"));
+        }
+
         await unitOfWork.SaveChangesAsync(ct);
         return decided;
     }
@@ -115,12 +127,14 @@ internal sealed class TransferRefunds(
             .Where(r => orderId == null ? r.Status == RefundRequestStatus.Waiting : r.OrderId == orderId)
             .OrderBy(r => r.RequestedAt).Take(200).ToListAsync(ct)).Select(ToInfo)];
 
-    public async Task ForgetDestinationsAsync(Guid orderId, CancellationToken ct)
+    public async Task ForgetCustomerAsync(Guid orderId, CancellationToken ct)
     {
         foreach (var request in await requests.GetByOrderAsync(orderId, ct))
         {
             request.ForgetDestination();
         }
+
+        await payments.ForgetReferencesAsync(orderId, ct);
     }
 
     private static RefundRequestInfo ToInfo(RefundRequest r) =>

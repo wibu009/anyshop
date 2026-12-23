@@ -3,11 +3,12 @@ using AnyShop.Common.Application;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
+using AnyShop.Modules.Configuration.Contracts;
 using AnyShop.Modules.Storefront.Domain.Media;
 
 namespace AnyShop.Modules.Storefront.Application.Media.AddMedia;
 
-internal sealed class AddMediaCommandHandler(IMediaRepository media, ICurrentActor currentActor, TimeProvider clock)
+internal sealed class AddMediaCommandHandler(IMediaRepository media, ISettings settings, ICurrentActor currentActor, TimeProvider clock)
     : ICommandHandler<AddMediaCommand, MediaResponse>
 {
     public async Task<Result<MediaResponse>> HandleAsync(AddMediaCommand command, CancellationToken ct)
@@ -28,8 +29,22 @@ internal sealed class AddMediaCommandHandler(IMediaRepository media, ICurrentAct
         var hash = Convert.ToHexStringLower(SHA256.HashData(command.Bytes));
         if (await media.FindByHashAsync(hash, ct) is { } existing)
         {
-            existing.Archive(false);
+            if (existing.DeletedAt is null)
+            {
+                existing.Archive(false);
+            }
+            else
+            {
+                media.Add(existing.Restore(description, command.Bytes));
+            }
+
             return MediaResponse.From(existing);
+        }
+
+        var space = await settings.GetAsync(WebShopFeature.PictureSpace, ct);
+        if (await media.GetTotalSizeAsync(ct) + command.Bytes.Length > space * 1_000_000)
+        {
+            return MediaErrors.NoSpace(space);
         }
 
         var file = MediaFile.Create(description, image, command.Bytes, hash, currentActor.Get(), clock.GetUtcNow());

@@ -2,7 +2,7 @@ using AnyShop.Common.Domain;
 
 namespace AnyShop.Modules.Storefront.Domain.Media;
 
-/// <summary>A picture of the shop. Its content never changes, so browsers can keep it.</summary>
+/// <summary>A picture of the shop. Its content never changes, but the owner can delete it.</summary>
 public sealed class MediaFile
 {
     private MediaFile()
@@ -23,9 +23,11 @@ public sealed class MediaFile
 
     /// <summary>No longer offered. Pages and products that use it still show it.</summary>
     public bool IsArchived { get; private set; }
+    /// <summary>The content is gone for good. Whatever used the picture shows a gap.</summary>
+    public DateTimeOffset? DeletedAt { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
     public Actor Actor { get; private set; } = null!;
-    public MediaContent Content { get; private set; } = null!;
+    public MediaContent? Content { get; private set; }
 
     public static MediaFile Create(string description, ImageInfo image, byte[] bytes, string hash, Actor actor, DateTimeOffset now)
     {
@@ -40,6 +42,15 @@ public sealed class MediaFile
     public void Describe(string description) => Description = description;
 
     public void Archive(bool isArchived) => IsArchived = isArchived;
+
+    public void Delete(DateTimeOffset now) => (Description, IsArchived, DeletedAt) = ("", true, DeletedAt ?? now);
+
+    /// <summary>Somebody added the same picture again on purpose.</summary>
+    public MediaContent Restore(string description, byte[] bytes)
+    {
+        (Description, IsArchived, DeletedAt) = (description, false, null);
+        return new MediaContent(Id, bytes);
+    }
 }
 
 /// <summary>In a table of its own, so lists do not load the pictures.</summary>

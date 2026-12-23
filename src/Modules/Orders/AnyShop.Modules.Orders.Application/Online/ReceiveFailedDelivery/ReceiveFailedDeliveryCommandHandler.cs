@@ -1,13 +1,14 @@
 using AnyShop.Common.Application.Idempotency;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain.Results;
+using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Orders.Application.Returns;
 using AnyShop.Modules.Orders.Domain.Online;
 using AnyShop.Modules.Orders.Domain.Returns;
 
 namespace AnyShop.Modules.Orders.Application.Online.ReceiveFailedDelivery;
 
-internal sealed class ReceiveFailedDeliveryCommandHandler(OnlineDesk desk, ReturnDesk returnDesk, IReturnRepository returns, TimeProvider clock)
+internal sealed class ReceiveFailedDeliveryCommandHandler(OnlineDesk desk, OrderDebt debt, IAuditLog audit, ReturnDesk returnDesk, IReturnRepository returns, TimeProvider clock)
     : ICommandHandler<ReceiveFailedDeliveryCommand, Guid>
 {
     public async Task<Result<Guid>> HandleAsync(ReceiveFailedDeliveryCommand command, CancellationToken ct)
@@ -46,6 +47,8 @@ internal sealed class ReceiveFailedDeliveryCommandHandler(OnlineDesk desk, Retur
         }
 
         order.CancelAfterFailedDelivery($"The delivery failed: {shipment.FailureReason}", clock.GetUtcNow());
+        await debt.UpdateAsync(order, ct);
+        audit.Record(new AuditEvent("delivery.came_back", "Order", order.Id.ToString(), $"The goods of order {order.Number} came back from the carrier"));
         return order.Id;
     }
 }

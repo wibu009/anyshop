@@ -8,6 +8,9 @@ public interface IDeliveryCash
     /// <summary>What carriers still owe.</summary>
     Task<IReadOnlyList<PaymentInfo>> GetOwedAsync(CancellationToken ct);
 
+    /// <summary>The last payouts of carriers.</summary>
+    Task<IReadOnlyList<SettlementInfo>> GetSettlementsAsync(CancellationToken ct);
+
     /// <summary>Whether this settlement was already saved, so repeating it is no mistake.</summary>
     Task<bool> IsSavedAsync(Guid id, CancellationToken ct);
 

@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Orders.Application.Online.FindTracking;
 
-internal sealed class FindTrackingCommandHandler(IReadDb db, IOrderRepository orders) : ICommandHandler<FindTrackingCommand, string>
+internal sealed class FindTrackingCommandHandler(IReadDb db, IOrderRepository orders, PhoneGuesses guesses) : ICommandHandler<FindTrackingCommand, string>
 {
     public async Task<Result<string>> HandleAsync(FindTrackingCommand command, CancellationToken ct)
     {
@@ -21,6 +21,11 @@ internal sealed class FindTrackingCommandHandler(IReadDb db, IOrderRepository or
             return error;
         }
 
+        if (!guesses.MayTry(phone))
+        {
+            return WebShopErrors.TooManyGuesses;
+        }
+
         var id = await db.Query<Order>().Where(o => o.Number == number
                 && db.Query<OrderContact>().Any(c => c.OrderId == o.Id && c.PhoneKey == phone && c.PhoneKey != ""))
             .Select(o => (Guid?)o.Id).SingleOrDefaultAsync(ct);
@@ -29,7 +34,7 @@ internal sealed class FindTrackingCommandHandler(IReadDb db, IOrderRepository or
             return WebShopErrors.TrackingNotFound;
         }
 
-        order.ChangeTracking(TrackingToken.Hash(command.TrackingToken!));
+        order.AllowFinding(TrackingToken.Hash(command.TrackingToken!));
         return order.Number;
     }
 }

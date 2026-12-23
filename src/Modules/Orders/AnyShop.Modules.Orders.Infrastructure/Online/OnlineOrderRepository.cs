@@ -19,8 +19,11 @@ internal sealed class OnlineOrderRepository(AnyShopDbContext db) : IOnlineOrderR
             && db.Set<OrderContact>().Any(c => c.OrderId == o.Id && c.PhoneKey == phoneKey), ct);
 
     public async Task<IReadOnlyList<Guid>> GetExpiredIdsAsync(DateTimeOffset now, CancellationToken ct) =>
-        await db.Set<Order>().Where(o => o.Status == OrderStatus.Confirmed && o.PayBefore < now).OrderBy(o => o.PayBefore)
+        await db.Set<Order>().Where(o => o.Status == OrderStatus.Confirmed && (o.PayBefore < now || o.ConfirmBefore < now)).OrderBy(o => o.CreatedAt)
             .Select(o => o.Id).Take(100).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<Shipment>> GetShipmentsAsync(Guid orderId, CancellationToken ct) =>
+        await db.Set<Shipment>().Where(s => s.OrderId == orderId).ToListAsync(ct);
 
     public void Add(OrderContact contact) => db.Add(contact);
 

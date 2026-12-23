@@ -16,6 +16,9 @@ public sealed class Shipment
     public string? TrackingCode { get; private set; }
     public ShipmentStatus Status { get; private set; }
 
+    /// <summary>What the carrier was told to collect. Money that arrives another way later does not change it.</summary>
+    public decimal ToCollect { get; private set; }
+
     /// <summary>Why the last try did not work.</summary>
     public string? FailureReason { get; private set; }
     public DateTimeOffset SentAt { get; private set; }
@@ -24,10 +27,11 @@ public sealed class Shipment
     public DateTimeOffset? ClosedAt { get; private set; }
     public Actor Actor { get; private set; } = null!;
 
-    public static Shipment Send(Guid id, Guid orderId, string carrier, string? trackingCode, Actor actor, DateTimeOffset now) =>
+    public static Shipment Send(Guid id, Guid orderId, string carrier, string? trackingCode, decimal toCollect, Actor actor, DateTimeOffset now) =>
         new()
         {
-            Id = id, OrderId = orderId, Carrier = carrier, TrackingCode = trackingCode, Status = ShipmentStatus.OnTheWay, SentAt = now, Actor = actor,
+            Id = id, OrderId = orderId, Carrier = carrier, TrackingCode = trackingCode, ToCollect = toCollect, Status = ShipmentStatus.OnTheWay,
+            SentAt = now, Actor = actor,
         };
 
     public Result Deliver(DateTimeOffset now) => Close(ShipmentStatus.Delivered, now);
@@ -55,6 +59,9 @@ public sealed class Shipment
         Status = ShipmentStatus.OnTheWay;
         return Result.Success;
     }
+
+    /// <summary>Its texts may lead to the customer (rule 10.2).</summary>
+    public void Forget() => (TrackingCode, FailureReason) = (null, null);
 
     public Result ComeBack(DateTimeOffset now) => Close(ShipmentStatus.CameBack, now);
 

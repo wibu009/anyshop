@@ -27,7 +27,7 @@ public sealed class DesignTests(Shop shop) : IClassFixture<Shop>
         using var picture = await shop.Factory.CreateBrowser().GetAsync($"/api/web-shop/media/{first.Id}");
         Assert.Equal(("image/png", "nosniff", "default-src 'none'; sandbox"), (picture.Content.Headers.ContentType!.MediaType,
             picture.Headers.GetValues("X-Content-Type-Options").Single(), picture.Headers.GetValues("Content-Security-Policy").Single()));
-        Assert.Contains(picture.Headers.CacheControl!.Extensions, e => e.Name == "immutable");
+        Assert.Equal(TimeSpan.FromDays(1), picture.Headers.CacheControl!.MaxAge);
         Assert.Equal(Png(3, 2), await picture.Content.ReadAsByteArrayAsync());
 
         foreach (var (name, bytes) in new Dictionary<string, byte[]>
@@ -42,6 +42,13 @@ public sealed class DesignTests(Shop shop) : IClassFixture<Shop>
         await Assert.ThrowsAsync<Npgsql.PostgresException>(() => shop.Database.ExecuteAsync("UPDATE media_contents SET bytes = ''"));
         var stranger = await shop.AddStaffAsync([Permission.Sell]);
         Assert.Equal(HttpStatusCode.Forbidden, (await stranger.Client.SendAsync(HttpMethod.Get, "/api/media")).Status);
+
+        // Deleting is for good, but the same picture can be added again on purpose.
+        Task<HttpResponseMessage> ShowAsync() => shop.Factory.CreateBrowser().GetAsync($"/api/web-shop/media/{first.Id}");
+        Assert.Equal(HttpStatusCode.OK, (await shop.Owner.SendAsync(HttpMethod.Delete, $"/api/media/{first.Id}")).Status);
+        Assert.Equal((HttpStatusCode.NotFound, 0), ((await ShowAsync()).StatusCode, await shop.CountAsync("media_contents", $"id = '{first.Id}'")));
+        Assert.Equal(first.Id, (await shop.UploadAsync(Png(3, 2), "Again")).Read<MediaResponse>().Id);
+        Assert.Equal(HttpStatusCode.OK, (await ShowAsync()).StatusCode);
     }
 
     [Theory]

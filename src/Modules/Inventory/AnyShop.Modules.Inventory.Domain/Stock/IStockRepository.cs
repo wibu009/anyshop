@@ -25,6 +25,9 @@ public interface IStockRepository
     /// <summary>What an order holds now.</summary>
     Task<IReadOnlyList<StockReservation>> GetActiveReservationsAsync(Guid orderId, CancellationToken ct);
 
+    /// <summary>The order that still waits for this piece, even if it was lost in between.</summary>
+    Task<StockReservation?> FindActiveReservationAsync(Guid unitId, CancellationToken ct);
+
     void Add(StockLevel level);
     void Add(StockUnit unit);
     void Add(StockMovement movement);

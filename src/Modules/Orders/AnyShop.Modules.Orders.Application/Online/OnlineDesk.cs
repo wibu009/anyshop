@@ -11,7 +11,7 @@ namespace AnyShop.Modules.Orders.Application.Online;
 
 /// <summary>The steps that several commands for online orders have in common.</summary>
 internal sealed class OnlineDesk(
-    IOrderRepository orders, IOnlineOrderRepository online, ICatalog catalog, IInventory inventory, IPayments payments, ICurrentAccess access,
+    IOrderRepository orders, IOnlineOrderRepository online, ICatalog catalog, IInventory inventory, IPayments payments, OrderDebt debt, ICurrentAccess access,
     TimeProvider clock)
 {
     /// <summary>Locks an online order that the current account may work on.</summary>
@@ -60,6 +60,7 @@ internal sealed class OnlineDesk(
         }
 
         await inventory.ReleaseAsync(order.Id, ct);
+        await debt.UpdateAsync(order, ct);
         return Result.Success;
     }
 

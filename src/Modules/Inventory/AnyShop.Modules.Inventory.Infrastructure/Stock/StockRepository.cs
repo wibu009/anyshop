@@ -34,6 +34,9 @@ internal sealed class StockRepository(AnyShopDbContext db) : IStockRepository
     public async Task<IReadOnlyList<StockReservation>> GetActiveReservationsAsync(Guid orderId, CancellationToken ct) =>
         await db.Set<StockReservation>().Where(r => r.OrderId == orderId && r.ClosedAt == null).ToListAsync(ct);
 
+    public Task<StockReservation?> FindActiveReservationAsync(Guid unitId, CancellationToken ct) =>
+        db.Set<StockReservation>().SingleOrDefaultAsync(r => r.UnitId == unitId && r.ClosedAt == null, ct);
+
     public void Add(StockLevel level) => db.Add(level);
 
     public void Add(StockUnit unit) => db.Add(unit);

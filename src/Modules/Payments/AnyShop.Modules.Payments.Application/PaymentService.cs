@@ -47,10 +47,16 @@ internal sealed class PaymentService(
     {
         if (await payments.FindAsync(id, ct) is not { } existing)
         {
-            payments.Add(Payment.Transfer(id, orderId, amount, reference, currentActor.Get(), clock.GetUtcNow()));
+            payments.Add(Payment.Transfer(id, orderId, amount, currentActor.Get(), clock.GetUtcNow()));
+            if (reference is not null)
+            {
+                payments.Add(new TransferReference(id, reference));
+            }
+
             await unitOfWork.SaveChangesAsync(ct);
         }
-        else if ((existing.OrderId, existing.Method, existing.Amount, existing.Reference) != (orderId, PaymentMethod.BankTransfer, amount, reference))
+        else if ((existing.OrderId, existing.Method, existing.Amount, (await payments.FindReferenceAsync(id, ct))?.Text)
+            != (orderId, PaymentMethod.BankTransfer, amount, reference))
         {
             return RequestFingerprint.Reused;
         }
@@ -128,7 +134,8 @@ internal sealed class PaymentService(
     public async Task<OrderMoney> GetMoneyAsync(Guid orderId, CancellationToken ct) =>
         new(
             await db.Query<Payment>().Where(p => p.OrderId == orderId).OrderBy(p => p.Id)
-                .Select(p => new PaymentInfo(p.Id, p.OrderId, p.Method.ToString(), p.Amount, p.CashReceived, p.Reference, p.CreatedAt, p.Actor)).ToListAsync(ct),
+                .Select(p => new PaymentInfo(p.Id, p.OrderId, p.Method.ToString(), p.Amount, p.CashReceived,
+                    db.Query<TransferReference>().Where(r => r.PaymentId == p.Id).Select(r => r.Text).SingleOrDefault(), p.CreatedAt, p.Actor)).ToListAsync(ct),
             await db.Query<Refund>().Where(r => r.OrderId == orderId).OrderBy(r => r.Id)
                 .Select(r => new RefundInfo(r.Id, r.ReturnId, r.Method.ToString(), r.Amount, r.CreatedAt, r.Actor)).ToListAsync(ct));
 

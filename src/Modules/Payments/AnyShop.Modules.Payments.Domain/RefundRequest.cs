@@ -44,5 +44,15 @@ public sealed class RefundRequest
         return Result.Success;
     }
 
+    /// <summary>Enough to recognize the account in the log, which keeps it forever.</summary>
+    public string ShortDestination
+    {
+        get
+        {
+            var digits = string.Concat(Destination.Where(char.IsAsciiDigit));
+            return digits.Length < 6 ? "a bank account" : $"a bank account with the digits …{digits[^3..]}";
+        }
+    }
+
     public void ForgetDestination() => Destination = "";
 }

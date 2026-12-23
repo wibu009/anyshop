@@ -26,7 +26,7 @@ internal sealed class Reservations(IStockRepository stock, TimeProvider clock)
             var level = levels.SingleOrDefault(l => l.VariantId == line.Variant.Id && l.LocationId == locationId);
             if (level?.TryReserve(line.Quantity) != true)
             {
-                return StockErrors.Insufficient(line.Variant.Label, line.Variant.Sku, Math.Max(0, level?.Available ?? 0), line.Quantity);
+                return StockErrors.NotEnoughToReserve(line.Variant.Label, Math.Max(0, level?.Available ?? 0));
             }
 
             stock.Add(StockReservation.Create(orderId, line.Variant.Id, locationId, line.UnitId, line.Quantity, clock.GetUtcNow()));
@@ -50,6 +50,15 @@ internal sealed class Reservations(IStockRepository stock, TimeProvider clock)
             }
 
             reservation.Close(clock.GetUtcNow());
+        }
+    }
+
+    /// <summary>A lost piece is back. If an order still waits for it, nobody else gets it.</summary>
+    public async Task HoldAgainAsync(StockUnit unit, CancellationToken ct)
+    {
+        if (await stock.FindActiveReservationAsync(unit.Id, ct) is { } reservation)
+        {
+            unit.TryReserve(reservation.LocationId, reservation.OrderId);
         }
     }
 

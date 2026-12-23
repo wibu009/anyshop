@@ -23,7 +23,7 @@ internal sealed class GetOnlineOrdersQueryHandler(IReadDb db, ITransferRefunds r
             .Where(o => o.Channel == OrderChannel.Online && (locationIds == null || locationIds.Contains(o.LocationId)));
         if (query.OpenOnly)
         {
-            orders = orders.Where(o => o.Status == OrderStatus.Confirmed || waiting.Contains(o.Id));
+            orders = orders.Where(o => o.Status == OrderStatus.Confirmed || o.Owed > 0 || waiting.Contains(o.Id));
         }
 
         if (query.Before is { } lastId)
@@ -33,11 +33,15 @@ internal sealed class GetOnlineOrdersQueryHandler(IReadDb db, ITransferRefunds r
         }
 
         var page = await orders.OrderByDescending(o => o.CreatedAt).ThenByDescending(o => o.Id).Take(PageSize)
-            .Join(db.Query<OrderContact>(), o => o.Id, c => c.OrderId, (o, c) => new { Order = o, c.Name, c.Phone })
+            .Join(db.Query<OrderContact>(), o => o.Id, c => c.OrderId, (o, c) => new
+            {
+                Order = o, c.Name, c.Phone,
+                Shipment = db.Query<Shipment>().Where(s => s.OrderId == o.Id).OrderByDescending(s => s.SentAt).Select(s => (ShipmentStatus?)s.Status).FirstOrDefault(),
+            })
             .OrderByDescending(x => x.Order.CreatedAt).ThenByDescending(x => x.Order.Id).ToListAsync(ct);
         return page.ConvertAll(x => new OnlineOrderSummary(x.Order.Id, x.Order.Number, x.Order.Status.ToString(), x.Order.PaymentStatus.ToString(),
             x.Order.FulfillmentStatus.ToString(), x.Order.IsOnTheWay, x.Order.Delivery!.Value.ToString(), x.Order.PaymentChoice!.Value.ToString(), x.Name,
             seesContacts ? x.Phone : Mask.Phone(x.Phone), x.Order.Currency, x.Order.Total, x.Order.CreatedAt, x.Order.PayBefore,
-            waiting.Contains(x.Order.Id)));
+            waiting.Contains(x.Order.Id), x.Order.ConfirmBefore, x.Order.Owed, x.Shipment?.ToString()));
     }
 }

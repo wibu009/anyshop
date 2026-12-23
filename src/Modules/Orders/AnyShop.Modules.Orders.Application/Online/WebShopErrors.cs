@@ -14,6 +14,9 @@ internal static class WebShopErrors
 
     public static readonly Error PaymentNotOffered = Error.InvalidField("payment", "The shop does not offer this at the moment. Choose again.");
 
+    public static readonly Error TooManyGuesses = Error.Conflict("too_many_guesses",
+        "Somebody looked for orders of this phone number too often. Use the link from the end of your order, or try again in an hour.");
+
     public static readonly Error TrackingNotFound = Error.NotFound("We found no order. Check the link, or the number and the phone number.");
 
     public static readonly Error CannotCancel = Error.Conflict(

@@ -13,7 +13,6 @@ internal sealed class PaymentConfiguration : IEntityTypeConfiguration<Payment>
         builder.ToTable("payments");
         builder.Property(p => p.Id).ValueGeneratedNever();
         builder.Property(p => p.Method).HasConversion<string>().HasMaxLength(20);
-        builder.Property(p => p.Reference).HasMaxLength(200);
         builder.HasIndex(p => p.OrderId);
         builder.HasOne<CashShift>().WithMany().HasForeignKey(p => p.CashShiftId).OnDelete(DeleteBehavior.Restrict);
         builder.HasActor(p => p.Actor);

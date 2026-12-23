@@ -10,6 +10,6 @@ internal sealed class ReceiveFailedDeliveryCommandValidator : IValidator<Receive
     public void Validate(ReceiveFailedDeliveryCommand command, InputChecks checks)
     {
         RequestFingerprint.CheckId(checks, command.Id);
-        ReturnLineInput.Validate(command.Lines, "lines", checks);
+        ReturnLineInput.Validate(command.Lines, "lines", checks, canBeLost: true);
     }
 }

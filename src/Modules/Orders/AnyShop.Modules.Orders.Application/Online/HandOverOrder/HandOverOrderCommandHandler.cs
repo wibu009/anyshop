@@ -7,7 +7,7 @@ using AnyShop.Modules.Payments.Contracts;
 
 namespace AnyShop.Modules.Orders.Application.Online.HandOverOrder;
 
-internal sealed class HandOverOrderCommandHandler(OnlineDesk desk, IPayments payments, Currency currency, TimeProvider clock)
+internal sealed class HandOverOrderCommandHandler(OnlineDesk desk, IPayments payments, OrderDebt debt, Currency currency, TimeProvider clock)
     : ICommandHandler<HandOverOrderCommand, Guid>
 {
     public async Task<Result<Guid>> HandleAsync(HandOverOrderCommand command, CancellationToken ct)
@@ -22,6 +22,12 @@ internal sealed class HandOverOrderCommandHandler(OnlineDesk desk, IPayments pay
         if (order.Delivery != DeliveryMethod.Pickup)
         {
             return OnlineOrderErrors.ForDelivery;
+        }
+
+        // The answer to the first click got lost. The cash is in the drawer already.
+        if (order.FulfillmentStatus == FulfillmentStatus.Fulfilled)
+        {
+            return order.Id;
         }
 
         var due = await desk.GetDueAsync(order, ct);
@@ -49,7 +55,7 @@ internal sealed class HandOverOrderCommandHandler(OnlineDesk desk, IPayments pay
             return balance.Error;
         }
 
-        order.UpdatePaymentStatus(balance.Value.Paid, balance.Value.Refunded);
+        await debt.UpdateAsync(order, ct);
         return order.Id;
     }
 }

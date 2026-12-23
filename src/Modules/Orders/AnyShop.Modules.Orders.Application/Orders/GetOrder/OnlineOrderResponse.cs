@@ -7,7 +7,7 @@ namespace AnyShop.Modules.Orders.Application.Orders.GetOrder;
 /// <param name="Owed">What the shop owes the customer now.</param>
 /// <param name="Due">What the customer still has to pay.</param>
 public sealed record OnlineOrderResponse(
-    string Delivery, string Payment, decimal DeliveryFee, DateTimeOffset? PayBefore, bool IsOnTheWay, decimal Due, decimal Owed,
+    string Delivery, string Payment, decimal DeliveryFee, DateTimeOffset? PayBefore, DateTimeOffset? ConfirmBefore, bool IsOnTheWay, decimal Due, decimal Owed,
     DateTimeOffset? CancelledAt, string? CancelReason, ContactResponse Contact, IReadOnlyList<ShipmentResponse> Shipments,
     IReadOnlyList<RefundRequestResponse> RefundRequests);
 
@@ -16,8 +16,8 @@ public sealed record ContactResponse(
     string Name, string Phone, string? Email, string? Address, string? Note, bool IsMasked, bool IsRemoved);
 
 public sealed record ShipmentResponse(
-    Guid Id, string Carrier, string? TrackingCode, string Status, string? FailureReason, DateTimeOffset SentAt, DateTimeOffset? ClosedAt, ActorResponse Actor);
+    Guid Id, string Carrier, string? TrackingCode, decimal ToCollect, string Status, string? FailureReason, DateTimeOffset SentAt, DateTimeOffset? ClosedAt, ActorResponse Actor);
 
 public sealed record RefundRequestResponse(
-    Guid Id, decimal Amount, string Destination, string Status, DateTimeOffset RequestedAt, ActorResponse RequestedBy, DateTimeOffset? DecidedAt,
+    Guid Id, decimal Amount, string? Destination, string Status, DateTimeOffset RequestedAt, ActorResponse RequestedBy, DateTimeOffset? DecidedAt,
     ActorResponse? DecidedBy);

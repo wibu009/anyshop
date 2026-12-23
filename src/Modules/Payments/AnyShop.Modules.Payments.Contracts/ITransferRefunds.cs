@@ -22,6 +22,6 @@ public interface ITransferRefunds
     /// <summary>Of one order, or the waiting ones of all orders.</summary>
     Task<IReadOnlyList<RefundRequestInfo>> GetAsync(Guid? orderId, CancellationToken ct);
 
-    /// <summary>Removes bank accounts together with the other personal details of a customer (rule 10.2).</summary>
-    Task ForgetDestinationsAsync(Guid orderId, CancellationToken ct);
+    /// <summary>Removes the bank accounts of a customer and what the bank wrote next to their transfers (rule 10.2).</summary>
+    Task ForgetCustomerAsync(Guid orderId, CancellationToken ct);
 }

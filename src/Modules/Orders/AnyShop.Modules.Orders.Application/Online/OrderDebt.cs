@@ -12,10 +12,15 @@ namespace AnyShop.Modules.Orders.Application.Online;
 /// </summary>
 internal sealed class OrderDebt(IReadDb db, IPayments payments)
 {
-    public async Task<decimal> GetAsync(Order order, CancellationToken ct)
+    /// <summary>
+    /// Call it after every change of money or goods, when the change is saved and the order is still locked. So orders
+    /// with a debt stay in the work list until the money is paid back.
+    /// </summary>
+    public async Task UpdateAsync(Order order, CancellationToken ct)
     {
         var balance = await payments.GetBalanceAsync(order.Id, ct);
-        var returned = await db.Query<Return>().Where(r => r.OrderId == order.Id).SelectMany(r => r.Lines).SumAsync(l => l.Amount, ct);
-        return order.Owes(balance.Paid, balance.Refunded, returned);
+        order.UpdatePaymentStatus(balance.Paid, balance.Refunded);
+        order.UpdateOwed(balance.Paid, balance.Refunded,
+            await db.Query<Return>().Where(r => r.OrderId == order.Id).SelectMany(r => r.Lines).SumAsync(l => l.Amount, ct));
     }
 }

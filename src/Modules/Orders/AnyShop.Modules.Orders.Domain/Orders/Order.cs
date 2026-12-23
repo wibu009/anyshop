@@ -19,6 +19,9 @@ public sealed class Order
     public OrderChannel Channel { get; private set; }
     public Guid LocationId { get; private set; }
     public OrderStatus Status { get; private set; }
+
+    /// <summary>What the shop owes the customer. It follows from the money and the goods, like the payment status.</summary>
+    public decimal Owed { get; private set; }
     public PaymentStatus PaymentStatus { get; private set; }
     public FulfillmentStatus FulfillmentStatus { get; private set; }
     public string Currency { get; private set; } = null!;
@@ -38,11 +41,17 @@ public sealed class Order
     /// <summary>Without the money, the order expires at this moment (rule 5.4). Empty once money arrived.</summary>
     public DateTimeOffset? PayBefore { get; private set; }
 
+    /// <summary>When an order without any payment ends, unless a person in the shop keeps it or sends it.</summary>
+    public DateTimeOffset? ConfirmBefore { get; private set; }
+
     /// <summary>How many days the customer has to bring goods back, copied when ordering.</summary>
     public int ReturnDays { get; private set; }
 
     /// <summary>The hash of the secret in the customer's link (rule 10.1).</summary>
     public string? TrackingHash { get; private set; }
+
+    /// <summary>The same for a link that somebody got with the order number and the phone number. It can look, but not cancel.</summary>
+    public string? FoundTrackingHash { get; private set; }
 
     /// <summary>A carrier has the goods. They left the stock, but the customer does not have them yet.</summary>
     public bool IsOnTheWay { get; private set; }
@@ -84,8 +93,8 @@ public sealed class Order
             Id = id, Number = number, Channel = OrderChannel.Online, LocationId = locationId, Status = OrderStatus.Confirmed,
             PaymentStatus = PaymentStatus.Unpaid, FulfillmentStatus = FulfillmentStatus.Unfulfilled, Currency = currency.Code,
             PricesIncludeTax = terms.PricesIncludeTax, Delivery = terms.Delivery, PaymentChoice = terms.Payment, DeliveryFee = terms.DeliveryFee,
-            PayBefore = terms.PayBefore, ReturnDays = terms.ReturnDays, TrackingHash = terms.TrackingHash, CreatedAt = now, Actor = Actor.Customer,
-            Fingerprint = fingerprint,
+            PayBefore = terms.PayBefore, ConfirmBefore = terms.ConfirmBefore, ReturnDays = terms.ReturnDays, TrackingHash = terms.TrackingHash,
+            CreatedAt = now, Actor = Actor.Customer, Fingerprint = fingerprint,
         };
         order._lines.AddRange(lines);
         order.Total = order._lines.Sum(l => l.LineTotal) + terms.DeliveryFee;
@@ -123,7 +132,7 @@ public sealed class Order
             return OnlineOrderErrors.NotPaid;
         }
 
-        (FulfillmentStatus, IsOnTheWay) = (FulfillmentStatus.Fulfilled, true);
+        (FulfillmentStatus, IsOnTheWay, ConfirmBefore) = (FulfillmentStatus.Fulfilled, true, null);
         return Result.Success;
     }
 
@@ -135,7 +144,7 @@ public sealed class Order
             return OnlineOrderErrors.Closed;
         }
 
-        FulfillmentStatus = FulfillmentStatus.Fulfilled;
+        (FulfillmentStatus, ConfirmBefore) = (FulfillmentStatus.Fulfilled, null);
         StartReturnTime(now);
         return Result.Success;
     }
@@ -154,7 +163,25 @@ public sealed class Order
         Close(reason, now);
     }
 
-    public void ChangeTracking(string hash) => TrackingHash = hash;
+    /// <summary>A person in the shop looked at the order, for example called the customer, so it no longer ends by itself.</summary>
+    public Result Keep()
+    {
+        if (Status != OrderStatus.Confirmed)
+        {
+            return OnlineOrderErrors.Closed;
+        }
+
+        ConfirmBefore = null;
+        return Result.Success;
+    }
+
+    /// <summary>Adds a second link, for someone who knows the number and the phone number. The first link stays valid.</summary>
+    public void AllowFinding(string hash) => FoundTrackingHash = hash;
+
+    /// <summary>Free text may name the customer (rule 10.2).</summary>
+    public void ForgetCancelReason() => CancelReason = null;
+
+    public void UpdateOwed(decimal paid, decimal refunded, decimal returned) => Owed = Owes(paid, refunded, returned);
 
     /// <summary>
     /// What the shop owes the customer: everything that was paid, minus what was paid back and what the customer keeps.
@@ -164,7 +191,7 @@ public sealed class Order
         Math.Max(0, paid - refunded - (Status == OrderStatus.Cancelled ? 0 : Total - returned));
 
     private void Close(string reason, DateTimeOffset now) =>
-        (Status, CancelReason, CancelledAt, PayBefore) = (OrderStatus.Cancelled, reason, now, null);
+        (Status, CancelReason, CancelledAt, PayBefore, ConfirmBefore) = (OrderStatus.Cancelled, reason, now, null, null);
 
     private void StartReturnTime(DateTimeOffset now) => ReturnableUntil = ReturnDays > 0 ? now.AddDays(ReturnDays) : null;
 
@@ -180,7 +207,7 @@ public sealed class Order
         if (paid > 0)
         {
             // Even too little money keeps the order. A person decides what happens.
-            PayBefore = null;
+            (PayBefore, ConfirmBefore) = (null, null);
         }
 
         if (Status == OrderStatus.Confirmed && FulfillmentStatus == FulfillmentStatus.Fulfilled && !IsOnTheWay && paid - refunded >= Total)

@@ -15,18 +15,32 @@ internal sealed partial class OrderWorkerService(IServiceScopeFactory scopes, IL
         using var timer = new PeriodicTimer(Pause);
         do
         {
-            try
+            IReadOnlyList<Guid> expired = [];
+            await TryAsync(async worker => expired = await worker.GetExpiredAsync(stoppingToken));
+            foreach (var orderId in expired)
             {
-                await using var scope = scopes.CreateAsyncScope();
-                await scope.ServiceProvider.GetRequiredService<IOrderWorker>().ExpireOrdersAsync(stoppingToken);
-            }
-            catch (Exception e) when (e is not OperationCanceledException)
-            {
-                // The database may be away for a moment. The orders are still there the next time.
-                LogFailed(e);
+                await TryAsync(worker => worker.ExpireAsync(orderId, stoppingToken));
             }
         }
         while (await WaitAsync(timer, stoppingToken));
+    }
+
+    private async Task TryAsync(Func<IOrderWorker, Task> work)
+    {
+        try
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            await work(scope.ServiceProvider.GetRequiredService<IOrderWorker>());
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            // The database may be away for a moment. The orders are still there the next time.
+            LogFailed(e);
+        }
+        catch (OperationCanceledException)
+        {
+            // The application stops.
+        }
     }
 
     private static async Task<bool> WaitAsync(PeriodicTimer timer, CancellationToken stoppingToken)

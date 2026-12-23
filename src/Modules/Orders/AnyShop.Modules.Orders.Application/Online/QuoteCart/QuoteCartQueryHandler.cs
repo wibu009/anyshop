@@ -34,10 +34,14 @@ internal sealed class QuoteCartQueryHandler(
 
         // Priced without looking at single pieces, so a cart with a problem still shows its prices.
         var includeTax = await settings.GetAsync(OrderSettings.PricesIncludeTax, ct);
-        var priced = SalePricing.Price([.. query.Lines!.Select(l =>
+        var priced = SalePricing.Price([.. query.Lines!.SelectMany(l =>
         {
             var v = variants.Value[l.VariantId];
-            return new PricedItem(v.Id, v.ProductName, v.Options, v.Sku, null, null, l.Quantity!.Value, v.Price, 0, v.TaxRate, null);
+            // A product that left the web shop keeps its new price to itself.
+            var price = v is { IsOnline: true, IsArchived: false } ? v.Price : 0;
+            // The order has a line for every piece with a serial number, and tax is rounded for every line.
+            var (lines, each) = v.HasSerials && l.Quantity <= 1000 ? ((int)l.Quantity.Value, 1) : (1, l.Quantity!.Value);
+            return Enumerable.Repeat(new PricedItem(v.Id, v.ProductName, v.Options, v.Sku, null, null, each, price, 0, v.TaxRate, null), lines);
         })], null, new PricingRules(includeTax, 0), currency);
         if (!priced.IsSuccess)
         {
@@ -51,7 +55,8 @@ internal sealed class QuoteCartQueryHandler(
             .Select(l => (variants.Value[l.VariantId].Label, Left: available[l.VariantId]))
             .Select(l => l.Left == 0 ? $"\"{l.Label}\" is sold out." : $"You can order at most {DecimalText.Format(l.Left)} of \"{l.Label}\".");
         return new CartResponse(currency.Code,
-            [.. priced.Value.Select(l => new CartLineResponse(l.VariantId, l.ProductName, l.Options, l.Quantity, available[l.VariantId], l.UnitPrice, l.LineTotal))],
+            [.. priced.Value.GroupBy(l => l.VariantId).Select(g => new CartLineResponse(g.Key, g.First().ProductName, g.First().Options, g.Sum(l => l.Quantity),
+                available[g.Key], g.First().UnitPrice, g.Sum(l => l.LineTotal)))],
             goods, priced.Value.Sum(l => l.TaxAmount), includeTax, fee, goods + fee, freeFrom > 0 ? freeFrom : null,
             await seller.GetDeliveryMethodsAsync(ct), await seller.GetPaymentChoicesAsync(ct), await settings.GetAsync(WebShop.HoursToPay, ct), [.. problems]);
     }

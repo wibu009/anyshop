@@ -35,12 +35,19 @@ internal static class RateLimitExtensions
 
         // Behind a reverse proxy, every request seems to come from the proxy. Only a proxy that is named here is believed
         // when it says who really asks, because anyone can send that header.
-        var proxies = configuration.GetSection("Shop:TrustedProxies").Get<string[]>() ?? [];
+        var proxies = (configuration.GetSection("Shop:TrustedProxies").Get<string[]>() ?? []).Where(p => p.Length > 0).ToList();
         services.Configure<ForwardedHeadersOptions>(options =>
         {
-            options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
             options.KnownIPNetworks.Clear();
             options.KnownProxies.Clear();
+            if (proxies.Count == 0)
+            {
+                // Two empty lists would mean that everyone is believed.
+                options.ForwardedHeaders = ForwardedHeaders.None;
+                return;
+            }
+
+            options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
             foreach (var proxy in proxies)
             {
                 options.KnownProxies.Add(IPAddress.Parse(proxy));

@@ -1,3 +1,4 @@
+using AnyShop.Modules.Inventory.Application.Stock;
 using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain.Results;
@@ -9,7 +10,7 @@ using AnyShop.Modules.Inventory.Domain.Stock;
 namespace AnyShop.Modules.Inventory.Application.Counts.PostCount;
 
 internal sealed class PostCountCommandHandler(
-    ICountRepository counts, ICurrentAccess access, IStockRepository stock, StockKeeper keeper, ICatalog catalog, TimeProvider clock)
+    ICountRepository counts, ICurrentAccess access, IStockRepository stock, Reservations reservations, StockKeeper keeper, ICatalog catalog, TimeProvider clock)
     : ICommandHandler<PostCountCommand, Guid>
 {
     public async Task<Result<Guid>> HandleAsync(PostCountCommand command, CancellationToken ct)
@@ -116,6 +117,7 @@ internal sealed class PostCountCommandHandler(
                 return CountErrors.UnknownSerial(variant.Label, serial);
             }
 
+            await reservations.HoldAgainAsync(unit, ct);
             extra.Add(new StockLine(variant, 1, unit.UnitCost, unit.Id));
             found++;
         }

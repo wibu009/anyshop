@@ -86,14 +86,14 @@ public sealed class StockUnit
     }
 
     /// <summary>The customer brings it back. It must still belong to this order, so one piece never comes back twice.</summary>
-    public bool TryTakeBack(Guid orderId, Guid locationId, bool isResellable)
+    public bool TryTakeBack(Guid orderId, Guid locationId, UnitStatus becomes)
     {
         if (Status != UnitStatus.Sold || OrderId != orderId)
         {
             return false;
         }
 
-        (Status, LocationId, OrderId) = (isResellable ? UnitStatus.InStock : UnitStatus.Damaged, locationId, null);
+        (Status, LocationId, OrderId) = (becomes, locationId, null);
         return true;
     }
 

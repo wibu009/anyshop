@@ -69,9 +69,14 @@ internal sealed class PlaceOrderCommandHandler(
         }
 
         var now = clock.GetUtcNow();
-        var terms = new OnlineTerms(delivery, payment, await seller.GetDeliveryFeeAsync(delivery, lines.Value.Sum(l => l.LineTotal), ct),
+        var hoursToConfirm = payment == PaymentChoice.OnReceipt ? (double)await settings.GetAsync(WebShop.HoursToConfirm, ct) : 0;
+        var goods = lines.Value.Sum(l => l.LineTotal);
+        var fee = await seller.GetDeliveryFeeAsync(delivery, goods, ct);
+        var terms = new OnlineTerms(delivery, payment, fee,
             await settings.GetAsync(OrderSettings.PricesIncludeTax, ct),
-            payment == PaymentChoice.BankTransfer ? now.AddHours((double)await settings.GetAsync(WebShop.HoursToPay, ct)) : null,
+            // Nobody can pay a free order, so it waits for nothing.
+            payment == PaymentChoice.BankTransfer && goods + fee > 0 ? now.AddHours((double)await settings.GetAsync(WebShop.HoursToPay, ct)) : null,
+            hoursToConfirm > 0 ? now.AddHours(hoursToConfirm) : null,
             (int)await settings.GetAsync(OrderSettings.ReturnDays, ct), tracking);
         var order = Order.PlaceOnline(command.Id, await orders.NextNumberAsync("W", ct), location.Value, currency, lines.Value, terms, fingerprint, now);
         if (order.Total != command.ExpectedTotal)

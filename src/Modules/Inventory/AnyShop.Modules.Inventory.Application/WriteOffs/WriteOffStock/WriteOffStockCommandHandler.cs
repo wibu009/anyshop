@@ -45,7 +45,9 @@ internal sealed class WriteOffStockCommandHandler(
         }
 
         var units = await inventory.FindUnitsAsync(
-            command.LocationId, [.. lines.Where(l => l.Serial is not null).Select(l => new SerialNumber(l.VariantId, l.Serial!))], ct);
+            command.LocationId, [.. lines.Where(l => l.Serial is not null).Select(l => new SerialNumber(l.VariantId, l.Serial!))], ct,
+            // A piece that an order holds can break as well (rule 5.11).
+            alsoReserved: true);
         if (!units.IsSuccess)
         {
             return units.Error;

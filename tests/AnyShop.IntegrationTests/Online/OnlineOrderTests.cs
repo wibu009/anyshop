@@ -188,7 +188,9 @@ public sealed class OnlineOrderTests : IAsyncLifetime
 
         var done = (await HandOverAsync(80_000)).Read<OrderResponse>();
         Assert.Equal(("Completed", "Paid", "Cash", 20_000m), (done.Status, done.PaymentStatus, done.Payments[0].Method, done.Payments[0].Change));
-        Assert.Equal("order_closed", (await HandOverAsync(0)).ErrorCode);
+        // The answer got lost, so the cashier clicks again. That changes nothing.
+        Assert.Equal("Completed", (await HandOverAsync(80_000)).Read<OrderResponse>().Status);
+        Assert.Equal("Completed", (await HandOverAsync(0)).Read<OrderResponse>().Status);
         Assert.Equal(1_080_000, (await _shop.GetShiftAsync()).Cash.Expected);
 
         // From here on it is like any other sale.
@@ -313,8 +315,21 @@ public sealed class OnlineOrderTests : IAsyncLifetime
         Task<Reply> FindAsync(string phone) => visitor.SendAsync(HttpMethod.Post, "/api/web-shop/orders/find", new { number, phone, trackingToken = fresh });
         Assert.Equal(HttpStatusCode.NotFound, (await FindAsync("0912345679")).Status);
         Assert.Equal(HttpStatusCode.NoContent, (await FindAsync("0912345678")).Status);
-        Assert.Equal((HttpStatusCode.OK, HttpStatusCode.NotFound), ((await TrackAsync(fresh)).Status, (await TrackAsync(order.Token)).Status));
-        Assert.Equal(0, await _shop.CountAsync("orders", $"tracking_hash = '{fresh}'"));
+        // The second link can look, but not cancel, and the first one stays valid.
+        Assert.Contains("\"canCancel\":false", (await TrackAsync(fresh)).Body);
+        Assert.Contains("\"canCancel\":true", (await TrackAsync(order.Token)).Body);
+        Assert.Equal(HttpStatusCode.NotFound, (await visitor.SendAsync(HttpMethod.Post, "/api/web-shop/orders/cancel", new { token = fresh })).Status);
+        Assert.Equal(0, await _shop.CountAsync("orders", $"tracking_hash = '{fresh}' OR found_tracking_hash = '{fresh}'"));
+
+        // Someone who knows the phone number cannot try all order numbers.
+        for (var i = 0; i < 9; i++)
+        {
+            await FindAsync("0912345678");
+        }
+
+        Assert.Equal("too_many_guesses", (await FindAsync("+84912345678")).ErrorCode);
+        _shop.Factory.Clock.Skip(TimeSpan.FromMinutes(61));
+        Assert.Equal(HttpStatusCode.NoContent, (await FindAsync("0912345678")).Status);
     }
 
     [Fact]
@@ -338,7 +353,9 @@ public sealed class OnlineOrderTests : IAsyncLifetime
     public async Task Contacts_are_masked_for_most_people_and_can_be_removed()
     {
         var order = await _shop.PlaceOkAsync(80_000, [(await _shop.AddBookAsync(stock: 1), 1)], phone: "0912345678");
-        var packer = await _shop.AddStaffAsync([Permission.ManageOnlineOrders]);
+        await _shop.RecordTransferAsync(order, 80_000, reference: "NGUYEN LAN 0912345678");
+        var (packer, cashier) = (await _shop.AddStaffAsync([Permission.ManageOnlineOrders]), await _shop.AddStaffAsync([Permission.Sell]));
+        Assert.DoesNotContain("Ring twice", (await cashier.Client.SendAsync(HttpMethod.Get, $"/api/orders/{order.Id}")).Body);
         foreach (var path in new[] { "online-orders", $"orders/{order.Id}" })
         {
             var body = (await packer.Client.SendAsync(HttpMethod.Get, $"/api/{path}")).Body;
@@ -348,11 +365,28 @@ public sealed class OnlineOrderTests : IAsyncLifetime
         await _shop.Owner.ConfirmAsync(_device);
         Task<Reply> RemoveAsync() => _shop.PostAsync($"/api/online-orders/{order.Id}/remove-contact", new { });
         Assert.Equal("order_open", (await RemoveAsync()).ErrorCode);
-        await CancelAsync(order);
+        await _shop.ReportAsync(await _shop.SendAsync(order), "Failed", "Lan 0912345678 moved");
+        await _shop.PostAsync($"/api/shipments/{(await _shop.GetOrderAsync(order)).Online!.Shipments[0].Id}/came-back", new
+        {
+            id = Guid.NewGuid(), lines = (await _shop.GetOrderAsync(order)).Lines.Select(l => new { orderLineId = l.Id, quantity = 1, condition = "Resellable" }),
+        });
+
+        // As long as the shop owes money, it needs to know to whom.
+        Assert.Equal("refund_open", (await RemoveAsync()).ErrorCode);
+        var refund = Guid.NewGuid();
+        await _shop.PostAsync("/api/refund-requests", new { id = refund, orderId = order.Id, amount = 80_000, destination = "0912345678 at Bank" });
+        await _shop.Owner.ConfirmAsync(_device);
+        Assert.Equal(HttpStatusCode.OK, (await _shop.Owner.SendAsync(HttpMethod.Post, $"/api/refund-requests/{refund}/approve")).Status);
         var after = (await RemoveAsync()).Read<OrderResponse>();
         Assert.True(after.Online!.Contact is { IsRemoved: true, Phone: "", Address: null, Note: null });
         Assert.Equal(0, await _shop.CountAsync("order_contacts", "phone LIKE '%345%' OR name = 'Lan'"));
         Assert.Equal(80_000, after.Total);
+        // Not in any table, and not in the log that nobody can change either.
+        foreach (var (table, columns) in new[] { ("orders", "cancel_reason"), ("shipments", "failure_reason"), ("refund_requests", "destination"),
+            ("transfer_references", "text"), ("audit_entries", "summary") })
+        {
+            Assert.Equal((table, 0L), (table, await _shop.CountAsync(table, $"{columns} LIKE '%912345678%'")));
+        }
     }
 
     [Fact]

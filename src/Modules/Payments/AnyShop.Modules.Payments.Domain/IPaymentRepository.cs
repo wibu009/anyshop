@@ -6,6 +6,9 @@ public interface IPaymentRepository
     Task<OrderAccount> LockAccountAsync(Guid orderId, CancellationToken ct);
 
     Task<Payment?> FindAsync(Guid id, CancellationToken ct);
+    Task<TransferReference?> FindReferenceAsync(Guid paymentId, CancellationToken ct);
+    Task ForgetReferencesAsync(Guid orderId, CancellationToken ct);
+    void Add(TransferReference reference);
     void Add(Payment payment);
     void Add(Refund refund);
 }

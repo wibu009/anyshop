@@ -13,6 +13,8 @@ internal sealed class StockReservationConfiguration : IEntityTypeConfiguration<S
         builder.Property(r => r.Id).ValueGeneratedNever();
         builder.HasIndex(r => r.OrderId);
         builder.HasIndex(r => r.VariantId).HasFilter("closed_at IS NULL");
+        // Two orders never hold the same piece.
+        builder.HasIndex(r => r.UnitId).IsUnique().HasFilter("closed_at IS NULL");
         builder.HasOne<Location>().WithMany().HasForeignKey(r => r.LocationId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<StockUnit>().WithMany().HasForeignKey(r => r.UnitId).OnDelete(DeleteBehavior.Restrict);
     }

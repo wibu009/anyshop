@@ -37,6 +37,35 @@ public sealed class BotLimitTests
         Assert.Equal("sign_in_failed", (await visitor.SignInAsync("a@example.test", "x")).ErrorCode);
     }
 
+    /// <summary>Anyone can send this header, so only a proxy that is named may.</summary>
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("203.0.113.7", true)]
+    [InlineData("127.0.0.1", false)]
+    public async Task Nobody_gets_a_new_limit_by_claiming_another_address(string? proxy, bool isStopped)
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var factory = new ShopFactory(database.ConnectionString)
+        {
+            Settings = new() { ["RateLimits:Guess"] = "2", ["Shop:TrustedProxies:0"] = proxy ?? "" },
+        };
+        factory.UseKestrel(0);
+        factory.StartServer();
+        using var visitor = new HttpClient { BaseAddress = factory.ClientOptions.BaseAddress };
+        var last = HttpStatusCode.OK;
+        for (var i = 0; i < 4; i++)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "/api/web-shop/orders/find")
+            {
+                Content = System.Net.Http.Json.JsonContent.Create(new { number = "W-1", phone = "0912345678" }),
+            };
+            request.Headers.Add("X-Forwarded-For", $"198.51.100.{i}");
+            last = (await visitor.SendAsync(request)).StatusCode;
+        }
+
+        Assert.Equal(isStopped, last == HttpStatusCode.TooManyRequests);
+    }
+
     /// <summary>The standard check value of this checksum, and a code with every part in its place.</summary>
     [Fact]
     public void The_code_for_banking_apps_follows_the_format()

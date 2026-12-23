@@ -1,3 +1,4 @@
+using AnyShop.Modules.Orders.Application.Online;
 using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Idempotency;
 using AnyShop.Common.Application.Messaging;
@@ -10,7 +11,7 @@ using AnyShop.Modules.Payments.Contracts;
 namespace AnyShop.Modules.Orders.Application.Returns.ReturnGoods;
 
 /// <summary>Takes goods back, returns them to stock and refunds the cash in one transaction.</summary>
-internal sealed class ReturnGoodsCommandHandler(IReturnRepository returns, IOrderRepository orders, ReturnDesk desk, ICurrentAccess access, IPayments payments)
+internal sealed class ReturnGoodsCommandHandler(IReturnRepository returns, IOrderRepository orders, ReturnDesk desk, ICurrentAccess access, IPayments payments, OrderDebt debt)
     : ICommandHandler<ReturnGoodsCommand, SaveOutcome>
 {
     public async Task<Result<SaveOutcome>> HandleAsync(ReturnGoodsCommand command, CancellationToken ct)
@@ -36,7 +37,13 @@ internal sealed class ReturnGoodsCommandHandler(IReturnRepository returns, IOrde
 
         if (command.RefundLater)
         {
-            return order.Channel == OrderChannel.Online ? SaveOutcome.Created : OnlineOrderErrors.NotOnline;
+            if (order.Channel != OrderChannel.Online)
+            {
+                return OnlineOrderErrors.NotOnline;
+            }
+
+            await debt.UpdateAsync(order, ct);
+            return SaveOutcome.Created;
         }
 
         var refund = await payments.RefundAsync(
@@ -46,7 +53,7 @@ internal sealed class ReturnGoodsCommandHandler(IReturnRepository returns, IOrde
             return refund.Error;
         }
 
-        order.UpdatePaymentStatus(refund.Value.Paid, refund.Value.Refunded);
+        await debt.UpdateAsync(order, ct);
         return SaveOutcome.Created;
     }
 }

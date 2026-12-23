@@ -22,12 +22,12 @@ internal sealed class InventoryService(
         db.Query<Location>().Where(l => l.Name == name).Select(l => (Guid?)l.Id).SingleOrDefaultAsync(ct);
 
     public async Task<Result<IReadOnlyDictionary<SerialNumber, UnitInfo>>> FindUnitsAsync(
-        Guid locationId, IReadOnlyCollection<SerialNumber> serials, CancellationToken ct)
+        Guid locationId, IReadOnlyCollection<SerialNumber> serials, CancellationToken ct, bool alsoReserved = false)
     {
         var found = serials.Count == 0
             ? []
             : (await stock.GetUnitsBySerialAsync([.. serials.Select(s => s.VariantId)], [.. serials.Select(s => s.Serial)], ct))
-                .Where(u => u.IsInStockAt(locationId)).ToDictionary(u => new SerialNumber(u.VariantId, u.Serial), ToInfo);
+                .Where(u => alsoReserved ? u.IsOnHandAt(locationId) : u.IsInStockAt(locationId)).ToDictionary(u => new SerialNumber(u.VariantId, u.Serial), ToInfo);
         if (serials.FirstOrDefault(s => !found.ContainsKey(s)) is { } missing)
         {
             var isReserved = await db.Query<StockUnit>().AnyAsync(u => u.VariantId == missing.VariantId && u.Serial == missing.Serial
@@ -101,9 +101,9 @@ internal sealed class InventoryService(
         Guid returnId, Guid orderId, Guid locationId, IReadOnlyCollection<TakenBackLine> lines, CancellationToken ct)
     {
         var units = await keeper.GetUnitsAsync(lines.Select(l => l.Line), ct);
-        foreach (var (line, isResellable) in lines)
+        foreach (var (line, isResellable, isLost) in lines)
         {
-            if (line.UnitId is { } unitId && !units[unitId].TryTakeBack(orderId, locationId, isResellable))
+            if (line.UnitId is { } unitId && !units[unitId].TryTakeBack(orderId, locationId, isResellable ? UnitStatus.InStock : isLost ? UnitStatus.Lost : UnitStatus.Damaged))
             {
                 return StockErrors.SerialNotSold(units[unitId].Serial);
             }

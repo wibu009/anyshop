@@ -6,7 +6,7 @@ using AnyShop.Modules.Payments.Contracts;
 
 namespace AnyShop.Modules.Orders.Application.Online.RequestRefund;
 
-internal sealed class RequestRefundCommandHandler(OnlineDesk desk, OrderDebt debt, ITransferRefunds refunds, Currency currency)
+internal sealed class RequestRefundCommandHandler(OnlineDesk desk, ITransferRefunds refunds, Currency currency)
     : ICommandHandler<RequestRefundCommand, Guid>
 {
     public async Task<Result<Guid>> HandleAsync(RequestRefundCommand command, CancellationToken ct)
@@ -28,7 +28,7 @@ internal sealed class RequestRefundCommandHandler(OnlineDesk desk, OrderDebt deb
         }
 
         var requested = await refunds.RequestAsync(command.Id, command.OrderId, command.Amount!.Value, destination,
-            await debt.GetAsync(order.Value, ct), ct);
+            order.Value.Owed, ct);
         return requested.IsSuccess ? command.OrderId : requested.Error;
     }
 }

@@ -4,6 +4,7 @@ using AnyShop.Common.Presentation.Results;
 using AnyShop.Modules.Storefront.Application.Media;
 using AnyShop.Modules.Storefront.Application.Media.AddMedia;
 using AnyShop.Modules.Storefront.Application.Media.ChangeMedia;
+using AnyShop.Modules.Storefront.Application.Media.DeleteMedia;
 using AnyShop.Modules.Storefront.Application.Media.GetMedia;
 using AnyShop.Modules.Storefront.Application.Media.GetMediaContent;
 using Microsoft.AspNetCore.Builder;
@@ -30,6 +31,8 @@ internal sealed class MediaEndpoints : IEndpoint
         api.MapPut("/media/{id:guid}", async (
             Guid id, ChangeRequest body, ICommandHandler<ChangeMediaCommand, MediaResponse> handler, CancellationToken ct) =>
             (await handler.HandleAsync(new ChangeMediaCommand(id, body.Description, body.IsArchived), ct)).ToOk());
+        api.MapDelete("/media/{id:guid}", async (Guid id, ICommandHandler<DeleteMediaCommand, MediaResponse> handler, CancellationToken ct) =>
+            (await handler.HandleAsync(new DeleteMediaCommand(id), ct)).ToOk());
         api.MapGet("/web-shop/media/{id:guid}", async (
             Guid id, HttpResponse response, IQueryHandler<GetMediaContentQuery, MediaContentResponse> handler, CancellationToken ct) =>
         {
@@ -39,8 +42,8 @@ internal sealed class MediaEndpoints : IEndpoint
                 return content.ToOk();
             }
 
-            // The content of an ID never changes. The other two keep a browser from reading it as anything but a picture.
-            response.Headers.CacheControl = "public, max-age=31536000, immutable";
+            // The content of an ID never changes, but a deleted picture should be gone within a day. The other two keep a browser from reading it as anything but a picture.
+            response.Headers.CacheControl = "public, max-age=86400";
             response.Headers.XContentTypeOptions = "nosniff";
             response.Headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
             return TypedResults.Bytes(content.Value.Bytes, content.Value.ContentType);

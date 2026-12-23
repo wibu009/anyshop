@@ -4,5 +4,9 @@ namespace AnyShop.Modules.Orders.Application.Online;
 public interface IOrderWorker
 {
     /// <summary>Cancels orders whose payment did not come in time and releases their goods (rule 5.4).</summary>
-    Task ExpireOrdersAsync(CancellationToken ct);
+    /// <summary>Orders whose time is over.</summary>
+    Task<IReadOnlyList<Guid>> GetExpiredAsync(CancellationToken ct);
+
+    /// <summary>Use a new scope for every order, so one that fails does not stop the others.</summary>
+    Task ExpireAsync(Guid orderId, CancellationToken ct);
 }

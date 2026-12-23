@@ -10,7 +10,7 @@ namespace AnyShop.Modules.Orders.Application.Online.RecordTransfer;
 /// Counts what really arrived. Too little leaves the order partly paid; too much, or money for a cancelled order, is
 /// kept as money that the shop owes the customer (rule 6.4).
 /// </summary>
-internal sealed class RecordTransferCommandHandler(OnlineDesk desk, IPayments payments, Currency currency) : ICommandHandler<RecordTransferCommand, Guid>
+internal sealed class RecordTransferCommandHandler(OnlineDesk desk, IPayments payments, OrderDebt debt, Currency currency) : ICommandHandler<RecordTransferCommand, Guid>
 {
     public async Task<Result<Guid>> HandleAsync(RecordTransferCommand command, CancellationToken ct)
     {
@@ -36,7 +36,7 @@ internal sealed class RecordTransferCommandHandler(OnlineDesk desk, IPayments pa
             return balance.Error;
         }
 
-        order.Value.UpdatePaymentStatus(balance.Value.Paid, balance.Value.Refunded);
+        await debt.UpdateAsync(order.Value, ct);
         return order.Value.Id;
     }
 }

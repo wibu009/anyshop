@@ -17,7 +17,7 @@ public interface IInventory
 
     /// <summary>The pieces with these serial numbers. Refused if one of them is not in stock at the location.</summary>
     Task<Result<IReadOnlyDictionary<SerialNumber, UnitInfo>>> FindUnitsAsync(
-        Guid locationId, IReadOnlyCollection<SerialNumber> serials, CancellationToken ct);
+        Guid locationId, IReadOnlyCollection<SerialNumber> serials, CancellationToken ct, bool alsoReserved = false);
 
     /// <summary>The piece in stock at the location whose serial number was scanned.</summary>
     Task<UnitInfo?> FindUnitAsync(Guid locationId, string serial, CancellationToken ct);

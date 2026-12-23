@@ -27,6 +27,7 @@ public static class DependencyInjection
             .AddScoped<OnlineDesk>()
             .AddScoped<OnlineOrderReader>()
             .AddScoped<OrderDebt>()
+            .AddSingleton<PhoneGuesses>()
             .AddScoped<OwedCash>()
             .AddScoped<IOrderWorker, OrderWorker>()
             .AddScoped<IShopActivity, ShopActivity>()

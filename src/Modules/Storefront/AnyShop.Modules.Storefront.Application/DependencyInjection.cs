@@ -16,6 +16,7 @@ public static class DependencyInjection
             .AddHandlers(typeof(DependencyInjection).Assembly)
             .AddSingleton(WebShopFeature.Definition)
             .AddSingleton<SettingDefinition>(WebShopFeature.MaxPieces)
+            .AddSingleton<SettingDefinition>(WebShopFeature.PictureSpace)
             .AddScoped<IConfigurationSection, ThemeSection>()
             .AddScoped<IConfigurationSection, PagesSection>()
             .AddScoped<IMediaLibrary, MediaLibrary>()

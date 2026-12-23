@@ -1215,7 +1215,9 @@ namespace AnyShop.Api.Migrations
                         .HasDatabaseName("ix_stock_reservations_order_id");
 
                     b.HasIndex("UnitId")
-                        .HasDatabaseName("ix_stock_reservations_unit_id");
+                        .IsUnique()
+                        .HasDatabaseName("ix_stock_reservations_unit_id")
+                        .HasFilter("closed_at IS NULL");
 
                     b.HasIndex("VariantId")
                         .HasDatabaseName("ix_stock_reservations_variant_id")
@@ -1516,6 +1518,11 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("status");
 
+                    b.Property<decimal>("ToCollect")
+                        .HasPrecision(28, 4)
+                        .HasColumnType("numeric(28,4)")
+                        .HasColumnName("to_collect");
+
                     b.Property<string>("TrackingCode")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
@@ -1570,6 +1577,10 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("channel");
 
+                    b.Property<DateTimeOffset?>("ConfirmBefore")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("confirm_before");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -1605,6 +1616,11 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("character varying(64)")
                         .HasColumnName("fingerprint");
 
+                    b.Property<string>("FoundTrackingHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("found_tracking_hash");
+
                     b.Property<string>("FulfillmentStatus")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -1624,6 +1640,11 @@ namespace AnyShop.Api.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("number");
+
+                    b.Property<decimal>("Owed")
+                        .HasPrecision(28, 4)
+                        .HasColumnType("numeric(28,4)")
+                        .HasColumnName("owed");
 
                     b.Property<DateTimeOffset?>("PayBefore")
                         .HasColumnType("timestamp with time zone")
@@ -1690,6 +1711,10 @@ namespace AnyShop.Api.Migrations
                     b.HasKey("Id")
                         .HasName("pk_orders");
 
+                    b.HasIndex("ConfirmBefore")
+                        .HasDatabaseName("ix_orders_confirm_before")
+                        .HasFilter("confirm_before IS NOT NULL");
+
                     b.HasIndex("CreatedAt")
                         .HasDatabaseName("ix_orders_created_at");
 
@@ -1697,9 +1722,17 @@ namespace AnyShop.Api.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_orders_exchange_return_id");
 
+                    b.HasIndex("FoundTrackingHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_orders_found_tracking_hash");
+
                     b.HasIndex("Number")
                         .IsUnique()
                         .HasDatabaseName("ix_orders_number");
+
+                    b.HasIndex("Owed")
+                        .HasDatabaseName("ix_orders_owed")
+                        .HasFilter("owed > 0");
 
                     b.HasIndex("PayBefore")
                         .HasDatabaseName("ix_orders_pay_before")
@@ -2149,11 +2182,6 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("order_id");
 
-                    b.Property<string>("Reference")
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
-                        .HasColumnName("reference");
-
                     b.ComplexProperty(typeof(Dictionary<string, object>), "Actor", "AnyShop.Modules.Payments.Domain.Payment.Actor#Actor", b1 =>
                         {
                             b1.IsRequired();
@@ -2348,6 +2376,24 @@ namespace AnyShop.Api.Migrations
                     b.ToTable("delivery_settlement_payments", (string)null);
                 });
 
+            modelBuilder.Entity("AnyShop.Modules.Payments.Domain.TransferReference", b =>
+                {
+                    b.Property<Guid>("PaymentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("payment_id");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("text");
+
+                    b.HasKey("PaymentId")
+                        .HasName("pk_transfer_references");
+
+                    b.ToTable("transfer_references", (string)null);
+                });
+
             modelBuilder.Entity("AnyShop.Modules.Storefront.Domain.Media.MediaContent", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2380,6 +2426,10 @@ namespace AnyShop.Api.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
 
                     b.Property<string>("Description")
                         .IsRequired()
@@ -2751,6 +2801,16 @@ namespace AnyShop.Api.Migrations
                         .HasConstraintName("fk_delivery_settlement_payments_delivery_settlements_settlemen");
                 });
 
+            modelBuilder.Entity("AnyShop.Modules.Payments.Domain.TransferReference", b =>
+                {
+                    b.HasOne("AnyShop.Modules.Payments.Domain.Payment", null)
+                        .WithOne()
+                        .HasForeignKey("AnyShop.Modules.Payments.Domain.TransferReference", "PaymentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_transfer_references_payments_payment_id");
+                });
+
             modelBuilder.Entity("AnyShop.Modules.Storefront.Domain.Media.MediaContent", b =>
                 {
                     b.HasOne("AnyShop.Modules.Storefront.Domain.Media.MediaFile", null)
@@ -2798,8 +2858,7 @@ namespace AnyShop.Api.Migrations
 
             modelBuilder.Entity("AnyShop.Modules.Storefront.Domain.Media.MediaFile", b =>
                 {
-                    b.Navigation("Content")
-                        .IsRequired();
+                    b.Navigation("Content");
                 });
 #pragma warning restore 612, 618
         }

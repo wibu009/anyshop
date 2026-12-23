@@ -26,6 +26,10 @@ public static class WebShop
     public static readonly NumberSetting HoursToPay = new("web-hours-to-pay", Group, "Hours to pay",
         "An order that is paid in advance keeps its goods this long. After that it is cancelled.", 24, 1, 720);
 
+    public static readonly NumberSetting HoursToConfirm = new("web-hours-to-confirm", Group, "Hours to confirm",
+        "An order that is paid on delivery ends after this time, unless someone in the shop keeps or sends it. This frees goods that were ordered as a joke. "
+        + "0 means that these orders stay until someone cancels them.", 0, 0, 720);
+
     internal static readonly IReadOnlyList<SettingDefinition> Settings =
-        [Delivery, Pickup, PayOnReceipt, PayByTransfer, DeliveryFee, FreeDeliveryFrom, HoursToPay];
+        [Delivery, Pickup, PayOnReceipt, PayByTransfer, DeliveryFee, FreeDeliveryFrom, HoursToPay, HoursToConfirm];
 }

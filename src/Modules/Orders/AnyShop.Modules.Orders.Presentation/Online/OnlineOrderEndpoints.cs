@@ -5,7 +5,9 @@ using AnyShop.Modules.Orders.Application.Online.CancelOrder;
 using AnyShop.Modules.Orders.Application.Online.DecideRefund;
 using AnyShop.Modules.Orders.Application.Online.GetDeliveryCash;
 using AnyShop.Modules.Orders.Application.Online.GetOnlineOrders;
+using AnyShop.Modules.Orders.Application.Online.GetSettlements;
 using AnyShop.Modules.Orders.Application.Online.HandOverOrder;
+using AnyShop.Modules.Orders.Application.Online.KeepOrder;
 using AnyShop.Modules.Orders.Application.Online.ReceiveFailedDelivery;
 using AnyShop.Modules.Orders.Application.Online.RecordTransfer;
 using AnyShop.Modules.Orders.Application.Online.RemoveContact;
@@ -33,11 +35,13 @@ internal sealed class OnlineOrderEndpoints : IEndpoint
             answer.AfterAsync(new HandOverOrderCommand(id, body.ExpectedAmount, body.CashShiftId, body.CashReceived), ct));
         api.MapPost("/online-orders/{id:guid}/remove-contact", (Guid id, Answer<RemoveContactCommand> answer, CancellationToken ct) =>
             answer.AfterAsync(new RemoveContactCommand(id), ct));
+        api.MapPost("/online-orders/{id:guid}/keep", (Guid id, Answer<KeepOrderCommand> answer, CancellationToken ct) =>
+            answer.AfterAsync(new KeepOrderCommand(id), ct));
         api.MapPost("/bank-transfers", (RecordTransferCommand command, Answer<RecordTransferCommand> answer, CancellationToken ct) =>
             answer.AfterAsync(command, ct));
         api.MapPost("/shipments", (SendOrderCommand command, Answer<SendOrderCommand> answer, CancellationToken ct) => answer.AfterAsync(command, ct));
         api.MapPost("/shipments/{id:guid}/report", (Guid id, ReportBody body, Answer<ReportDeliveryCommand> answer, CancellationToken ct) =>
-            answer.AfterAsync(new ReportDeliveryCommand(id, body.Report, body.Reason), ct));
+            answer.AfterAsync(new ReportDeliveryCommand(id, body.Report, body.Reason, body.Collected), ct));
         api.MapPost("/shipments/{id:guid}/came-back", (Guid id, CameBackBody body, Answer<ReceiveFailedDeliveryCommand> answer, CancellationToken ct) =>
             answer.AfterAsync(new ReceiveFailedDeliveryCommand(body.Id, id, body.Lines), ct));
         api.MapPost("/refund-requests", (RequestRefundCommand command, Answer<RequestRefundCommand> answer, CancellationToken ct) =>
@@ -48,6 +52,8 @@ internal sealed class OnlineOrderEndpoints : IEndpoint
             answer.AfterAsync(new DecideRefundCommand(id, Approve: false), ct));
         api.MapGet("/delivery-cash", async (IQueryHandler<GetDeliveryCashQuery, IReadOnlyList<OwedDeliveryCash>> handler, CancellationToken ct) =>
             (await handler.HandleAsync(new GetDeliveryCashQuery(), ct)).ToOk());
+        api.MapGet("/delivery-cash/settlements", async (IQueryHandler<GetSettlementsQuery, IReadOnlyList<SettlementResponse>> handler, CancellationToken ct) =>
+            (await handler.HandleAsync(new GetSettlementsQuery(), ct)).ToOk());
         api.MapPost("/delivery-cash/settle", async (
             SettleDeliveryCashCommand command, ICommandHandler<SettleDeliveryCashCommand, Guid> handler, CancellationToken ct) =>
             (await handler.HandleAsync(command, ct)).ToNoContent());
@@ -57,7 +63,7 @@ internal sealed class OnlineOrderEndpoints : IEndpoint
 
     private sealed record HandOverBody(decimal? ExpectedAmount, Guid? CashShiftId, decimal? CashReceived);
 
-    private sealed record ReportBody(DeliveryReport? Report, string? Reason);
+    private sealed record ReportBody(DeliveryReport? Report, string? Reason, decimal? Collected);
 
     private sealed record CameBackBody(Guid Id, List<ReturnLineInput>? Lines);
 }
