@@ -1,0 +1,120 @@
+import { ProductGrid } from '../components/product-grid'
+import { navigate, useLocation } from '../router'
+import { useShop } from '../shop-context'
+import type { ProductList } from '../types'
+import { useTitle } from '../use-title'
+import { useLoad } from '../../shared/hooks/use-load'
+
+const size = 24
+const sorts = [
+  ['Newest', 'Newest first'],
+  ['Cheapest', 'Lowest price first'],
+  ['Dearest', 'Highest price first'],
+  ['Name', 'By name'],
+]
+
+export function ProductsPage() {
+  const { front, kinds } = useShop()
+  const query = useLocation().searchParams
+  const kind = kinds.find((k) => k.key === query.get('kind'))
+  const search = query.get('search') ?? ''
+  const filters = query.getAll('filter')
+  const page = Math.max(1, Number(query.get('page')) || 1)
+  const { data, error } = useLoad<ProductList>(`/web-shop/products?${query}&size=${size}`)
+  const title = search ? `Results for “${search}”` : (kind?.name ?? 'All products')
+  useTitle(title)
+
+  /** Everything about the list is in the address, so it can be shared and the back button works. */
+  const change = (edit: (next: URLSearchParams) => void) => {
+    const next = new URLSearchParams(query)
+    next.delete('page')
+    edit(next)
+    navigate(`/products${next.size > 0 ? `?${next}` : ''}`, true)
+  }
+  const set = (name: string, value: string) => change((next) => (value ? next.set(name, value) : next.delete(name)))
+  const toggle = (value: string) =>
+    change((next) => {
+      const rest = filters.filter((f) => f !== value)
+      next.delete('filter')
+      for (const f of rest.length < filters.length ? rest : [...filters, value]) next.append('filter', f)
+    })
+  const pages = Math.ceil((data?.total ?? 0) / size)
+  const go = (to: number) => {
+    const next = new URLSearchParams(query)
+    next.set('page', String(to))
+    navigate(`/products?${next}`)
+  }
+
+  return (
+    <div className="inner products-page">
+      <h1>{title}</h1>
+      <div className="list-tools">
+        {kinds.length > 1 && (
+          <div className="chips" role="group" aria-label="Kind of product">
+            {[{ key: '', name: 'All' }, ...kinds].map((k) => (
+              <button
+                key={k.key}
+                type="button"
+                aria-pressed={(kind?.key ?? '') === k.key}
+                onClick={() =>
+                  change((next) => {
+                    next.delete('filter')
+                    if (k.key) next.set('kind', k.key)
+                    else next.delete('kind')
+                  })
+                }
+              >
+                {k.name}
+              </button>
+            ))}
+          </div>
+        )}
+        <label className="inline">
+          <input type="checkbox" checked={query.get('inStock') === 'true'} onChange={(e) => set('inStock', e.target.checked ? 'true' : '')} />
+          In stock
+        </label>
+        <label className="inline">
+          <span className="hidden">Order</span>
+          <select value={query.get('sort') ?? 'Newest'} onChange={(e) => set('sort', e.target.value === 'Newest' ? '' : e.target.value)}>
+            {sorts.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {kind?.filters.map((filter) => (
+        <fieldset className="filter" key={filter.key}>
+          <legend>{filter.name}</legend>
+          {filter.values.map((value) => {
+            const facet = `${filter.key}=${value}`
+            return (
+              <button key={value} type="button" aria-pressed={filters.includes(facet)} onClick={() => toggle(facet)}>
+                {value}
+              </button>
+            )
+          })}
+        </fieldset>
+      ))}
+      {error ? <p className="notice">The products could not be loaded. Check your connection and try again.</p> : null}
+      <p className="muted" role="status">
+        {data && (data.total === 0 ? 'Nothing fits. Try fewer words or filters.' : `${data.total} ${data.total === 1 ? 'product' : 'products'}`)}
+      </p>
+      <ProductGrid products={data?.products ?? []} layout={page > 1 && front.theme.productList === 'editorial' ? 'grid' : String(front.theme.productList)} />
+      {pages > 1 && (
+        <nav className="pages" aria-label="Pages of the list">
+          <button type="button" className="button second" disabled={page <= 1} onClick={() => go(page - 1)}>
+            Back
+          </button>
+          <span>
+            Page {page} of {pages}
+          </span>
+          <button type="button" className="button second" disabled={page >= pages} onClick={() => go(page + 1)}>
+            More
+          </button>
+        </nav>
+      )}
+    </div>
+  )
+}

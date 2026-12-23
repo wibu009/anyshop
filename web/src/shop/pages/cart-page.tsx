@@ -1,0 +1,118 @@
+import { setQuantity, useCart, type CartItem } from '../cart'
+import { ProductPicture } from '../components/picture'
+import { Link } from '../router'
+import type { CartQuote } from '../types'
+import { useQuote } from '../use-quote'
+import { useTitle } from '../use-title'
+import { formatMoney } from '../../shared/lib/format'
+import { ErrorBox } from '../../shared/ui/error-box'
+
+export function Totals({ quote, showDelivery }: { quote: CartQuote; showDelivery?: boolean }) {
+  const money = (value: string) => formatMoney(value, quote.currency)
+  const missing = Number(quote.freeDeliveryFrom ?? 0) - Number(quote.goodsTotal)
+  return (
+    <dl className="totals">
+      <div>
+        <dt>Products</dt>
+        <dd>{money(quote.goodsTotal)}</dd>
+      </div>
+      {showDelivery && (
+        <div>
+          <dt>Delivery</dt>
+          <dd>{quote.deliveryFee === '0' ? 'Free' : money(quote.deliveryFee)}</dd>
+        </div>
+      )}
+      <div className="sum">
+        <dt>Total</dt>
+        <dd>{money(showDelivery ? quote.total : quote.goodsTotal)}</dd>
+      </div>
+      {quote.tax !== '0' && (
+        <div className="muted">
+          <dt>With tax</dt>
+          <dd>{money(quote.tax)}</dd>
+        </div>
+      )}
+      {missing > 0 && <p className="muted">Free delivery from {money(quote.freeDeliveryFrom!)}.</p>}
+    </dl>
+  )
+}
+
+function Line({ item, quote }: { item: CartItem; quote?: CartQuote }) {
+  const line = quote?.lines.find((l) => l.variantId === item.variantId)
+  const most = Math.max(Number(line?.available ?? item.quantity), item.quantity)
+  return (
+    <li className="cart-line">
+      <Link href={`/product/${item.slug}`} tabIndex={-1} aria-hidden="true">
+        <ProductPicture id={item.imageId ?? undefined} name={item.name} />
+      </Link>
+      <div>
+        <Link href={`/product/${item.slug}`}>{item.name}</Link>
+        {item.options && <p className="muted">{item.options}</p>}
+        {line && <p>{formatMoney(line.unitPrice, quote!.currency)}</p>}
+      </div>
+      <div className="cart-amount">
+        <label>
+          <span className="hidden">Quantity of {item.name}</span>
+          <select value={item.quantity} onChange={(e) => setQuantity(item.variantId, Number(e.target.value))}>
+            {Array.from({ length: most }, (_, i) => (
+              <option key={i} value={i + 1}>
+                {i + 1}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button type="button" className="plain" onClick={() => setQuantity(item.variantId, 0)} aria-label={`Remove ${item.name}`}>
+          Remove
+        </button>
+      </div>
+      <strong className="line-total">{line && formatMoney(line.lineTotal, quote!.currency)}</strong>
+    </li>
+  )
+}
+
+export function CartPage() {
+  const items = useCart()
+  const { quote, error } = useQuote(items)
+  useTitle('Cart')
+  if (items.length === 0) {
+    return (
+      <div className="inner simple">
+        <h1>Your cart is empty</h1>
+        <Link className="button" href="/products">
+          Look around
+        </Link>
+      </div>
+    )
+  }
+  return (
+    <div className="inner cart-page">
+      <h1>Cart</h1>
+      <div className="two-columns">
+        <ul className="cart-lines">
+          {items.map((item) => (
+            <Line key={item.variantId} item={item} quote={quote} />
+          ))}
+        </ul>
+        <aside className="panel">
+          <ErrorBox error={error} />
+          {quote?.problems.map((problem) => (
+            <p className="notice" role="alert" key={problem}>
+              {problem}
+            </p>
+          ))}
+          {quote && <Totals quote={quote} />}
+          {quote && quote.problems.length === 0 ? (
+            <Link className="button wide" href="/checkout">
+              Order
+            </Link>
+          ) : (
+            <button type="button" className="button wide" disabled>
+              Order
+            </button>
+          )}
+          <p className="muted">You do not need an account.</p>
+        </aside>
+      </div>
+    </div>
+  )
+}
