@@ -46,7 +46,7 @@ The goal is one thin, working path. It may look plain.
 - [ ] Suppliers and stock counts
 - [ ] Barcode search, cash shifts and receipts
 - [ ] Partial returns, damaged goods and exchanges
-- [ ] Book, clothing and phone presets
+- [ ] Book, clothing and phone presets, complete enough to start selling without further setup
 
 **Acceptance check:** all three presets can receive, sell and return an item with no code changes between them. Edge case 7 passes, and a shift's expected cash matches its sales and refunds.
 
@@ -61,7 +61,9 @@ The goal is one thin, working path. It may look plain.
 ## Milestone 5: Web shop
 
 - [ ] Search, cart, guest checkout and order tracking
+- [ ] New interface design for the web shop, counter and admin, following "Look and feel" in `CUSTOMIZATION.md`
 - [ ] Page builder and themes on the draft path
+- [ ] A finished look for each preset
 - [ ] Stock reservations that expire
 - [ ] Cash on delivery and manually confirmed bank transfer QR
 - [ ] Bot limits on public endpoints

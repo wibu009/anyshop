@@ -22,6 +22,16 @@ Approval applies to one exact version of a draft. Editing it afterwards cancels 
 2. **Pages:** registered blocks arranged in Puck and stored as versioned JSON.
 3. **Plugins:** code for payment gateways, carriers, invoices and other integrations. Plugins declare their settings and permissions, and run outside the core process.
 
+## Look and feel
+
+The current screens are plain on purpose. When the interface is designed, these are the owner's requirements:
+
+- **A new design of its own.** Do not reuse or adapt the interface of another project, including the owner's own Evently. Only its architecture was a model for AnyShop.
+- **Very deep customization** for people who like to tinker. It goes far beyond a logo and a few colors: layout, components, type, spacing, motion and pages. Two shops should not look like the same template.
+- **A quick start** for people who do not. They choose a kind of shop and get a complete setup: the usual selling processes, product types and a finished, good-looking interface. They can stop there, or change any part later.
+
+Both ways write the same configuration through drafts, so a quick start is a starting point and never a separate mode. Deep customization stays inside the limits in [SECURITY.md](SECURITY.md): registered blocks and theme values, no raw scripts, and no custom code on checkout and sign-in pages.
+
 ## Payment gateways
 
 - **Known gateway:** choose it, enter its keys, run a test payment, then enable it. The security delay applies.
