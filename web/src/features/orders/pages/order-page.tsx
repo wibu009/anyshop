@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ReturnForm } from '../return-form'
+import { can, useUser } from '../../account/user-context'
 import type { Order, OrderLine } from '../types'
 import { useLoad } from '../../../shared/hooks/use-load'
 import { formatMoney, formatNumber, formatTime } from '../../../shared/lib/format'
@@ -15,6 +16,7 @@ function returnedText(line: OrderLine) {
 
 export function OrderPage({ id }: { id: string }) {
   const { data: order, error, reload } = useLoad<Order>(`/orders/${id}`)
+  const user = useUser()
   const [message, setMessage] = useState('')
   if (!order) return <ErrorBox error={error} />
 
@@ -111,8 +113,8 @@ export function OrderPage({ id }: { id: string }) {
                 <td className="number">{formatNumber(line.quantity)}</td>
                 <td className="number">{formatMoney(line.unitPrice)}</td>
                 <td className="number">{formatMoney(line.lineTotal)}</td>
-                <td className="number">{formatMoney(line.unitCost)}</td>
-                <td className="number">{formatMoney(line.profit)}</td>
+                <td className="number">{line.unitCost ? formatMoney(line.unitCost) : '—'}</td>
+                <td className="number">{line.profit ? formatMoney(line.profit) : '—'}</td>
               </tr>
             ))}
           </tbody>
@@ -123,7 +125,7 @@ export function OrderPage({ id }: { id: string }) {
           {message}
         </div>
       )}
-      {order.lines.some((l) => l.returnableQuantity !== '0') && (
+      {can(user, 'TakeReturns') && order.lines.some((l) => l.returnableQuantity !== '0') && (
         <>
           <h2>Return or exchange</h2>
           <ReturnForm

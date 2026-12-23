@@ -1,8 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { NewPasswordForm } from './features/account/new-password-form'
+import { AccountPage } from './features/account/pages/account-page'
 import { AiAssistantsPage } from './features/account/pages/ai-assistants-page'
 import { AuditLogPage } from './features/account/pages/audit-log-page'
+import { CancelChangePage } from './features/account/pages/cancel-change-page'
+import { RolesPage } from './features/account/pages/roles-page'
+import { SecurityPage } from './features/account/pages/security-page'
 import { SignInPage } from './features/account/pages/sign-in-page'
+import { StaffPage } from './features/account/pages/staff-page'
 import type { User } from './features/account/types'
+import { can, UserContext } from './features/account/user-context'
 import { NewProductPage } from './features/catalog/pages/new-product-page'
 import { ProductPage } from './features/catalog/pages/product-page'
 import { ProductTypesPage } from './features/catalog/pages/product-types-page'
@@ -30,24 +37,34 @@ import { UserIdContext } from './shared/hooks/use-safe-submit'
 import { ErrorBoundary } from './shared/ui/error-boundary'
 import { ErrorBox } from './shared/ui/error-box'
 
-const pages = [
-  ['stock', 'Stock'],
-  ['sell', 'Sell'],
-  ['cash', 'Cash shifts'],
-  ['orders', 'Orders'],
-  ['receive', 'Receive goods'],
-  ['write-off', 'Damaged or lost'],
-  ['count', 'Count stock'],
-  ['ledger', 'Stock ledger'],
-  ['suppliers', 'Suppliers'],
-  ['new-product', 'New product'],
-  ['product-types', 'Product types'],
-  ['quick-start', 'Quick start'],
-  ['settings', 'Shop settings'],
-  ['configuration', 'Configuration'],
-  ['ai-assistants', 'AI assistants'],
-  ['audit-log', 'Audit log'],
-] as const
+/** The menu shows what the person may use. The server checks every request again. */
+const pages: [key: string, label: string, isShown: (user: User) => boolean][] = [
+  ['stock', 'Stock', () => true],
+  ['sell', 'Sell', (u) => can(u, 'Sell')],
+  ['cash', 'Cash shifts', (u) => can(u, 'ManageCash')],
+  ['orders', 'Orders', (u) => can(u, 'Sell', 'TakeReturns', 'ViewOrders')],
+  ['receive', 'Receive goods', (u) => can(u, 'ReceiveGoods')],
+  ['write-off', 'Damaged or lost', (u) => can(u, 'AdjustStock')],
+  ['count', 'Count stock', (u) => can(u, 'AdjustStock')],
+  ['ledger', 'Stock ledger', (u) => can(u, 'ViewLedger')],
+  ['suppliers', 'Suppliers', (u) => can(u, 'ReceiveGoods')],
+  ['new-product', 'New product', (u) => can(u, 'ManageProducts')],
+  ['product-types', 'Product types', (u) => can(u, 'PrepareConfiguration')],
+  ['quick-start', 'Quick start', (u) => can(u, 'PrepareConfiguration')],
+  ['settings', 'Shop settings', (u) => can(u, 'PrepareConfiguration')],
+  ['configuration', 'Configuration', (u) => can(u, 'PrepareConfiguration', 'PublishConfiguration')],
+  ['staff', 'Staff', isOwnerInPerson],
+  ['roles', 'Roles', isOwnerInPerson],
+  ['security', 'Security', isOwnerInPerson],
+  ['ai-assistants', 'AI assistants', isOwnerInPerson],
+  ['audit-log', 'Audit log', (u) => can(u, 'ViewAuditLog')],
+  ['account', 'My account', () => true],
+]
+
+/** An AI with the access of an owner does not manage people or security. */
+function isOwnerInPerson(user: User) {
+  return user.isOwner && user.type === 'Human'
+}
 
 function usePath() {
   const read = () => window.location.hash.replace(/^#\/?/, '') || 'stock'
@@ -60,13 +77,21 @@ function usePath() {
   return path.split('/')
 }
 
-function Page({ path }: { path: string[] }) {
+function Page({ path, onAccountChanged }: { path: string[]; onAccountChanged: () => Promise<void> }) {
   const [name, id, item] = path
   switch (name) {
     case 'configuration':
       if (id === 'drafts' && item) return <DraftPage key={item} id={item} />
       if (id === 'versions' && item) return <VersionPage key={item} number={item} />
       return <ConfigurationPage />
+    case 'account':
+      return <AccountPage onChanged={onAccountChanged} />
+    case 'staff':
+      return <StaffPage />
+    case 'roles':
+      return <RolesPage />
+    case 'security':
+      return <SecurityPage />
     case 'ai-assistants':
       return <AiAssistantsPage />
     case 'audit-log':
@@ -107,18 +132,19 @@ function Page({ path }: { path: string[] }) {
 }
 
 /** undefined while loading, null when nobody is signed in. */
-function useUser() {
+function useSession() {
   const [user, setUser] = useState<User | null>()
   const [error, setError] = useState<unknown>()
+  const reload = useCallback(async () => setUser(await api.get<User>('/auth/me')), [])
   useEffect(() => {
     const signedOut = () => setUser(null)
     window.addEventListener(signedOutEvent, signedOut)
-    api.get<User>('/auth/me').then(setUser, (e: unknown) => {
+    reload().catch((e: unknown) => {
       if (!(e instanceof ApiError && e.status === 401)) setError(e)
     })
     return () => window.removeEventListener(signedOutEvent, signedOut)
-  }, [])
-  return { user, setUser, error }
+  }, [reload])
+  return { user, setUser, reload, error }
 }
 
 /** How the shop writes amounts. Read again on every page, because it can change with a published draft. */
@@ -138,9 +164,10 @@ function useShop(isSignedIn: boolean, page: string) {
 
 export function App() {
   const path = usePath()
-  const { user, setUser, error } = useUser()
+  const { user, setUser, reload, error } = useSession()
   const shop = useShop(Boolean(user), path.join('/'))
-  if (user === null) return <SignInPage onSignedIn={setUser} />
+  if (path[0] === 'cancel-change') return <CancelChangePage token={path[1] ?? ''} />
+  if (user === null) return <SignInPage onSignedIn={reload} />
   if (!user || !shop.isReady) {
     const failure = error ?? shop.error
     return <main>{failure ? <ErrorBox error={failure} /> : <p>Loading…</p>}</main>
@@ -152,12 +179,27 @@ export function App() {
       (e: unknown) => alert(e instanceof Error ? e.message : 'Signing out failed.'),
     )
 
+  if (user.mustChangePassword) {
+    return (
+      <main>
+        <UserContext value={user}>
+          <h1>Welcome, {user.name}</h1>
+          <p>Choose your own password first. After that, you can start working.</p>
+          <NewPasswordForm onChanged={() => void reload()} />
+        </UserContext>
+        <button type="button" className="secondary" onClick={() => void signOut()}>
+          Sign out
+        </button>
+      </main>
+    )
+  }
+
   return (
     <>
       <header>
         <strong>{shopName()}</strong>
         <nav aria-label="Main">
-          {pages.map(([key, label]) => (
+          {pages.filter(([, , isShown]) => isShown(user)).map(([key, label]) => (
             <a key={key} href={`#/${key}`} aria-current={key === path[0] ? 'page' : undefined}>
               {label}
             </a>
@@ -169,11 +211,18 @@ export function App() {
         </button>
       </header>
       <main>
-        <UserIdContext value={user.id}>
-          <ErrorBoundary key={path.join('/')}>
-            <Page key={user.id} path={path} />
-          </ErrorBoundary>
-        </UserIdContext>
+        <UserContext value={user}>
+          <UserIdContext value={user.id}>
+            {user.isOwner && user.type === 'Human' && !user.hasPasskey && path[0] !== 'account' && (
+              <p className="warning">
+                Your account has only a password, so whoever learns it owns the shop. <a href="#/account">Add a passkey</a>.
+              </p>
+            )}
+            <ErrorBoundary key={path.join('/')}>
+              <Page key={user.id} path={path} onAccountChanged={reload} />
+            </ErrorBoundary>
+          </UserIdContext>
+        </UserContext>
       </main>
     </>
   )

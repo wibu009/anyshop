@@ -43,7 +43,8 @@ export interface Variant {
   id: string
   sku: string
   price: Decimal
-  averageCost: Decimal
+  /** null for people who may not see costs. */
+  averageCost: Decimal | null
   options: Record<string, string>
   barcode: string | null
   isArchived: boolean

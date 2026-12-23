@@ -1,4 +1,4 @@
-import type { Actor } from '../../shared/api/types'
+import type { Actor, Decimal } from '../../shared/api/types'
 
 export interface AiAssistant {
   id: string
@@ -23,5 +23,69 @@ export interface AuditEntry {
 export interface User {
   id: string
   email: string
+  name: string
   type: string
+  isOwner: boolean
+  role: string | null
+  permissions: string[]
+  /** null for all locations. */
+  locationIds: string[] | null
+  hasPasskey: boolean
+  mustChangePassword: boolean
+}
+
+export interface Passkey {
+  id: string
+  name: string
+  createdAt: string
+  lastUsedAt: string | null
+}
+
+/** waitsUntil is null if the change is already in effect. */
+export interface ChangeOutcome {
+  waitsUntil: string | null
+}
+
+export interface Role {
+  id: string
+  name: string
+  permissions: string[]
+  maxDiscountPercent: Decimal
+  maxRefund: Decimal | null
+}
+
+export interface Roles {
+  roles: Role[]
+  permissions: string[]
+}
+
+export interface Staff {
+  id: string
+  email: string
+  name: string
+  roleId: string
+  allLocations: boolean
+  locationIds: string[]
+  isDisabled: boolean
+  mustChangePassword: boolean
+  hasPasskey: boolean
+}
+
+export interface PendingChange {
+  id: string
+  summary: string
+  status: 'Waiting' | 'Applied' | 'Cancelled'
+  requestedBy: Actor
+  requestedAt: string
+  effectiveAt: string
+  closedAt: string | null
+}
+
+export interface Security {
+  dailyRefundLimit: Decimal | null
+  notificationEmail: string | null
+  canSendMessages: boolean
+  hasStarted: boolean
+  changes: PendingChange[]
+  messages: { id: string; subject: string; body: string; createdAt: string; sentAt: string | null }[]
 }

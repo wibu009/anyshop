@@ -49,7 +49,7 @@ export function LedgerPage() {
                   {m.quantity.startsWith('-') ? '' : '+'}
                   {formatNumber(m.quantity)}
                 </td>
-                <td className="number">{formatMoney(m.unitCost)}</td>
+                <td className="number">{m.unitCost ? formatMoney(m.unitCost) : '—'}</td>
                 <td>
                   <ActorName actor={m.actor} />
                 </td>

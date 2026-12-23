@@ -33,7 +33,7 @@ function PieceRow({ piece: loaded }: { piece: Piece }) {
     <tr>
       <td>{piece.serial}</td>
       <td>{statuses[piece.status] ?? piece.status}</td>
-      <td className="number">{formatMoney(piece.unitCost)}</td>
+      <td className="number">{piece.unitCost ? formatMoney(piece.unitCost) : '—'}</td>
       <td className="number">
         {editing ? (
           <MoneyInput aria-label={`Own price of ${piece.serial}`} value={price} onChange={setPrice} />

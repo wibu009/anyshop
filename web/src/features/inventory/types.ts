@@ -16,7 +16,8 @@ export interface Movement {
   variantId: string
   locationId: string
   quantity: Decimal
-  unitCost: Decimal
+  /** null for people who may not see costs. */
+  unitCost: Decimal | null
   reason: string
   sourceId: string
   createdAt: string
@@ -30,7 +31,8 @@ export interface Piece {
   serial: string
   locationId: string
   status: string
-  unitCost: Decimal
+  /** null for people who may not see costs. */
+  unitCost: Decimal | null
   price: Decimal | null
   note: string | null
 }

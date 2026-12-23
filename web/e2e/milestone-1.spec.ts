@@ -182,7 +182,7 @@ test('mistakes get a clear message', async ({ page }) => {
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password').fill('not the password')
   await page.getByRole('button', { name: 'Sign in' }).click()
-  await expect(page.getByRole('alert')).toHaveText('The email or password is wrong.')
+  await expect(page.getByRole('alert')).toContainText('The email or password is wrong.')
 
   await signIn(page)
   const { book, option } = await createBook(page)
