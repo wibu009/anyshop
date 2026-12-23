@@ -17,7 +17,8 @@ internal sealed class GetProductsQueryHandler(IReadDb db, ICurrentAccess access)
             .Select(p => new ProductResponse(p.Id, p.ProductTypeId, p.Name, p.Attributes,
                 p.Variants.OrderBy(v => v.Id)
                     .Select(v => new VariantResponse(
-                        v.Id, v.Sku, v.Price, seesCosts ? v.AverageCost : null, v.OptionValues, v.Barcode, v.IsArchived)).ToList()))
+                        v.Id, v.Sku, v.Price, seesCosts ? v.AverageCost : null, v.OptionValues, v.Barcode, v.IsArchived)).ToList(), p.Description, p.IsOnline,
+                p.ImageIds, p.Slug))
             .ToListAsync(ct);
     }
 }

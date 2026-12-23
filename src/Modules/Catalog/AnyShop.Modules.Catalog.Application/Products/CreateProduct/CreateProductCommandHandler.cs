@@ -27,6 +27,9 @@ internal sealed class CreateProductCommandHandler(
             return product.Error;
         }
 
+        // Two new products with the same name take turns here, so they get different addresses.
+        await unitOfWork.LockAsync("product-slug", ct);
+        product.Value.SetSlug(await products.FindFreeSlugAsync(product.Value.Name, ct));
         products.Add(product.Value);
         return await unitOfWork.SaveProductAsync(product.Value, ct) is { } error ? error : ProductResponse.From(product.Value, access.Get());
     }

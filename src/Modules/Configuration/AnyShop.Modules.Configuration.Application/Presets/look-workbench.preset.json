@@ -1,0 +1,42 @@
+{
+  "key": "look-workbench",
+  "kind": "Look",
+  "name": "Workbench",
+  "description": "Clear facts on light grey with burnt orange. Cards like price tags, for phones and tools.",
+  "changes": [
+    {
+      "section": "theme",
+      "key": "theme",
+      "value": {
+        "page": "#e9ecf0",
+        "surface": "#ffffff",
+        "text": "#12161c",
+        "muted": "#505966",
+        "line": "#c3cad3",
+        "accent": "#a83e00",
+        "onAccent": "#ffffff",
+        "highlight": "#0a5a8a",
+        "headerBackground": "#12161c",
+        "headerText": "#f4f6f8",
+        "footerBackground": "#12161c",
+        "footerText": "#dfe4ea",
+        "headingFont": "space-grotesk",
+        "bodyFont": "inter",
+        "textSize": 15,
+        "headingScale": 1.24,
+        "headingWeight": 700,
+        "letterSpacing": -0.02,
+        "radius": 8,
+        "shadow": "soft",
+        "pattern": "grid",
+        "header": "left",
+        "columns": 4,
+        "imageShape": "1/1",
+        "imageFit": "contain",
+        "card": "ticket",
+        "hover": "lift",
+        "footer": "columns"
+      }
+    }
+  ]
+}

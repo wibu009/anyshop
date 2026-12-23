@@ -2,7 +2,6 @@ using AnyShop.Common.Application;
 using AnyShop.Modules.Configuration.Application.Features;
 using AnyShop.Modules.Configuration.Application.Presets;
 using AnyShop.Modules.Configuration.Application.Settings;
-using AnyShop.Modules.Configuration.Application.Shop;
 using AnyShop.Modules.Configuration.Contracts;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -12,7 +11,7 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddConfigurationApplication(this IServiceCollection services)
     {
-        foreach (var setting in ShopSettings.All)
+        foreach (var setting in ShopFormat.All)
         {
             services.AddSingleton(setting);
         }
@@ -23,6 +22,7 @@ public static class DependencyInjection
             .AddScoped<IConfigurationSection, FeaturesSection>()
             .AddScoped<IConfigurationSection, SettingsSection>()
             .AddScoped<PublishedConfiguration>()
+            .AddScoped<IConfigurationReader, ConfigurationReader>()
             .AddScoped<IFeatures, FeatureReader>()
             .AddScoped<ISettings, SettingReader>()
             .AddSingleton<PresetLibrary>()

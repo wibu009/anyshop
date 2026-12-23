@@ -9,6 +9,9 @@ public static class RateLimits
     /// <summary>Looking around: many small requests are normal.</summary>
     public const string Read = "public-read";
 
+    /// <summary>Pictures. One page can show many.</summary>
+    public const string Picture = "public-picture";
+
     /// <summary>Placing or cancelling an order.</summary>
     public const string Order = "public-order";
 

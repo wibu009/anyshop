@@ -4,12 +4,13 @@ using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Catalog.Contracts;
 using AnyShop.Modules.Configuration.Contracts;
 using AnyShop.Modules.Orders.Domain.Pricing;
+using AnyShop.Modules.Storefront.Contracts;
 using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Orders.Application.Online.QuoteCart;
 
 internal sealed class QuoteCartQueryHandler(
-    OnlineSeller seller, ICatalog catalog, IAvailability availability, ISettings settings, Currency currency) : IQueryHandler<QuoteCartQuery, CartResponse>
+    OnlineSeller seller, ICatalog catalog, IAvailability availability, ISettings settings, IWebShop shop, Currency currency) : IQueryHandler<QuoteCartQuery, CartResponse>
 {
     public async Task<Result<CartResponse>> HandleAsync(QuoteCartQuery query, CancellationToken ct)
     {
@@ -26,7 +27,7 @@ internal sealed class QuoteCartQueryHandler(
             return variants.Error;
         }
 
-        var most = await settings.GetAsync(WebShop.MaxPieces, ct);
+        var most = await shop.GetMostPiecesAsync(ct);
         var inStock = await availability.GetAsync(ids, ct);
         var available = ids.ToDictionary(id => id, id => variants.Value[id] is { IsOnline: true, IsArchived: false }
             ? Math.Clamp(inStock.GetValueOrDefault(id), 0, most) : 0);

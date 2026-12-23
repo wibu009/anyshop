@@ -1,4 +1,3 @@
-using System.Reflection;
 using AnyShop.Common.Infrastructure;
 using AnyShop.Common.Infrastructure.Data;
 using AnyShop.Modules.Catalog.Infrastructure;
@@ -7,8 +6,10 @@ using AnyShop.Modules.Identity.Infrastructure;
 using AnyShop.Modules.Inventory.Infrastructure;
 using AnyShop.Modules.Orders.Infrastructure;
 using AnyShop.Modules.Payments.Infrastructure;
+using AnyShop.Modules.Storefront.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
+using System.Reflection;
 
 namespace AnyShop.Api.Extensions;
 
@@ -22,6 +23,7 @@ internal static class DatabaseExtensions
         typeof(InventoryModule).Assembly,
         typeof(PaymentsModule).Assembly,
         typeof(OrdersModule).Assembly,
+        typeof(StorefrontModule).Assembly,
     ];
 
     public static IServiceCollection AddAnyShopDatabase(this IServiceCollection services, string connectionString) =>

@@ -13,5 +13,6 @@
     <ProjectReference Include="../../Modules/Inventory/AnyShop.Modules.Inventory.Infrastructure/AnyShop.Modules.Inventory.Infrastructure.csproj" />
     <ProjectReference Include="../../Modules/Orders/AnyShop.Modules.Orders.Infrastructure/AnyShop.Modules.Orders.Infrastructure.csproj" />
     <ProjectReference Include="../../Modules/Payments/AnyShop.Modules.Payments.Infrastructure/AnyShop.Modules.Payments.Infrastructure.csproj" />
+    <ProjectReference Include="../../Modules/Storefront/AnyShop.Modules.Storefront.Infrastructure/AnyShop.Modules.Storefront.Infrastructure.csproj" />
   </ItemGroup>
 </Project>

@@ -1,0 +1,39 @@
+{
+  "key": "look-reading-room",
+  "kind": "Look",
+  "name": "Reading room",
+  "description": "Quiet greens and a serif, like a good book shop. Tall pictures, many in a row.",
+  "changes": [
+    {
+      "section": "theme",
+      "key": "theme",
+      "value": {
+        "page": "#eef1ea",
+        "surface": "#ffffff",
+        "text": "#1c2420",
+        "muted": "#56615a",
+        "line": "#cfd7cc",
+        "accent": "#1f4d3a",
+        "onAccent": "#ffffff",
+        "highlight": "#8a5200",
+        "headerBackground": "#eef1ea",
+        "headerText": "#1c2420",
+        "footerBackground": "#16352a",
+        "footerText": "#e4ede4",
+        "headingFont": "source-serif",
+        "bodyFont": "source-serif",
+        "textSize": 17,
+        "headingScale": 1.26,
+        "headingWeight": 600,
+        "radius": 2,
+        "header": "center",
+        "columns": 5,
+        "imageShape": "2/3",
+        "card": "plain",
+        "hover": "lift",
+        "productPage": "side",
+        "footer": "columns"
+      }
+    }
+  ]
+}

@@ -10,7 +10,7 @@ namespace AnyShop.Modules.Configuration.Application.Presets;
 /// </summary>
 internal sealed class PresetLibrary
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow, Converters = { new JsonStringEnumConverter() } };
 
     public IReadOnlyList<Preset> Presets { get; } = Load();
 

@@ -4,6 +4,11 @@ public interface IProductRepository
 {
     void Add(Product product);
 
+    /// <summary>An address for the name that no product has, such as <c>dune</c> or <c>dune-2</c>.</summary>
+    Task<string> FindFreeSlugAsync(string name, CancellationToken ct);
+
+    Task<IReadOnlyList<Product>> GetWithoutSlugAsync(int count, CancellationToken ct);
+
     /// <summary>Locks the product until the transaction ends and loads it with its type and variants.</summary>
     Task<Product?> LockAsync(Guid id, CancellationToken ct);
 

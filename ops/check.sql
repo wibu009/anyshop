@@ -26,10 +26,10 @@ BEGIN
         SELECT 'order lines with more returned than sold', count(*) FROM order_lines l
             WHERE l.quantity < (SELECT coalesce(sum(quantity), 0) FROM return_lines WHERE order_line_id = l.id)
         UNION ALL
-        SELECT 'missing locks on finished records', 10 - count(*) FROM pg_trigger
+        SELECT 'missing locks on finished records', 11 - count(*) FROM pg_trigger
             WHERE tgname = 'append_only' AND tgenabled = 'O' AND tgrelid::regclass::text IN (
                 'stock_movements', 'payments', 'refunds', 'order_lines', 'returns', 'return_lines', 'audit_entries', 'configuration_versions',
-                'delivery_settlements', 'delivery_settlement_payments')
+                'delivery_settlements', 'delivery_settlement_payments', 'media_contents')
     ) checks WHERE wrong <> 0;
     IF problem IS NOT NULL THEN
         RAISE EXCEPTION 'The books are not correct: %', problem;

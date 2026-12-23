@@ -1,0 +1,44 @@
+{
+  "key": "look-gallery",
+  "kind": "Look",
+  "name": "Gallery",
+  "description": "White space, thin serif letters and very large pictures. For few, beautiful things.",
+  "changes": [
+    {
+      "section": "theme",
+      "key": "theme",
+      "value": {
+        "page": "#ffffff",
+        "surface": "#f6f6f7",
+        "text": "#17171a",
+        "muted": "#5d5d66",
+        "line": "#dcdce0",
+        "accent": "#17171a",
+        "onAccent": "#ffffff",
+        "highlight": "#7a3e8c",
+        "headerBackground": "#ffffff",
+        "headerText": "#17171a",
+        "footerBackground": "#ffffff",
+        "footerText": "#17171a",
+        "headingFont": "playfair",
+        "bodyFont": "inter",
+        "headingScale": 1.5,
+        "headingWeight": 400,
+        "letterSpacing": 0,
+        "radius": 0,
+        "buttonStyle": "underline",
+        "spacing": 1.6,
+        "header": "center",
+        "footer": "center",
+        "columns": 2,
+        "imageShape": "4/5",
+        "card": "plain",
+        "cardAlign": "center",
+        "productPage": "stage",
+        "hover": "zoom",
+        "showType": false,
+        "pageWidth": 1360
+      }
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 {
   "key": "book-shop",
+  "kind": "Shop",
   "name": "Book shop",
   "description": "Books with author, publisher and ISBN, plus stationery in colors. Goods can come back for 7 days. Prices include tax; set your tax rate on each product type.",
   "changes": [
@@ -31,6 +32,9 @@
       }
     },
     { "section": "settings", "key": "return-days", "value": { "value": 7 } },
-    { "section": "settings", "key": "receipt-footer", "value": { "value": "Thank you, and happy reading! Books can be returned within 7 days with this receipt." } }
+    { "section": "settings", "key": "receipt-footer", "value": { "value": "Thank you, and happy reading! Books can be returned within 7 days with this receipt." } },
+    {"section": "theme", "key": "theme", "value": {"page": "#eef1ea", "surface": "#ffffff", "text": "#1c2420", "muted": "#56615a", "line": "#cfd7cc", "accent": "#1f4d3a", "onAccent": "#ffffff", "highlight": "#8a5200", "headerBackground": "#eef1ea", "headerText": "#1c2420", "footerBackground": "#16352a", "footerText": "#e4ede4", "headingFont": "source-serif", "bodyFont": "source-serif", "textSize": 17, "headingScale": 1.26, "headingWeight": 600, "radius": 2, "header": "center", "columns": 5, "imageShape": "2/3", "card": "plain", "hover": "lift", "productPage": "side", "footer": "columns"}},
+    {"section": "pages", "key": "home", "value": {"title": "Home", "inMenu": false, "blocks": [{"type": "hero", "eyebrow": "New and second-hand books", "title": "Find the book you will not put down.", "text": "Novels, non-fiction and comics, chosen by people who read them.", "button": "Look around", "link": "/products", "layout": "type", "height": "tall", "width": "normal"}, {"type": "products", "title": "Just arrived", "kind": "book", "sort": "newest", "count": 10, "button": "All books", "layout": "scroll"}, {"type": "kinds", "title": "Where to begin", "layout": "list", "items": [{"kind": "book", "label": "Books"}, {"kind": "stationery", "label": "Paper and pens"}], "background": "surface"}, {"type": "points", "title": "", "layout": "row", "items": [{"icon": "return", "title": "7 days to change your mind", "text": "Bring a book back if it was the wrong one."}, {"icon": "gift", "title": "Wrapped as a gift", "text": "Tell us in the note when you order."}, {"icon": "heart", "title": "Ask us", "text": "We gladly say what we would read next."}]}, {"type": "products", "title": "For the desk", "kind": "stationery", "sort": "cheapest", "count": 4, "button": "All stationery"}]}},
+    {"section": "pages", "key": "help", "value": {"title": "Help", "inMenu": true, "inFooter": true, "position": 50, "blocks": [{"type": "text", "title": "How ordering works", "text": "Put what you like into the cart and tell us where it should go. You do not need an account.\n\n- Pay on delivery, when you collect the order, or by bank transfer\n- You get a link that always shows where your order is\n- You can cancel until we pack it", "width": "narrow"}, {"type": "questions", "title": "Bringing something back", "items": [{"question": "How long do I have?", "answer": "The page of your order shows the last day."}, {"question": "How do I get my money?", "answer": "In cash at the counter, or to your bank account."}], "width": "narrow"}]}}
   ]
 }

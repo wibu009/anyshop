@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Catalog.Contracts;
@@ -8,15 +7,17 @@ using AnyShop.Modules.Inventory.Contracts;
 using AnyShop.Modules.Orders.Domain.Online;
 using AnyShop.Modules.Orders.Domain.Orders;
 using AnyShop.Modules.Orders.Domain.Pricing;
+using AnyShop.Modules.Storefront.Contracts;
 using Microsoft.EntityFrameworkCore;
+using System.Collections.ObjectModel;
 
 namespace AnyShop.Modules.Orders.Application.Online;
 
 /// <summary>The steps that a cart and an online order have in common, so both show the same total (rule 1.3).</summary>
-internal sealed class OnlineSeller(IInventory inventory, ISettings settings, IFeatures features, IPayoutAccount payout, Currency currency)
+internal sealed class OnlineSeller(IInventory inventory, ISettings settings, IWebShop shop, IPayoutAccount payout, Currency currency)
 {
     public async Task<Result<Guid>> FindLocationAsync(CancellationToken ct) =>
-        await features.IsEnabledAsync(WebShop.FeatureKey, ct) && await inventory.FindOnlineLocationAsync(ct) is { } location
+        await shop.IsOpenAsync(ct) && await inventory.FindOnlineLocationAsync(ct) is { } location
             ? location
             : WebShopErrors.Closed;
 
@@ -24,7 +25,7 @@ internal sealed class OnlineSeller(IInventory inventory, ISettings settings, IFe
     public async Task<Result<IReadOnlyList<OrderLine>>> PriceAsync(
         Guid locationId, IReadOnlyList<CartLine> cart, IReadOnlyDictionary<Guid, VariantInfo> variants, CancellationToken ct)
     {
-        var most = await settings.GetAsync(WebShop.MaxPieces, ct);
+        var most = await shop.GetMostPiecesAsync(ct);
         var items = new List<PricedItem>();
         foreach (var line in cart)
         {

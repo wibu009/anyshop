@@ -1,0 +1,24 @@
+using System.Reflection;
+using AnyShop.Common.Application;
+using AnyShop.Modules.Configuration.Contracts;
+using AnyShop.Modules.Storefront.Application.Design;
+using AnyShop.Modules.Storefront.Application.Front;
+using AnyShop.Modules.Storefront.Application.Media;
+using AnyShop.Modules.Storefront.Contracts;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace AnyShop.Modules.Storefront.Application;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddStorefrontApplication(this IServiceCollection services) =>
+        services
+            .AddHandlers(typeof(DependencyInjection).Assembly)
+            .AddSingleton(WebShopFeature.Definition)
+            .AddSingleton<SettingDefinition>(WebShopFeature.MaxPieces)
+            .AddScoped<IConfigurationSection, ThemeSection>()
+            .AddScoped<IConfigurationSection, PagesSection>()
+            .AddScoped<IMediaLibrary, MediaLibrary>()
+            .AddScoped<IWebShop, WebShopState>()
+            .AddScoped<FrontReader>();
+}

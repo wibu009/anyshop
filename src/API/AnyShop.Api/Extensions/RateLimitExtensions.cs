@@ -16,6 +16,7 @@ internal static class RateLimitExtensions
         services.AddRateLimiter(options =>
         {
             Add(RateLimits.Read, Limit("Read", 240));
+            Add(RateLimits.Picture, Limit("Picture", 1200));
             Add(RateLimits.Order, Limit("Order", 10));
             Add(RateLimits.Guess, Limit("Guess", 10));
             Add(RateLimits.SignIn, Limit("SignIn", 30));

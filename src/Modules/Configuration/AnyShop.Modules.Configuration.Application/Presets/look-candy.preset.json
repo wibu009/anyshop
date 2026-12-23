@@ -1,0 +1,41 @@
+{
+  "key": "look-candy",
+  "kind": "Look",
+  "name": "Candy",
+  "description": "Pink and plum with very round corners. For gifts, toys and cosmetics.",
+  "changes": [
+    {
+      "section": "theme",
+      "key": "theme",
+      "value": {
+        "page": "#fdedf4",
+        "surface": "#ffffff",
+        "text": "#3a1029",
+        "muted": "#7d4a66",
+        "line": "#f1c6da",
+        "accent": "#8a1f5c",
+        "onAccent": "#ffffff",
+        "highlight": "#0b6b63",
+        "headerBackground": "#fdedf4",
+        "headerText": "#3a1029",
+        "footerBackground": "#5b1240",
+        "footerText": "#fde3ef",
+        "headingFont": "bricolage",
+        "bodyFont": "manrope",
+        "headingScale": 1.36,
+        "headingWeight": 700,
+        "radius": 26,
+        "shadow": "soft",
+        "buttonShape": "pill",
+        "header": "center",
+        "columns": 4,
+        "imageShape": "1/1",
+        "card": "panel",
+        "cardAlign": "center",
+        "hover": "tint",
+        "motion": "lively",
+        "pattern": "dots"
+      }
+    }
+  ]
+}

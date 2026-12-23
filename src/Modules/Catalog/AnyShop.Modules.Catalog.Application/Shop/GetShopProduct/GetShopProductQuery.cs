@@ -1,0 +1,20 @@
+using System.Collections.ObjectModel;
+using AnyShop.Common.Application.Access;
+using AnyShop.Common.Application.Messaging;
+
+namespace AnyShop.Modules.Catalog.Application.Shop.GetShopProduct;
+
+[Public]
+public sealed record GetShopProductQuery(string Slug) : IQuery<ShopProductResponse>;
+
+/// <param name="Options">What the customer has to choose, in the order of the product type.</param>
+public sealed record ShopProductResponse(
+    string Slug, string Name, string Description, string KindKey, string Kind, IReadOnlyList<Guid> ImageIds, IReadOnlyList<ShopFact> Facts,
+    IReadOnlyList<ShopOption> Options, IReadOnlyList<ShopVariant> Variants);
+
+public sealed record ShopFact(string Name, string Value);
+
+public sealed record ShopOption(string Key, string Name, IReadOnlyList<string> Values);
+
+/// <param name="Available">At most as many as one customer can order, because the stock is a secret of the shop.</param>
+public sealed record ShopVariant(Guid Id, IReadOnlyDictionary<string, string> Options, decimal Price, decimal Available);

@@ -14,7 +14,6 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddOrdersApplication(this IServiceCollection services)
     {
-        services.AddSingleton(WebShop.Feature);
         foreach (var setting in OrderSettings.All.Concat(WebShop.Settings))
         {
             services.AddSingleton(setting);

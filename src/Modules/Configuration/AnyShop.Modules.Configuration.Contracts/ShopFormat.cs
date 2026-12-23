@@ -1,8 +1,7 @@
-using AnyShop.Modules.Configuration.Contracts;
+namespace AnyShop.Modules.Configuration.Contracts;
 
-namespace AnyShop.Modules.Configuration.Application.Shop;
-
-public static class ShopSettings
+/// <summary>The name of the shop and how it writes numbers.</summary>
+public static class ShopFormat
 {
     private const string Group = "Shop";
 
@@ -14,5 +13,5 @@ public static class ShopSettings
     public static readonly ChoiceSetting CurrencyDisplay = new("currency-display", Group, "Currency",
         "Show the code of the currency, such as VND, or its symbol, such as ₫.", "Code", ["Code", "Symbol"]);
 
-    internal static readonly IReadOnlyList<SettingDefinition> All = [Name, NumberFormat, CurrencyDisplay];
+    public static readonly IReadOnlyList<SettingDefinition> All = [Name, NumberFormat, CurrencyDisplay];
 }

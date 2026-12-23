@@ -1,0 +1,41 @@
+{
+  "key": "look-corner-shop",
+  "kind": "Look",
+  "name": "Corner shop",
+  "description": "Dense, quick and plain, with navy blue. Many products at once, for everyday shopping.",
+  "changes": [
+    {
+      "section": "theme",
+      "key": "theme",
+      "value": {
+        "page": "#f5f7fb",
+        "surface": "#ffffff",
+        "text": "#14203a",
+        "muted": "#51607c",
+        "line": "#d3dbe9",
+        "accent": "#123f8c",
+        "onAccent": "#ffffff",
+        "highlight": "#b01e1e",
+        "headerBackground": "#123f8c",
+        "headerText": "#ffffff",
+        "footerBackground": "#14203a",
+        "footerText": "#dde6f7",
+        "headingFont": "be-vietnam",
+        "bodyFont": "be-vietnam",
+        "textSize": 15,
+        "headingScale": 1.16,
+        "headingWeight": 700,
+        "radius": 6,
+        "spacing": 0.7,
+        "header": "left",
+        "productList": "compact",
+        "columns": 6,
+        "imageShape": "1/1",
+        "imageFit": "contain",
+        "card": "framed",
+        "hover": "none",
+        "motion": "none"
+      }
+    }
+  ]
+}

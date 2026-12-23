@@ -89,8 +89,14 @@ namespace AnyShop.Api.Migrations
 
                     b.Property<string>("Description")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(5000)
+                        .HasColumnType("character varying(5000)")
                         .HasColumnName("description");
+
+                    b.PrimitiveCollection<string[]>("Facets")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("facets");
 
                     b.PrimitiveCollection<Guid[]>("ImageIds")
                         .IsRequired()
@@ -111,17 +117,31 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("product_type_id");
 
+                    b.Property<string>("SearchText")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("search_text");
+
                     b.Property<string>("Sku")
                         .IsRequired()
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
                         .HasColumnName("sku");
 
+                    b.Property<string>("Slug")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("slug");
+
                     b.HasKey("Id")
                         .HasName("pk_products");
 
                     b.HasIndex("ProductTypeId")
                         .HasDatabaseName("ix_products_product_type_id");
+
+                    b.HasIndex("Slug")
+                        .IsUnique()
+                        .HasDatabaseName("ix_products_slug");
 
                     b.ToTable("products", (string)null);
                 });
@@ -2328,6 +2348,96 @@ namespace AnyShop.Api.Migrations
                     b.ToTable("delivery_settlement_payments", (string)null);
                 });
 
+            modelBuilder.Entity("AnyShop.Modules.Storefront.Domain.Media.MediaContent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<byte[]>("Bytes")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("bytes");
+
+                    b.HasKey("Id")
+                        .HasName("pk_media_contents");
+
+                    b.ToTable("media_contents", (string)null);
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Storefront.Domain.Media.MediaFile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("content_type");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("Hash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("hash");
+
+                    b.Property<int>("Height")
+                        .HasColumnType("integer")
+                        .HasColumnName("height");
+
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_archived");
+
+                    b.Property<int>("Size")
+                        .HasColumnType("integer")
+                        .HasColumnName("size");
+
+                    b.Property<int>("Width")
+                        .HasColumnType("integer")
+                        .HasColumnName("width");
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Actor", "AnyShop.Modules.Storefront.Domain.Media.MediaFile.Actor#Actor", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<Guid>("Id")
+                                .HasColumnType("uuid")
+                                .HasColumnName("actor_id");
+
+                            b1.Property<Guid?>("OnBehalfOfId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("actor_on_behalf_of_id");
+
+                            b1.Property<string>("Type")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("actor_type");
+                        });
+
+                    b.HasKey("Id")
+                        .HasName("pk_media_files");
+
+                    b.HasIndex("Hash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_media_files_hash");
+
+                    b.ToTable("media_files", (string)null);
+                });
+
             modelBuilder.Entity("AnyShop.Modules.Catalog.Domain.Products.Product", b =>
                 {
                     b.HasOne("AnyShop.Modules.Catalog.Domain.ProductTypes.ProductType", "Type")
@@ -2641,6 +2751,16 @@ namespace AnyShop.Api.Migrations
                         .HasConstraintName("fk_delivery_settlement_payments_delivery_settlements_settlemen");
                 });
 
+            modelBuilder.Entity("AnyShop.Modules.Storefront.Domain.Media.MediaContent", b =>
+                {
+                    b.HasOne("AnyShop.Modules.Storefront.Domain.Media.MediaFile", null)
+                        .WithOne("Content")
+                        .HasForeignKey("AnyShop.Modules.Storefront.Domain.Media.MediaContent", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_media_contents_media_files_id");
+                });
+
             modelBuilder.Entity("AnyShop.Modules.Catalog.Domain.Products.Product", b =>
                 {
                     b.Navigation("Variants");
@@ -2674,6 +2794,12 @@ namespace AnyShop.Api.Migrations
             modelBuilder.Entity("AnyShop.Modules.Payments.Domain.DeliverySettlement", b =>
                 {
                     b.Navigation("Payments");
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Storefront.Domain.Media.MediaFile", b =>
+                {
+                    b.Navigation("Content")
+                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }

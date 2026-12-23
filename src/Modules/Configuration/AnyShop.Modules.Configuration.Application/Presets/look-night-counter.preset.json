@@ -1,0 +1,38 @@
+{
+  "key": "look-night-counter",
+  "kind": "Look",
+  "name": "Night counter",
+  "description": "Dark blue-grey with warm yellow. Pictures glow, and the text stays easy to read.",
+  "changes": [
+    {
+      "section": "theme",
+      "key": "theme",
+      "value": {
+        "page": "#14171f",
+        "surface": "#1e222d",
+        "text": "#eceef4",
+        "muted": "#a9b0c0",
+        "line": "#353b4a",
+        "accent": "#ffcf5c",
+        "onAccent": "#1b1500",
+        "highlight": "#ff9d8a",
+        "headerBackground": "#14171f",
+        "headerText": "#eceef4",
+        "footerBackground": "#0d0f15",
+        "footerText": "#c9cede",
+        "headingFont": "manrope",
+        "bodyFont": "manrope",
+        "headingScale": 1.3,
+        "headingWeight": 700,
+        "radius": 12,
+        "shadow": "glow",
+        "header": "left",
+        "columns": 4,
+        "imageShape": "1/1",
+        "card": "panel",
+        "hover": "zoom",
+        "buttonShape": "pill"
+      }
+    }
+  ]
+}
