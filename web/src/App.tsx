@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { api, ApiError, signedOutEvent, type User } from './api'
 import { LedgerPage } from './pages/LedgerPage'
 import { NewProductPage } from './pages/NewProductPage'
 import { OrderPage } from './pages/OrderPage'
@@ -6,7 +7,9 @@ import { OrdersPage } from './pages/OrdersPage'
 import { ProductTypesPage } from './pages/ProductTypesPage'
 import { ReceivePage } from './pages/ReceivePage'
 import { SellPage } from './pages/SellPage'
+import { SignInPage } from './pages/SignInPage'
 import { StockPage } from './pages/StockPage'
+import { ErrorBox } from './ui'
 
 const pages = [
   ['stock', 'Stock'],
@@ -50,8 +53,33 @@ function Page({ name, id }: { name?: string; id?: string }) {
   }
 }
 
+/** undefined while loading, null when nobody is signed in. */
+function useUser() {
+  const [user, setUser] = useState<User | null>()
+  const [error, setError] = useState<unknown>()
+  useEffect(() => {
+    const signedOut = () => setUser(null)
+    window.addEventListener(signedOutEvent, signedOut)
+    api.get<User>('/auth/me').then(setUser, (e: unknown) => {
+      if (!(e instanceof ApiError && e.status === 401)) setError(e)
+    })
+    return () => window.removeEventListener(signedOutEvent, signedOut)
+  }, [])
+  return { user, setUser, error }
+}
+
 export function App() {
   const [name, id] = usePath()
+  const { user, setUser, error } = useUser()
+  if (user === null) return <SignInPage onSignedIn={setUser} />
+  if (!user) return <main>{error ? <ErrorBox error={error} /> : <p>Loading…</p>}</main>
+
+  const signOut = () =>
+    api.post('/auth/sign-out').then(
+      () => setUser(null),
+      (e: unknown) => alert(e instanceof Error ? e.message : 'Signing out failed.'),
+    )
+
   return (
     <>
       <header>
@@ -63,9 +91,13 @@ export function App() {
             </a>
           ))}
         </nav>
+        <span>{user.email}</span>
+        <button type="button" className="secondary" onClick={() => void signOut()}>
+          Sign out
+        </button>
       </header>
       <main>
-        <Page name={name} id={id} />
+        <Page key={user.id} name={name} id={id} />
       </main>
     </>
   )

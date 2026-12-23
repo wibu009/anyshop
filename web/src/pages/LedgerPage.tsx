@@ -1,6 +1,6 @@
 import type { Location, Movement, Product } from '../api'
 import { useLoad } from '../hooks'
-import { ErrorBox, formatNumber, formatTime } from '../ui'
+import { ActorName, ErrorBox, formatMoney, formatNumber, formatTime } from '../ui'
 
 export function LedgerPage() {
   const movements = useLoad<Movement[]>('/stock-movements')
@@ -24,6 +24,8 @@ export function LedgerPage() {
               <th>Location</th>
               <th>Reason</th>
               <th className="number">Quantity</th>
+              <th className="number">Cost per piece</th>
+              <th>By</th>
             </tr>
           </thead>
           <tbody>
@@ -32,10 +34,14 @@ export function LedgerPage() {
                 <td>{formatTime(m.createdAt)}</td>
                 <td>{productName(m.variantId)}</td>
                 <td>{locations.data?.find((l) => l.id === m.locationId)?.name}</td>
-                <td>{m.reason}</td>
+                <td>{m.reason === 'Sale' ? <a href={`#/orders/${m.sourceId}`}>Sale</a> : m.reason}</td>
                 <td className="number">
                   {m.quantity.startsWith('-') ? '' : '+'}
                   {formatNumber(m.quantity)}
+                </td>
+                <td className="number">{formatMoney(m.unitCost)}</td>
+                <td>
+                  <ActorName actor={m.actor} />
                 </td>
               </tr>
             ))}

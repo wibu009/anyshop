@@ -1,3 +1,4 @@
+using AnyShop.Shared;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -14,6 +15,8 @@ internal sealed class GoodsReceipt
     public Guid Id { get; init; }
     public Guid LocationId { get; init; }
     public DateTimeOffset CreatedAt { get; init; }
+    public required Actor Actor { get; init; }
+    public required string Fingerprint { get; init; }
     public List<GoodsReceiptLine> Lines { get; } = [];
 }
 
@@ -30,6 +33,7 @@ internal enum MovementReason
 {
     Receipt,
     Sale,
+    Return,
 }
 
 /// <summary>One entry of the stock ledger. Rows are only ever added.</summary>
@@ -39,11 +43,15 @@ internal sealed class StockMovement
     public Guid VariantId { get; init; }
     public Guid LocationId { get; init; }
     public decimal Quantity { get; init; }
+
+    /// <summary>What one piece cost when it moved.</summary>
+    public decimal UnitCost { get; init; }
     public MovementReason Reason { get; init; }
 
     /// <summary>The receipt, order or return that caused the movement, depending on the reason.</summary>
     public Guid SourceId { get; init; }
     public DateTimeOffset CreatedAt { get; init; }
+    public required Actor Actor { get; init; }
 }
 
 /// <summary>The sum of the ledger per variant and location, kept for speed. It can always be rebuilt.</summary>
@@ -71,6 +79,8 @@ internal sealed class GoodsReceiptConfiguration : IEntityTypeConfiguration<Goods
     {
         builder.ToTable("goods_receipts");
         builder.Property(r => r.Id).ValueGeneratedNever();
+        builder.HasActor(r => r.Actor);
+        builder.Property(r => r.Fingerprint).HasMaxLength(64);
         builder.HasOne<Location>().WithMany().HasForeignKey(r => r.LocationId).OnDelete(DeleteBehavior.Restrict);
         builder.HasMany(r => r.Lines).WithOne().HasForeignKey(l => l.GoodsReceiptId).OnDelete(DeleteBehavior.Restrict);
     }
@@ -90,6 +100,8 @@ internal sealed class StockMovementConfiguration : IEntityTypeConfiguration<Stoc
     public void Configure(EntityTypeBuilder<StockMovement> builder)
     {
         builder.ToTable("stock_movements");
+        builder.HasActor(m => m.Actor);
+        builder.Property(m => m.UnitCost).HasUnitCostPrecision();
         builder.Property(m => m.Reason).HasConversion<string>().HasMaxLength(20);
         builder.HasOne<Location>().WithMany().HasForeignKey(m => m.LocationId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(m => new { m.VariantId, m.Id });

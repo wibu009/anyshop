@@ -15,7 +15,8 @@ public sealed record QuoteResponse(string Currency, decimal Total, IReadOnlyList
 public sealed record SellRequest(Guid Id, Guid LocationId, List<SaleLineRequest>? Lines, decimal? ExpectedTotal);
 
 internal sealed class CounterSales(
-    AnyShopDbContext db, ICatalog catalog, IInventory inventory, IPayments payments, Currency currency, TimeProvider clock)
+    AnyShopDbContext db, ICatalog catalog, IInventory inventory, IPayments payments,
+    ICurrentActor currentActor, Currency currency, TimeProvider clock)
 {
     private const int MaxLines = 200;
 
@@ -42,15 +43,19 @@ internal sealed class CounterSales(
         CheckLines(checks, lines);
         checks.That(request.ExpectedTotal is not null, "expectedTotal", "The total shown to the customer is required.");
         checks.ThrowIfAny();
+        var fingerprint = RequestIds.Fingerprint(
+            new { request.LocationId, Lines = lines.OrderBy(l => l.VariantId), request.ExpectedTotal });
 
         return await db.InTransactionAsync($"order:{request.Id}", async () =>
         {
-            if (await db.Set<Order>().AnyAsync(o => o.Id == request.Id, ct))
+            var existing = await db.Set<Order>().AsNoTracking().SingleOrDefaultAsync(o => o.Id == request.Id, ct);
+            if (existing is not null)
             {
+                RequestIds.CheckSameContent(existing.Fingerprint, fingerprint);
                 return false;
             }
 
-            await inventory.GetLocationNameAsync(request.LocationId, ct);
+            await inventory.CheckLocationAsync(request.LocationId, ct);
             var priced = Price(lines, await catalog.LockVariantsAsync([.. lines.Select(l => l.VariantId)], ct));
             var total = priced.Sum(l => l.Total);
             if (total != request.ExpectedTotal)
@@ -63,22 +68,25 @@ internal sealed class CounterSales(
             var order = new Order
             {
                 Id = request.Id, Number = await NextNumberAsync(ct), Channel = OrderChannel.Counter,
-                LocationId = request.LocationId, Status = OrderStatus.Completed, PaymentStatus = PaymentStatus.Paid,
+                LocationId = request.LocationId, Status = OrderStatus.Completed, PaymentStatus = PaymentStatus.Unpaid,
                 FulfillmentStatus = FulfillmentStatus.Fulfilled, Currency = currency.Code, Total = total,
-                CreatedAt = clock.GetUtcNow(),
+                CreatedAt = clock.GetUtcNow(), Actor = currentActor.Get(), Fingerprint = fingerprint,
             };
             order.Lines.AddRange(priced.Select((line, index) => new OrderLine
             {
                 Id = Guid.CreateVersion7(), Position = index + 1, VariantId = line.Variant.Id,
                 ProductName = line.Variant.ProductName, Sku = line.Variant.Sku,
                 Quantity = line.Quantity, UnitPrice = line.Variant.Price, LineTotal = line.Total,
+                UnitCost = line.Variant.AverageCost,
             }));
             db.Add(order);
             await db.SaveChangesAsync(ct);
 
-            await inventory.IssueForSaleAsync(
-                order.Id, order.LocationId, [.. priced.Select(l => new StockLine(l.Variant, l.Quantity))], ct);
+            await inventory.IssueForSaleAsync(order.Id, order.LocationId,
+                [.. priced.Select(l => new StockLine(l.Variant, l.Quantity, l.Variant.AverageCost))], ct);
             await payments.RecordCashPaymentAsync(order.Id, total, ct);
+            var money = await payments.GetMoneyAsync(order.Id, ct);
+            order.PaymentStatus = PaymentStatuses.Calculate(total, money.Paid, money.Refunded);
             return true;
         }, ct);
     }

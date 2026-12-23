@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using AnyShop.Shared;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -47,6 +48,9 @@ internal sealed class Variant
     public Product Product { get; init; } = null!;
     public required string Sku { get; init; }
     public decimal Price { get; set; }
+
+    /// <summary>Moving average cost of one piece across the shop (rule 4.2). Inventory keeps it up to date.</summary>
+    public decimal AverageCost { get; init; }
 }
 
 internal static class CatalogConstraints
@@ -93,6 +97,7 @@ internal sealed class VariantConfiguration : IEntityTypeConfiguration<Variant>
         builder.ToTable("variants");
         builder.Property(v => v.Id).ValueGeneratedNever();
         builder.Property(v => v.Sku).HasMaxLength(64);
+        builder.Property(v => v.AverageCost).HasUnitCostPrecision();
         builder.HasIndex(v => v.Sku).IsUnique().HasDatabaseName(CatalogConstraints.UniqueSku);
         builder.HasOne(v => v.Product).WithMany(p => p.Variants).OnDelete(DeleteBehavior.Restrict);
     }

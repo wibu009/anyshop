@@ -1,4 +1,5 @@
 using AnyShop.Modules.Catalog;
+using AnyShop.Modules.Identity;
 using AnyShop.Modules.Inventory;
 using AnyShop.Modules.Orders;
 using AnyShop.Modules.Payments;
@@ -12,6 +13,7 @@ internal static class Database
 {
     private static readonly ModuleAssemblies Modules = new(
     [
+        typeof(IdentityModule).Assembly,
         typeof(CatalogModule).Assembly,
         typeof(InventoryModule).Assembly,
         typeof(PaymentsModule).Assembly,

@@ -18,11 +18,14 @@ namespace AnyShop.Api.Migrations
             ("orders", "location_id", "locations"),
             ("order_lines", "variant_id", "variants"),
             ("payments", "order_id", "orders"),
+            ("refunds", "order_id", "orders"),
+            ("refunds", "return_id", "returns"),
+            ("returns", "location_id", "locations"),
         ];
 
         private static readonly string[] AppendOnlyTables =
         [
-            "stock_movements", "payments", "order_lines", "goods_receipts", "goods_receipt_lines",
+            "stock_movements", "payments", "refunds", "order_lines", "returns", "return_lines", "goods_receipts", "goods_receipt_lines",
         ];
 
         /// <inheritdoc />

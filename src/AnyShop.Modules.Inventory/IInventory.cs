@@ -4,73 +4,91 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Inventory;
 
-public sealed record StockLine(VariantInfo Variant, decimal Quantity);
+/// <param name="Variant">As returned when the variant was locked.</param>
+public sealed record StockLine(VariantInfo Variant, decimal Quantity, decimal UnitCost);
 
 /// <summary>What other modules may use from inventory. Callers must have locked the variants first.</summary>
 public interface IInventory
 {
-    Task<string> GetLocationNameAsync(Guid locationId, CancellationToken ct);
+    /// <summary>Fails if the location does not exist.</summary>
+    Task CheckLocationAsync(Guid locationId, CancellationToken ct);
 
-    /// <summary>Takes sold goods out of stock, or fails without changes if there is not enough (rule 3.4).</summary>
+    /// <summary>Takes sold goods out of stock, or fails if there is not enough (rule 3.4).</summary>
     Task IssueForSaleAsync(Guid orderId, Guid locationId, IReadOnlyCollection<StockLine> lines, CancellationToken ct);
+
+    /// <summary>Puts returned goods in resellable condition back into stock at their original cost (rule 4.4).</summary>
+    Task TakeBackAsync(Guid returnId, Guid locationId, IReadOnlyCollection<StockLine> lines, CancellationToken ct);
 }
 
-internal sealed class InventoryService(AnyShopDbContext db, TimeProvider clock) : IInventory
+internal sealed class InventoryService(
+    AnyShopDbContext db, ICatalog catalog, ICurrentActor currentActor, TimeProvider clock) : IInventory
 {
-    public async Task<string> GetLocationNameAsync(Guid locationId, CancellationToken ct) =>
-        await db.Set<Location>().Where(l => l.Id == locationId).Select(l => l.Name).SingleOrDefaultAsync(ct)
-            ?? throw new InvalidInputException(new Dictionary<string, string> { ["locationId"] = "Choose a location." });
+    public async Task CheckLocationAsync(Guid locationId, CancellationToken ct)
+    {
+        if (!await db.Set<Location>().AnyAsync(l => l.Id == locationId, ct))
+        {
+            throw new InvalidInputException(new Dictionary<string, string> { ["locationId"] = "Choose a location." });
+        }
+    }
 
     public async Task IssueForSaleAsync(
         Guid orderId, Guid locationId, IReadOnlyCollection<StockLine> lines, CancellationToken ct)
     {
         db.RequireTransaction();
-        foreach (var (variant, quantity) in lines)
+        foreach (var line in lines)
         {
             var updated = await db.Database.ExecuteSqlAsync(
                 $"""
-                UPDATE stock_levels SET on_hand = on_hand - {quantity}
-                WHERE variant_id = {variant.Id} AND location_id = {locationId} AND on_hand >= {quantity}
+                UPDATE stock_levels SET on_hand = on_hand - {line.Quantity}
+                WHERE variant_id = {line.Variant.Id} AND location_id = {locationId} AND on_hand >= {line.Quantity}
                 """, ct);
             if (updated == 0)
             {
                 var onHand = await db.Set<StockLevel>()
-                    .Where(l => l.VariantId == variant.Id && l.LocationId == locationId)
+                    .Where(l => l.VariantId == line.Variant.Id && l.LocationId == locationId)
                     .Select(l => l.OnHand).SingleOrDefaultAsync(ct);
                 throw new RuleException("insufficient_stock",
-                    $"Not enough stock of \"{variant.ProductName}\" ({variant.Sku}): {DecimalStringConverter.Format(onHand)} available, "
-                    + $"{DecimalStringConverter.Format(quantity)} requested.");
+                    $"Not enough stock of \"{line.Variant.ProductName}\" ({line.Variant.Sku}): "
+                    + $"{DecimalStringConverter.Format(onHand)} available, {DecimalStringConverter.Format(line.Quantity)} requested.");
             }
 
-            AddMovement(variant.Id, locationId, -quantity, MovementReason.Sale, orderId);
+            AddMovement(line, locationId, -line.Quantity, MovementReason.Sale, orderId);
         }
 
         await db.SaveChangesAsync(ct);
     }
 
-    internal async Task ReceiveAsync(GoodsReceipt receipt, CancellationToken ct)
+    public Task TakeBackAsync(Guid returnId, Guid locationId, IReadOnlyCollection<StockLine> lines, CancellationToken ct) =>
+        AddStockAsync(returnId, MovementReason.Return, locationId, lines, ct);
+
+    internal Task ReceiveAsync(Guid receiptId, Guid locationId, IReadOnlyCollection<StockLine> lines, CancellationToken ct) =>
+        AddStockAsync(receiptId, MovementReason.Receipt, locationId, lines, ct);
+
+    private async Task AddStockAsync(
+        Guid sourceId, MovementReason reason, Guid locationId, IReadOnlyCollection<StockLine> lines, CancellationToken ct)
     {
         db.RequireTransaction();
-        foreach (var line in receipt.Lines)
+        foreach (var line in lines)
         {
-            await AddStockAsync(line.VariantId, receipt.LocationId, line.Quantity, ct);
-            AddMovement(line.VariantId, receipt.LocationId, line.Quantity, MovementReason.Receipt, receipt.Id);
+            var onHand = await db.Set<StockLevel>().Where(l => l.VariantId == line.Variant.Id).SumAsync(l => l.OnHand, ct);
+            await catalog.SetAverageCostAsync(line.Variant.Id,
+                MovingAverage.After(onHand, line.Variant.AverageCost, line.Quantity, line.UnitCost), ct);
+            await db.Database.ExecuteSqlAsync(
+                $"""
+                INSERT INTO stock_levels (variant_id, location_id, on_hand)
+                VALUES ({line.Variant.Id}, {locationId}, {line.Quantity})
+                ON CONFLICT (variant_id, location_id) DO UPDATE SET on_hand = stock_levels.on_hand + excluded.on_hand
+                """, ct);
+            AddMovement(line, locationId, line.Quantity, reason, sourceId);
         }
 
         await db.SaveChangesAsync(ct);
     }
 
-    private Task AddStockAsync(Guid variantId, Guid locationId, decimal quantity, CancellationToken ct) =>
-        db.Database.ExecuteSqlAsync(
-            $"""
-            INSERT INTO stock_levels (variant_id, location_id, on_hand) VALUES ({variantId}, {locationId}, {quantity})
-            ON CONFLICT (variant_id, location_id) DO UPDATE SET on_hand = stock_levels.on_hand + excluded.on_hand
-            """, ct);
-
-    private void AddMovement(Guid variantId, Guid locationId, decimal quantity, MovementReason reason, Guid sourceId) =>
+    private void AddMovement(StockLine line, Guid locationId, decimal quantity, MovementReason reason, Guid sourceId) =>
         db.Add(new StockMovement
         {
-            VariantId = variantId, LocationId = locationId, Quantity = quantity,
-            Reason = reason, SourceId = sourceId, CreatedAt = clock.GetUtcNow(),
+            VariantId = line.Variant.Id, LocationId = locationId, Quantity = quantity, UnitCost = line.UnitCost,
+            Reason = reason, SourceId = sourceId, CreatedAt = clock.GetUtcNow(), Actor = currentActor.Get(),
         });
 }

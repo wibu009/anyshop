@@ -1,6 +1,6 @@
 import type { OrderSummary } from '../api'
 import { useLoad } from '../hooks'
-import { ErrorBox, formatMoney, formatTime } from '../ui'
+import { ActorName, ErrorBox, formatMoney, formatTime } from '../ui'
 
 export function OrdersPage() {
   const orders = useLoad<OrderSummary[]>('/orders')
@@ -18,6 +18,7 @@ export function OrdersPage() {
               <th>Order</th>
               <th>Payment</th>
               <th className="number">Total</th>
+              <th>Sold by</th>
             </tr>
           </thead>
           <tbody>
@@ -30,6 +31,9 @@ export function OrdersPage() {
                 <td>{order.status}</td>
                 <td>{order.paymentStatus}</td>
                 <td className="number">{formatMoney(order.total, order.currency)}</td>
+                <td>
+                  <ActorName actor={order.actor} />
+                </td>
               </tr>
             ))}
           </tbody>

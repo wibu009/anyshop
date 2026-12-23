@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { ApiError } from './api'
+import { ApiError, type Actor } from './api'
 
 /** Formats a decimal string without turning it into a floating point number. */
 export function formatNumber(value: string, maximumFractionDigits = 2) {
@@ -11,6 +11,17 @@ export const formatMoney = (value: string, currency?: string) =>
 
 export const formatTime = (value: string) =>
   new Date(value).toLocaleString('en', { dateStyle: 'medium', timeStyle: 'short' })
+
+const actorTypes: Record<string, string> = { Human: 'person', AiAgent: 'AI agent', Integration: 'integration', System: 'system' }
+
+export function ActorName({ actor }: { actor: Actor }) {
+  return (
+    <>
+      {actor.name} <span className="muted">({actorTypes[actor.type] ?? actor.type})</span>
+      {actor.onBehalfOf && <> for {actor.onBehalfOf}</>}
+    </>
+  )
+}
 
 export function ErrorBox({ error }: { error: unknown }) {
   if (!error) return null

@@ -19,10 +19,23 @@ export interface ProductType {
   attributes: AttributeDefinition[]
 }
 
+export interface User {
+  id: string
+  email: string
+  type: string
+}
+
+export interface Actor {
+  type: string
+  name: string
+  onBehalfOf: string | null
+}
+
 export interface Variant {
   id: string
   sku: string
   price: Decimal
+  averageCost: Decimal
 }
 
 export interface Product {
@@ -49,9 +62,11 @@ export interface Movement {
   variantId: string
   locationId: string
   quantity: Decimal
+  unitCost: Decimal
   reason: string
   sourceId: string
   createdAt: string
+  actor: Actor
 }
 
 export interface Quote {
@@ -69,6 +84,7 @@ export interface OrderSummary {
   currency: string
   total: Decimal
   createdAt: string
+  actor: Actor
 }
 
 export interface OrderLine {
@@ -79,6 +95,9 @@ export interface OrderLine {
   quantity: Decimal
   unitPrice: Decimal
   lineTotal: Decimal
+  unitCost: Decimal
+  profit: Decimal
+  returnedQuantity: Decimal
 }
 
 export interface MoneyRecord {
@@ -86,6 +105,14 @@ export interface MoneyRecord {
   method: string
   amount: Decimal
   createdAt: string
+  actor: Actor
+}
+
+export interface GoodsReturn {
+  id: string
+  createdAt: string
+  actor: Actor
+  lines: { orderLineId: string; quantity: Decimal; condition: string }[]
 }
 
 export interface Order extends OrderSummary {
@@ -93,6 +120,8 @@ export interface Order extends OrderSummary {
   locationId: string
   lines: OrderLine[]
   payments: MoneyRecord[]
+  refunds: MoneyRecord[]
+  returns: GoodsReturn[]
 }
 
 /** The server answered and said no. */
@@ -114,6 +143,9 @@ export class NoAnswerError extends Error {
   }
 }
 
+/** Fired when the server no longer accepts the session. */
+export const signedOutEvent = 'anyshop:signed-out'
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   let response: Response
   let data: unknown
@@ -129,6 +161,11 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     throw new NoAnswerError()
   }
   if (response.ok) return data as T
+
+  if (response.status === 401) {
+    window.dispatchEvent(new Event(signedOutEvent))
+    throw new ApiError(401, 'signed_out', 'Your session has ended. Sign in again.', {})
+  }
 
   const problem = data as { title?: string; code?: string; errors?: Record<string, string> } | undefined
   if (!problem?.title) throw new NoAnswerError()

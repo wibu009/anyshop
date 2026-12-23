@@ -7,6 +7,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../AnyShop.Shared/AnyShop.Shared.csproj" />
+    <ProjectReference Include="../AnyShop.Modules.Identity/AnyShop.Modules.Identity.csproj" />
     <ProjectReference Include="../AnyShop.Modules.Catalog/AnyShop.Modules.Catalog.csproj" />
     <ProjectReference Include="../AnyShop.Modules.Inventory/AnyShop.Modules.Inventory.csproj" />
     <ProjectReference Include="../AnyShop.Modules.Payments/AnyShop.Modules.Payments.csproj" />

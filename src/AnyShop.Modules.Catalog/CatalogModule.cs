@@ -19,7 +19,7 @@ public sealed record CreateProductRequest(
     Guid ProductTypeId, string? Name, Dictionary<string, JsonElement>? Attributes, string? Sku, decimal? Price);
 public sealed record ProductResponse(
     Guid Id, Guid ProductTypeId, string Name, JsonObject Attributes, IReadOnlyList<VariantResponse> Variants);
-public sealed record VariantResponse(Guid Id, string Sku, decimal Price);
+public sealed record VariantResponse(Guid Id, string Sku, decimal Price, decimal AverageCost);
 public sealed record ChangePriceRequest(decimal? Price);
 
 public static class CatalogModule
@@ -150,5 +150,5 @@ public static class CatalogModule
     private static ProductResponse ToResponse(Product product) =>
         new(product.Id, product.ProductTypeId, product.Name, product.Attributes, [.. product.Variants.Select(ToResponse)]);
 
-    private static VariantResponse ToResponse(Variant variant) => new(variant.Id, variant.Sku, variant.Price);
+    private static VariantResponse ToResponse(Variant variant) => new(variant.Id, variant.Sku, variant.Price, variant.AverageCost);
 }

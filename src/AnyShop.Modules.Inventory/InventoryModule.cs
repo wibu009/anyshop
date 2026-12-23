@@ -1,4 +1,5 @@
 using AnyShop.Modules.Catalog;
+using AnyShop.Modules.Identity;
 using AnyShop.Shared;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -11,12 +12,13 @@ namespace AnyShop.Modules.Inventory;
 public sealed record LocationResponse(Guid Id, string Name);
 public sealed record StockLevelResponse(Guid VariantId, Guid LocationId, decimal OnHand);
 public sealed record MovementResponse(
-    long Id, Guid VariantId, Guid LocationId, decimal Quantity, string Reason, Guid SourceId, DateTimeOffset CreatedAt);
+    long Id, Guid VariantId, Guid LocationId, decimal Quantity, decimal UnitCost, string Reason, Guid SourceId,
+    DateTimeOffset CreatedAt, ActorResponse Actor);
 public sealed record ReceiptLineRequest(Guid VariantId, decimal? Quantity, decimal? UnitCost);
 public sealed record ReceiveGoodsRequest(Guid Id, Guid LocationId, List<ReceiptLineRequest>? Lines);
 public sealed record ReceiptLineResponse(Guid VariantId, decimal Quantity, decimal UnitCost);
 public sealed record ReceiptResponse(
-    Guid Id, Guid LocationId, DateTimeOffset CreatedAt, IReadOnlyList<ReceiptLineResponse> Lines);
+    Guid Id, Guid LocationId, DateTimeOffset CreatedAt, ActorResponse Actor, IReadOnlyList<ReceiptLineResponse> Lines);
 
 public static class InventoryModule
 {
@@ -35,7 +37,7 @@ public static class InventoryModule
         api.MapPost("/goods-receipts", ReceiveAsync);
     }
 
-    /// <summary>First run: a shop needs one place to keep stock.</summary>
+    /// <summary>Creates a location that the application itself needs, unless it exists.</summary>
     public static async Task EnsureLocationAsync(AnyShopDbContext db, string name, CancellationToken ct)
     {
         if (!await db.Set<Location>().AnyAsync(l => l.Name == name, ct))
@@ -45,20 +47,20 @@ public static class InventoryModule
         }
     }
 
-    private static async Task<IResult> ListMovementsAsync(AnyShopDbContext db, Guid? variantId, CancellationToken ct)
+    private static async Task<IResult> ListMovementsAsync(
+        AnyShopDbContext db, IActorNames actorNames, Guid? variantId, CancellationToken ct)
     {
         var movements = await db.Set<StockMovement>()
             .Where(m => variantId == null || m.VariantId == variantId)
-            .OrderByDescending(m => m.Id).Take(200)
-            .Select(m => new MovementResponse(
-                m.Id, m.VariantId, m.LocationId, m.Quantity, m.Reason.ToString(), m.SourceId, m.CreatedAt))
-            .ToListAsync(ct);
-        return Results.Ok(movements);
+            .OrderByDescending(m => m.Id).Take(200).AsNoTracking().ToListAsync(ct);
+        var name = await actorNames.LoadAsync(movements.Select(m => m.Actor), ct);
+        return Results.Ok(movements.Select(m => new MovementResponse(
+            m.Id, m.VariantId, m.LocationId, m.Quantity, m.UnitCost, m.Reason.ToString(), m.SourceId, m.CreatedAt, name(m.Actor))));
     }
 
     private static async Task<IResult> ReceiveAsync(
         ReceiveGoodsRequest request, AnyShopDbContext db, InventoryService inventory, ICatalog catalog,
-        Currency currency, TimeProvider clock, CancellationToken ct)
+        Currency currency, ICurrentActor currentActor, IActorNames actorNames, TimeProvider clock, CancellationToken ct)
     {
         var lines = request.Lines ?? [];
         var checks = new InputChecks();
@@ -72,32 +74,37 @@ public static class InventoryModule
         }
 
         checks.ThrowIfAny();
+        var fingerprint = RequestIds.Fingerprint(new { request.LocationId, Lines = lines.OrderBy(l => l.VariantId) });
 
         var (receipt, created) = await db.InTransactionAsync($"goods-receipt:{request.Id}", async () =>
         {
             var existing = await db.Set<GoodsReceipt>().Include(r => r.Lines).SingleOrDefaultAsync(r => r.Id == request.Id, ct);
             if (existing is not null)
             {
+                RequestIds.CheckSameContent(existing.Fingerprint, fingerprint);
                 return (existing, false);
             }
 
-            await inventory.GetLocationNameAsync(request.LocationId, ct);
-            await catalog.LockVariantsAsync([.. lines.Select(l => l.VariantId)], ct);
+            await inventory.CheckLocationAsync(request.LocationId, ct);
+            var variants = await catalog.LockVariantsAsync([.. lines.Select(l => l.VariantId)], ct);
 
             var receipt = new GoodsReceipt
             {
                 Id = request.Id, LocationId = request.LocationId, CreatedAt = clock.GetUtcNow(),
+                Actor = currentActor.Get(), Fingerprint = fingerprint,
             };
             receipt.Lines.AddRange(lines.Select(l => new GoodsReceiptLine
             {
                 Id = Guid.CreateVersion7(), VariantId = l.VariantId, Quantity = l.Quantity!.Value, UnitCost = l.UnitCost!.Value,
             }));
             db.Add(receipt);
-            await inventory.ReceiveAsync(receipt, ct);
+            await inventory.ReceiveAsync(receipt.Id, receipt.LocationId,
+                [.. receipt.Lines.Select(l => new StockLine(variants[l.VariantId], l.Quantity, l.UnitCost))], ct);
             return (receipt, true);
         }, ct);
 
-        var response = new ReceiptResponse(receipt.Id, receipt.LocationId, receipt.CreatedAt,
+        var name = await actorNames.LoadAsync([receipt.Actor], ct);
+        var response = new ReceiptResponse(receipt.Id, receipt.LocationId, receipt.CreatedAt, name(receipt.Actor),
             [.. receipt.Lines.Select(l => new ReceiptLineResponse(l.VariantId, l.Quantity, l.UnitCost))]);
         return created ? Results.Created((string?)null, response) : Results.Ok(response);
     }

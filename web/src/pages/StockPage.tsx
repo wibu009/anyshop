@@ -80,6 +80,7 @@ export function StockPage() {
               <th>Product</th>
               <th>SKU</th>
               <th className="number">Price</th>
+              <th className="number">Average cost</th>
               {locations.data?.map((l) => (
                 <th key={l.id} className="number">
                   {l.name}
@@ -99,6 +100,7 @@ export function StockPage() {
                   <td className="number">
                     <PriceCell variant={variant} name={product.name} onSaved={products.reload} />
                   </td>
+                  <td className="number">{formatMoney(variant.averageCost)}</td>
                   {locations.data?.map((l) => (
                     <td key={l.id} className="number">
                       {formatNumber(
