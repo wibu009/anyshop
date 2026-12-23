@@ -50,15 +50,17 @@ An order has three separate statuses because payment and delivery do not happen 
 | Fulfillment | `Unfulfilled`, `PartiallyFulfilled`, `Fulfilled` |
 
 - 5.1 Payment and fulfillment statuses are calculated from payments, refunds and handovers. Nobody sets them by hand.
-- 5.2 An order is completed when it is fully handed over and paid. A counter sale does this in one transaction. A later return or refund does not undo it: the order stays `Completed` and `Fulfilled`, and only its payment status changes.
+- 5.2 An order is completed when it is fully handed over and paid. Goods with a carrier are not handed over to the customer yet, so an online order is completed when the delivery is reported. A counter sale does this in one transaction. A later return or refund does not undo it: the order stays `Completed` and `Fulfilled`, and only its payment status changes.
 - 5.3 Confirming an online order reserves stock. Handing goods over consumes the reservation and writes the movement in the same transaction.
-- 5.4 An unpaid prepaid order expires after a configured time and releases its reservation. Cash-on-delivery orders do not expire this way.
+- 5.4 An unpaid prepaid order expires after a configured time and releases its reservation. Cash-on-delivery orders do not expire this way. To keep anyone from holding all goods this way, one phone number can have at most 5 open orders, and an order has a limit per product.
 - 5.5 Only an order with nothing handed over can be cancelled. After that, use a return. Any money already received must be refunded.
 - 5.6 Lines copy the product name, SKU, options, price, discount, tax and cost.
 - 5.7 A confirmed order is not edited in place. Changes are recorded, and totals and reservations are recalculated together.
 - 5.8 An order has a technical ID and a readable number. Offline devices use their own number prefix, so numbers never collide. Numbers are unique but may have gaps.
 - 5.9 Sending the same order ID with the same content returns the first result. The same ID with different content is rejected. Goods receipts, write-offs, returns, exchanges and cash movements follow the same rule with their own IDs.
 - 5.10 A counter sale includes the total shown to the customer. If the server calculates a different total, for example because a price just changed, it saves nothing and the cashier confirms the new total. The server's prices always win.
+- 5.11 The web shop sells the stock of one location, which the counter there shares. A sale can only take what is not reserved. Damaged goods and counts are about what is really there, so they look at everything on hand; if an order can then no longer be filled, sending it fails and a person decides.
+- 5.12 A piece with a price of its own is only sold at the counter, because the web shop shows one price per variant.
 
 ## 6. Payments and refunds
 
@@ -70,7 +72,7 @@ An order has three separate statuses because payment and delivery do not happen 
 - 6.6 Gateway payments are refunded to the original source. Cash is refunded from an open cash shift. Refunds of bank transfers and cash on delivery to a bank account need approval from a second person, or a fresh passkey check when the shop has only one manager.
 - 6.7 A gateway refund is pending until the gateway confirms it. A timeout means unknown: check its status before trying again.
 - 6.8 With cash on delivery, the carrier owes the shop the money until it is reconciled. A failed delivery returns stock only when the goods physically arrive.
-- 6.9 Cash refunds have limits: each role has one for all cash refunds of one order, and the shop can have one for all refunds of 24 hours, which also holds for the owner. An exchange counts only with the cash that is paid out.
+- 6.9 Refunds have limits: each role has one for all cash refunds of one order, and the shop can have one for all refunds of 24 hours, cash and bank transfers together, which also holds for the owner. An exchange counts only with the cash that is paid out.
 
 ## 7. Returns, exchanges and shifts
 
@@ -81,7 +83,7 @@ An order has three separate statuses because payment and delivery do not happen 
 - 7.5 A `Serial` return must match a unit sold on that order. If the shop bought the unit back and sold it again, only the new order can return it.
 - 7.6 Cash is handled in a shift, so without an open one, cash is neither taken nor paid out. Each cash register has at most one open shift. Expected cash is the opening float, plus cash sales and cash added, minus cash refunds and cash removed. The counted difference is recorded, not hidden. A refund or removal of more cash than expected in the drawer is refused; add cash first.
 - 7.7 A closed shift does not change. A later refund belongs to the current shift.
-- 7.8 A shop can limit the days in which goods can come back. The moment it ends, counted in whole days from the time of the sale, is copied to the order. Once the shop has a time zone (10.5), it becomes the end of the last business day. A person whose role allows it can make an exception, which goes to the audit log.
+- 7.8 A shop can limit the days in which goods can come back. The moment it ends, counted in whole days from the time of the sale, or of the delivery of an online order, is copied to the order. Once the shop has a time zone (10.5), it becomes the end of the last business day. A person whose role allows it can make an exception, which goes to the audit log.
 
 ## 8. Offline sales
 
@@ -107,6 +109,7 @@ An order has three separate statuses because payment and delivery do not happen 
 - 10.4 A failed invoice request does not undo a sale. It is retried and shown to the owner.
 - 10.5 Times are stored in UTC. The shop's time zone and closing hour decide the business day.
 - 10.6 Every order, payment, refund, return, goods receipt, movement and audit entry records its actor: type (`Human`, `AiAgent`, `Integration` or `System`), ID, and the person it acted for, if any.
+- 10.7 The name, phone number and address of an online order are kept apart from the order. People without the permission to see them get a masked phone number and no address.
 
 ## Edge cases that need tests
 

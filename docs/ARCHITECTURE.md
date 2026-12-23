@@ -10,7 +10,7 @@ AnyShop is a modular monolith: one application and one PostgreSQL database, spli
 | Inventory | Locations, suppliers, receipts, write-offs, counts, movements, reservations, serial units |
 | Orders | Carts, prices, orders, handovers, returns, exchanges |
 | Payments | Payments, refunds, cash shifts, gateway connectors |
-| Storefront | Pages, themes, public shop |
+| Storefront | Theme, pages, pictures, and what the web shop shows |
 | Configuration | Drafts, versions, feature toggles, settings, presets |
 | Identity | Users, passkeys, AI agents, roles, permissions, security settings, messages to the owner, audit log |
 
@@ -29,7 +29,9 @@ src/Modules/<Module>/
   AnyShop.Modules.<Module>.Presentation/    HTTP endpoints
 tests/AnyShop.ArchitectureTests/      Layer and module rules
 tests/AnyShop.IntegrationTests/       Business rules against PostgreSQL, one folder per module
-web/src/features/<feature>/           React pages and types of one feature
+web/src/shop/                         The web shop for customers, at /
+web/src/admin/                        The frame of the admin area and the counter, at /admin/
+web/src/features/<feature>/           React pages and types of one feature of the admin area
 ops/                                  Backup, restore and other work on the server
 web/src/shared/                       API client, hooks and UI used by several features
 ```
@@ -57,11 +59,13 @@ Project references enforce most of this, so code that breaks it does not compile
 - **Sensitive changes** go through `SensitiveChanges`: request, tell the owner, wait, apply. A new kind needs a `ChangeKind` and a case in `ApplyAsync`.
 - **Messages** are saved with the change they are about, and a background worker sends them after the commit. This is the first small outbox; milestone 6 needs a general one.
 - **Settings:** something that shops decide differently is a `YesNoSetting`, `NumberSetting`, `TextSetting` or `ChoiceSetting` that its module registers. It gets a default, checks, a preview, rollback and a field on the page "Shop settings" without more code. What must stay true when an order is old, such as the last day to return goods, is copied to the order. Rules about money and stock are not settings.
+- **Theme and pages:** `ThemeDefinition` and `BlockDefinition` list every field once, with its kind, limits and default. The checks, the preview, the MCP schema and the forms of the designer all follow from that list. A new field needs one line there and the CSS or component that uses it.
+- **Two web apps** come from one build, so a visitor does not download the admin area, and the admin area does not load what a shop designed. The designer shows the real web shop in a frame and sends it the unsaved design as a message.
 - **Presets** are the files `*.preset.json` in the configuration module. A new one needs no code.
 - **SQL** is written by hand only where LINQ has no equivalent: row locks (`RowLocks`), the lock on a request ID (`UnitOfWork`), the order number sequence, searching inside attribute JSON, and migrations. The application layer cannot reach the raw SQL methods.
 - **Packages** must be free to use commercially. The new versions of MediatR, MassTransit and AutoMapper are commercial products, so do not add them.
 
-Modules call each other directly through contracts, because a counter sale must be saved in one transaction. Domain events and an outbox arrive with the first work that happens after the commit (milestone 6).
+Modules call each other directly through contracts, because a counter sale must be saved in one transaction. An order that nobody paid is found by a background worker, which checks it again under its lock. Domain events and an outbox arrive with the first work that happens after the commit (milestone 6).
 
 ## Splitting a module later
 
@@ -90,7 +94,7 @@ The rules behind these tables are in [BUSINESS_RULES.md](BUSINESS_RULES.md). Tab
 | `goods_receipts`, `goods_receipt_lines` | Goods received, with unit cost | Yes |
 | `stock_movements` | Append-only ledger: variant, location, signed quantity, reason, source, actor | Yes |
 | `stock_levels` | On-hand and reserved totals, updated with their sources | Yes |
-| `stock_reservations` | Stock held for confirmed orders, with expiry | |
+| `stock_reservations` | Stock held for confirmed online orders, until they leave, are cancelled or expire | M5 |
 | `stock_units` | One row per serial-numbered item: status, cost, own price, the order that has it | M3 |
 | `suppliers` | Name, phone, note | M3 |
 | `stock_write_offs`, `stock_write_off_lines` | Damaged and lost goods | M3 |
@@ -99,6 +103,11 @@ The rules behind these tables are in [BUSINESS_RULES.md](BUSINESS_RULES.md). Tab
 | `order_lines` | Copied name, options, SKU, serial number, price, discounts, tax, cost and quantity | Yes |
 | `payments`, `refunds` | Method, amount, status, reference, actor | Yes |
 | `returns`, `return_lines` | Returned quantity, condition and amount, linked to order lines | Yes |
+| `order_contacts` | Name, phone and address of an online order, and the hash of its tracking link. Can be emptied | M5 |
+| `shipments` | Who carries an order, and how it ended | M5 |
+| `refund_requests` | Refunds to a bank account, who asked and who decided | M5 |
+| `delivery_settlements`, `delivery_settlement_payments` | Payouts of carriers and the payments they cover | M5 |
+| `media_files`, `media_contents` | Pictures and their description. In the database, so one backup holds everything | M5 |
 | `cash_shifts`, `cash_movements` | Opening float, expected and counted cash, and cash added or removed | M3 |
 | `users`, `roles`, `passkeys` | Accounts, what they may do and where, and the public half of their passkeys | M4 |
 | `shop_security`, `pending_changes`, `notifications` | Security settings, changes that wait, and messages to the owner | M4 |

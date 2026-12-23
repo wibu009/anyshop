@@ -2,7 +2,7 @@
 
 A configurable shop template built on .NET. Deploy it once, then set up any kind of shop from the UI: books, clothes, phones and more, sold online and at the counter from the same core.
 
-> **Status:** milestones 1 to 4 of the [roadmap](docs/ROADMAP.md) work: set up a book, clothing or phone shop from a preset, receive goods, sell them with discounts and tax, print a receipt, take goods back or exchange them, count the stock and close the cash register. Every change of the configuration goes through a draft, an approval and a version that can be rolled back, with help from an AI assistant if you want. Staff have roles, locations and limits, people sign in with passkeys, and sensitive changes wait 24 hours. There is no web shop for customers yet, and nobody has reviewed the security from outside, so do not run a real shop with it.
+> **Status:** milestones 1 to 5 of the [roadmap](docs/ROADMAP.md) work: set up a book, clothing or phone shop from a preset, receive goods, sell them with discounts and tax, print a receipt, take goods back or exchange them, count the stock and close the cash register. Every change of the configuration goes through a draft, an approval and a version that can be rolled back, with help from an AI assistant if you want. Staff have roles, locations and limits, people sign in with passkeys, and sensitive changes wait 24 hours. Customers can order in a web shop that you design yourself, and it shares its stock with the counter. Nobody has reviewed the security from outside, and there is no payment gateway yet, so do not run a real shop with it.
 
 ## The idea
 
@@ -15,7 +15,7 @@ Most shop projects hard-code one kind of product. AnyShop keeps a small, strict 
 
 ## Stack
 
-.NET 10, ASP.NET Core, EF Core, PostgreSQL, React, TypeScript and Vite. [Puck](https://puckeditor.com) for visual page editing is planned.
+.NET 10, ASP.NET Core, EF Core, PostgreSQL, React, TypeScript and Vite.
 
 ## Run it locally
 
@@ -34,7 +34,7 @@ You need the [.NET 10 SDK](https://dotnet.microsoft.com/download), [Node.js 22](
    dotnet run --project src/API/AnyShop.Api
    ```
 
-4. In a second terminal, start the web app and open http://localhost:5173:
+4. In a second terminal, start the web app. The admin area is at http://localhost:5173/admin/, and the web shop at http://localhost:5173. While the web shop is closed, only people who are signed in see it:
 
    ```bash
    cd web
@@ -53,6 +53,21 @@ The owner account is created only while no owner exists. Changing the setting la
 5. **Shop settings:** the name on the receipt, tax, discounts, days to return goods and how amounts are written.
 
 The currency is set once, before the first order, with `Shop__Currency` (`VND` by default).
+
+## Open the web shop
+
+1. **Quick start** has already prepared a look, a start page and a help page. **Design** changes them: choose one of ten looks, change about 50 values, and build pages from blocks. The preview is the real shop.
+2. On the page of a product, add pictures and a description, and turn on "Show it in the web shop".
+3. **Shop settings**, group "Web shop": delivery, pick up, fees, and how customers may pay.
+4. For bank transfers, enter your account on the page **Security**. With the VietQR code of the bank, customers get a QR code. A person confirms every transfer.
+5. **Web shop:** open it, and choose the location whose stock it sells.
+6. **Online orders** shows what to do next: send, hand over, report a delivery, refund. **Money from carriers** lists what they collected and still owe you.
+
+Coming from an earlier version: roles that exist already do not get the new permissions. Add them on the page "Roles": work on online orders, see contacts, confirm payments, approve refunds.
+
+### On a server
+
+`npm run build` in `web/` creates static files. Serve them and `/api` from one address, with `index.html` for every unknown path and `admin/index.html` for `/admin/`. Set `Shop__WebUrl` to that address and `Shop__TrustedProxies__0` to the address of the reverse proxy, or all visitors share one limit. `RateLimits__Read`, `RateLimits__Picture`, `RateLimits__Order`, `RateLimits__Guess` and `RateLimits__SignIn` change how many requests one address may send in a minute.
 
 ## Accounts and security
 
