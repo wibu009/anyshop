@@ -1,0 +1,75 @@
+using System.Net;
+using AnyShop.Modules.Catalog;
+using AnyShop.Tests.Support;
+
+namespace AnyShop.Tests;
+
+public sealed class CatalogTests(Shop shop) : IClassFixture<Shop>
+{
+    [Fact]
+    public async Task Attribute_values_are_checked_against_the_product_type()
+    {
+        var type = (await shop.PostAsync("/api/product-types", new
+        {
+            name = "Comic",
+            attributes = new object[]
+            {
+                new { name = "Author", kind = "Text", required = true },
+                new { name = "Pages", kind = "Number", required = false },
+                new { name = "Signed", kind = "YesNo", required = false },
+                new { name = "Cover", kind = "Choice", required = true, choices = new[] { "Hard", "Soft" } },
+            },
+        })).Read<ProductTypeResponse>();
+        Assert.Equal("Quantity", type.TrackingMode);
+
+        Task<Reply> CreateAsync(object attributes) => shop.PostAsync("/api/products", new
+        {
+            productTypeId = type.Id, name = "Tintin", sku = $"C-{Guid.NewGuid():N}", price = 10_000, attributes,
+        });
+
+        var wrong = await CreateAsync(new { a2 = "many", a3 = "maybe", a4 = "Paper", a9 = "?" });
+        Assert.Equal(HttpStatusCode.BadRequest, wrong.Status);
+        foreach (var key in new[] { "a1", "a2", "a3", "a4", "a9" })
+        {
+            Assert.Contains($"\"attributes.{key}\"", wrong.Body);
+        }
+
+        var right = await CreateAsync(new { a1 = " Hergé ", a2 = "62.5", a3 = true, a4 = "Hard" });
+        Assert.Equal(HttpStatusCode.Created, right.Status);
+        var saved = (await shop.GetAsync<List<ProductResponse>>("/api/products")).Single(p => p.ProductTypeId == type.Id);
+        Assert.Equal("""{"a1":"Hergé","a2":62.5,"a3":true,"a4":"Hard"}""",
+            System.Text.RegularExpressions.Regex.Unescape(saved.Attributes.ToJsonString()));
+    }
+
+    [Fact]
+    public async Task A_sku_is_unique_even_when_two_requests_race()
+    {
+        var typeId = (await shop.GetAsync<List<ProductTypeResponse>>("/api/product-types")).Single(t => t.Name == "Book").Id;
+        var replies = await Task.WhenAll(Enumerable.Range(0, 6).Select(i => shop.PostAsync("/api/products", new
+        {
+            productTypeId = typeId, name = $"Copy {i}", sku = i % 2 == 0 ? "same-sku" : "SAME-SKU ", price = 1, attributes = new { a1 = "X" },
+        })));
+
+        Assert.Single(replies, r => r.Status == HttpStatusCode.Created);
+        Assert.Equal(5, replies.Count(r => r.Status == HttpStatusCode.BadRequest && r.Body.Contains("already in use")));
+    }
+
+    [Theory]
+    [InlineData("-1")]
+    [InlineData("0.5")]
+    [InlineData("80.000")]
+    [InlineData("80,000")]
+    [InlineData("100000000001")]
+    [InlineData("abc")]
+    [InlineData(null)]
+    public async Task Impossible_prices_are_rejected(string? price)
+    {
+        var typeId = (await shop.GetAsync<List<ProductTypeResponse>>("/api/product-types")).Single(t => t.Name == "Book").Id;
+        var reply = await shop.PostAsync("/api/products", new
+        {
+            productTypeId = typeId, name = "Dune", sku = $"P-{Guid.NewGuid():N}", price, attributes = new { a1 = "X" },
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, reply.Status);
+        Assert.Equal("invalid_input", reply.ErrorCode);
+    }
+}
