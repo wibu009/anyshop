@@ -1,58 +1,43 @@
-using AnyShop.Common.Domain;
-using AnyShop.Common.Domain.Results;
-
 namespace AnyShop.Modules.Catalog.Domain.ProductTypes;
 
+/// <summary>
+/// A product type in use. Only publishing a configuration changes it. Products refer to it, so it is archived
+/// and never deleted (rule 2.5).
+/// </summary>
 public sealed class ProductType
 {
-    private const int MaxAttributes = 50;
-    private const int MaxChoices = 100;
-
     private ProductType()
     {
     }
 
     public Guid Id { get; private set; }
+
+    /// <summary>The key of this type in the configuration.</summary>
+    public string Key { get; private set; } = null!;
     public string Name { get; private set; } = null!;
     public TrackingMode TrackingMode { get; private set; }
+
+    /// <summary>Includes archived attributes, so existing products can still show their values.</summary>
     public IReadOnlyList<AttributeDefinition> Attributes { get; private set; } = [];
 
-    public static Result<ProductType> Create(string? name, IReadOnlyList<NewAttribute>? attributes)
+    /// <summary>No new products of this type. Existing products can still be received, sold and returned.</summary>
+    public bool IsArchived { get; private set; }
+
+    public static ProductType Create(string key, ProductTypeDefinition definition)
     {
-        var checks = new InputChecks();
-        var typeName = checks.Text(name, "name", "Name", 100);
-        var inputs = checks.Items(attributes, "attributes");
-        checks.That(inputs.Count <= MaxAttributes, "attributes", $"A product type can have at most {MaxAttributes} attributes.");
-
-        var definitions = new List<AttributeDefinition>();
-        foreach (var (index, input) in inputs.Take(MaxAttributes).Index())
-        {
-            definitions.Add(Define(checks, index, input, definitions));
-        }
-
-        return checks.Error is { } error
-            ? error
-            : new ProductType
-            {
-                Id = Guid.CreateVersion7(), Name = typeName, TrackingMode = TrackingMode.Quantity, Attributes = definitions,
-            };
+        var type = new ProductType { Id = Guid.CreateVersion7(), Key = key };
+        type.Apply(definition);
+        return type;
     }
 
-    private static AttributeDefinition Define(
-        InputChecks checks, int index, NewAttribute input, IEnumerable<AttributeDefinition> earlier)
+    public void Apply(ProductTypeDefinition definition)
     {
-        var field = $"attributes.{index}";
-        var name = checks.Text(input.Name, field, "Attribute name", 100);
-        checks.That(!earlier.Any(a => string.Equals(a.Name, name, StringComparison.OrdinalIgnoreCase)),
-            field, $"The attribute \"{name}\" appears twice.");
-        checks.That(input.Kind is { } kind && Enum.IsDefined(kind), field, "Choose what kind of value the attribute holds.");
-
-        var choices = input.Kind == AttributeKind.Choice
-            ? (input.Choices ?? []).Select(c => c?.Trim() ?? "").Where(c => c.Length > 0).Distinct().ToList()
-            : [];
-        checks.That(input.Kind != AttributeKind.Choice || choices.Count > 0, field, $"Add at least one choice for \"{name}\".");
-        checks.That(choices.Count <= MaxChoices && choices.All(c => c.Length <= 100), field,
-            $"An attribute can have at most {MaxChoices} choices of 100 characters each.");
-        return new AttributeDefinition($"a{index + 1}", name, input.Kind ?? default, input.Required, choices);
+        var dropped = Attributes.Where(old => definition.Attributes.All(a => a.Key != old.Key)).Select(a => a with { IsArchived = true });
+        (Name, TrackingMode, IsArchived) = (definition.Name, definition.TrackingMode, false);
+        Attributes = [.. definition.Attributes, .. dropped];
     }
+
+    public void Archive() => IsArchived = true;
+
+    public ProductTypeDefinition ToDefinition() => new(Name, TrackingMode, [.. Attributes.Where(a => !a.IsArchived)]);
 }

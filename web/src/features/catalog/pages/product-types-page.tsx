@@ -1,149 +1,113 @@
 import { useState } from 'react'
-import type { AttributeKind, ProductType } from '../types'
-import { api } from '../../../shared/api/client'
+import { createDraft } from '../../configuration/create-draft'
+import type { Configuration, Item } from '../../configuration/types'
+import { kindNames, ProductTypeForm } from '../product-type-form'
+import { readProductType } from '../read-product-type'
+import type { ProductType, ProductTypeItem } from '../types'
 import { useAction } from '../../../shared/hooks/use-action'
 import { useLoad } from '../../../shared/hooks/use-load'
+import { toKey } from '../../../shared/lib/key'
 import { ErrorBox } from '../../../shared/ui/error-box'
-import { Field, fieldError } from '../../../shared/ui/field'
 
-interface Draft {
-  id: number
-  name: string
-  kind: AttributeKind
-  required: boolean
-  choices: string
-}
-
-const kinds: Record<AttributeKind, string> = { Text: 'Text', Number: 'Number', YesNo: 'Yes or no', Choice: 'Choice' }
+const section = 'productTypes'
 
 export function ProductTypesPage() {
   const types = useLoad<ProductType[]>('/product-types')
+  const configuration = useLoad<Configuration>('/configuration')
   const { busy, error, run } = useAction()
-  const [name, setName] = useState('')
-  const [attributes, setAttributes] = useState<Draft[]>([])
-  const [saved, setSaved] = useState('')
+  const [editing, setEditing] = useState<ProductType>()
+  const published = configuration.data?.sections[section] ?? {}
 
-  const change = (id: number, patch: Partial<Draft>) =>
-    setAttributes((all) => all.map((a) => (a.id === id ? { ...a, ...patch } : a)))
-
-  const save = () =>
-    run(async () => {
-      setSaved('')
-      const type = await api.post<ProductType>('/product-types', {
-        name,
-        attributes: attributes.map((a) => ({
-          name: a.name,
-          kind: a.kind,
-          required: a.required,
-          choices: a.kind === 'Choice' ? a.choices.split(',') : [],
-        })),
-      })
-      setSaved(type.name)
-      setName('')
-      setAttributes([])
-      await types.reload()
+  const save = (item: ProductTypeItem) =>
+    run(() => {
+      const key = editing?.key ?? toKey(item.name, types.data?.map((t) => t.key) ?? [], 'type')
+      return createDraft(`${editing ? 'Change' : 'Add'} the product type ${item.name}`, [
+        { section, key, value: item as unknown as Item },
+      ])
     })
 
   return (
     <>
       <h1>Product types</h1>
       <p className="muted">
-        A type describes a kind of product, such as “Book”, and the attributes its products have. Stock is counted by
-        quantity.
+        A type describes a kind of product, such as “Book”, and the attributes its products have. Every change starts as a
+        draft: you see a preview, approve it, and only then it is used in the shop.
       </p>
-      <form
-        className="card wide"
-        onSubmit={(e) => {
-          e.preventDefault()
-          void save()
-        }}
-      >
-        <Field label="Type name" error={fieldError(error, 'name')}>
-          <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} />
-        </Field>
-        {attributes.map((a, index) => (
-          <div className="row" key={a.id}>
-            <Field label="Attribute name" error={fieldError(error, `attributes.${index}`)}>
-              <input value={a.name} onChange={(e) => change(a.id, { name: e.target.value })} required maxLength={100} />
-            </Field>
-            <Field label="Kind">
-              <select value={a.kind} onChange={(e) => change(a.id, { kind: e.target.value as AttributeKind })}>
-                {Object.entries(kinds).map(([kind, label]) => (
-                  <option key={kind} value={kind}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            {a.kind === 'Choice' && (
-              <Field label="Choices, separated by commas">
-                <input value={a.choices} onChange={(e) => change(a.id, { choices: e.target.value })} required />
-              </Field>
-            )}
-            <label>
-              <input
-                type="checkbox"
-                checked={a.required}
-                onChange={(e) => change(a.id, { required: e.target.checked })}
-              />{' '}
-              Required
-            </label>
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => setAttributes((all) => all.filter((x) => x.id !== a.id))}
-            >
-              Remove
-            </button>
-          </div>
-        ))}
-        <p>
-          <button
-            type="button"
-            className="secondary"
-            onClick={() =>
-              setAttributes((all) => [
-                ...all,
-                { id: Math.max(0, ...all.map((a) => a.id)) + 1, name: '', kind: 'Text', required: false, choices: '' },
-              ])
-            }
-          >
-            Add attribute
-          </button>
-        </p>
-        <ErrorBox error={error} />
-        <button disabled={busy}>Create product type</button>
-      </form>
-      {saved && (
-        <div className="success" role="status">
-          Created “{saved}”. <a href="#/new-product">Add a product</a>
-        </div>
-      )}
-
-      <h2>Existing types</h2>
-      <ErrorBox error={types.error} />
+      <ErrorBox error={types.error ?? configuration.error} />
       <div className="table">
         <table>
           <thead>
             <tr>
               <th>Name</th>
               <th>Attributes</th>
+              <th />
             </tr>
           </thead>
           <tbody>
             {types.data?.map((type) => (
               <tr key={type.id}>
-                <td>{type.name}</td>
+                <td>
+                  {type.name}
+                  {type.isArchived && <div className="muted">Archived: no new products</div>}
+                </td>
                 <td>
                   {type.attributes
-                    .map((a) => `${a.name} (${kinds[a.kind].toLowerCase()}${a.required ? ', required' : ''})`)
+                    .filter((a) => !a.isArchived)
+                    .map((a) => `${a.name} (${kindNames[a.kind].toLowerCase()}${a.required ? ', required' : ''})`)
                     .join('; ') || '—'}
+                </td>
+                <td>
+                  {published[type.key] && (
+                    <>
+                      <button
+                        type="button"
+                        className="secondary"
+                        aria-label={`Edit ${type.name}`}
+                        onClick={() => setEditing(type)}
+                      >
+                        Edit
+                      </button>{' '}
+                      <button
+                        type="button"
+                        className="secondary"
+                        aria-label={`Archive ${type.name}`}
+                        disabled={busy}
+                        onClick={() =>
+                          void run(() =>
+                            createDraft(`Archive the product type ${type.name}`, [{ section, key: type.key, value: null }]),
+                          )
+                        }
+                      >
+                        Archive
+                      </button>
+                    </>
+                  )}
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+
+      <h2>{editing ? `Edit ${editing.name}` : 'New product type'}</h2>
+      {configuration.data && types.data && (
+        <ProductTypeForm
+          key={editing?.key ?? ''}
+          initial={editing && readProductType(published[editing.key] ?? {})}
+          retiredKeys={editing?.attributes.filter((a) => a.isArchived).map((a) => a.key)}
+          busy={busy}
+          submitLabel="Save as draft"
+          onSubmit={(item) => void save(item)}
+        />
+      )}
+      {editing && (
+        <p>
+          <button type="button" className="secondary" onClick={() => setEditing(undefined)}>
+            Cancel editing
+          </button>
+        </p>
+      )}
+      <ErrorBox error={error} />
     </>
   )
 }

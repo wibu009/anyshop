@@ -2,7 +2,7 @@
 
 A configurable shop template built on .NET. Deploy it once, then set up any kind of shop from the UI: books, clothes, phones and more, sold online and at the counter from the same core.
 
-> **Status:** milestone 1 of the [roadmap](docs/ROADMAP.md) works: create a product, receive stock, sell it for cash and take it back. It is not ready for a real shop or the internet; that needs milestone 4.
+> **Status:** milestones 1 and 2 of the [roadmap](docs/ROADMAP.md) work: create a product, receive stock, sell it for cash and take it back, and change the configuration through drafts, approval, versions and rollback, with help from an AI assistant if you want. It is not ready for a real shop or the internet; that needs milestone 4.
 
 ## The idea
 
@@ -44,6 +44,20 @@ You need the [.NET 10 SDK](https://dotnet.microsoft.com/download), [Node.js 22](
 
 The owner account is created only while no owner exists. Changing the setting later does not change its password. AI agents use their own account; see [the rules](.claude/rules/ai-agent-accounts.md).
 
+## Let an AI assistant prepare changes
+
+An assistant can read the configuration and write drafts. Only you can approve and publish them.
+
+1. On the page "Configuration", turn on "AI assistant". Approve and publish the draft.
+2. On the page "AI assistants", create a key. It is shown once.
+3. Connect your assistant to the MCP server `http://localhost:5080/api/mcp` with the header `Authorization: Bearer <key>`. For Claude Code:
+
+   ```bash
+   claude mcp add --transport http anyshop http://localhost:5080/api/mcp --header "Authorization: Bearer <key>"
+   ```
+
+4. Ask for something, such as "prepare a product type for comics". The assistant answers with a link to the draft.
+
 ## Test it
 
 The server tests need a PostgreSQL user that may create databases. Every test class gets its own database and drops it afterwards.
@@ -54,7 +68,7 @@ dotnet build
 dotnet test --no-build
 ```
 
-The browser checks start the application by themselves on other ports and in their own database, `anyshop_e2e`, with the AI agent account:
+The browser checks start the application by themselves on other ports and in their own database, `anyshop_e2e`. They use the AI agent account, and an owner that exists only there to approve drafts:
 
 ```bash
 cd web

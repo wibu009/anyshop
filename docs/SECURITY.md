@@ -11,7 +11,7 @@ The most valuable target is where the money goes.
 - Changing a payout account, gateway key or refund limit requires a fresh passkey check, waits 24 hours, and notifies the owner through a separate channel with a cancel link.
 - Adding another payout account or gateway counts as a change. During first setup, before the shop opens, there is no delay. Turning a gateway off is always immediate.
 - Changing the owner's sign-in or notification channel has the same delay, and the old channel is notified.
-- Saved secrets can be replaced or removed but never viewed.
+- Saved secrets can be replaced or removed but never viewed. The one exception is a new access key for an AI assistant: AnyShop makes it, shows it once, and keeps only a hash.
 - Admins cannot permanently delete orders, payments or audit records through the application.
 - Bulk customer exports require a fresh passkey check and notify the owner.
 
@@ -43,6 +43,8 @@ A valid key proves which account is calling, not that the caller is really an AI
 - **Access:** it can read and change only what its job needs. Refunds, price changes and cancellations are suggestions for a person to approve.
 - **Limits:** each job has limits on speed, records read and records changed. Exceeding them locks the worker and notifies the owner, even with a valid key.
 
+Every request above 1 MB is refused before it is read, and a draft can have at most 100 changes and 200,000 characters.
+
 Outside bots that prove their identity may read public products within limits. Unknown clients get stricter limits. Public prices can still be copied slowly; customer data, orders and costs are never public.
 
 ## Pages and plugins
@@ -55,6 +57,7 @@ Outside bots that prove their identity may read public products within limits. U
 
 - Deleting a customer's personal data keeps the anonymized transaction records.
 - Sensitive actions record who, what, when, and the values before and after, without secrets.
+- An entry is saved in the same transaction as the change it describes.
 - The audit log is append-only and can be sent to storage the shop admin cannot change.
 - Backups are stored outside the shop's own account. Restoring one must be tested.
 

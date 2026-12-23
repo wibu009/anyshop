@@ -1,8 +1,13 @@
 import { useEffect, useState } from 'react'
+import { AiAssistantsPage } from './features/account/pages/ai-assistants-page'
+import { AuditLogPage } from './features/account/pages/audit-log-page'
 import { SignInPage } from './features/account/pages/sign-in-page'
 import type { User } from './features/account/types'
 import { NewProductPage } from './features/catalog/pages/new-product-page'
 import { ProductTypesPage } from './features/catalog/pages/product-types-page'
+import { ConfigurationPage } from './features/configuration/pages/configuration-page'
+import { DraftPage } from './features/configuration/pages/draft-page'
+import { VersionPage } from './features/configuration/pages/version-page'
 import { LedgerPage } from './features/inventory/pages/ledger-page'
 import { ReceivePage } from './features/inventory/pages/receive-page'
 import { StockPage } from './features/inventory/pages/stock-page'
@@ -11,6 +16,7 @@ import { OrdersPage } from './features/orders/pages/orders-page'
 import { SellPage } from './features/orders/pages/sell-page'
 import { api, ApiError, signedOutEvent } from './shared/api/client'
 import { UserIdContext } from './shared/hooks/use-safe-submit'
+import { ErrorBoundary } from './shared/ui/error-boundary'
 import { ErrorBox } from './shared/ui/error-box'
 
 const pages = [
@@ -21,6 +27,9 @@ const pages = [
   ['ledger', 'Stock ledger'],
   ['new-product', 'New product'],
   ['product-types', 'Product types'],
+  ['configuration', 'Configuration'],
+  ['ai-assistants', 'AI assistants'],
+  ['audit-log', 'Audit log'],
 ] as const
 
 function usePath() {
@@ -34,8 +43,17 @@ function usePath() {
   return path.split('/')
 }
 
-function Page({ name, id }: { name?: string; id?: string }) {
+function Page({ path }: { path: string[] }) {
+  const [name, id, item] = path
   switch (name) {
+    case 'configuration':
+      if (id === 'drafts' && item) return <DraftPage key={item} id={item} />
+      if (id === 'versions' && item) return <VersionPage key={item} number={item} />
+      return <ConfigurationPage />
+    case 'ai-assistants':
+      return <AiAssistantsPage />
+    case 'audit-log':
+      return <AuditLogPage />
     case 'stock':
       return <StockPage />
     case 'sell':
@@ -71,7 +89,7 @@ function useUser() {
 }
 
 export function App() {
-  const [name, id] = usePath()
+  const path = usePath()
   const { user, setUser, error } = useUser()
   if (user === null) return <SignInPage onSignedIn={setUser} />
   if (!user) return <main>{error ? <ErrorBox error={error} /> : <p>Loading…</p>}</main>
@@ -88,7 +106,7 @@ export function App() {
         <strong>AnyShop</strong>
         <nav aria-label="Main">
           {pages.map(([key, label]) => (
-            <a key={key} href={`#/${key}`} aria-current={key === name ? 'page' : undefined}>
+            <a key={key} href={`#/${key}`} aria-current={key === path[0] ? 'page' : undefined}>
               {label}
             </a>
           ))}
@@ -100,7 +118,9 @@ export function App() {
       </header>
       <main>
         <UserIdContext value={user.id}>
-          <Page key={user.id} name={name} id={id} />
+          <ErrorBoundary key={path.join('/')}>
+            <Page key={user.id} path={path} />
+          </ErrorBoundary>
         </UserIdContext>
       </main>
     </>

@@ -28,8 +28,8 @@ internal sealed class GetOrdersQueryHandler(IReadDb db, IActorNames actorNames)
         }
 
         var page = await orders.OrderByDescending(o => o.CreatedAt).ThenByDescending(o => o.Id).Take(PageSize).ToListAsync(ct);
-        var name = await actorNames.LoadAsync(page.Select(o => o.Actor), ct);
+        var names = await actorNames.LoadAsync(page.Select(o => o.Actor), ct);
         return page.ConvertAll(o => new OrderSummaryResponse(o.Id, o.Number, o.Status.ToString(), o.PaymentStatus.ToString(),
-            o.FulfillmentStatus.ToString(), o.Currency, o.Total, o.CreatedAt, name(o.Actor)));
+            o.FulfillmentStatus.ToString(), o.Currency, o.Total, o.CreatedAt, names[o.Actor]));
     }
 }

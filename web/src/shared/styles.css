@@ -41,3 +41,11 @@ button:disabled { opacity: 0.55; cursor: default; }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.35rem 1.25rem; }
 dt { font-weight: 600; }
 dd { margin: 0; }
+textarea { font: inherit; padding: 0.45rem 0.6rem; border: 1px solid #9aa5b4; border-radius: 4px; box-sizing: border-box; width: 100%; }
+.difference { margin-bottom: 1rem; }
+.difference h3 { margin: 0 0 0.5rem; font-size: 1rem; }
+.difference h4 { margin: 0; font-size: 0.85rem; }
+.columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1rem; }
+.preview { border: 1px dashed #9aa5b4; border-radius: 4px; margin: 0.5rem 0; }
+pre { overflow-x: auto; background: #f5f6f8; padding: 0.75rem; }
+code { overflow-wrap: anywhere; }

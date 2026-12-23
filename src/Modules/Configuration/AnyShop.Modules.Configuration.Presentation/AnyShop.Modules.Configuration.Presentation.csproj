@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="ModelContextProtocol.AspNetCore" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../Common/AnyShop.Common.Presentation/AnyShop.Common.Presentation.csproj" />
+    <ProjectReference Include="../AnyShop.Modules.Configuration.Application/AnyShop.Modules.Configuration.Application.csproj" />
+  </ItemGroup>
+</Project>

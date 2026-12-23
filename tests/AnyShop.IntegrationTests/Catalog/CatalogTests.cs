@@ -10,17 +10,17 @@ public sealed class CatalogTests(Shop shop) : IClassFixture<Shop>
     [Fact]
     public async Task Attribute_values_are_checked_against_the_product_type()
     {
-        var type = (await shop.PostAsync("/api/product-types", new
+        var type = await shop.AddTypeAsync("comic", new
         {
             name = "Comic",
             attributes = new object[]
             {
-                new { name = "Author", kind = "Text", required = true },
-                new { name = "Pages", kind = "Number", required = false },
-                new { name = "Signed", kind = "YesNo", required = false },
-                new { name = "Cover", kind = "Choice", required = true, choices = new[] { "Hard", "Soft" } },
+                new { key = "a1", name = "Author", kind = "Text", required = true },
+                new { key = "a2", name = "Pages", kind = "Number", required = false },
+                new { key = "a3", name = "Signed", kind = "YesNo", required = false },
+                new { key = "a4", name = "Cover", kind = "Choice", required = true, choices = new[] { "Hard", "Soft" } },
             },
-        })).Read<ProductTypeResponse>();
+        });
         Assert.Equal("Quantity", type.TrackingMode);
 
         Task<Reply> CreateAsync(object attributes) => shop.PostAsync("/api/products", new

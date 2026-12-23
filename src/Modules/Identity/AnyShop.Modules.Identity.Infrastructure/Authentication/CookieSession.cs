@@ -11,7 +11,7 @@ internal sealed class CookieSession(IHttpContextAccessor accessor) : IUserSessio
     private HttpContext Context => accessor.HttpContext
         ?? throw new InvalidOperationException("A session needs a request.");
 
-    public Task StartAsync(User user) => Context.SignInAsync(SessionClaims.For(user));
+    public Task StartAsync(User user) => Context.SignInAsync(SessionClaims.For(user.ToActor(), "password"));
 
     public Task EndAsync() => Context.SignOutAsync();
 }

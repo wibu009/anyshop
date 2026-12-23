@@ -12,6 +12,8 @@ public sealed record Error(string Code, string Message, ErrorType Type)
 
     public static Error NotFound(string message) => new("not_found", message, ErrorType.NotFound);
 
+    public static Error Forbidden(string message) => new("forbidden", message, ErrorType.Forbidden);
+
     public static Error Invalid(string code, string message) => new(code, message, ErrorType.Invalid);
 
     public static Error InvalidField(string field, string message) =>

@@ -26,8 +26,8 @@ internal sealed class GetStockMovementsQueryHandler(IReadDb db, IActorNames acto
         }
 
         var page = await movements.OrderByDescending(m => m.Id).Take(PageSize).ToListAsync(ct);
-        var name = await actorNames.LoadAsync(page.Select(m => m.Actor), ct);
+        var names = await actorNames.LoadAsync(page.Select(m => m.Actor), ct);
         return page.ConvertAll(m => new MovementResponse(
-            m.Id, m.VariantId, m.LocationId, m.Quantity, m.UnitCost, m.Reason.ToString(), m.SourceId, m.CreatedAt, name(m.Actor)));
+            m.Id, m.VariantId, m.LocationId, m.Quantity, m.UnitCost, m.Reason.ToString(), m.SourceId, m.CreatedAt, names[m.Actor]));
     }
 }

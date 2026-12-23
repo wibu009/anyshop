@@ -31,6 +31,7 @@ public static class ApiResults
         var status = error.Type switch
         {
             ErrorType.NotFound => StatusCodes.Status404NotFound,
+            ErrorType.Forbidden => StatusCodes.Status403Forbidden,
             ErrorType.Invalid => StatusCodes.Status400BadRequest,
             _ => StatusCodes.Status409Conflict,
         };

@@ -13,7 +13,8 @@ internal sealed class CreateProductCommandHandler(
 {
     public async Task<Result<ProductResponse>> HandleAsync(CreateProductCommand command, CancellationToken ct)
     {
-        if (await types.FindAsync(command.ProductTypeId, ct) is not { } type)
+        // Locked, so a configuration published at the same moment cannot change the attributes under this product.
+        if (await types.LockAsync(command.ProductTypeId, ct) is not { } type)
         {
             return ProductTypeErrors.NotChosen;
         }

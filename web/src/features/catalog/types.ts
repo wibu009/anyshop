@@ -8,13 +8,23 @@ export interface AttributeDefinition {
   kind: AttributeKind
   required: boolean
   choices: string[]
+  isArchived: boolean
 }
 
 export interface ProductType {
   id: string
+  key: string
   name: string
   trackingMode: string
   attributes: AttributeDefinition[]
+  isArchived: boolean
+}
+
+/** A product type as the configuration describes it. */
+export interface ProductTypeItem {
+  name: string
+  trackingMode?: string
+  attributes: { key: string; name: string; kind: AttributeKind; required?: boolean; choices?: string[] | null }[]
 }
 
 export interface Variant {

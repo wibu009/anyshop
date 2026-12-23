@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using System.Reflection;
 using AnyShop.Modules.Catalog.Infrastructure;
 using NetArchTest.Rules;
@@ -13,7 +14,7 @@ public sealed class LayerTests
 {
     private const string EntityFramework = "Microsoft.EntityFrameworkCore";
     private const string AspNetCore = "Microsoft.AspNetCore";
-    private static readonly string[] ModuleNames = ["Catalog", "Identity", "Inventory", "Orders", "Payments"];
+    private static readonly string[] ModuleNames = ["Catalog", "Configuration", "Identity", "Inventory", "Orders", "Payments"];
     private static readonly Assembly[] Assemblies = LoadAssemblies();
 
     public static TheoryData<string> Projects(string layer) =>
@@ -29,6 +30,22 @@ public sealed class LayerTests
     [MemberData(nameof(Projects), "Contracts")]
     public void Contracts_do_not_reveal_how_the_module_works(string project) =>
         AssertNoDependency(project, [EntityFramework, AspNetCore, .. LayersOf(ModuleOf(project), "Domain", "Application", "Infrastructure", "Presentation")]);
+
+    /// <summary>
+    /// A module can only move to its own process later if its contracts carry plain data. A query or a function
+    /// cannot travel over a network.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Projects), "Contracts")]
+    public void Contracts_exchange_only_data(string project)
+    {
+        var exchanged = Assemblies.Single(a => a.GetName().Name == project).GetTypes().Where(t => t.IsInterface)
+            .SelectMany(t => t.GetMethods()).SelectMany(m => m.GetParameters().Select(p => p.ParameterType).Append(m.ReturnType))
+            .SelectMany(Parts);
+        Assert.DoesNotContain(exchanged, t => t.IsAssignableTo(typeof(Delegate)) || t.IsAssignableTo(typeof(IQueryable)) || t.IsAssignableTo(typeof(Expression)));
+
+        static IEnumerable<Type> Parts(Type type) => type.GetGenericArguments().SelectMany(Parts).Append(type);
+    }
 
     [Theory]
     [MemberData(nameof(Projects), "Application")]

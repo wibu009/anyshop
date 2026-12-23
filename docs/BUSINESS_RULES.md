@@ -17,7 +17,7 @@ This is the source of truth for how selling works. If another document disagrees
 - 2.2 A product type has one tracking mode: `None` for services and digital goods, `Quantity`, `Serial` or `Batch`. The mode cannot change once stock exists.
 - 2.3 Vehicles and other one-off items use `Serial`, with attributes and an optional price on the individual unit.
 - 2.4 Quantities are decimals with a unit of measure. Whole numbers are required unless the product type allows fractions, such as goods sold by weight. Until that toggle exists, every quantity is a whole number of pieces.
-- 2.5 An attribute, variant or product already in use is archived, not deleted.
+- 2.5 An attribute, product type, variant or product already in use is archived, not deleted. Products of an archived type can still be received, sold and returned. A published change can never alter the kind of a value that products already have, or remove a choice they use.
 - 2.6 SKUs are unique. A barcode points to at most one active variant.
 
 ## 3. Stock
@@ -92,8 +92,8 @@ An order has three separate statuses because payment and delivery do not happen 
 
 - 9.1 Turning a feature off stops new use. Existing deposits, warranties, debts and points continue until they are settled.
 - 9.2 Published configuration affects new orders only.
-- 9.3 Approval applies to one exact draft version. Any later edit needs a new approval.
-- 9.4 If the published version changed after a draft was created, the draft must be updated and validated again.
+- 9.3 Approval applies to one exact draft version. Any later edit needs a new approval. Only a person can approve, publish or roll back.
+- 9.4 If the published version changed after a draft was created, the draft must be updated and validated again, and approved again.
 - 9.5 Points, gift cards, customer debt and supplier debt are ledgers like stock, not editable balances.
 
 ## 10. Customers, invoices and records

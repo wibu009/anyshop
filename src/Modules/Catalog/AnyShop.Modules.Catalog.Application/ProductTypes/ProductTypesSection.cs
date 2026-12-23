@@ -1,0 +1,229 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
+using AnyShop.Common.Application.Serialization;
+using AnyShop.Common.Domain.Results;
+using AnyShop.Modules.Catalog.Domain.ProductTypes;
+using AnyShop.Modules.Catalog.Domain.Products;
+using AnyShop.Modules.Configuration.Contracts;
+
+namespace AnyShop.Modules.Catalog.Application.ProductTypes;
+
+/// <summary>Product types as a part of the configuration.</summary>
+internal sealed class ProductTypesSection(IProductTypeRepository types, IProductRepository products) : IConfigurationSection
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
+    {
+        // Strict on purpose: a field that is almost right must be a problem, not a different meaning.
+        PropertyNameCaseInsensitive = false,
+        Converters = { new ExactEnumConverter<AttributeKind>(), new ExactEnumConverter<TrackingMode>() },
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+    };
+
+    private sealed record Item(string? Name, TrackingMode? TrackingMode, List<NewAttribute>? Attributes);
+
+    public string Name => "productTypes";
+
+    public string Description =>
+        "Kinds of products, such as books, and the attributes their products have. Removing a type or an attribute archives it: "
+        + "existing products keep it, new products cannot use it. Keep the key of an attribute when you rename it.";
+
+    public JsonObject ItemSchema => JsonNode.Parse(
+        """
+        {
+          "type": "object",
+          "properties": {
+            "name": { "type": "string", "maxLength": 100, "description": "Shown to people. Unique among product types." },
+            "trackingMode": { "enum": ["Quantity"], "description": "How stock is counted. Quantity is the only mode so far." },
+            "attributes": {
+              "type": "array",
+              "maxItems": 50,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "key": { "type": "string", "pattern": "^[a-z0-9-]{1,50}$", "description": "Never changes, so stored values keep their meaning." },
+                  "name": { "type": "string", "maxLength": 100 },
+                  "kind": { "enum": ["Text", "Number", "YesNo", "Choice"] },
+                  "required": { "type": "boolean" },
+                  "choices": { "type": "array", "items": { "type": "string" }, "description": "Only for the kind Choice." }
+                },
+                "required": ["key", "name", "kind"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": ["name", "attributes"],
+          "additionalProperties": false,
+          "examples": [
+            {
+              "name": "Book",
+              "attributes": [
+                { "key": "author", "name": "Author", "kind": "Text", "required": true },
+                { "key": "cover", "name": "Cover", "kind": "Choice", "choices": ["Hard", "Soft"] }
+              ]
+            }
+          ]
+        }
+        """)!.AsObject();
+
+    public async Task<IReadOnlyDictionary<string, JsonObject>> ExportAsync(CancellationToken ct) =>
+        (await types.GetAllAsync(ct)).Where(t => !t.IsArchived).ToDictionary(t => t.Key, t => ToJson(t.ToDefinition()));
+
+    public Task LockAsync(IReadOnlyCollection<string> changedKeys, CancellationToken ct) => types.LockAsync(changedKeys, ct);
+
+    public async Task<IReadOnlyList<ConfigurationProblem>> ValidateAsync(IReadOnlyDictionary<string, JsonObject> items, CancellationToken ct)
+    {
+        var problems = new List<ConfigurationProblem>();
+        var existing = (await types.GetAllAsync(ct)).ToDictionary(t => t.Key);
+        
+        // Exact names, as before there were versions: a shop may have both "Book" and "book".
+        var names = new Dictionary<string, string>();
+        foreach (var (key, value) in items)
+        {
+            var definition = Read(key, value);
+            if (!definition.IsSuccess)
+            {
+                problems.AddRange(definition.Error.Fields.Select(f => new ConfigurationProblem(Name, key, f.Key, f.Value)));
+                continue;
+            }
+
+            if (!names.TryAdd(definition.Value.Name, key))
+            {
+                problems.Add(new ConfigurationProblem(Name, key, "name",
+                    $"Two product types are named \"{definition.Value.Name}\": \"{names[definition.Value.Name]}\" and \"{key}\"."));
+            }
+
+            if (existing.TryGetValue(key, out var type))
+            {
+                await CheckValuesInUseAsync(type, definition.Value, problems, ct);
+            }
+        }
+
+        return problems;
+    }
+
+    public async Task<ItemDescription> DescribeAsync(
+        string key, JsonObject? before, JsonObject? after, bool isPending, CancellationToken ct)
+    {
+        var (old, current) = (ReadOrNull(key, before), ReadOrNull(key, after));
+        if ((before is not null && old is null) || (after is not null && current is null))
+        {
+            return new ItemDescription($"Product type \"{key}\"", [], []);
+        }
+
+        var type = isPending ? (await types.GetAllAsync(ct)).SingleOrDefault(t => t.Key == key) : null;
+        var count = type is null ? 0 : await products.CountByTypeAsync(type.Id, ct);
+        var warnings = new List<string>();
+        if (type is { IsArchived: true } && current is not null)
+        {
+            warnings.Add($"This key belongs to the archived product type \"{type.Name}\", so publishing brings that type back. "
+                + $"Its {count} existing products become products of \"{current.Name}\".");
+            old = type.ToDefinition();
+        }
+
+        if (current is null)
+        {
+            warnings.Add($"The type is archived. Its {(isPending ? $"{count} " : "")}existing products can still be sold, but no new ones can be added.");
+        }
+
+        var lines = new List<DescriptionLine> { new("Name", old?.Name, current?.Name) };
+        var keys = (old?.Attributes ?? []).Concat(current?.Attributes ?? []).Select(a => a.Key).Distinct();
+        foreach (var attributeKey in keys)
+        {
+            var (oldAttribute, newAttribute) = (Find(old, attributeKey), Find(current, attributeKey));
+            lines.Add(new DescriptionLine($"Attribute {attributeKey}", Describe(oldAttribute),
+                newAttribute is null && current is not null ? "Archived: existing products keep their value, new ones do not have it" : Describe(newAttribute)));
+            if (oldAttribute is null && type?.Attributes.FirstOrDefault(a => a.IsArchived && a.Key == attributeKey) is { } archived)
+            {
+                warnings.Add($"The key \"{attributeKey}\" belongs to the archived attribute \"{archived.Name}\", so publishing brings it back with the values that products already have.");
+            }
+        }
+
+        return new ItemDescription($"Product type \"{(current ?? old)!.Name}\"", lines, warnings);
+
+        static AttributeDefinition? Find(ProductTypeDefinition? definition, string attributeKey) =>
+            definition?.Attributes.FirstOrDefault(a => a.Key == attributeKey);
+
+        static string? Describe(AttributeDefinition? a) => a is null
+            ? null
+            : $"{a.Name}: {a.Kind}, {(a.Required ? "required" : "optional")}{(a.Choices.Count > 0 ? $", choices: {string.Join(" / ", a.Choices)}" : "")}";
+    }
+
+    public async Task<IReadOnlyList<RetiredKey>> GetRetiredKeysAsync(CancellationToken ct) =>
+    [
+        .. (await types.GetAllAsync(ct)).OrderBy(t => t.Key, StringComparer.Ordinal).SelectMany(t => t.IsArchived
+            ? [new RetiredKey(t.Key, t.Name)]
+            : t.Attributes.Where(a => a.IsArchived).Select(a => new RetiredKey($"{t.Key}/{a.Key}", a.Name))),
+    ];
+
+    public async Task ApplyAsync(IReadOnlyDictionary<string, JsonObject> items, CancellationToken ct)
+    {
+        var existing = (await types.GetAllAsync(ct)).ToDictionary(t => t.Key);
+        foreach (var (key, value) in items)
+        {
+            var definition = Read(key, value).Value;
+            if (existing.TryGetValue(key, out var type))
+            {
+                type.Apply(definition);
+            }
+            else
+            {
+                types.Add(ProductType.Create(key, definition));
+            }
+        }
+
+        foreach (var type in existing.Values.Where(t => !items.ContainsKey(t.Key)))
+        {
+            type.Archive();
+        }
+    }
+
+    /// <summary>A change must not turn values that products already have into nonsense.</summary>
+    private async Task CheckValuesInUseAsync(
+        ProductType type, ProductTypeDefinition definition, List<ConfigurationProblem> problems, CancellationToken ct)
+    {
+        foreach (var (index, attribute) in definition.Attributes.Index())
+        {
+            if (type.Attributes.FirstOrDefault(a => a.Key == attribute.Key) is not { } old)
+            {
+                continue;
+            }
+
+            if (old.Kind != attribute.Kind)
+            {
+                if (await products.AnyWithAttributeAsync(type.Id, attribute.Key, ct))
+                {
+                    problems.Add(new ConfigurationProblem(Name, type.Key, $"attributes.{index}",
+                        $"Products of \"{type.Name}\" already have a value for \"{old.Name}\", so it cannot change from {old.Kind} to {attribute.Kind}. "
+                        + "Add a new attribute with another key instead."));
+                }
+            }
+            else if (old.Choices.Except(attribute.Choices).ToList() is { Count: > 0 } removed
+                && await products.FindUsedChoiceAsync(type.Id, attribute.Key, removed, ct) is { } used)
+            {
+                problems.Add(new ConfigurationProblem(Name, type.Key, $"attributes.{index}",
+                    $"Products of \"{type.Name}\" use the choice \"{used}\" of \"{old.Name}\", so it cannot be removed."));
+            }
+        }
+    }
+
+    private static ProductTypeDefinition? ReadOrNull(string key, JsonObject? value) =>
+        value is not null && Read(key, value) is { IsSuccess: true } definition ? definition.Value : null;
+
+    private static Result<ProductTypeDefinition> Read(string key, JsonObject value)
+    {
+        try
+        {
+            var item = value.Deserialize<Item>(Json)!;
+            return ProductTypeDefinition.Create(item.Name, item.TrackingMode, item.Attributes);
+        }
+        catch (JsonException e)
+        {
+            return Error.InvalidField("", $"The product type \"{key}\" does not match the schema at {e.Path ?? "$"}.");
+        }
+    }
+
+    private static JsonObject ToJson(ProductTypeDefinition definition) => JsonSerializer.SerializeToNode(
+        new Item(definition.Name, definition.TrackingMode,
+            [.. definition.Attributes.Select(a => new NewAttribute(a.Key, a.Name, a.Kind, a.Required, a.Choices))]), Json)!.AsObject();
+}

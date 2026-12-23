@@ -19,6 +19,7 @@ When staff and customer sign-in are built, add `ai.staff@anyshop.local` and `ai.
 6. Do not grant the AI accounts more access than they need, and do not add ad-hoc accounts to get around a problem.
 7. Work in the **AI Sandbox** location and prefix products, types and other shop-wide records you create with `AI -`. Do not change the developer's data. Clean up afterwards where the application allows it; reverse stock with a new movement instead of deleting ledger rows.
 8. Do not print passwords, authenticator secrets or one-time codes in commits, pull requests, logs, screenshots or chat. Point to the constant instead.
-9. If the AI accounts are missing, say so and ask. Do not borrow the developer's account.
+9. Approving, publishing and rolling back the configuration is a decision for a person, so the server refuses the AI accounts. In local development, prepare the draft and ask the developer to publish it. Never create an owner account in the developer's database to get around this.
+10. If the AI accounts are missing, say so and ask. Do not borrow the developer's account.
 
-Automated tests create their own users in an isolated test database and use neither account.
+Automated tests create their own users in an isolated test database. The browser checks do the same for the person who approves drafts, and use the AI account for the rest.

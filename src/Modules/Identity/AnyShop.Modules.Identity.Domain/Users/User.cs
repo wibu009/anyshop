@@ -24,6 +24,8 @@ public sealed class User
 
     public static string NormalizeEmail(string? email) => email?.Trim().ToLowerInvariant() ?? "";
 
+    public Actor ToActor() => new(Type, Id, OnBehalfOfId: null);
+
     private static User Create(string email, string passwordHash, ActorType type, bool isSample) =>
         new()
         {
