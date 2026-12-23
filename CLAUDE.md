@@ -38,8 +38,23 @@ AI agents sign in only with the `ai.*` accounts. The developer's account belongs
 
 ## Commands
 
-Add the exact setup, build, test and run commands here as soon as milestone 1 creates them.
+First-time setup is in `README.md`. PostgreSQL must be running.
+
+| Task | Command |
+|---|---|
+| Database | `docker compose up -d --wait`, or a local PostgreSQL user `anyshop` that may create databases |
+| Build | `dotnet build` |
+| Server tests | `ANYSHOP_TEST_DB="Host=localhost;Username=anyshop;Password=anyshop;Database=postgres" dotnet test --no-build` |
+| One test class | add `--filter-class AnyShop.Tests.SaleTests` |
+| Run the server | `dotnet run --project src/AnyShop.Api` (http://localhost:5080) |
+| Run the web app | `npm run dev` in `web/` (http://localhost:5173) |
+| Web checks | `npm run lint` and `npm run build` in `web/` |
+| Browser checks | `npm run e2e` in `web/`; it starts its own server and database |
+| New migration | `dotnet tool restore`, then `dotnet ef migrations add <Name> --project src/AnyShop.Api -o Migrations` |
 
 ## Lessons
 
 Add short, general lessons here when a mistake is likely to happen again. Remove lessons that are no longer true.
+
+- A concurrency test proves nothing unless the requests overlap. Use `TestDatabase.OverlapAsync`, then remove the lock under test once and check that the test fails.
+- Links between tables of different modules, and triggers for append-only tables, are plain SQL in a migration. Add them there when you add a table.

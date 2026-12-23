@@ -2,7 +2,7 @@
 
 A configurable shop template built on .NET. Deploy it once, then set up any kind of shop from the UI: books, clothes, phones and more, sold online and at the counter from the same core.
 
-> **Status:** planning. There is no runnable code yet. See the [roadmap](docs/ROADMAP.md).
+> **Status:** milestone 1 of the [roadmap](docs/ROADMAP.md) works: create a product, receive stock, sell it for cash and take it back. It is not ready for a real shop or the internet; that needs milestone 4.
 
 ## The idea
 
@@ -13,9 +13,54 @@ Most shop projects hard-code one kind of product. AnyShop keeps a small, strict 
 - **One path for every change:** the admin UI, industry presets and AI tools (through MCP) all create a draft, which is validated, previewed, approved by a person, published, and can be rolled back.
 - **Assume accounts get stolen:** a compromised admin, staff or customer account should cause limited, recoverable damage.
 
-## Planned stack
+## Stack
 
-.NET 10, ASP.NET Core, EF Core, PostgreSQL, React, TypeScript, Vite, and [Puck](https://puckeditor.com) for visual page editing.
+.NET 10, ASP.NET Core, EF Core, PostgreSQL, React, TypeScript and Vite. [Puck](https://puckeditor.com) for visual page editing is planned.
+
+## Run it locally
+
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download), [Node.js 22](https://nodejs.org) or later, and PostgreSQL 16 or later.
+
+1. Start the database: `docker compose up -d --wait`. Without Docker, create a PostgreSQL user `anyshop` with password `anyshop` that may create databases, for example `CREATE ROLE anyshop LOGIN CREATEDB PASSWORD 'anyshop';`. To use another database, set `ConnectionStrings__AnyShop`.
+2. Choose the password of your own account, `dev@anyshop.local`. It needs at least 10 characters and stays on your computer:
+
+   ```bash
+   dotnet user-secrets set "Owner:Password" "<your password>" --project src/AnyShop.Api
+   ```
+
+3. Start the server. It creates the tables, your account, the AI agent account and two locations on the first run:
+
+   ```bash
+   dotnet run --project src/AnyShop.Api
+   ```
+
+4. In a second terminal, start the web app and open http://localhost:5173:
+
+   ```bash
+   cd web
+   npm ci
+   npm run dev
+   ```
+
+The owner account is created only while no owner exists. Changing the setting later does not change its password. AI agents use their own account; see [the rules](.claude/rules/ai-agent-accounts.md).
+
+## Test it
+
+The server tests need a PostgreSQL user that may create databases. Every test class gets its own database and drops it afterwards.
+
+```bash
+export ANYSHOP_TEST_DB="Host=localhost;Username=anyshop;Password=anyshop;Database=postgres"
+dotnet build
+dotnet test --no-build
+```
+
+The browser checks start the application by themselves on other ports and in their own database, `anyshop_e2e`, with the AI agent account:
+
+```bash
+cd web
+npx playwright install chromium
+npm run e2e
+```
 
 ## Documentation
 
