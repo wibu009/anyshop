@@ -1,10 +1,48 @@
-/** Formats a decimal string without turning it into a floating point number. */
-export function formatNumber(value: string, maximumFractionDigits = 2) {
-  return new Intl.NumberFormat('en', { maximumFractionDigits }).format(value as Intl.StringNumericLiteral)
+/** How this shop writes amounts. Comes from its published settings. */
+export interface Shop {
+  name: string
+  currency: string
+  currencyDecimals: number
+  numberFormat: string
+  currencyDisplay: string
 }
 
-export const formatMoney = (value: string, currency?: string) =>
-  currency ? `${formatNumber(value)} ${currency}` : formatNumber(value)
+let shop: Shop = { name: '', currency: '', currencyDecimals: 2, numberFormat: '1,234.56', currencyDisplay: 'Code' }
+
+/** The separators for thousands and for decimals. */
+const separators: Record<string, [string, string]> = {
+  '1,234.56': [',', '.'],
+  '1.234,56': ['.', ','],
+  '1 234,56': ['\u00a0', ','],
+}
+
+export const setShopFormat = (next: Shop) => void (shop = next)
+export const shopName = () => shop.name || 'AnyShop'
+export const shopCurrency = () => shop.currency
+
+/** Formats a decimal string without turning it into a floating point number. */
+export function formatNumber(value: string, maximumFractionDigits = 2, minimumFractionDigits = 0) {
+  const [thousands, decimal] = separators[shop.numberFormat] ?? [',', '.']
+  return new Intl.NumberFormat('en', { maximumFractionDigits, minimumFractionDigits })
+    .formatToParts(value as Intl.StringNumericLiteral)
+    .map((part) => (part.type === 'group' ? thousands : part.type === 'decimal' ? decimal : part.value))
+    .join('')
+}
+
+/** Shows the smallest units of the currency, so 12.5 USD reads 12.50. An average cost can have more digits. */
+export function formatMoney(value: string, currency?: string) {
+  const amount = formatNumber(value, Math.max(2, shop.currencyDecimals), shop.currencyDecimals)
+  if (!currency) return amount
+  if (shop.currencyDisplay !== 'Symbol') return `${amount} ${currency}`
+
+  const symbol =
+    new Intl.NumberFormat('en', { style: 'currency', currency, currencyDisplay: 'narrowSymbol' })
+      .formatToParts(0)
+      .find((part) => part.type === 'currency')?.value ?? currency
+  const isBefore = /[$£¥₩₹₱฿₦₪]/.test(symbol) || (symbol === '€' && shop.numberFormat === '1,234.56')
+  if (!isBefore) return `${amount} ${symbol}`
+  return amount.startsWith('-') ? `-${symbol}${amount.slice(1)}` : `${symbol}${amount}`
+}
 
 export const formatTime = (value: string) =>
   new Date(value).toLocaleString('en', { dateStyle: 'medium', timeStyle: 'short' })

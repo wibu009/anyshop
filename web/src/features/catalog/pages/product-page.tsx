@@ -1,0 +1,162 @@
+import { useState } from 'react'
+import { OptionFields } from '../option-fields'
+import type { Variant } from '../types'
+import { useCatalog, type CatalogItem } from '../use-catalog'
+import { PieceList } from '../../inventory/piece-list'
+import { api } from '../../../shared/api/client'
+import { useAction } from '../../../shared/hooks/use-action'
+import { formatMoney, shopCurrency } from '../../../shared/lib/format'
+import { splitValues } from '../../../shared/lib/lines'
+import { ErrorBox } from '../../../shared/ui/error-box'
+import { Field, fieldError } from '../../../shared/ui/field'
+import { MoneyInput } from '../../../shared/ui/money-input'
+
+function VariantRow({ item, onSaved }: { item: CatalogItem; onSaved: () => Promise<void> }) {
+  const [editing, setEditing] = useState(false)
+  const [price, setPrice] = useState(item.price)
+  const [barcode, setBarcode] = useState(item.barcode ?? '')
+  const { busy, error, run } = useAction()
+  const save = () =>
+    run(async () => {
+      if (price !== item.price) await api.put<Variant>(`/variants/${item.id}/price`, { price })
+      if (barcode !== (item.barcode ?? '')) await api.put<Variant>(`/variants/${item.id}/barcode`, { barcode })
+      await onSaved()
+      setEditing(false)
+    })
+
+  return (
+    <tr>
+      <td>
+        {Object.values(item.options).join(', ') || '—'}
+        {item.isArchived && <div className="muted">Archived: sold out, not bought in</div>}
+        <ErrorBox error={error} />
+      </td>
+      <td>{item.sku}</td>
+      <td>
+        {editing ? (
+          <input aria-label={`Barcode of ${item.sku}`} value={barcode} onChange={(e) => setBarcode(e.target.value)} maxLength={64} />
+        ) : (
+          (item.barcode ?? '—')
+        )}
+      </td>
+      <td className="number">
+        {editing ? <MoneyInput aria-label={`Price of ${item.sku}`} value={price} onChange={setPrice} /> : formatMoney(item.price)}
+      </td>
+      <td>
+        {editing ? (
+          <>
+            <button type="button" disabled={busy} onClick={() => void save()}>
+              Save
+            </button>{' '}
+            <button type="button" className="secondary" onClick={() => setEditing(false)}>
+              Cancel
+            </button>
+          </>
+        ) : (
+          <>
+            <button type="button" className="secondary" aria-label={`Edit ${item.sku}`} onClick={() => setEditing(true)}>
+              Edit
+            </button>{' '}
+            <button
+              type="button"
+              className="secondary"
+              aria-label={`${item.isArchived ? 'Bring back' : 'Archive'} ${item.sku}`}
+              disabled={busy}
+              onClick={() =>
+                void run(async () => {
+                  await api.post(`/variants/${item.id}/${item.isArchived ? 'restore' : 'archive'}`)
+                  await onSaved()
+                })
+              }
+            >
+              {item.isArchived ? 'Bring back' : 'Archive'}
+            </button>
+          </>
+        )}
+      </td>
+    </tr>
+  )
+}
+
+export function ProductPage({ id }: { id: string }) {
+  const catalog = useCatalog()
+  const { busy, error, run } = useAction()
+  const [options, setOptions] = useState<Record<string, string>>({})
+  const [price, setPrice] = useState('')
+  const items = catalog.items.filter((item) => item.product.id === id)
+  const product = items[0]?.product
+  const type = catalog.types?.find((t) => t.id === product?.productTypeId)
+  if (!product || !type) return catalog.products ? <p>This product does not exist.</p> : <ErrorBox error={catalog.error} />
+
+  const offered = type.options.filter((o) => !o.isArchived)
+  const addVariants = () =>
+    run(async () => {
+      const chosen = Object.entries(options).map(([key, text]) => [key, splitValues(text)] as const)
+      await api.post(`/products/${id}/variants`, {
+        options: Object.fromEntries(chosen.filter(([, list]) => list.length > 0)),
+        price,
+      })
+      setOptions({})
+      await catalog.reload()
+    })
+
+  return (
+    <>
+      <h1>{product.name}</h1>
+      <dl>
+        <dt>Type</dt>
+        <dd>{type.name}</dd>
+        {type.attributes
+          .filter((a) => product.attributes[a.key] !== undefined)
+          .map((a) => {
+            const value = product.attributes[a.key]
+            return (
+              <div key={a.key} style={{ display: 'contents' }}>
+                <dt>{a.name}</dt>
+                <dd>{value === true ? 'Yes' : value === false ? 'No' : value}</dd>
+              </div>
+            )
+          })}
+      </dl>
+      <h2>Variants</h2>
+      <div className="table">
+        <table>
+          <thead>
+            <tr>
+              <th>{type.options.map((o) => o.name).join(', ') || 'Variant'}</th>
+              <th>SKU</th>
+              <th>Barcode</th>
+              <th className="number">Price ({shopCurrency()})</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((item) => (
+              <VariantRow key={item.id} item={item} onSaved={catalog.reload} />
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {offered.length > 0 && !type.isArchived && (
+        <form
+          className="card"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void addVariants()
+          }}
+        >
+          <h3>Add variants</h3>
+          <OptionFields options={offered} values={options} onChange={setOptions} errorOf={(key) => fieldError(error, `options.${key}`)} />
+          <Field label="Price of the new variants" error={fieldError(error, 'price')}>
+            <MoneyInput value={price} onChange={setPrice} required />
+          </Field>
+          <button disabled={busy}>Add variants</button>
+          <ErrorBox error={error} />
+        </form>
+      )}
+
+      {type.trackingMode === 'Serial' && items.map((item) => <PieceList key={item.id} item={item} />)}
+    </>
+  )
+}

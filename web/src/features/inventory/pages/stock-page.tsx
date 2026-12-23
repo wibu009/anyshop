@@ -1,11 +1,13 @@
 import { useState } from 'react'
-import type { Product, ProductType, Variant } from '../../catalog/types'
+import type { Product, Variant } from '../../catalog/types'
+import { useCatalog } from '../../catalog/use-catalog'
 import type { Location, StockLevel } from '../types'
 import { api } from '../../../shared/api/client'
 import { useAction } from '../../../shared/hooks/use-action'
 import { useLoad } from '../../../shared/hooks/use-load'
-import { formatMoney, formatNumber } from '../../../shared/lib/format'
+import { formatMoney, formatNumber, shopCurrency } from '../../../shared/lib/format'
 import { ErrorBox } from '../../../shared/ui/error-box'
+import { MoneyInput } from '../../../shared/ui/money-input'
 
 function PriceCell({ variant, name, onSaved }: { variant: Variant; name: string; onSaved: () => Promise<void> }) {
   const [price, setPrice] = useState<string>()
@@ -36,13 +38,7 @@ function PriceCell({ variant, name, onSaved }: { variant: Variant; name: string;
         })
       }}
     >
-      <input
-        aria-label={`New price of ${name}`}
-        value={price}
-        onChange={(e) => setPrice(e.target.value)}
-        inputMode="decimal"
-        required
-      />{' '}
+      <MoneyInput aria-label={`New price of ${name}`} value={price} onChange={setPrice} required />{' '}
       <button disabled={busy}>Save price</button>{' '}
       <button type="button" className="secondary" onClick={() => setPrice(undefined)}>
         Cancel
@@ -53,13 +49,12 @@ function PriceCell({ variant, name, onSaved }: { variant: Variant; name: string;
 }
 
 export function StockPage() {
-  const products = useLoad<Product[]>('/products')
-  const types = useLoad<ProductType[]>('/product-types')
+  const catalog = useCatalog()
   const locations = useLoad<Location[]>('/locations')
   const levels = useLoad<StockLevel[]>('/stock-levels')
 
   const describe = (product: Product) =>
-    types.data
+    catalog.types
       ?.find((t) => t.id === product.productTypeId)
       ?.attributes.filter((a) => product.attributes[a.key] !== undefined)
       .map((a) => {
@@ -71,10 +66,11 @@ export function StockPage() {
   return (
     <>
       <h1>Stock</h1>
-      <ErrorBox error={products.error ?? types.error ?? locations.error ?? levels.error} />
-      {products.data?.length === 0 && (
+      <ErrorBox error={catalog.error ?? locations.error ?? levels.error} />
+      {catalog.products?.length === 0 && (
         <p>
-          There are no products yet. Start with a <a href="#/product-types">product type</a>.
+          There are no products yet. Set the shop up with a <a href="#/quick-start">quick start</a>, or start with a{' '}
+          <a href="#/product-types">product type</a> of your own.
         </p>
       )}
       <div className="table">
@@ -83,7 +79,7 @@ export function StockPage() {
             <tr>
               <th>Product</th>
               <th>SKU</th>
-              <th className="number">Price</th>
+              <th className="number">Price ({shopCurrency()})</th>
               <th className="number">Average cost</th>
               {locations.data?.map((l) => (
                 <th key={l.id} className="number">
@@ -93,28 +89,27 @@ export function StockPage() {
             </tr>
           </thead>
           <tbody>
-            {products.data?.flatMap((product) =>
-              product.variants.map((variant) => (
-                <tr key={variant.id}>
-                  <td>
-                    {product.name}
-                    <div className="muted">{describe(product)}</div>
+            {catalog.items.map((item) => (
+              <tr key={item.id}>
+                <td>
+                  <a href={`#/products/${item.product.id}`}>{item.name}</a>
+                  <div className="muted">
+                    {describe(item.product)}
+                    {item.isArchived && ' Archived.'}
+                  </div>
+                </td>
+                <td>{item.sku}</td>
+                <td className="number">
+                  <PriceCell variant={item} name={item.name} onSaved={catalog.reload} />
+                </td>
+                <td className="number">{item.hasSerials ? 'Per piece' : formatMoney(item.averageCost)}</td>
+                {locations.data?.map((l) => (
+                  <td key={l.id} className="number">
+                    {formatNumber(levels.data?.find((x) => x.variantId === item.id && x.locationId === l.id)?.onHand ?? '0')}
                   </td>
-                  <td>{variant.sku}</td>
-                  <td className="number">
-                    <PriceCell variant={variant} name={product.name} onSaved={products.reload} />
-                  </td>
-                  <td className="number">{formatMoney(variant.averageCost)}</td>
-                  {locations.data?.map((l) => (
-                    <td key={l.id} className="number">
-                      {formatNumber(
-                        levels.data?.find((x) => x.variantId === variant.id && x.locationId === l.id)?.onHand ?? '0',
-                      )}
-                    </td>
-                  ))}
-                </tr>
-              )),
-            )}
+                ))}
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>

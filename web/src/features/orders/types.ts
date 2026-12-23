@@ -1,9 +1,35 @@
 import type { Actor, Decimal } from '../../shared/api/types'
+import type { Discount } from '../../shared/lib/discount'
+
+export interface SaleLine {
+  variantId: string
+  quantity?: string
+  serial?: string
+  discount?: Discount
+}
 
 export interface Quote {
   currency: string
+  subtotal: Decimal
+  discount: Decimal
+  tax: Decimal
   total: Decimal
-  lines: { variantId: string; quantity: Decimal; unitPrice: Decimal; lineTotal: Decimal }[]
+  lines: { variantId: string; serial: string | null; quantity: Decimal; unitPrice: Decimal; discount: Decimal; lineTotal: Decimal }[]
+}
+
+export interface ExchangeQuote {
+  returned: Decimal
+  sale: Quote
+  /** What the customer pays, or gets back if it is negative. */
+  difference: Decimal
+}
+
+/** What a scanned code belongs to. */
+export interface Scan {
+  variantId: string
+  productName: string
+  serial: string | null
+  needsSerial: boolean
 }
 
 export interface OrderSummary {
@@ -22,13 +48,20 @@ export interface OrderLine {
   id: string
   variantId: string
   productName: string
+  options: string
   sku: string
+  serial: string | null
   quantity: Decimal
   unitPrice: Decimal
+  discount: Decimal
+  orderDiscount: Decimal
+  taxRate: Decimal
+  taxAmount: Decimal
   lineTotal: Decimal
   unitCost: Decimal
   profit: Decimal
   returnedQuantity: Decimal
+  returnableQuantity: Decimal
 }
 
 export interface MoneyRecord {
@@ -39,18 +72,37 @@ export interface MoneyRecord {
   actor: Actor
 }
 
+export interface Payment extends MoneyRecord {
+  cashReceived: Decimal | null
+  change: Decimal | null
+}
+
+export interface OrderLink {
+  id: string
+  number: string
+}
+
 export interface GoodsReturn {
   id: string
+  amount: Decimal
+  exchangedFor: OrderLink | null
   createdAt: string
   actor: Actor
-  lines: { orderLineId: string; quantity: Decimal; condition: string }[]
+  lines: { orderLineId: string; quantity: Decimal; condition: string; amount: Decimal }[]
 }
 
 export interface Order extends OrderSummary {
   channel: string
   locationId: string
+  subtotal: Decimal
+  discount: Decimal
+  discountReason: string | null
+  pricesIncludeTax: boolean
+  tax: Decimal
+  returnableUntil: string | null
+  exchangedFrom: OrderLink | null
   lines: OrderLine[]
-  payments: MoneyRecord[]
+  payments: Payment[]
   refunds: MoneyRecord[]
   returns: GoodsReturn[]
 }

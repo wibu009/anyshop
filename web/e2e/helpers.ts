@@ -42,6 +42,18 @@ export async function approveAndPublish(page: Page) {
   await expect(page.getByText('Published as')).toBeVisible()
 }
 
+/** Cash needs an open shift, and a shift stays open between the tests. */
+export async function openShift(page: Page) {
+  const locations = (await (await page.request.get('/api/locations')).json()) as { id: string; name: string }[]
+  const locationId = locations.find((l) => l.name === sandbox)!.id
+  const open = (await (await page.request.get('/api/cash-shifts?open=true')).json()) as { locationId: string }[]
+  if (open.some((s) => s.locationId === locationId)) return
+  const response = await page.request.post('/api/cash-shifts', {
+    data: { id: crypto.randomUUID(), locationId, openingFloat: '500000' },
+  })
+  expect(response.status()).toBe(201)
+}
+
 /** Creates a product type the way the owner does: a form, a preview, an approval and publishing. */
 export async function publishType(browser: Browser, type: string) {
   const page = await openAsOwner(browser)

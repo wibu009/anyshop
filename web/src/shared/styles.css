@@ -49,3 +49,15 @@ textarea { font: inherit; padding: 0.45rem 0.6rem; border: 1px solid #9aa5b4; bo
 .preview { border: 1px dashed #9aa5b4; border-radius: 4px; margin: 0.5rem 0; }
 pre { overflow-x: auto; background: #f5f6f8; padding: 0.75rem; }
 code { overflow-wrap: anywhere; }
+.receipt { font-size: 0.85rem; background: #fff; padding: 0.75rem; }
+.receipt .total { font-size: 1.1rem; }
+.receipt .number { white-space: nowrap; }
+.receipt h2 { margin: 0; text-align: center; }
+.receipt td { padding: 0.2rem 0; }
+.lines { white-space: pre-line; }
+@media print {
+  body { background: none; }
+  header, .no-print { display: none; }
+  main { max-width: none; margin: 0; padding: 0; }
+  .receipt { padding: 0; }
+}

@@ -1,32 +1,25 @@
 import { useState } from 'react'
-import type { Order } from '../types'
+import { ReturnForm } from '../return-form'
+import type { Order, OrderLine } from '../types'
 import { useLoad } from '../../../shared/hooks/use-load'
-import { useSafeSubmit } from '../../../shared/hooks/use-safe-submit'
 import { formatMoney, formatNumber, formatTime } from '../../../shared/lib/format'
 import { ActorName } from '../../../shared/ui/actor-name'
 import { ErrorBox } from '../../../shared/ui/error-box'
-import { UnansweredNotice } from '../../../shared/ui/unanswered-notice'
 
-interface ReturnBody {
-  orderId: string
-  orderLineIds: string[]
+const conditions: Record<string, string> = { Resellable: 'back in stock', Damaged: 'damaged' }
+
+function returnedText(line: OrderLine) {
+  if (line.returnedQuantity === '0') return '—'
+  return line.returnableQuantity === '0' ? 'Returned' : `${formatNumber(line.returnedQuantity)} returned`
 }
 
 export function OrderPage({ id }: { id: string }) {
   const { data: order, error, reload } = useLoad<Order>(`/orders/${id}`)
-  const goodsReturn = useSafeSubmit<ReturnBody, Order>(`return of order ${id}`, '/returns')
-  const [chosen, setChosen] = useState<string[]>([])
-  const [returned, setReturned] = useState(false)
+  const [message, setMessage] = useState('')
   if (!order) return <ErrorBox error={error} />
 
-  const done = () => {
-    setChosen([])
-    setReturned(true)
-    void reload()
-  }
-  const isReturned = (lineId: string) => order.lines.some((l) => l.id === lineId && l.returnedQuantity !== '0')
-  const canReturn = order.lines.some((l) => !isReturned(l.id))
   const lineName = (lineId: string) => order.lines.find((l) => l.id === lineId)?.productName
+  const change = order.payments.find((p) => p.change !== null)
 
   return (
     <>
@@ -45,83 +38,104 @@ export function OrderPage({ id }: { id: string }) {
         <dd>{order.paymentStatus}</dd>
         <dt>Fulfillment status</dt>
         <dd>{order.fulfillmentStatus}</dd>
-        <dt>Total</dt>
-        <dd>{formatMoney(order.total, order.currency)}</dd>
-      </dl>
-
-      <h2>Products</h2>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault()
-          setReturned(false)
-          void goodsReturn.submit({ orderId: id, orderLineIds: chosen }, done)
-        }}
-      >
-        <div className="table">
-          <table>
-            <thead>
-              <tr>
-                <th>Return</th>
-                <th>Product</th>
-                <th>SKU</th>
-                <th className="number">Quantity</th>
-                <th className="number">Price</th>
-                <th className="number">Line total</th>
-                <th className="number">Cost per piece</th>
-                <th className="number">Profit at sale</th>
-              </tr>
-            </thead>
-            <tbody>
-              {order.lines.map((line) => (
-                <tr key={line.id}>
-                  <td>
-                    {isReturned(line.id) ? (
-                      'Returned'
-                    ) : (
-                      <input
-                        type="checkbox"
-                        aria-label={`Return ${line.productName}`}
-                        checked={chosen.includes(line.id)}
-                        disabled={goodsReturn.busy || goodsReturn.unanswered}
-                        onChange={(e) =>
-                          setChosen((all) => (e.target.checked ? [...all, line.id] : all.filter((x) => x !== line.id)))
-                        }
-                      />
-                    )}
-                  </td>
-                  <td>{line.productName}</td>
-                  <td>{line.sku}</td>
-                  <td className="number">{formatNumber(line.quantity)}</td>
-                  <td className="number">{formatMoney(line.unitPrice)}</td>
-                  <td className="number">{formatMoney(line.lineTotal)}</td>
-                  <td className="number">{formatMoney(line.unitCost)}</td>
-                  <td className="number">{formatMoney(line.profit)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {goodsReturn.unanswered && (
-          <UnansweredNotice what="return" onRetry={() => void goodsReturn.retry(done)} onDiscard={goodsReturn.discard} />
-        )}
-        <ErrorBox error={goodsReturn.error} />
-        {returned && (
-          <div className="success" role="status">
-            Goods are back in stock and the cash is refunded.
-          </div>
-        )}
-        {canReturn && (
+        {order.exchangedFrom && (
           <>
-            <p className="muted">
-              Return only goods that can be sold again. A product is returned with its whole quantity, and its full price
-              is refunded in cash.
-            </p>
-            <button disabled={chosen.length === 0 || goodsReturn.busy || goodsReturn.unanswered}>
-              Take back and refund cash
-            </button>
+            <dt>Exchanged for goods from</dt>
+            <dd>
+              <a href={`#/orders/${order.exchangedFrom.id}`}>{order.exchangedFrom.number}</a>
+            </dd>
           </>
         )}
-      </form>
+        {order.discount !== '0' && (
+          <>
+            <dt>Before discounts</dt>
+            <dd>{formatMoney(order.subtotal, order.currency)}</dd>
+            <dt>Discounts</dt>
+            <dd>
+              {formatMoney(order.discount, order.currency)}
+              {order.discountReason && ` (${order.discountReason})`}
+            </dd>
+          </>
+        )}
+        {order.tax !== '0' && (
+          <>
+            <dt>Tax {order.pricesIncludeTax ? 'included' : 'added'}</dt>
+            <dd>{formatMoney(order.tax, order.currency)}</dd>
+          </>
+        )}
+        <dt>Total</dt>
+        <dd>{formatMoney(order.total, order.currency)}</dd>
+        {change?.cashReceived && change.change && (
+          <>
+            <dt>Cash received and change</dt>
+            <dd>
+              {formatMoney(change.cashReceived, order.currency)}, {formatMoney(change.change, order.currency)} back
+            </dd>
+          </>
+        )}
+        {order.returnableUntil && (
+          <>
+            <dt>Goods can come back until</dt>
+            <dd>{formatTime(order.returnableUntil)}</dd>
+          </>
+        )}
+      </dl>
+      <p>
+        <a href={`#/receipt/${order.id}`}>Print the receipt</a>
+      </p>
+
+      <h2>Products</h2>
+      <div className="table">
+        <table>
+          <thead>
+            <tr>
+              <th>Returned</th>
+              <th>Product</th>
+              <th>SKU</th>
+              <th className="number">Quantity</th>
+              <th className="number">Price</th>
+              <th className="number">Line total</th>
+              <th className="number">Cost per piece</th>
+              <th className="number">Profit at sale</th>
+            </tr>
+          </thead>
+          <tbody>
+            {order.lines.map((line) => (
+              <tr key={line.id}>
+                <td>{returnedText(line)}</td>
+                <td>
+                  {line.productName}
+                  <div className="muted">{[line.options, line.serial && `Serial number: ${line.serial}`].filter(Boolean).join(', ')}</div>
+                </td>
+                <td>{line.sku}</td>
+                <td className="number">{formatNumber(line.quantity)}</td>
+                <td className="number">{formatMoney(line.unitPrice)}</td>
+                <td className="number">{formatMoney(line.lineTotal)}</td>
+                <td className="number">{formatMoney(line.unitCost)}</td>
+                <td className="number">{formatMoney(line.profit)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {message && (
+        <div className="success" role="status">
+          {message}
+        </div>
+      )}
+      {order.lines.some((l) => l.returnableQuantity !== '0') && (
+        <>
+          <h2>Return or exchange</h2>
+          <ReturnForm
+            key={order.lines.map((l) => l.returnedQuantity).join()}
+            order={order}
+            onSaved={(text) => {
+              setMessage(text)
+              void reload()
+            }}
+          />
+        </>
+      )}
 
       <h2>Payments and refunds</h2>
       <div className="table">
@@ -163,8 +177,16 @@ export function OrderPage({ id }: { id: string }) {
           <ul>
             {order.returns.map((r) => (
               <li key={r.id}>
-                {formatTime(r.createdAt)}: {r.lines.map((l) => `${formatNumber(l.quantity)} × ${lineName(l.orderLineId)}`).join(', ')},
-                taken back by <ActorName actor={r.actor} />
+                {formatTime(r.createdAt)}:{' '}
+                {r.lines
+                  .map((l) => `${formatNumber(l.quantity)} × ${lineName(l.orderLineId)} (${conditions[l.condition] ?? l.condition})`)
+                  .join(', ')}
+                , {formatMoney(r.amount, order.currency)}, taken back by <ActorName actor={r.actor} />
+                {r.exchangedFor && (
+                  <>
+                    , exchanged for <a href={`#/orders/${r.exchangedFor.id}`}>{r.exchangedFor.number}</a>
+                  </>
+                )}
               </li>
             ))}
           </ul>

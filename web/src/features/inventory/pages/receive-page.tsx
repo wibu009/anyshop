@@ -1,76 +1,160 @@
 import { useState } from 'react'
-import type { Product } from '../../catalog/types'
-import type { Location } from '../types'
+import { LocationSelect } from '../location-select'
+import type { Location, Supplier } from '../types'
+import { useCatalog } from '../../catalog/use-catalog'
 import { useLoad } from '../../../shared/hooks/use-load'
 import { useSafeSubmit } from '../../../shared/hooks/use-safe-submit'
+import { splitValues } from '../../../shared/lib/lines'
 import { ErrorBox } from '../../../shared/ui/error-box'
 import { Field, fieldError } from '../../../shared/ui/field'
+import { MoneyInput } from '../../../shared/ui/money-input'
 import { UnansweredNotice } from '../../../shared/ui/unanswered-notice'
 
 interface ReceiveBody {
   locationId: string
-  lines: { variantId: string; quantity: string; unitCost: string }[]
+  supplierId: string | null
+  supplierReference: string | null
+  lines: { variantId: string; quantity?: string; serials?: string[]; unitCost: string; price?: string }[]
 }
 
+interface Row {
+  id: number
+  variantId: string
+  quantity: string
+  serials: string
+  unitCost: string
+  price: string
+}
+
+const emptyRow = (id: number): Row => ({ id, variantId: '', quantity: '', serials: '', unitCost: '', price: '' })
+
 export function ReceivePage() {
-  const products = useLoad<Product[]>('/products')
+  const catalog = useCatalog()
   const locations = useLoad<Location[]>('/locations')
+  const suppliers = useLoad<Supplier[]>('/suppliers')
   const receipt = useSafeSubmit<ReceiveBody, unknown>('goods receipt', '/goods-receipts')
   const [locationId, setLocationId] = useState('')
-  const [variantId, setVariantId] = useState('')
-  const [quantity, setQuantity] = useState('')
-  const [unitCost, setUnitCost] = useState('')
+  const [supplierId, setSupplierId] = useState('')
+  const [reference, setReference] = useState('')
+  const [rows, setRows] = useState([emptyRow(0)])
   const [saved, setSaved] = useState(false)
 
+  const change = (id: number, patch: Partial<Row>) =>
+    setRows((all) => all.map((row) => (row.id === id ? { ...row, ...patch } : row)))
   const done = () => {
     setSaved(true)
-    setQuantity('')
-    setUnitCost('')
+    setReference('')
+    // The products stay chosen, because the next delivery is often the same.
+    setRows((all) => all.map((row) => ({ ...emptyRow(row.id), variantId: row.variantId })))
+  }
+  const submit = () => {
+    setSaved(false)
+    const lines = rows.map((row) =>
+      catalog.find(row.variantId)?.hasSerials
+        ? {
+            variantId: row.variantId,
+            serials: splitValues(row.serials),
+            unitCost: row.unitCost,
+            ...(row.price && { price: row.price }),
+          }
+        : { variantId: row.variantId, quantity: row.quantity, unitCost: row.unitCost },
+    )
+    void receipt.submit({ locationId, supplierId: supplierId || null, supplierReference: reference || null, lines }, done)
   }
 
   return (
     <>
       <h1>Receive goods</h1>
-      <ErrorBox error={products.error ?? locations.error} />
+      <ErrorBox error={catalog.error ?? locations.error ?? suppliers.error} />
       {receipt.unanswered && (
         <UnansweredNotice what="goods receipt" onRetry={() => void receipt.retry(done)} onDiscard={receipt.discard} />
       )}
       <form
-        className="card"
+        className="card wide"
         onSubmit={(e) => {
           e.preventDefault()
-          setSaved(false)
-          void receipt.submit({ locationId, lines: [{ variantId, quantity, unitCost }] }, done)
+          submit()
         }}
       >
-        <Field label="Location" error={fieldError(receipt.error, 'locationId')}>
-          <select value={locationId} onChange={(e) => setLocationId(e.target.value)} required>
-            <option value="">Choose…</option>
-            {locations.data?.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.name}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Product">
-          <select value={variantId} onChange={(e) => setVariantId(e.target.value)} required>
-            <option value="">Choose…</option>
-            {products.data?.flatMap((p) =>
-              p.variants.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {p.name} ({v.sku})
-                </option>
-              )),
-            )}
-          </select>
-        </Field>
-        <Field label="Quantity" error={fieldError(receipt.error, 'lines.0.quantity')}>
-          <input value={quantity} onChange={(e) => setQuantity(e.target.value)} required inputMode="numeric" />
-        </Field>
-        <Field label="Cost per piece" error={fieldError(receipt.error, 'lines.0.unitCost')}>
-          <input value={unitCost} onChange={(e) => setUnitCost(e.target.value)} required inputMode="decimal" />
-        </Field>
+        <LocationSelect
+          locations={locations.data}
+          value={locationId}
+          onChange={setLocationId}
+          error={fieldError(receipt.error, 'locationId')}
+        />
+        <div className="row">
+          <Field label="Supplier (optional)" error={fieldError(receipt.error, 'supplierId')}>
+            <select value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>
+              <option value="">None</option>
+              {suppliers.data
+                ?.filter((s) => !s.isArchived)
+                .map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+            </select>
+          </Field>
+          <Field label="Number on their document (optional)" error={fieldError(receipt.error, 'supplierReference')}>
+            <input value={reference} onChange={(e) => setReference(e.target.value)} maxLength={100} />
+          </Field>
+        </div>
+        {rows.map((row, index) => {
+          const item = catalog.find(row.variantId)
+          return (
+            <div className="row" key={row.id}>
+              <Field label="Product">
+                <select value={row.variantId} onChange={(e) => change(row.id, { variantId: e.target.value })} required>
+                  <option value="">Choose…</option>
+                  {catalog.items
+                    .filter((v) => !v.isArchived)
+                    .map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {v.name} ({v.sku})
+                      </option>
+                    ))}
+                </select>
+              </Field>
+              {item?.hasSerials ? (
+                <Field label="Serial numbers, one per line" error={fieldError(receipt.error, `lines.${index}.serials`)}>
+                  <textarea value={row.serials} rows={4} onChange={(e) => change(row.id, { serials: e.target.value })} required />
+                  <small className="muted">{splitValues(row.serials).length} pieces</small>
+                </Field>
+              ) : (
+                <Field label="Quantity" error={fieldError(receipt.error, `lines.${index}.quantity`)}>
+                  <input
+                    value={row.quantity}
+                    onChange={(e) => change(row.id, { quantity: e.target.value })}
+                    required
+                    inputMode="numeric"
+                  />
+                </Field>
+              )}
+              <Field label="Cost per piece" error={fieldError(receipt.error, `lines.${index}.unitCost`)}>
+                <MoneyInput value={row.unitCost} onChange={(unitCost) => change(row.id, { unitCost })} required />
+              </Field>
+              {item?.hasSerials && (
+                <Field label="Own selling price (optional)" error={fieldError(receipt.error, `lines.${index}.price`)}>
+                  <MoneyInput value={row.price} onChange={(price) => change(row.id, { price })} />
+                </Field>
+              )}
+              {rows.length > 1 && (
+                <button type="button" className="secondary" onClick={() => setRows((all) => all.filter((r) => r.id !== row.id))}>
+                  Remove
+                </button>
+              )}
+            </div>
+          )
+        })}
+        <p>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => setRows((all) => [...all, emptyRow(Math.max(...all.map((r) => r.id)) + 1)])}
+          >
+            Add another product
+          </button>
+        </p>
         <button disabled={receipt.busy || receipt.unanswered}>Receive</button>
         <ErrorBox error={receipt.error} />
       </form>

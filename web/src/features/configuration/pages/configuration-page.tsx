@@ -85,7 +85,8 @@ export function ConfigurationPage() {
       </ul>
       <ErrorBox error={error} />
       <p>
-        <a href="#/product-types">Product types</a> have their own page.
+        <a href="#/product-types">Product types</a> and <a href="#/settings">shop settings</a> have their own pages. A{' '}
+        <a href="#/quick-start">quick start</a> sets everything up at once.
       </p>
 
       <h2>Open drafts</h2>
