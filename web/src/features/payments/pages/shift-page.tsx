@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { CashShift } from '../types'
+import { useTill } from '../../offline/use-till'
 import { api } from '../../../shared/api/client'
 import { useAction } from '../../../shared/hooks/use-action'
 import { useLoad } from '../../../shared/hooks/use-load'
@@ -55,6 +56,7 @@ function MoveCashForm({ shiftId, onSaved }: { shiftId: string; onSaved: () => Pr
 }
 
 function CloseForm({ shiftId, onSaved }: { shiftId: string; onSaved: () => Promise<void> }) {
+  const { sales } = useTill()
   const [countedCash, setCountedCash] = useState('')
   const [note, setNote] = useState('')
   const { busy, error, run } = useAction()
@@ -71,13 +73,18 @@ function CloseForm({ shiftId, onSaved }: { shiftId: string; onSaved: () => Promi
       }}
     >
       <h3>Close the shift</h3>
+      {sales.length > 0 && (
+        <p className="warning">
+          This browser has sales that are not sent yet. <a href="#/till">Send them first</a>, or their cash will not belong to the shift.
+        </p>
+      )}
       <Field label="Counted cash" error={fieldError(error, 'countedCash')}>
         <MoneyInput value={countedCash} onChange={setCountedCash} required />
       </Field>
       <Field label="Note (optional)" error={fieldError(error, 'note')}>
         <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
       </Field>
-      <button disabled={busy}>Close shift</button>
+      <button disabled={busy || sales.length > 0}>Close shift</button>
       <ErrorBox error={error} />
     </form>
   )

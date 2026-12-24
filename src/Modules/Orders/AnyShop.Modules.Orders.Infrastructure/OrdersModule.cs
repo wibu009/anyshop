@@ -1,9 +1,11 @@
 using AnyShop.Common.Presentation.Endpoints;
 using AnyShop.Modules.Orders.Application;
 using AnyShop.Modules.Orders.Application.Online;
+using AnyShop.Modules.Orders.Domain.Offline;
 using AnyShop.Modules.Orders.Domain.Online;
 using AnyShop.Modules.Orders.Domain.Orders;
 using AnyShop.Modules.Orders.Domain.Returns;
+using AnyShop.Modules.Orders.Infrastructure.Offline;
 using AnyShop.Modules.Orders.Infrastructure.Online;
 using AnyShop.Modules.Orders.Infrastructure.Orders;
 using AnyShop.Modules.Orders.Infrastructure.Returns;
@@ -22,6 +24,7 @@ public static class OrdersModule
             .AddScoped<IOrderRepository, OrderRepository>()
             .AddScoped<IReturnRepository, ReturnRepository>()
             .AddScoped<IOnlineOrderRepository, OnlineOrderRepository>()
+            .AddScoped<IOfflineRepository, OfflineRepository>()
             .AddScoped(typeof(Answer<>))
             .AddHostedService<OrderWorkerService>();
 }

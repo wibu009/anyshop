@@ -2,7 +2,7 @@
 
 A configurable shop template built on .NET. Deploy it once, then set up any kind of shop from the UI: books, clothes, phones and more, sold online and at the counter from the same core.
 
-> **Status:** milestones 1 to 7 of the [roadmap](docs/ROADMAP.md) work: set up a book, clothing or phone shop from a preset, receive goods, sell them with discounts and tax, print a receipt, take goods back or exchange them, count the stock and close the cash register. Every change of the configuration goes through a draft, an approval and a version that can be rolled back, with help from an AI assistant if you want. Staff have roles, locations and limits, people sign in with passkeys, and sensitive changes wait 24 hours. Customers can order in a web shop that you design yourself, and it shares its stock with the counter. Customers pay on delivery, by bank transfer or through VNPAY. Nobody has reviewed the security from outside, and the connection to VNPAY was only tested against a simulator, so do not run a real shop with it.
+> **Status:** milestones 1 to 8 of the [roadmap](docs/ROADMAP.md) work: set up a book, clothing or phone shop from a preset, receive goods, sell them with discounts and tax, print a receipt, take goods back or exchange them, count the stock and close the cash register. Every change of the configuration goes through a draft, an approval and a version that can be rolled back, with help from an AI assistant if you want. Staff have roles, locations and limits, people sign in with passkeys, and sensitive changes wait 24 hours. Customers can order in a web shop that you design yourself, and it shares its stock with the counter. Customers pay on delivery, by bank transfer or through VNPAY. Nobody has reviewed the security from outside, and the connection to VNPAY was only tested against a simulator, so do not run a real shop with it.
 
 ## The idea
 
@@ -68,7 +68,7 @@ Coming from an earlier version: roles that exist already do not get the new perm
 
 ### On a server
 
-`npm run build` in `web/` creates static files. Serve them and `/api` from one address, with `index.html` for every unknown path and `admin/index.html` for `/admin/`. Set `Shop__WebUrl` to that address and `Shop__TrustedProxies__0` to the address of the reverse proxy, or all visitors share one limit. `RateLimits__Read`, `RateLimits__Picture`, `RateLimits__Order`, `RateLimits__Guess` and `RateLimits__SignIn` change how many requests one address may send in a minute.
+`npm run build` in `web/` creates static files. Serve them and `/api` from one address, with `admin/index.html` for `/admin/`, and `index.html` for every unknown path except below `/assets/`. When you update, copy `assets/` first and the pages last, so no page names a file that is not there yet. Set `Shop__WebUrl` to that address and `Shop__TrustedProxies__0` to the address of the reverse proxy, or all visitors share one limit. `RateLimits__Read`, `RateLimits__Picture`, `RateLimits__Order`, `RateLimits__Guess` and `RateLimits__SignIn` change how many requests one address may send in a minute.
 
 ### Try paying online without an account
 
@@ -113,6 +113,14 @@ An assistant can read the configuration and write drafts. Only you can approve a
    ```
 
 4. Ask for something, such as "prepare a product type for comics". The assistant answers with a link to the draft.
+
+## Sell without a connection
+
+1. On the page "Till without a connection", ask for it. The owner allows it on the page "Offline sales".
+2. The browser now saves the prices every few minutes. When the internet is gone, the application still opens and sells for cash.
+3. The sales are sent by themselves later. If something does not fit, such as a price that changed in the meantime, it shows up on "Offline sales".
+
+To try it, use the built application (`npm run build` and `npx vite preview` in `web/`), because the development server does not save it in the browser. Then turn on "Offline" in the network tab of the browser's developer tools. A real shop needs HTTPS for this, as browsers save applications only then.
 
 ## Let an AI worker watch the stock
 

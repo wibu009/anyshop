@@ -1,0 +1,273 @@
+import { useMemo, useState } from 'react'
+import { priceSale, PricingError, type Priced } from './pricing'
+import type { Remembered, WaitingSale } from './till-store'
+import { saveSale } from './till-store'
+import type { OfflineLine } from './types'
+import { canSellOffline, hasUnansweredSale, useTill } from './use-till'
+import { addToCart, emptyCart, readCart, type Cart, type SellItem } from '../orders/cart'
+import { CartEditor } from '../orders/cart-editor'
+import { ProductTiles } from '../orders/product-tiles'
+import { Receipt } from '../orders/receipt'
+import { useAction } from '../../shared/hooks/use-action'
+import { formatMoney, formatNumber, formatTime } from '../../shared/lib/format'
+import { ErrorBox } from '../../shared/ui/error-box'
+import { Field } from '../../shared/ui/field'
+import { MoneyInput } from '../../shared/ui/money-input'
+
+const clean = (code: string) => code.trim().toUpperCase()
+const isLess = (a: string, b: string) => Number(a) < Number(b)
+
+/** The difference of two amounts, exactly. The first one is not smaller. */
+function subtract(a: string, b: string, decimals: number) {
+  const units = (text: string) => {
+    const [whole = '0', fraction = ''] = text.split('.')
+    return BigInt(whole + fraction.padEnd(decimals, '0'))
+  }
+  const text = String(units(a) - units(b)).padStart(decimals + 1, '0')
+  return decimals === 0 ? text : `${text.slice(0, -decimals)}.${text.slice(-decimals)}`
+}
+
+const mostPieces = 1_000_000
+
+/** What the server would refuse must not be sold here either: once the customer has left, nobody can correct it. */
+function check(lines: OfflineLine[]) {
+  if (lines.length > 200) throw new PricingError('A sale can have at most 200 products.')
+  const serials = new Set<string>()
+  for (const line of lines) {
+    if (line.serial === undefined) {
+      if (!/^[1-9]\d*$/.test(line.quantity ?? '') || Number(line.quantity) > mostPieces) throw new PricingError('A quantity must be a whole number, without dots or commas.')
+    } else {
+      if (line.serial.length > 64) throw new PricingError('This is not a serial number.')
+      const piece = `${line.variantId} ${line.serial}`
+      if (serials.has(piece)) throw new PricingError(`The serial number ${line.serial} is in the cart twice.`)
+      serials.add(piece)
+    }
+  }
+  if (lines.some((l) => !isPercent(l.discount?.percent))) throw new PricingError('A discount can have at most 2 decimal places.')
+}
+
+const isPercent = (percent: string | undefined) => percent === undefined || /^\d{1,3}(\.\d{1,2})?$/.test(percent)
+
+/** An amount as the currency has it, such as 20000 or 12.50. */
+const isAmount = (text: string, decimals: number) => (decimals === 0 ? /^\d{1,12}$/ : new RegExp(`^\\d{1,12}(\\.\\d{1,${decimals}})?$`)).test(text)
+
+/** Finds products and calculates like the server, with the price list that the browser saved (rule 8.5). */
+function usePriceList({ list, shop }: Remembered, sales: WaitingSale[]) {
+  return useMemo(() => {
+    const items: SellItem[] = list.items.map((item) => ({
+      id: item.id, name: [item.productName, item.options].filter(Boolean).join(', '), sku: item.sku, price: item.price, hasSerials: item.hasSerials,
+      isArchived: item.isArchived, product: { name: item.productName, imageIds: [] },
+    }))
+    const byId = new Map(items.map((item) => [item.id, item]))
+    const details = new Map(list.items.map((item) => [item.id, item]))
+    const sold = new Set(sales.flatMap((s) => s.sale.lines.map((l) => `${l.variantId} ${l.serial}`)))
+    const pieces = list.pieces.filter((p) => !sold.has(`${p.variantId} ${p.serial}`))
+    const scan = (code: string) => {
+      const item = list.items.find((i) => i.barcode === code.trim() && !i.isArchived) ?? list.items.find((i) => i.sku === clean(code))
+      if (item) return { variantId: item.id, serial: null }
+      const found = pieces.filter((p) => p.serial === clean(code))
+      if (found.length !== 1) throw new Error('The saved price list does not have this code.')
+      return { variantId: found[0]!.variantId, serial: found[0]!.serial }
+    }
+    const toLines = (cart: Cart): OfflineLine[] | undefined => {
+      const lines = readCart(cart)?.lines.map((line): OfflineLine => {
+        const item = details.get(line.variantId)!
+        const serial = line.serial && clean(line.serial)
+        if (serial && sold.has(`${line.variantId} ${serial}`)) throw new PricingError(`The serial number ${serial} was sold here already.`)
+        const own = serial && list.pieces.find((p) => p.variantId === line.variantId && p.serial === serial)?.price
+        return { ...line, ...(serial ? { serial } : { quantity: line.quantity?.trim() }), unitPrice: own || item.price, taxRate: item.taxRate }
+      })
+      if (lines) check(lines)
+      if (!isPercent(readCart(cart)?.discount?.percent)) throw new PricingError('A discount can have at most 2 decimal places.')
+      return lines
+    }
+    const price = (lines: OfflineLine[], cart: Cart) =>
+      priceSale(lines.map((l) => ({ ...l, quantity: l.quantity ?? '1' })), readCart(cart)?.discount, {
+        currencyDecimals: shop.currencyDecimals, pricesIncludeTax: list.pricesIncludeTax, maxDiscountPercent: list.maxDiscountPercent,
+      })
+    return { items, find: (id: string) => byId.get(id), details, scan, piecesOf: (id: string) => pieces.filter((p) => p.variantId === id).map((p) => ({ serial: p.serial, note: null })), toLines, price }
+  }, [list, shop, sales])
+}
+
+function calculate(work: () => { lines: OfflineLine[]; priced: Priced } | undefined) {
+  try {
+    return { sale: work(), problem: undefined }
+  } catch (e) {
+    if (e instanceof PricingError) return { sale: undefined, problem: e }
+    throw e
+  }
+}
+
+/** Sells without a connection. The sale is saved in the browser and sent later. */
+export function OfflineSell({ remembered, onLeave }: { remembered: Remembered; onLeave?: () => void }) {
+  const { list, shop, user } = remembered
+  const till = useTill()
+  const prices = usePriceList(remembered, till.sales)
+  const shifts = remembered.shifts.filter((s) => s.locationId === list.locationId)
+  const [shiftId, setShiftId] = useState(shifts.length === 1 ? shifts[0]!.id : '')
+  const [cart, setCart] = useState<Cart>(emptyCart)
+  const [isScanning, setIsScanning] = useState(false)
+  const [cashReceived, setCashReceived] = useState('')
+  const [sold, setSold] = useState<WaitingSale>()
+  const { busy, error, run } = useAction()
+  const canSell = canSellOffline(till)
+
+  const { sale, problem } = calculate(() => {
+    const lines = prices.toLines(cart)
+    return lines && { lines, priced: prices.price(lines, cart) }
+  })
+  const hasDiscount = Boolean(cart.discount || cart.lines.some((l) => l.discount))
+  const needsReason = hasDiscount && list.discountReasonRequired && !cart.discountReason.trim()
+  const received = cashReceived.trim()
+  const cashProblem =
+    !sale || !received ? undefined
+    : !isAmount(received, shop.currencyDecimals) ? 'Enter an amount, without spaces, commas or unneeded dots.'
+    : isLess(received, sale.priced.total) ? 'This is less than the total.'
+    : undefined
+  const quote = sale && {
+    currency: shop.currency, subtotal: sale.priced.subtotal, discount: sale.priced.discount, tax: sale.priced.tax, total: sale.priced.total,
+    lines: sale.lines.map((l, i) => ({
+      variantId: l.variantId, serial: l.serial ?? null, quantity: l.quantity ?? '1', unitPrice: l.unitPrice, discount: sale.priced.lines[i]!.discount,
+      lineTotal: sale.priced.lines[i]!.lineTotal,
+    })),
+  }
+
+  const sell = () =>
+    void run(async () => {
+      if (!sale || !quote) return
+      const [id, soldAt] = [crypto.randomUUID(), new Date()]
+      const change = received ? subtract(received, quote.total, shop.currencyDecimals) : null
+      const saved = await saveSale(list.prefix, (number) => ({
+        sale: {
+          id, tillId: till.till!.id, number, soldAt: soldAt.toISOString(), soldBy: user.id, pricesFrom: list.at, pricesIncludeTax: list.pricesIncludeTax,
+          lines: sale.lines, total: quote.total,
+          ...(cart.discount.trim() && { discount: readCart(cart)?.discount }),
+          ...(hasDiscount && cart.discountReason.trim() && { discountReason: cart.discountReason.trim() }),
+          ...(received && { cashReceived: received }),
+          ...(shiftId && { cashShiftId: shiftId }),
+        },
+        receipt: {
+          number, currency: shop.currency, total: quote.total, createdAt: soldAt.toISOString(), discount: quote.discount, tax: quote.tax, exchangedFrom: null,
+          returnableUntil: list.returnDays > 0 ? new Date(soldAt.getTime() + list.returnDays * 86_400_000).toISOString() : null,
+          lines: quote.lines.map((l, i) => {
+            const item = prices.details.get(l.variantId)!
+            return { ...l, id: String(i), productName: item.productName, options: item.options, orderDiscount: '0' }
+          }),
+          payments: [{ id, method: 'Cash', amount: quote.total, cashReceived: received || null, change }],
+        },
+      }))
+      setSold(saved)
+      setCart(emptyCart)
+      setCashReceived('')
+      await till.load()
+      if (till.isConnected) await till.send()
+    })
+
+  const change = sold?.receipt.payments[0]?.change
+  return (
+    <>
+      <h1 className="no-print">Sell without a connection</h1>
+      {till.isConnected && (
+        <p className="success no-print" role="status">
+          There is a connection. <a href="#/sell" onClick={onLeave}>Go on on the normal page</a>
+        </p>
+      )}
+      {!canSell && (
+        <p className="error no-print" role="alert">
+          The saved prices are too old, or the clock of this computer is wrong. Connect to the server before you go on selling.
+        </p>
+      )}
+      {hasUnansweredSale(user.id) && (
+        <p className="warning no-print" role="status">
+          The server did not confirm the last sale on the normal page. It may be saved. Do not enter it here again: open the page “Sell” once there is a connection,
+          and send it again there.
+        </p>
+      )}
+      <p className="muted no-print">
+        Prices from {formatTime(list.at)}, good until {formatTime(list.goodUntil)}. The till does not know what other tills and the web shop have sold since.
+        Returns and exchanges need the connection.
+      </p>
+      {sold && (
+        <>
+          <div className="success no-print" role="status">
+            Sold. Order {sold.sale.number}, {formatMoney(sold.sale.total, shop.currency)} in cash. {change && Number(change) > 0 && <strong>Give {formatMoney(change, shop.currency)} back. </strong>}
+            <button type="button" className="secondary" onClick={() => window.print()}>
+              Print the receipt
+            </button>
+          </div>
+          <div className="print-only">
+            <Receipt order={sold.receipt} texts={{ paper: list.receiptPaper, header: list.receiptHeader, footer: list.receiptFooter }} />
+          </div>
+        </>
+      )}
+      <form
+        className="no-print"
+        onSubmit={(e) => {
+          e.preventDefault()
+          sell()
+        }}
+      >
+        <fieldset className="counter" disabled={busy} style={{ border: 0, padding: 0, margin: 0 }}>
+          <div className="card wide">
+            {shifts.length > 1 ? (
+              <Field label="Cash register">
+                <select value={shiftId} onChange={(e) => setShiftId(e.target.value)} required>
+                  <option value="">Choose…</option>
+                  {shifts.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.register}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            ) : (
+              <p className={shifts.length === 0 ? 'warning' : 'muted'}>
+                {shifts.length === 0 ? 'No cash shift was open when the connection was lost. You can sell, and somebody has to look at these sales later.' : `Cash register: ${shifts[0]!.register}`}
+              </p>
+            )}
+            <CartEditor
+              cart={cart}
+              onChange={(update) => {
+                setSold(undefined)
+                setCart(update)
+              }}
+              onScanning={setIsScanning}
+              catalog={prices}
+              locationId={list.locationId}
+              quote={quote}
+              offline={prices}
+            />
+            <ProductTiles
+              items={prices.items}
+              onChoose={(item) => {
+                setSold(undefined)
+                setCart((now) => addToCart(now, item))
+              }}
+            />
+          </div>
+          <aside className="slip">
+            <ul className="slip-lines">
+              {quote?.lines.map((line, i) => (
+                <li key={i}>
+                  <span>
+                    {formatNumber(line.quantity)} × {prices.find(line.variantId)?.name}
+                  </span>
+                  <span>{formatMoney(line.lineTotal)}</span>
+                </li>
+              ))}
+            </ul>
+            <ErrorBox error={problem ?? error} />
+            <p className="total">Total: {quote ? formatMoney(quote.total, quote.currency) : '—'}</p>
+            {quote && (
+              <Field label="Cash received (optional, shows the change)" error={cashProblem}>
+                <MoneyInput value={cashReceived} onChange={setCashReceived} />
+              </Field>
+            )}
+            {needsReason && <p className="muted">Say why there is a discount.</p>}
+            <button disabled={!quote || isScanning || cashProblem !== undefined || needsReason || !canSell}>Take cash and complete sale</button>
+          </aside>
+        </fieldset>
+      </form>
+    </>
+  )
+}

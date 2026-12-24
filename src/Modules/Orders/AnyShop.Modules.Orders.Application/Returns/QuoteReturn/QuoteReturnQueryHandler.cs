@@ -17,6 +17,6 @@ internal sealed class QuoteReturnQueryHandler(IReadDb db, ReturnDesk desk, ICurr
         }
 
         var goodsReturn = await desk.PrepareAsync(order, Guid.Empty, ReturnLineInput.ToItems(query.Lines!), allowLate: true, "", ct);
-        return goodsReturn.IsSuccess ? new ReturnQuoteResponse(order.Currency, goodsReturn.Value.Amount) : goodsReturn.Error;
+        return goodsReturn.IsSuccess ? new ReturnQuoteResponse(order.Currency, await desk.GetRefundAsync(order, goodsReturn.Value, ct)) : goodsReturn.Error;
     }
 }

@@ -37,9 +37,18 @@ export function OrderPage({ id }: { id: string }) {
         <dd>{formatTime(order.createdAt)}</dd>
         {!order.online && (
           <>
-            <dt>Sold by</dt>
+            <dt>{order.offline ? 'Sent by' : 'Sold by'}</dt>
             <dd>
               <ActorName actor={order.actor} />
+              {order.offline && `, ${formatTime(order.offline.receivedAt)}`}
+            </dd>
+          </>
+        )}
+        {order.offline && (
+          <>
+            <dt>Sold without a connection</dt>
+            <dd>
+              By <ActorName actor={order.offline.soldBy} /> at {order.offline.till}, as the till says
             </dd>
           </>
         )}

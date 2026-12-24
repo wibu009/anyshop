@@ -30,6 +30,9 @@ public static class OrderSettings
     public static readonly ChoiceSetting ReceiptPaper = new("receipt-paper", Receipt, "Paper", "The width of the receipt paper.",
         "80 mm", ["58 mm", "80 mm", "A4"]);
 
+    public static readonly NumberSetting OfflineHours = new("offline-hours", Selling, "Hours to sell without a connection",
+        "How long a till may use its saved price list. Only tills that the owner has allowed can do it.", 24, 1, 168);
+
     internal static readonly IReadOnlyList<SettingDefinition> All =
-        [PricesIncludeTax, MaxDiscountPercent, DiscountReasonRequired, ReturnDays, ReceiptHeader, ReceiptFooter, ReceiptPaper];
+        [OfflineHours, PricesIncludeTax, MaxDiscountPercent, DiscountReasonRequired, ReturnDays, ReceiptHeader, ReceiptFooter, ReceiptPaper];
 }

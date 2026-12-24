@@ -150,6 +150,12 @@ main[data-page='sell'] .slip { position: sticky; top: 1rem; background: var(--su
   main[data-page='sell'] .counter { grid-template-columns: minmax(0, 1fr); }
   main[data-page='sell'] .slip { position: static; }
 }
+/* The application without a connection has no menu. */
+.alone-notice { margin: 1rem auto -6vh; }
+.till-only { max-width: 72rem; margin: 0 auto; padding: 1rem; }
+ul:is(.warning, .error) { padding-left: 2.25rem; }
+/* A receipt that only shows up on paper. */
+@media screen { .print-only { display: none; } }
 @media print {
   body, :root { background: none; }
   .frame { display: block; }

@@ -25,6 +25,9 @@ internal sealed class CatalogService(IProductRepository products, IReadDb db) : 
         return found.OrderByDescending(v => v.Barcode == barcode && !v.IsArchived).Select(ToInfo).FirstOrDefault();
     }
 
+    public async Task<IReadOnlyList<(VariantInfo Variant, string? Barcode)>> GetAllAsync(CancellationToken ct) =>
+        (await Variants.OrderBy(v => v.Product.Name).ThenBy(v => v.Sku).ToListAsync(ct)).ConvertAll(v => (ToInfo(v), v.Barcode));
+
     public async Task SetAverageCostAsync(Guid variantId, decimal averageCost, CancellationToken ct)
     {
         var variant = await products.FindVariantAsync(variantId, ct);

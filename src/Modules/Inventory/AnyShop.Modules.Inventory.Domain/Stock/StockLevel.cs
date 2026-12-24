@@ -36,6 +36,9 @@ public sealed class StockLevel
         return true;
     }
 
+    /// <summary>The goods are gone, whatever the books say (rule 8.2).</summary>
+    public void RemoveInAnyCase(decimal quantity) => OnHand -= quantity;
+
     public bool TryReserve(decimal quantity)
     {
         if (Available < quantity)

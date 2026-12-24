@@ -7,18 +7,35 @@ using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Catalog.Contracts;
 using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Inventory.Contracts;
+using AnyShop.Modules.Orders.Domain.Offline;
 using AnyShop.Modules.Orders.Domain.Orders;
 using AnyShop.Modules.Orders.Domain.Returns;
+using AnyShop.Modules.Payments.Contracts;
 using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Orders.Application.Returns;
 
 /// <summary>The steps that a return and an exchange have in common.</summary>
 internal sealed class ReturnDesk(
-    IReturnRepository returns, ICatalog catalog, IInventory inventory, IAuditLog audit, ICurrentAccess access,
+    IReturnRepository returns, IOfflineRepository offline, ICatalog catalog, IInventory inventory, IPayments payments, IAuditLog audit, ICurrentAccess access,
     IUnitOfWork unitOfWork, ICurrentActor currentActor, Currency currency,
     TimeProvider clock)
 {
+    /// <summary>
+    /// What the customer gets for the goods. Never more than what is left of their payment: at a till without a connection,
+    /// they may have paid less than the goods cost.
+    /// </summary>
+    public async Task<decimal> GetRefundAsync(Order order, Return goodsReturn, CancellationToken ct)
+    {
+        if (order.Channel != OrderChannel.Counter)
+        {
+            return goodsReturn.Amount;
+        }
+
+        var balance = await payments.GetBalanceAsync(order.Id, ct);
+        return Math.Min(goodsReturn.Amount, balance.Paid - balance.Refunded);
+    }
+
     /// <summary>Calculates a return without saving it.</summary>
     public async Task<Result<Return>> PrepareAsync(
         Order order, Guid returnId, IReadOnlyList<ReturnedItem> items, bool allowLate, string fingerprint, CancellationToken ct) =>
@@ -35,6 +52,12 @@ internal sealed class ReturnDesk(
         if (!prepared.IsSuccess)
         {
             return prepared;
+        }
+
+        // Otherwise an invented sale could be turned into cash before anybody has looked at it.
+        if (!access.Get().Has(Permission.ReviewOfflineSales) && await offline.FindSaleAsync(order.Id, ct) is { NeedsReview: true })
+        {
+            return OfflineErrors.NotLookedAt;
         }
 
         var goodsReturn = prepared.Value;

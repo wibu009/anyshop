@@ -58,10 +58,13 @@ BEGIN
             WHERE s.expected <> (SELECT coalesce(sum(p.amount), 0) FROM delivery_settlement_payments x JOIN payments p ON p.id = x.payment_id
                 WHERE x.settlement_id = s.id)
         UNION ALL
-        SELECT 'missing locks on records that stay', 8 - count(*) FROM pg_trigger
+        SELECT 'offline sales that are recorded without an order', count(*) FROM offline_sales s
+            WHERE (s.status = 'Recorded') <> EXISTS (SELECT 1 FROM orders o WHERE o.id = s.id)
+        UNION ALL
+        SELECT 'missing locks on records that stay', 10 - count(*) FROM pg_trigger
             WHERE tgname = 'no_delete' AND tgenabled = 'O' AND tgrelid::regclass::text IN (
                 'orders', 'stock_reservations', 'refund_requests', 'shipments', 'order_contacts',
-                'gateway_setups', 'gateway_payments', 'gateway_refunds')
+                'gateway_setups', 'gateway_payments', 'gateway_refunds', 'offline_tills', 'offline_sales')
         UNION ALL
         SELECT 'missing locks on finished records', 10 - count(*) FROM pg_trigger
             WHERE tgname = 'append_only' AND tgenabled = 'O' AND tgrelid::regclass::text IN (

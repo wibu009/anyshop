@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { CatalogItem } from '../catalog/use-catalog'
+import type { SellItem } from './cart'
 import { pictureUrl } from '../design/pictures'
 import { formatMoney } from '../../shared/lib/format'
 
@@ -7,7 +7,7 @@ const most = 24
 const plain = (text: string) => text.toLowerCase().replaceAll('đ', 'd').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 
 /** For products without a barcode: find them with a few letters, and tap. */
-export function ProductTiles({ items, onChoose }: { items: CatalogItem[]; onChoose: (item: CatalogItem) => void }) {
+export function ProductTiles({ items, onChoose }: { items: SellItem[]; onChoose: (item: SellItem) => void }) {
   const [text, setText] = useState('')
   const words = plain(text).split(/\s+/).filter(Boolean)
   const found = items.filter((item) => !item.isArchived && words.every((word) => plain(`${item.name} ${item.sku}`).includes(word)))

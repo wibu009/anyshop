@@ -57,6 +57,7 @@ Project references enforce most of this, so code that breaks it does not compile
 - **Expected refusals** are `Result` and `Error` values, not exceptions. An exception means a bug.
 - **Configuration sections:** a module that has something to configure implements `IConfigurationSection`: a schema, checks and applying. The configuration module owns drafts, approval, versions and rollback, and does not know what is inside a section.
 - **Access:** every command and query carries an attribute that says who may use it: `Requires`, `OwnerOnly`, `SignedIn`, `Public` or `Job`, and `Confirmed` for sensitive ones. The check runs before the handler, no matter how the request arrives. Handlers ask `ICurrentAccess` for locations and limits. A test fails if an attribute is missing.
+- **Selling without a connection:** `web/src/features/offline` calculates in the browser, because there is no server. It is the only copy of `SalePricing`, and both are tested with `tests/offline-prices.json`. Change them together. `web/public/admin/sw.js` saves the application, never an answer of the API.
 - **Work of AI workers** carries `Job`, and says with `ICounted` how many records it reads or changes. `JobBehavior` counts them with `IWorkMeter`, which locks a worker that goes over a limit. A new job needs an `AiJob`, an entry in `AiJobs`, its commands and queries, and endpoints below `/api/work` that start with instructions for the AI.
 - **Sensitive changes** go through `SensitiveChanges`: request, tell the owner, wait, apply. A new kind needs a `ChangeKind` and a case in `ApplyAsync`.
 - **Messages** to the owner are saved with the change they are about, and a background worker sends them after the commit.
@@ -115,6 +116,8 @@ The rules behind these tables are in [BUSINESS_RULES.md](BUSINESS_RULES.md). Tab
 | `delivery_settlements`, `delivery_settlement_payments` | Payouts of carriers and the payments they cover | M5 |
 | `gateway_setups` | The account at a payment gateway, with encrypted secrets. New keys are a new row, because old payments need the old ones | M6 |
 | `gateway_payments`, `gateway_refunds` | Every try to pay or pay back through a gateway. What is confirmed is also in `payments` and `refunds`, with the same ID | M6 |
+| `offline_tills` | Browsers that may sell without a connection | M8 |
+| `offline_sales` | What they sent, unchanged, with everything that did not fit and who looked at it | M8 |
 | `ai_workers` | Job, responsible person, key hash, limits, and what it used in this hour and day | M7 |
 | `reorder_suggestions` | What a worker suggests to order again, and who decided | M7 |
 | `outbox_messages` | Work that happens after a transaction | M6 |

@@ -1,0 +1,93 @@
+import type { Discount } from '../../shared/lib/discount'
+import type { Actor, Decimal } from '../../shared/api/types'
+
+export interface PriceListItem {
+  id: string
+  productName: string
+  options: string
+  sku: string
+  barcode: string | null
+  price: Decimal
+  taxRate: Decimal
+  hasSerials: boolean
+  isArchived: boolean
+}
+
+export interface PriceListPiece {
+  variantId: string
+  serial: string
+  price: Decimal | null
+}
+
+/** What a till needs to sell without a connection. */
+export interface PriceList {
+  /** The order numbers of the till start with it. */
+  prefix: string
+  locationId: string
+  at: string
+  goodUntil: string
+  pricesIncludeTax: boolean
+  maxDiscountPercent: Decimal
+  discountReasonRequired: boolean
+  returnDays: number
+  receiptHeader: string
+  receiptFooter: string
+  receiptPaper: string
+  items: PriceListItem[]
+  pieces: PriceListPiece[]
+}
+
+export interface OfflineLine {
+  variantId: string
+  quantity?: string
+  serial?: string
+  discount?: Discount
+  unitPrice: Decimal
+  taxRate: Decimal
+}
+
+/** Exactly what the server gets once there is a connection. */
+export interface OfflineSale {
+  id: string
+  tillId: string
+  number: string
+  soldAt: string
+  soldBy: string
+  pricesFrom: string
+  pricesIncludeTax: boolean
+  lines: OfflineLine[]
+  discount?: Discount
+  discountReason?: string
+  total: Decimal
+  cashReceived?: string
+  cashShiftId?: string
+}
+
+export interface Till {
+  id: string
+  prefix: string
+  name: string
+  locationId: string
+  status: 'Waiting' | 'Allowed' | 'Blocked'
+  requestedAt: string
+  requestedBy: Actor
+  lastSaleAt: string | null
+}
+
+export interface ReceivedSale {
+  id: string
+  number: string
+  till: string
+  status: 'Recorded' | 'Waiting' | 'Rejected'
+  isInTheBooks: boolean
+  needsReview: boolean
+  total: Decimal
+  soldAt: string
+  soldBy: Actor
+  receivedAt: string
+  problems: string[]
+  lines: { name: string; serial: string | null; quantity: Decimal; unitPrice: Decimal }[]
+  reviewedAt: string | null
+  reviewedBy: Actor | null
+  reviewNote: string | null
+}

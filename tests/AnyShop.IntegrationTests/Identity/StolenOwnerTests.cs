@@ -212,10 +212,11 @@ public sealed class StolenOwnerTests : IAsyncLifetime
         mailbox.IsBroken = true;
         await owner.SetRefundLimitAsync(5);
         await _shop.RunWorkerAsync();
-        Assert.Empty(mailbox.Mails);
+        // The message about the passkey may have left before.
+        Assert.DoesNotContain(mailbox.Mails, m => m.Body.Contains("5 VND"));
         mailbox.IsBroken = false;
         await _shop.RunWorkerAsync();
-        Assert.Empty(mailbox.Mails);
+        Assert.DoesNotContain(mailbox.Mails, m => m.Body.Contains("5 VND"));
 
         await _shop.Database.ExecuteAsync("UPDATE notifications SET next_attempt_at = now() WHERE sent_at IS NULL");
         await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => Task.Run(_shop.RunWorkerAsync)));

@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using AnyShop.Common.Application;
+using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Catalog.Contracts;
 using AnyShop.Modules.Inventory.Contracts;
@@ -39,6 +40,46 @@ internal sealed class StockKeeper(IStockRepository stock, ICatalog catalog, ICur
         }
 
         return Result.Success;
+    }
+
+    /// <summary>Takes out what was sold without a connection. It is gone, so nothing is refused (rule 8.2).</summary>
+    /// <returns>What does not fit, in words.</returns>
+    public async Task<IReadOnlyList<string>> TakeOutInAnyCaseAsync(
+        Guid orderId, Guid locationId, IReadOnlyCollection<StockLine> lines, CancellationToken ct)
+    {
+        var levels = (await GetLevelsAsync(lines, ct)).ToList();
+        var units = await GetUnitsAsync(lines, ct);
+        var problems = new List<string>();
+        foreach (var line in lines)
+        {
+            if (line.UnitId is { } unitId && !units[unitId].TryLeaveInAnyCase(locationId, orderId))
+            {
+                // Nobody knows which of two sales is right. The piece can leave the stock only once.
+                problems.Add($"{line.Variant.Label}, serial number {units[unitId].Serial}: it was not in stock here, so it may have been sold twice. The stock stays as it is.");
+                continue;
+            }
+
+            var level = levels.SingleOrDefault(l => l.VariantId == line.Variant.Id && l.LocationId == locationId);
+            if (level is null)
+            {
+                level = StockLevel.Empty(line.Variant.Id, locationId);
+                stock.Add(level);
+                levels.Add(level);
+            }
+
+            level.RemoveInAnyCase(line.Quantity);
+            Record(line, locationId, -line.Quantity, MovementReason.Sale, orderId);
+            if (level.OnHand < 0)
+            {
+                problems.Add($"{line.Variant.Label}: the stock is {DecimalText.Format(level.OnHand)} now. Count it.");
+            }
+            else if (level.Available < 0)
+            {
+                problems.Add($"{line.Variant.Label}: online orders wait for {DecimalText.Format(-level.Available)} more than there is.");
+            }
+        }
+
+        return problems;
     }
 
     /// <summary>Brings goods in at the cost of each line, which moves the average cost (rules 4.2 and 4.4).</summary>

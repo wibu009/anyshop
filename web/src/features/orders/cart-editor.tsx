@@ -1,17 +1,27 @@
 import { useRef, useState } from 'react'
-import { addToCart, type Cart, type CartLine } from './cart'
+import { addToCart, type Cart, type CartLine, type SellItem } from './cart'
 import type { Quote, Scan } from './types'
-import type { useCatalog } from '../catalog/use-catalog'
 import type { Piece, StockLevel } from '../inventory/types'
 import { api } from '../../shared/api/client'
 import { useLoad } from '../../shared/hooks/use-load'
 import { formatMoney, formatNumber } from '../../shared/lib/format'
 import { Field } from '../../shared/ui/field'
 
+type OfferedPiece = Pick<Piece, 'serial' | 'note'>
+
+interface SerialProps {
+  line: CartLine
+  name?: string
+  onChange: (serial: string) => void
+}
+
+function PiecesOfServer({ locationId, ...props }: SerialProps & { locationId: string }) {
+  const pieces = useLoad<Piece[]>(`/stock-units?variantId=${props.line.variantId}&inStock=true`)
+  return <SerialInput {...props} pieces={pieces.data?.filter((p) => p.locationId === locationId)} />
+}
+
 /** The pieces in stock are offered, but any serial number can be typed or scanned. */
-function SerialInput(props: { line: CartLine; name?: string; locationId: string; onChange: (serial: string) => void }) {
-  const { line, name, locationId, onChange } = props
-  const pieces = useLoad<Piece[]>(`/stock-units?variantId=${line.variantId}&inStock=true`)
+function SerialInput({ line, name, pieces, onChange }: SerialProps & { pieces?: OfferedPiece[] }) {
   const listId = `serials-${line.id}`
   return (
     <>
@@ -23,8 +33,8 @@ function SerialInput(props: { line: CartLine; name?: string; locationId: string;
         onChange={(e) => onChange(e.target.value)}
       />
       <datalist id={listId}>
-        {pieces.data?.filter((p) => p.locationId === locationId).map((p) => (
-          <option key={p.id} value={p.serial}>
+        {pieces?.map((p) => (
+          <option key={p.serial} value={p.serial}>
             {p.note}
           </option>
         ))}
@@ -40,12 +50,14 @@ export function CartEditor(props: {
   onChange: (update: (cart: Cart) => Cart) => void
   /** True while a scanned product is not in the cart yet. The sale has to wait for it. */
   onScanning: (isScanning: boolean) => void
-  catalog: ReturnType<typeof useCatalog>
+  catalog: { items: SellItem[]; find: (variantId: string) => SellItem | undefined }
   levels?: StockLevel[]
   locationId: string
   quote?: Quote
+  /** Without a connection, the till finds products and pieces by itself. */
+  offline?: { scan: (code: string) => Pick<Scan, 'variantId' | 'serial'>; piecesOf: (variantId: string) => OfferedPiece[] }
 }) {
-  const { cart, onChange, onScanning, catalog, levels, locationId, quote } = props
+  const { cart, onChange, onScanning, catalog, levels, locationId, quote, offline } = props
   const [code, setCode] = useState('')
   const [failed, setFailed] = useState<string[]>([])
   const scans = useRef({ last: Promise.resolve(), waiting: 0 })
@@ -56,7 +68,7 @@ export function CartEditor(props: {
 
   const look = async (scanned: string) => {
     try {
-      const found = await api.get<Scan>(`/counter-sales/scan?locationId=${locationId}&code=${encodeURIComponent(scanned)}`)
+      const found = offline ? offline.scan(scanned) : await api.get<Scan>(`/counter-sales/scan?locationId=${locationId}&code=${encodeURIComponent(scanned)}`)
       const item = catalog.find(found.variantId)
       if (!item) throw new Error('This product is new. Reload the page and scan it again.')
       onChange((now) => addToCart(now, item, found.serial ?? ''))
@@ -112,7 +124,7 @@ export function CartEditor(props: {
               .filter((v) => v.hasSerials || !cart.lines.some((l) => l.variantId === v.id))
               .map((v) => (
                 <option key={v.id} value={v.id}>
-                  {v.name} ({v.sku}), {formatNumber(onHand(v.id))} in stock
+                  {v.name} ({v.sku}){levels && `, ${formatNumber(onHand(v.id))} in stock`}
                 </option>
               ))}
           </select>
@@ -155,7 +167,11 @@ export function CartEditor(props: {
                       <td>{name}</td>
                       <td>
                         {line.hasSerials ? (
-                          <SerialInput line={line} name={name} locationId={locationId} onChange={(serial) => change(line.id, { serial })} />
+                          offline ? (
+                            <SerialInput line={line} name={name} pieces={offline.piecesOf(line.variantId)} onChange={(serial) => change(line.id, { serial })} />
+                          ) : (
+                            <PiecesOfServer line={line} name={name} locationId={locationId} onChange={(serial) => change(line.id, { serial })} />
+                          )
                         ) : (
                           <input
                             aria-label={`Quantity of ${name}`}

@@ -23,7 +23,13 @@ export const signedOutEvent = 'anyshop:signed-out'
 /** Fired when an answer shows that this tab has an old picture of the account, for example without a new passkey. */
 export const accountChangedEvent = 'anyshop:account-changed'
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+/** Fired when a request got no answer. The page then checks whether the server is still there. */
+export const noAnswerEvent = 'anyshop:no-answer'
+
+/** When a line is dead but the network looks fine, a browser would wait for minutes. */
+const patience = 30_000
+
+async function request<T>(method: string, path: string, body?: unknown, timeout = patience): Promise<T> {
   let response: Response
   let data: unknown
   try {
@@ -31,10 +37,12 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
       method,
       headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(timeout),
     })
     const text = await response.text()
     data = text ? JSON.parse(text) : undefined
   } catch {
+    window.dispatchEvent(new Event(noAnswerEvent))
     throw new NoAnswerError()
   }
   if (response.ok) return data as T
@@ -51,7 +59,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 }
 
 export const api = {
-  get: <T>(path: string) => request<T>('GET', path),
+  get: <T>(path: string, timeout?: number) => request<T>('GET', path, undefined, timeout),
   post: <T>(path: string, body?: unknown) => request<T>('POST', path, body),
   put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),
 }

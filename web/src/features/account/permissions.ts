@@ -16,5 +16,6 @@ export const permissionNames: Record<string, string> = {
   ViewContacts: 'See full phone numbers and addresses of customers, and remove them',
   ConfirmPayments: 'Record bank transfers and payouts of carriers, and ask for refunds',
   ApproveRefunds: 'Approve refunds to bank accounts that someone else asked for',
+  ReviewOfflineSales: 'Decide about sales without a connection that do not fit',
   ViewAuditLog: 'See the audit log of the whole shop, also of other locations',
 }
