@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace AnyShop.Api.Migrations
 {
     [DbContext(typeof(AnyShopDbContext))]
-    [Migration("20261224021804_AiWorkers")]
+    [Migration("20261224023301_AiWorkers")]
     partial class AiWorkers
     {
         /// <inheritdoc />
@@ -1226,6 +1226,10 @@ namespace AnyShop.Api.Migrations
                     b.Property<Guid>("LocationId")
                         .HasColumnType("uuid")
                         .HasColumnName("location_id");
+
+                    b.Property<DateTimeOffset?>("OrderedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ordered_at");
 
                     b.Property<decimal>("Quantity")
                         .HasPrecision(28, 4)

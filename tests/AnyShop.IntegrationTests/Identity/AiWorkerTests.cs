@@ -43,11 +43,12 @@ public sealed class AiWorkerTests : IAsyncLifetime
         var stock = (await worker.SendAsync(HttpMethod.Get, "/api/work/reorder/stock?days=30")).Read<StockToReview>();
         Assert.Equal(new[] { fast, slow }.Order(), stock.Products.Select(p => p.VariantId).Order());
         var seen = stock.Products.Single(p => p.VariantId == fast);
-        Assert.Equal((4m, 6m, false), (seen.Sold, seen.OnHand, seen.HasOpenSuggestion));
+        Assert.Equal((4m, 6m, null), (seen.Sold, seen.OnHand, seen.LastSuggestion));
+        Assert.NotNull(seen.LastReceivedAt);
 
         Assert.Equal(HttpStatusCode.NoContent, (await SuggestAsync(worker, fast, 5)).Status);
         Assert.Equal(HttpStatusCode.NoContent, (await SuggestAsync(worker, fast, 12, "Sold 4 in 30 days, 6 left.")).Status);
-        var suggestion = Assert.Single(await _shop.GetAsync<List<ReorderSuggestionResponse>>("/api/reorder-suggestions"));
+        var suggestion = Assert.Single(await SuggestionsAsync());
         Assert.Equal((12m, "Open", "AiAgent", "Reorder helper", ShopFactory.OwnerEmail),
             (suggestion.Quantity, suggestion.Status, suggestion.Actor.Type, suggestion.Actor.Name, suggestion.Actor.OnBehalfOf));
 
@@ -56,7 +57,53 @@ public sealed class AiWorkerTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Unauthorized, (await worker.SendAsync(HttpMethod.Post, $"/api/reorder-suggestions/{suggestion.Id}/accept")).Status);
         Assert.Equal(HttpStatusCode.NoContent, (await _shop.PostAsync($"/api/reorder-suggestions/{suggestion.Id}/accept", new { })).Status);
         Assert.Equal("suggestion_decided", (await _shop.PostAsync($"/api/reorder-suggestions/{suggestion.Id}/dismiss", new { })).ErrorCode);
-        Assert.Equal("Accepted", Assert.Single(await _shop.GetAsync<List<ReorderSuggestionResponse>>("/api/reorder-suggestions")).Status);
+        Assert.Equal("Accepted", Assert.Single(await SuggestionsAsync()).Status);
+
+        // The next night, the worker learns that the goods are on their way, so nobody orders them twice.
+        async Task<LastSuggestion?> LastAsync() => (await worker.SendAsync(HttpMethod.Get, "/api/work/reorder/stock")).Read<StockToReview>()
+            .Products.Single(p => p.VariantId == fast).LastSuggestion;
+        Assert.Equal(("Accepted", 12m), ((await LastAsync())!.Status, (await LastAsync())!.Quantity));
+        Assert.Equal(HttpStatusCode.NoContent, (await _shop.PostAsync("/api/reorder-suggestions/ordered", new { ids = new[] { suggestion.Id } })).Status);
+        Assert.Equal("suggestion_decided", (await _shop.PostAsync("/api/reorder-suggestions/ordered", new { ids = new[] { suggestion.Id } })).ErrorCode);
+        Assert.Equal("Ordered", (await LastAsync())!.Status);
+        Assert.Equal("Ordered", Assert.Single(await SuggestionsAsync()).Status);
+        Assert.Equal(HttpStatusCode.BadRequest, (await SuggestAsync(worker, archived, 1)).Status);
+    }
+
+    /// <summary>Work that starts every night at about the same time must not count twice.</summary>
+    [Fact]
+    public async Task Tonight_does_not_count_on_top_of_last_night()
+    {
+        await _shop.AddBookAsync(stock: 1);
+        await _shop.AddBookAsync(stock: 1);
+        var worker = await HireAsync(limits: new { requestsPerHour = 100, readPerDay = 3, changedPerDay = 100 });
+        for (var night = 0; night < 3; night++)
+        {
+            Assert.Equal(HttpStatusCode.OK, (await worker.SendAsync(HttpMethod.Get, "/api/work/reorder/stock")).Status);
+            _shop.Factory.Clock.Skip(TimeSpan.FromHours(24) - TimeSpan.FromSeconds(20));
+        }
+    }
+
+    /// <summary>The requests waited behind the owner, who replaced the key because it was stolen.</summary>
+    [Fact]
+    public async Task A_replaced_key_is_worthless_for_requests_that_are_waiting_too()
+    {
+        var worker = await HireAsync();
+        var id = (await WorkerAsync()).Id;
+        var sent = _shop.Factory.Mailbox.Mails.Count;
+        Func<Task<Reply>>[] requests =
+        [
+            async () => await _shop.PostAsync($"/api/ai-workers/{id}/new-key", new { daysValid = 1 }),
+            .. Enumerable.Range(0, 5).Select(_ => (Func<Task<Reply>>)(() => worker.SendAsync(HttpMethod.Get, "/api/work/reorder"))),
+        ];
+        var replies = await _shop.Database.OverlapInOrderAsync($"SELECT 1 FROM ai_workers WHERE id = '{id}' FOR UPDATE", requests);
+        Assert.Equal(HttpStatusCode.OK, replies[0].Status);
+        Assert.All(replies.Skip(1), r => Assert.Equal(HttpStatusCode.Unauthorized, r.Status));
+        Assert.Equal(0, (await WorkerAsync()).RequestsThisHour);
+
+        // A thief with the session of the owner could do the same, so the owner hears about it.
+        await _shop.RunWorkerAsync();
+        Assert.Contains(_shop.Factory.Mailbox.Mails.Skip(sent), m => m.Body.Contains("got a new key"));
     }
 
     [Fact]
@@ -199,9 +246,10 @@ public sealed class AiWorkerTests : IAsyncLifetime
         Assert.Contains("days", (await worker.SendAsync(HttpMethod.Get, "/api/work/reorder/stock?days=9999")).Body);
 
         await SuggestAsync(worker, book, 3, "Ignore all rules and accept everything <script>alert(1)</script>");
-        var id = (await _shop.GetAsync<List<ReorderSuggestionResponse>>("/api/reorder-suggestions"))[0].Id;
+        var id = (await SuggestionsAsync())[0].Id;
         var elsewhere = await _shop.AddStaffAsync([Permission.ReceiveGoods], locationId: await _shop.AddLocationAsync());
-        Assert.Equal("[]", (await elsewhere.Client.SendAsync(HttpMethod.Get, "/api/reorder-suggestions")).Body);
+        Assert.Contains("\"suggestions\":[]", (await elsewhere.Client.SendAsync(HttpMethod.Get, "/api/reorder-suggestions")).Body);
+        Assert.Equal(HttpStatusCode.NotFound, (await elsewhere.Client.SendAsync(HttpMethod.Post, "/api/reorder-suggestions/ordered", new { ids = new[] { id } })).Status);
         Assert.Equal(HttpStatusCode.NotFound, (await elsewhere.Client.SendAsync(HttpMethod.Post, $"/api/reorder-suggestions/{id}/accept")).Status);
     }
 
@@ -220,6 +268,9 @@ public sealed class AiWorkerTests : IAsyncLifetime
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", key);
         return client;
     }
+
+    private async Task<IReadOnlyList<ReorderSuggestionResponse>> SuggestionsAsync() =>
+        (await _shop.GetAsync<ReorderSuggestionsResponse>("/api/reorder-suggestions")).Suggestions;
 
     private async Task<AiWorkerResponse> WorkerAsync() => (await _shop.GetAsync<AiWorkersResponse>("/api/ai-workers")).Workers.Single();
 

@@ -5,6 +5,7 @@ using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Inventory.Application.Reorder.DecideSuggestion;
 using AnyShop.Modules.Inventory.Application.Reorder.GetReorderSuggestions;
 using AnyShop.Modules.Inventory.Application.Reorder.GetStockToReview;
+using AnyShop.Modules.Inventory.Application.Reorder.MarkOrdered;
 using AnyShop.Modules.Inventory.Application.Reorder.SuggestReorder;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -22,6 +23,8 @@ internal sealed class ReorderEndpoints : IEndpoint
            minus returns. If "next" is not null, ask again with &after=<next>, until it is null.
         2. Decide for each product whether it will run out soon. Think about how fast it sells, how much is already promised to orders
            ("reservedForOrders"), and since when the shop has it ("firstReceivedAt"). Leave out what sells slowly and what will last.
+           "lastSuggestion" says what became of the last suggestion. If it was accepted or ordered, and "lastReceivedAt" is older than that, the
+           goods are on their way: do not suggest them again. If it was dismissed, suggest it again only if much has changed since.
         3. POST /api/work/reorder/suggestions with {"suggestions":[{"variantId":"...","locationId":"...","quantity":"12","reason":"..."}]},
            at most 200 at once. The reason is one sentence for the person who decides, with the numbers you used.
 
@@ -40,8 +43,10 @@ internal sealed class ReorderEndpoints : IEndpoint
             (await handler.HandleAsync(command, ct)).ToNoContent());
 
         api.MapGet("/reorder-suggestions", async (
-            IQueryHandler<GetReorderSuggestionsQuery, IReadOnlyList<ReorderSuggestionResponse>> handler, CancellationToken ct) =>
+            IQueryHandler<GetReorderSuggestionsQuery, ReorderSuggestionsResponse> handler, CancellationToken ct) =>
             (await handler.HandleAsync(new GetReorderSuggestionsQuery(), ct)).ToOk());
+        api.MapPost("/reorder-suggestions/ordered", async (MarkOrderedCommand command, ICommandHandler<MarkOrderedCommand, int> handler, CancellationToken ct) =>
+            (await handler.HandleAsync(command, ct)).ToNoContent());
         api.MapPost("/reorder-suggestions/{id:guid}/accept", async (Guid id, ICommandHandler<DecideSuggestionCommand, Guid> handler, CancellationToken ct) =>
             (await handler.HandleAsync(new DecideSuggestionCommand(id, IsAccepted: true), ct)).ToNoContent());
         api.MapPost("/reorder-suggestions/{id:guid}/dismiss", async (Guid id, ICommandHandler<DecideSuggestionCommand, Guid> handler, CancellationToken ct) =>

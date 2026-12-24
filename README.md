@@ -119,13 +119,13 @@ An assistant can read the configuration and write drafts. Only you can approve a
 An AI worker does one job by itself. The first one suggests what to order again.
 
 1. On the page "AI workers", create one. Its key is shown once and is valid for at most 14 days.
-2. Give any AI that can call web addresses the key and this task. For Claude Code, for example every night with cron:
+2. Give the key to an AI, for example to Claude Code every night with cron. `ops/work.sh` reaches only the work of this key, so a product with a malicious name cannot make the AI send the key elsewhere:
 
    ```bash
-   claude -p 'Use curl with the header "Authorization: Bearer $ANYSHOP_WORKER_KEY". The variable is set, so do not print it. Read http://localhost:5080/api/work/reorder and do the job it describes.' --allowedTools "Bash(curl:*)"
+   ANYSHOP_WORKER_KEY=... claude -p 'Run "ops/work.sh GET /api/work/reorder" and do the job it describes. Send every request with this script.' --allowedTools "Bash(ops/work.sh:*)"
    ```
 
-3. Decide on the page "What to reorder". Accepted suggestions can be copied as a list for the supplier.
+3. Decide on the page "What to reorder". Copy the accepted ones as a list for the supplier, and mark them as ordered.
 
 The worker sees products, stock and sold quantities. It sees no customers, orders, prices or costs. If it does more than its limits allow, it is locked and you get a message.
 

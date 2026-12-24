@@ -1224,6 +1224,10 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("location_id");
 
+                    b.Property<DateTimeOffset?>("OrderedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ordered_at");
+
                     b.Property<decimal>("Quantity")
                         .HasPrecision(28, 4)
                         .HasColumnType("numeric(28,4)")

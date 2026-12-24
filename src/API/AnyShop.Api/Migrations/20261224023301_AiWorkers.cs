@@ -58,6 +58,7 @@ namespace AnyShop.Api.Migrations
                     status = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
                     created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                     decided_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    ordered_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                     actor_id = table.Column<Guid>(type: "uuid", nullable: false),
                     actor_on_behalf_of_id = table.Column<Guid>(type: "uuid", nullable: true),
                     actor_type = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),

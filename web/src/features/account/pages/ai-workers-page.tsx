@@ -21,6 +21,20 @@ const limitNames: Record<keyof WorkLimits, string> = {
 const state = (worker: AiWorker): [text: string, tone: string | undefined] =>
   worker.closedAt ? ['Closed', undefined] : worker.lockedAt ? ['Locked', 'bad'] : new Date(worker.keyExpiresAt) < new Date() ? ['Key expired', 'wait'] : ['Can work', 'good']
 
+function LimitFields({ limits, onChange }: { limits: WorkLimits; onChange: (limits: WorkLimits) => void }) {
+  return (
+    <details>
+      <summary>Limits</summary>
+      <p className="muted">Above a limit, the worker is locked and you get a message. The normal limits fit a shop with a few thousand products.</p>
+      {(Object.keys(limitNames) as (keyof WorkLimits)[]).map((key) => (
+        <Field key={key} label={limitNames[key]}>
+          <input type="number" min={1} value={limits[key]} onChange={(e) => onChange({ ...limits, [key]: Number(e.target.value) })} required />
+        </Field>
+      ))}
+    </details>
+  )
+}
+
 function HireForm({ jobs, onCreate, busy, error }: { jobs: AiJob[]; onCreate: (body: object) => void; busy: boolean; error: unknown }) {
   const [name, setName] = useState('')
   const [jobKey, setJobKey] = useState(jobs[0]?.job ?? '')
@@ -58,20 +72,92 @@ function HireForm({ jobs, onCreate, busy, error }: { jobs: AiJob[]; onCreate: (b
       <Field label="Days until the key expires (1 to 14)" error={fieldError(error, 'daysValid')}>
         <input type="number" min={1} max={14} value={daysValid} onChange={(e) => setDaysValid(e.target.value)} required />
       </Field>
-      {limits && (
-        <details>
-          <summary>Limits</summary>
-          <p className="muted">Above a limit, the worker is locked and you get a message. The normal limits fit a shop with a few thousand products.</p>
-          {(Object.keys(limitNames) as (keyof WorkLimits)[]).map((key) => (
-            <Field key={key} label={limitNames[key]}>
-              <input type="number" min={1} value={limits[key]} onChange={(e) => setLimits({ ...limits, [key]: Number(e.target.value) })} required />
-            </Field>
-          ))}
-        </details>
-      )}
+      {limits && <LimitFields limits={limits} onChange={setLimits} />}
       <button disabled={busy}>Create worker</button>
       <ErrorBox error={error} />
     </form>
+  )
+}
+
+/** One worker. It has its own errors, so they show up next to the button that caused them. */
+function WorkerCard({ worker, jobName, onKey, onChanged }: { worker: AiWorker; jobName?: string; onKey: (key: NewKey) => void; onChanged: () => Promise<void> }) {
+  const { busy, error, run, dialog } = useSensitiveAction()
+  const [daysValid, setDaysValid] = useState('7')
+  const [limits, setLimits] = useState(worker.limits)
+  const [text, tone] = state(worker)
+  return (
+    <section className="card" aria-label={worker.name}>
+      <h3>{worker.name}</h3>
+      <p>
+        <span className="state" data-tone={tone}>
+          {text}
+        </span>{' '}
+        {jobName}
+      </p>
+      {worker.lockedAt && !worker.closedAt && (
+        <p className="error">
+          It did {worker.lockReason}, {formatTime(worker.lockedAt)}. Find out why before you give it a new key: the old one may be stolen.
+        </p>
+      )}
+      <dl>
+        <dt>Responsible</dt>
+        <dd>{worker.responsible}</dd>
+        <dt>Key expires</dt>
+        <dd>{formatTime(worker.keyExpiresAt)}</dd>
+        <dt>Last work</dt>
+        <dd>{worker.lastWorkedAt ? formatTime(worker.lastWorkedAt) : 'Never'}</dd>
+        <dt>This hour</dt>
+        <dd>
+          {worker.requestsThisHour} of {worker.limits.requestsPerHour} requests
+        </dd>
+        <dt>Today</dt>
+        <dd>
+          {worker.readToday} of {worker.limits.readPerDay} records read, {worker.changedToday} of {worker.limits.changedPerDay} changed
+        </dd>
+      </dl>
+      {!worker.closedAt && (
+        <details>
+          <summary>New key</summary>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              void run(async () => {
+                onKey(await api.post<NewKey>(`/ai-workers/${worker.id}/new-key`, { daysValid: Number(daysValid), limits }))
+                await onChanged()
+              })
+            }}
+          >
+            <p className="muted">The old key stops working at once.</p>
+            <Field label="Days until it expires (1 to 14)" error={fieldError(error, 'daysValid')}>
+              <input type="number" min={1} max={14} value={daysValid} onChange={(e) => setDaysValid(e.target.value)} required />
+            </Field>
+            <LimitFields limits={limits} onChange={setLimits} />
+            <button className="secondary" disabled={busy}>
+              Make a new key
+            </button>
+          </form>
+        </details>
+      )}
+      {!worker.closedAt && (
+        <button
+          type="button"
+          className="plain"
+          disabled={busy}
+          aria-label={`Close ${worker.name}`}
+          onClick={() =>
+            confirm(`Close ${worker.name} for good?`) &&
+            void run(async () => {
+              await api.post<void>(`/ai-workers/${worker.id}/close`)
+              await onChanged()
+            })
+          }
+        >
+          Close
+        </button>
+      )}
+      <ErrorBox error={error} />
+      {dialog}
+    </section>
   )
 }
 
@@ -79,12 +165,6 @@ export function AiWorkersPage() {
   const { data, error: loadError, reload } = useLoad<{ jobs: AiJob[]; workers: AiWorker[] }>('/ai-workers')
   const { busy, error, run, dialog } = useSensitiveAction()
   const [created, setCreated] = useState<NewKey>()
-  const showKey = (path: string, body: object) =>
-    void run(async () => {
-      setCreated(undefined)
-      setCreated(await api.post<NewKey>(path, body))
-      await reload()
-    })
   return (
     <>
       <h1>AI workers</h1>
@@ -108,69 +188,34 @@ export function AiWorkersPage() {
           </button>
         </div>
       )}
-      {data && <HireForm key={data.workers.length} jobs={data.jobs} busy={busy} error={error} onCreate={(body) => showKey('/ai-workers', body)} />}
+      {data && (
+        <HireForm
+          key={data.workers.length}
+          jobs={data.jobs}
+          busy={busy}
+          error={error}
+          onCreate={(body) =>
+            void run(async () => {
+              setCreated(await api.post<NewKey>('/ai-workers', body))
+              await reload()
+            })
+          }
+        />
+      )}
       {dialog}
 
       <h2>Workers</h2>
       {data?.workers.length === 0 && <p>There are none yet.</p>}
       <div className="columns">
-        {data?.workers.map((worker) => {
-          const [text, tone] = state(worker)
-          return (
-            <section className="card" key={worker.id} aria-label={worker.name}>
-              <h3>{worker.name}</h3>
-              <p>
-                <span className="state" data-tone={tone}>
-                  {text}
-                </span>{' '}
-                {data.jobs.find((j) => j.job === worker.job)?.name}
-              </p>
-              {worker.lockedAt && !worker.closedAt && (
-                <p className="error">
-                  It did {worker.lockReason}, {formatTime(worker.lockedAt)}. Find out why before you give it a new key: the old one may be stolen.
-                </p>
-              )}
-              <dl>
-                <dt>Responsible</dt>
-                <dd>{worker.responsible}</dd>
-                <dt>Key expires</dt>
-                <dd>{formatTime(worker.keyExpiresAt)}</dd>
-                <dt>Last work</dt>
-                <dd>{worker.lastWorkedAt ? formatTime(worker.lastWorkedAt) : 'Never'}</dd>
-                <dt>This hour</dt>
-                <dd>
-                  {worker.requestsThisHour} of {worker.limits.requestsPerHour} requests
-                </dd>
-                <dt>Today</dt>
-                <dd>
-                  {worker.readToday} of {worker.limits.readPerDay} records read, {worker.changedToday} of {worker.limits.changedPerDay} changed
-                </dd>
-              </dl>
-              {!worker.closedAt && (
-                <p>
-                  <button type="button" className="secondary" disabled={busy} aria-label={`New key for ${worker.name}`} onClick={() => showKey(`/ai-workers/${worker.id}/new-key`, { daysValid: 7 })}>
-                    New key for 7 days
-                  </button>{' '}
-                  <button
-                    type="button"
-                    className="plain"
-                    disabled={busy}
-                    aria-label={`Close ${worker.name}`}
-                    onClick={() =>
-                      confirm(`Close ${worker.name} for good?`) &&
-                      void run(async () => {
-                        await api.post<void>(`/ai-workers/${worker.id}/close`)
-                        await reload()
-                      })
-                    }
-                  >
-                    Close
-                  </button>
-                </p>
-              )}
-            </section>
-          )
-        })}
+        {data?.workers.map((worker) => (
+          <WorkerCard
+            key={`${worker.id} ${worker.keyExpiresAt}`}
+            worker={worker}
+            jobName={data.jobs.find((j) => j.job === worker.job)?.name}
+            onKey={setCreated}
+            onChanged={reload}
+          />
+        ))}
       </div>
     </>
   )

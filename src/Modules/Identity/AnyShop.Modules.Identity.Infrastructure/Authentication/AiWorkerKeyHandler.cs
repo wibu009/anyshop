@@ -32,9 +32,9 @@ internal sealed class AiWorkerKeyHandler(
 
         var hash = AssistantKeys.Hash(header[Bearer.Length..].Trim());
         // Without its responsible person, a worker has nobody to answer for it.
-        var id = await db.Query<AiWorker>().Where(w => w.KeyHash == hash && db.Query<User>().Any(u => u.Id == w.ResponsibleUserId && !u.IsDisabled))
+        var id = await db.Query<AiWorker>().Where(w => w.KeyHash == hash && w.LockedAt == null && w.ClosedAt == null && db.Query<User>().Any(u => u.Id == w.ResponsibleUserId && !u.IsDisabled))
             .Select(w => (Guid?)w.Id).SingleOrDefaultAsync(Context.RequestAborted);
-        if (id is null || await gate.EnterAsync(id.Value, Context.RequestAborted) is not { } worker)
+        if (id is null || await gate.EnterAsync(id.Value, hash, Context.RequestAborted) is not { } worker)
         {
             return AuthenticateResult.Fail("The key is unknown, expired or replaced, or the worker is locked or closed.");
         }

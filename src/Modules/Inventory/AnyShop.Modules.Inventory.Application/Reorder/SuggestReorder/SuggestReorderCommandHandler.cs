@@ -3,6 +3,7 @@ using AnyShop.Common.Application.Data;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
+using AnyShop.Modules.Catalog.Contracts;
 using AnyShop.Modules.Inventory.Domain.Reorder;
 using AnyShop.Modules.Inventory.Domain.Stock;
 using Microsoft.EntityFrameworkCore;
@@ -10,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 namespace AnyShop.Modules.Inventory.Application.Reorder.SuggestReorder;
 
 internal sealed class SuggestReorderCommandHandler(
-    IReorderRepository suggestions, IReadDb db, IUnitOfWork unitOfWork, ICurrentActor currentActor, TimeProvider clock) : ICommandHandler<SuggestReorderCommand, int>
+    IReorderRepository suggestions, ICatalog catalog, IReadDb db, IUnitOfWork unitOfWork, ICurrentActor currentActor, TimeProvider clock) : ICommandHandler<SuggestReorderCommand, int>
 {
     private const int MostAtOnce = 200;
 
@@ -38,6 +39,12 @@ internal sealed class SuggestReorderCommandHandler(
         if (inputs.Any(s => !known.Contains((s.VariantId, s.LocationId))))
         {
             return Error.InvalidField("suggestions", "A product was never in stock at its location. Use only the IDs that you got.");
+        }
+
+        var variants = await catalog.GetVariantsAsync([.. ids.Distinct()], ct);
+        if (!variants.IsSuccess || variants.Value.Values.Any(v => v.IsArchived))
+        {
+            return Error.InvalidField("suggestions", "A product is not bought in any more. Use only the IDs that you got.");
         }
 
         foreach (var old in (await suggestions.GetOpenAsync(ids, ct)).Where(o => inputs.Any(s => (s.VariantId, s.LocationId) == (o.VariantId, o.LocationId))))

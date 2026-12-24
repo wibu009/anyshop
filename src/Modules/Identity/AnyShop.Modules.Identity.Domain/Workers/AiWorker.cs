@@ -10,6 +10,9 @@ public sealed class AiWorker
 {
     public const int MaxDaysValid = 14;
 
+    /// <summary>Shorter than a day, so work that starts every night at about the same time never counts twice.</summary>
+    private static readonly TimeSpan Day = TimeSpan.FromHours(20);
+
     private AiWorker()
     {
     }
@@ -45,6 +48,10 @@ public sealed class AiWorker
             KeyExpiresAt = now.AddDays(daysValid), CreatedAt = now, HourStartedAt = now, DayStartedAt = now,
         };
 
+    public int RequestsInHourOf(DateTimeOffset now) => now - HourStartedAt < TimeSpan.FromHours(1) ? RequestsThisHour : 0;
+
+    public (int Read, int Changed) WorkInDayOf(DateTimeOffset now) => now - DayStartedAt < Day ? (ReadToday, ChangedToday) : (0, 0);
+
     public bool CanWork(DateTimeOffset now) => ClosedAt is null && LockedAt is null && now < KeyExpiresAt;
 
     /// <summary>Counts what it does now.</summary>
@@ -56,7 +63,7 @@ public sealed class AiWorker
             (HourStartedAt, RequestsThisHour) = (now, 0);
         }
 
-        if (now - DayStartedAt >= TimeSpan.FromDays(1))
+        if (now - DayStartedAt >= Day)
         {
             (DayStartedAt, ReadToday, ChangedToday) = (now, 0, 0);
         }

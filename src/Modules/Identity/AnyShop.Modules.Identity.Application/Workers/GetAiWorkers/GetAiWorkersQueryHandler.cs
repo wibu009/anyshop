@@ -16,8 +16,6 @@ internal sealed class GetAiWorkersQueryHandler(IReadDb db, TimeProvider clock) :
             .Join(db.Query<User>(), w => w.ResponsibleUserId, u => u.Id, (w, u) => new { Worker = w, u.Email }).ToListAsync(ct);
         return new AiWorkersResponse(AiJobs.All, workers.ConvertAll(x => new AiWorkerResponse(x.Worker.Id, x.Worker.Name, x.Worker.Job, x.Email,
             x.Worker.KeyExpiresAt, x.Worker.LastWorkedAt, x.Worker.LockedAt, x.Worker.LockReason, x.Worker.ClosedAt, x.Worker.Limits,
-            now - x.Worker.HourStartedAt < TimeSpan.FromHours(1) ? x.Worker.RequestsThisHour : 0,
-            now - x.Worker.DayStartedAt < TimeSpan.FromDays(1) ? x.Worker.ReadToday : 0,
-            now - x.Worker.DayStartedAt < TimeSpan.FromDays(1) ? x.Worker.ChangedToday : 0)));
+            x.Worker.RequestsInHourOf(now), x.Worker.WorkInDayOf(now).Read, x.Worker.WorkInDayOf(now).Changed)));
     }
 }

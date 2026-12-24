@@ -1,16 +1,18 @@
 import { expect, test } from '@playwright/test'
 import { owner } from '../playwright.config'
-import { confirmWithPassword, open, openAsOwner, sandbox, signIn } from './helpers'
+import { confirmWithPassword, open, openAsOwner, publishType, sandbox, signIn } from './helpers'
 
 // The milestone 7 acceptance check in docs/ROADMAP.md, as far as people see it. The limits and what the worker cannot
 // reach are in the server tests, in Identity/AiWorkerTests.
 
 test('a worker suggests what to reorder, a person decides, and too much work locks it', async ({ browser, page, playwright, baseURL }) => {
+  const id = Date.now().toString(36)
+  await publishType(browser, `AI - Stationery ${id}`)
+
   // The AI account adds the goods.
   await signIn(page)
-  const id = Date.now().toString(36)
-  const types = (await (await page.request.get('/api/product-types')).json()) as { id: string; attributes: { key: string; required: boolean }[]; trackingMode: string }[]
-  const type = types.find((t) => t.trackingMode === 'Quantity')!
+  const types = (await (await page.request.get('/api/product-types')).json()) as { id: string; name: string; attributes: { key: string; required: boolean }[] }[]
+  const type = types.find((t) => t.name === `AI - Stationery ${id}`)!
   const product = (await (
     await page.request.post('/api/products', {
       data: {
@@ -50,7 +52,9 @@ test('a worker suggests what to reorder, a person decides, and too much work loc
   const row = boss.getByRole('row', { name: `AI - Pencil ${id}` })
   await expect(row).toContainText('Only 3 are left.')
   await row.getByRole('button', { name: 'Accept' }).click()
-  await expect(boss.getByRole('heading', { name: 'Accepted in the last 4 weeks' })).toBeVisible()
+  await boss.getByRole('button', { name: `AI - Pencil ${id} is ordered` }).click()
+  await boss.getByText('Ordered in the last 4 weeks').click()
+  await expect(boss.getByRole('listitem').filter({ hasText: `AI - Pencil ${id}` })).toContainText('20 ×')
   await open(boss, 'AI workers')
   const card = boss.getByRole('region', { name: `AI - Buyer ${id}` })
   await expect(card).toContainText('Locked')

@@ -7,6 +7,9 @@ public enum SuggestionStatus
 {
     Open,
     Accepted,
+
+    /// <summary>A person ordered it at the supplier. The goods count once they are received.</summary>
+    Ordered,
     Dismissed,
 
     /// <summary>A newer suggestion for the same product took its place.</summary>
@@ -35,6 +38,7 @@ public sealed class ReorderSuggestion
     public Actor Actor { get; private set; } = null!;
     public DateTimeOffset? DecidedAt { get; private set; }
     public Actor? DecidedBy { get; private set; }
+    public DateTimeOffset? OrderedAt { get; private set; }
 
     public static ReorderSuggestion Create(Guid variantId, Guid locationId, decimal quantity, string reason, Actor actor, DateTimeOffset now) =>
         new()
@@ -44,6 +48,17 @@ public sealed class ReorderSuggestion
         };
 
     public void Replace() => Status = SuggestionStatus.Replaced;
+
+    public Result Order(DateTimeOffset now)
+    {
+        if (Status != SuggestionStatus.Accepted)
+        {
+            return ReorderErrors.Decided;
+        }
+
+        (Status, OrderedAt) = (SuggestionStatus.Ordered, now);
+        return Result.Success;
+    }
 
     public Result Decide(bool isAccepted, Actor actor, DateTimeOffset now)
     {

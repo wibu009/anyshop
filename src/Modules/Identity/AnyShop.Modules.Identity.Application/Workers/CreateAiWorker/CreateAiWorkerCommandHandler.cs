@@ -41,7 +41,8 @@ internal sealed class CreateAiWorkerCommandHandler(
     }
 }
 
-internal sealed class RestartAiWorkerCommandHandler(IAiWorkerRepository workers, IAuditLog audit, IUnitOfWork unitOfWork, TimeProvider clock)
+internal sealed class RestartAiWorkerCommandHandler(
+    IAiWorkerRepository workers, SecurityMessages messages, IAuditLog audit, IUnitOfWork unitOfWork, TimeProvider clock)
     : ICommandHandler<RestartAiWorkerCommand, NewWorkerKeyResponse>
 {
     public async Task<Result<NewWorkerKeyResponse>> HandleAsync(RestartAiWorkerCommand command, CancellationToken ct) =>
@@ -72,6 +73,9 @@ internal sealed class RestartAiWorkerCommandHandler(IAiWorkerRepository workers,
             {
                 After = new { worker.KeyExpiresAt, worker.Limits },
             });
+            await messages.TellOwnerAsync("A new key for an AI worker",
+                $"The AI worker \"{worker.Name}\" got a new key for your shop. It may send {limits!.RequestsPerHour} requests in an hour, and read {limits.ReadPerDay} and change "
+                + $"{limits.ChangedPerDay} records in a day. If you did not do this, close it on the page \"AI workers\", and sign out everywhere else on the page \"My account\".", ct);
             return new NewWorkerKeyResponse(worker.Id, worker.Name, worker.KeyExpiresAt, key);
         }, ct);
 }

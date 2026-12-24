@@ -18,7 +18,11 @@ public sealed record StockToReview(int Days, IReadOnlyList<ProductToReview> Prod
 
 /// <param name="Sold">Sold in this time, minus what came back.</param>
 /// <param name="FirstReceivedAt">With this, a new product is not mistaken for one that sells badly.</param>
-/// <param name="HasOpenSuggestion">A person has not decided about an earlier suggestion yet. A new one replaces it.</param>
+/// <param name="LastReceivedAt">When goods last came from a supplier.</param>
+/// <param name="LastSuggestion">What became of the last one, so nothing is ordered twice.</param>
 public sealed record ProductToReview(
     Guid VariantId, Guid LocationId, string Name, string Sku, string Location, decimal OnHand, decimal ReservedForOrders, decimal Sold,
-    DateTimeOffset FirstReceivedAt, bool HasOpenSuggestion);
+    DateTimeOffset FirstReceivedAt, DateTimeOffset? LastReceivedAt, LastSuggestion? LastSuggestion);
+
+/// <param name="Status">Open: nobody has decided yet, and a new one replaces it. Accepted or Ordered: the goods are on their way, unless they were received since.</param>
+public sealed record LastSuggestion(string Status, decimal Quantity, DateTimeOffset At);

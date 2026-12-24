@@ -50,6 +50,7 @@ public static class HandlerRegistration
     {
         var isTransactional = typeof(TCommand).IsAssignableTo(typeof(ITransactionalCommand));
         services.AddScoped<THandler>();
+        var isJob = IsJob(typeof(TCommand), typeof(TCommand));
         services.AddScoped<ICommandHandler<TCommand, TResponse>>(provider =>
         {
             ICommandHandler<TCommand, TResponse> handler = provider.GetRequiredService<THandler>();
@@ -63,7 +64,7 @@ public static class HandlerRegistration
                 handler = new ValidationBehavior.Command<TCommand, TResponse>(handler, validator);
             }
 
-            if (IsJob(typeof(TCommand), typeof(TCommand)))
+            if (isJob)
             {
                 handler = new JobBehavior.Command<TCommand, TResponse>(handler, provider.GetRequiredService<IWorkMeter>());
             }
@@ -81,6 +82,7 @@ public static class HandlerRegistration
         where TQuery : IQuery<TResponse>
     {
         services.AddScoped<THandler>();
+        var isJob = IsJob(typeof(TQuery), typeof(TResponse));
         services.AddScoped<IQueryHandler<TQuery, TResponse>>(provider =>
         {
             IQueryHandler<TQuery, TResponse> handler = provider.GetRequiredService<THandler>();
@@ -89,7 +91,7 @@ public static class HandlerRegistration
                 handler = new ValidationBehavior.Query<TQuery, TResponse>(handler, validator);
             }
 
-            if (IsJob(typeof(TQuery), typeof(TResponse)))
+            if (isJob)
             {
                 handler = new JobBehavior.Query<TQuery, TResponse>(handler, provider.GetRequiredService<IWorkMeter>());
             }
