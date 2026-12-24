@@ -6,11 +6,17 @@ import { useLoad } from '../../../shared/hooks/use-load'
 import { ErrorBox } from '../../../shared/ui/error-box'
 import { Field, fieldError } from '../../../shared/ui/field'
 import { t } from '../../../shared/i18n/t'
+import { usePosition } from '../../../shared/hooks/use-position'
+import type { MapPoint } from '../../../shared/lib/journey'
+import { ShopMap } from '../../online/shop-map'
 
 function LocationForm({ initial, onSaved }: { initial?: Location; onSaved: () => Promise<void> }) {
   const [id, setId] = useState(() => initial?.id ?? crypto.randomUUID())
   const [name, setName] = useState(initial?.name ?? '')
   const [address, setAddress] = useState(initial?.address ?? '')
+  const [point, setPoint] = useState<MapPoint | null>(initial && initial.latitude !== null && initial.longitude !== null ? { latitude: initial.latitude, longitude: initial.longitude } : null)
+  const [isMapOpen, setIsMapOpen] = useState(false)
+  const here = usePosition()
   const { busy, error, run } = useAction()
   return (
     <form
@@ -18,12 +24,13 @@ function LocationForm({ initial, onSaved }: { initial?: Location; onSaved: () =>
       onSubmit={(e) => {
         e.preventDefault()
         void run(async () => {
-          if (initial) await api.put(`/locations/${id}`, { name, address })
+          if (initial) await api.put(`/locations/${id}`, { name, address, ...point })
           else {
-            await api.post('/locations', { id, name, address })
+            await api.post('/locations', { id, name, address, ...point })
             setId(crypto.randomUUID())
             setName('')
             setAddress('')
+            setPoint(null)
           }
           await onSaved()
         })
@@ -36,6 +43,27 @@ function LocationForm({ initial, onSaved }: { initial?: Location; onSaved: () =>
       <Field label={t('Address on its receipts (optional)')} error={fieldError(error, 'address')}>
         <textarea value={address} rows={2} onChange={(e) => setAddress(e.target.value)} maxLength={300} />
       </Field>
+      {isMapOpen ? (
+        <>
+          <p className="muted">{t('Tap the place on the map. Customers see it when they follow a delivery.')}</p>
+          <ShopMap shop={point} onPick={setPoint} label={t('Map to show the location')} />
+          <button type="button" className="secondary" disabled={here.busy} onClick={() => here.ask(setPoint)}>
+            {t('I am there now')}
+          </button>{' '}
+          {point && (
+            <button type="button" className="secondary" onClick={() => setPoint(null)}>
+              {t('Take it off the map')}
+            </button>
+          )}
+          {here.problem && <p className="warning">{here.problem}</p>}
+        </>
+      ) : (
+        <p>
+          <button type="button" className="secondary" onClick={() => setIsMapOpen(true)}>
+            {point ? t('Move it on the map') : t('Show it on the map')}
+          </button>
+        </p>
+      )}
       <button disabled={busy}>{initial ? t('Save the location') : t('Add the location')}</button>
       <ErrorBox error={error} />
     </form>

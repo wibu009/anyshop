@@ -13,8 +13,8 @@
 /* A finger needs more room than a mouse. */
 @media (pointer: coarse) { :root { --target: 2.75rem; } }
 :root[data-density='dense'] { --pad: .4rem; --gap: 1.125rem; --target: 2rem; }
-@media (prefers-color-scheme: dark) { :root[data-scheme='auto'] { color-scheme: dark; } }
-:root[data-scheme='dark'] { color-scheme: dark; }
+@media (prefers-color-scheme: dark) { :root[data-scheme='auto'] { color-scheme: dark; --map-filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9); } }
+:root[data-scheme='dark'] { color-scheme: dark; --map-filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9); }
 /* One list for both ways to get dark: a query on the used scheme does not exist yet, so it is written with light-dark(). */
 :root {
   --frame: light-dark(#f7f7f6, #0f0f0f); --sheet: light-dark(#fff, #151515); --surface: light-dark(#fff, #1a1a1a); --sunk: light-dark(#f4f4f3, #222);
@@ -582,3 +582,14 @@ main.alone + .comfort { justify-content: center; margin-top: 1rem; }
 .transfer-lines li > span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .transfer-lines small { display: block; }
 .transfer-lines li > input { width: 9rem; flex: 0 0 auto; }
+/* Following a delivery */
+.journey { list-style: none; padding: 0; margin: 1rem 0; max-width: 40rem; }
+.journey li { position: relative; padding: 0 0 1rem 1.5rem; border-left: 2px solid var(--line); margin-left: .45rem; display: grid; }
+.journey li:last-child { border-color: transparent; padding-bottom: 0; }
+.journey li::before { content: ''; position: absolute; left: -.45rem; top: .3rem; width: .8rem; height: .8rem; border-radius: 50%; background: var(--surface); border: 3px solid var(--line); }
+.journey li:first-child::before { border-color: var(--ink); background: var(--ink); }
+.journey time { color: var(--soft); font-size: .85rem; }
+.delivery .tools { margin-block: 1rem; gap: .5rem; }
+.delivery .tools > * { flex: 1 1 12rem; text-align: center; }
+.trip { border: 1px solid var(--line); border-radius: var(--round); padding: 1rem; margin-bottom: 1rem; }
+a.button { display: inline-flex; align-items: center; justify-content: center; min-height: 2.25rem; padding: .4rem .9rem; border: 1px solid var(--line); border-radius: 8px; text-decoration: none; font-weight: 600; color: var(--ink); }

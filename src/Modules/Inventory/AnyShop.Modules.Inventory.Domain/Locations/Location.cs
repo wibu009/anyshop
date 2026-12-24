@@ -21,6 +21,10 @@ public sealed class Location
     /// <summary>For the receipts. A shop with one location can write it into the text of the receipt instead.</summary>
     public string? Address { get; private set; }
 
+    /// <summary>Where it is on the map. Both or none.</summary>
+    public double? Latitude { get; private set; }
+    public double? Longitude { get; private set; }
+
     /// <summary>The web shop sells the stock of this location. Only one location does.</summary>
     public bool SellsOnline { get; private set; }
 
@@ -32,23 +36,24 @@ public sealed class Location
 
     public static Location Seed(string name) => new() { Id = Guid.CreateVersion7(), Name = name, SeededAs = name };
 
-    public static Result<Location> Create(Guid id, string? name, string? address)
+    public static Result<Location> Create(Guid id, string? name, string? address, double? latitude, double? longitude)
     {
         var location = new Location { Id = id };
-        var changed = location.Change(name, address);
+        var changed = location.Change(name, address, latitude, longitude);
         return changed.IsSuccess ? location : changed.Error;
     }
 
-    public Result Change(string? name, string? address)
+    public Result Change(string? name, string? address, double? latitude, double? longitude)
     {
         var checks = new InputChecks();
         var (newName, newAddress) = (checks.Text(name, "name", "The name", 100), checks.OptionalText(address, "address", "The address", 300));
+        checks.That(latitude is null == longitude is null && Math.Abs(latitude ?? 0) <= 90 && Math.Abs(longitude ?? 0) <= 180, "point", "This is no place on the map.");
         if (checks.Error is { } error)
         {
             return error;
         }
 
-        (Name, Address) = (newName, newAddress);
+        (Name, Address, Latitude, Longitude) = (newName, newAddress, latitude, longitude);
         return Result.Success;
     }
 

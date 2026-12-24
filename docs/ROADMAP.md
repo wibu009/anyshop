@@ -213,10 +213,10 @@ The goal is one thin, working path. It may look plain.
 
 ## Milestone 21: Where is my order
 
-- [ ] A date on which the goods should arrive, from the moment of ordering, and a new one when something changes
-- [ ] Every step of the way with its time and place, written by the shop, the carrier or the person who delivers
-- [ ] A map for deliveries by the shop itself: the person who delivers shares the position of their phone
-- [ ] A connection for carriers that report their steps, with a simulator
+- [x] A date on which the goods should arrive, from the moment of ordering, and a new one when something changes
+- [x] Every step of the way with its time and place, written by the shop, the carrier or the person who delivers
+- [x] A map for deliveries by the shop itself: the person who delivers shares the position of their phone
+- [x] A connection for carriers that report their steps, with a simulator
 
 **Fits with:** the page of the customer, guest tracking and its secret link, shipments, cash on delivery, failed deliveries, locations, roles, the removal of personal details, languages and the design of the web shop.
 

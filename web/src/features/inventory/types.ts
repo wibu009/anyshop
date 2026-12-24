@@ -9,6 +9,8 @@ export interface Location {
   address: string | null
   /** Only for the history. Nothing new can happen there. */
   isClosed: boolean
+  latitude: number | null
+  longitude: number | null
 }
 
 /** Where goods are between two locations. */

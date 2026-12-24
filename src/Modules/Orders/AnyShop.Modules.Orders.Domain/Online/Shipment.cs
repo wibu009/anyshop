@@ -3,7 +3,7 @@ using AnyShop.Common.Domain.Results;
 
 namespace AnyShop.Modules.Orders.Domain.Online;
 
-/// <summary>Goods that a carrier brings to the customer.</summary>
+/// <summary>Goods that a carrier, or somebody of the shop, brings to the customer.</summary>
 public sealed class Shipment
 {
     private Shipment()
@@ -14,6 +14,9 @@ public sealed class Shipment
     public Guid OrderId { get; private set; }
     public string Carrier { get; private set; } = null!;
     public string? TrackingCode { get; private set; }
+
+    /// <summary>Who of the shop brings it. Empty if a carrier does.</summary>
+    public Guid? CourierId { get; private set; }
     public ShipmentStatus Status { get; private set; }
 
     /// <summary>What the carrier was told to collect. Money that arrives another way later does not change it.</summary>
@@ -27,10 +30,10 @@ public sealed class Shipment
     public DateTimeOffset? ClosedAt { get; private set; }
     public Actor Actor { get; private set; } = null!;
 
-    public static Shipment Send(Guid id, Guid orderId, string carrier, string? trackingCode, decimal toCollect, Actor actor, DateTimeOffset now) =>
+    public static Shipment Send(Guid id, Guid orderId, string carrier, string? trackingCode, decimal toCollect, Actor actor, DateTimeOffset now, Guid? courierId = null) =>
         new()
         {
-            Id = id, OrderId = orderId, Carrier = carrier, TrackingCode = trackingCode, ToCollect = toCollect, Status = ShipmentStatus.OnTheWay,
+            Id = id, OrderId = orderId, Carrier = carrier, TrackingCode = trackingCode, CourierId = courierId, ToCollect = toCollect, Status = ShipmentStatus.OnTheWay,
             SentAt = now, Actor = actor,
         };
 
@@ -59,6 +62,9 @@ public sealed class Shipment
         Status = ShipmentStatus.OnTheWay;
         return Result.Success;
     }
+
+    /// <summary>Somebody else of the shop brings it from now on.</summary>
+    public void GiveTo(Guid courierId) => CourierId = courierId;
 
     /// <summary>Its texts may lead to the customer (rule 10.2).</summary>
     public void Forget() => (TrackingCode, FailureReason) = (null, null);

@@ -31,6 +31,8 @@ import { LedgerPage } from '../features/inventory/pages/ledger-page'
 import { ReceivePage } from '../features/inventory/pages/receive-page'
 import { StockPage } from '../features/inventory/pages/stock-page'
 import { SuppliersPage } from '../features/inventory/pages/suppliers-page'
+import { CarriersPage } from '../features/online/pages/carriers-page'
+import { DeliveriesPage } from '../features/online/pages/deliveries-page'
 import { LocationsPage } from '../features/inventory/pages/locations-page'
 import { TransfersPage } from '../features/inventory/pages/transfers-page'
 import { WriteOffPage } from '../features/inventory/pages/write-off-page'
@@ -128,6 +130,10 @@ function Page({ path, onAccountChanged }: { path: string[]; onAccountChanged: ()
       return id ? <ShiftPage key={id} id={id} /> : <CashPage />
     case 'suppliers':
       return <SuppliersPage />
+    case 'deliveries':
+      return <DeliveriesPage />
+    case 'carriers':
+      return <CarriersPage />
     case 'transfers':
       return <TransfersPage />
     case 'locations':

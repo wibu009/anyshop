@@ -1,0 +1,14 @@
+.map-frame { position: relative; margin-block: .75rem; }
+.map { height: 20rem; border-radius: 12px; border: 1px solid var(--line); overflow: hidden; background: color-mix(in srgb, currentColor 6%, transparent); isolation: isolate; }
+.map .leaflet-tile-pane { filter: var(--map-filter, none); }
+.map .leaflet-control-attribution { font-size: .7rem; }
+/* The map is always light, also in a dark shop, so its texts and buttons keep dark letters. */
+.map .leaflet-control-attribution, .map .leaflet-control-attribution a { color: #1f2937; background: rgb(255 255 255 / .85); }
+.map .leaflet-control-zoom a { color: #1f2937; background: #fff; }
+.map-middle { position: absolute; left: 50%; bottom: .75rem; translate: -50% 0; z-index: 1; box-shadow: 0 2px 10px rgb(0 0 0 / .25); }
+.pin i { display: block; width: 28px; height: 28px; background: #1f2937; border: 3px solid #fff; box-shadow: 0 2px 6px rgb(0 0 0 / .4); }
+.pin-shop i { border-radius: 6px 6px 50% 50%; }
+.pin-door i { border-radius: 50% 50% 50% 0; rotate: -45deg; background: #b91c1c; }
+.pin-position { transition: transform 1s linear; }
+.pin-position i { border-radius: 50%; background: #1d4ed8; box-shadow: 0 0 0 6px rgb(29 78 216 / .25), 0 2px 6px rgb(0 0 0 / .4); }
+@media (prefers-reduced-motion: reduce) { .pin-position { transition: none; } }

@@ -85,6 +85,7 @@ public static class WebShopClient
     public static async Task ExpireOrdersAsync(this Shop shop)
     {
         await using var scope = shop.Factory.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<IOrderWorker>().ForgetPositionsAsync(CancellationToken.None);
         foreach (var id in await scope.ServiceProvider.GetRequiredService<IOrderWorker>().GetExpiredAsync(CancellationToken.None))
         {
             await using var each = shop.Factory.Services.CreateAsyncScope();

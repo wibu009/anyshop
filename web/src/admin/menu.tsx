@@ -34,7 +34,9 @@ const sections: Section[] = [
     sign: 'online',
     entries: [
       ['online-orders', t('Online orders'), (u) => can(u, 'ManageOnlineOrders', 'ConfirmPayments', 'ApproveRefunds')],
+      ['deliveries', t('My deliveries'), (u) => can(u, 'Deliver')],
       ['delivery-cash', t('Money from carriers'), (u) => can(u, 'ConfirmPayments')],
+      ['carriers', t('Carriers'), isOwnerInPerson],
     ],
   },
   {

@@ -17,7 +17,9 @@ internal sealed class MoneyBook(IReadDb db) : IBookSource
         // An exchange moves no money.
         var payments = await db.Query<Payment>().Where(p => p.CreatedAt >= from && p.CreatedAt < before && p.Method != PaymentMethod.Exchange).ToListAsync(ct);
         var refunds = await db.Query<Refund>().Where(r => r.CreatedAt >= from && r.CreatedAt < before && r.Method != PaymentMethod.Exchange).ToListAsync(ct);
-        var moves = await db.Query<CashMovement>().Where(m => m.CreatedAt >= from && m.CreatedAt < before).ToListAsync(ct);
+        var moves = await db.Query<CashMovement>().Where(m => m.CreatedAt >= from && m.CreatedAt < before)
+            // The cash of a delivery is in the payout below.
+            .Where(m => !db.Query<DeliverySettlement>().Any(s => s.Id == m.Id)).ToListAsync(ct);
         var drawers = await LoadDrawersAsync(before, ct);
         var payouts = await db.Query<DeliverySettlement>().Where(s => s.CreatedAt >= from && s.CreatedAt < before).ToListAsync(ct);
         return
@@ -30,10 +32,10 @@ internal sealed class MoneyBook(IReadDb db) : IBookSource
             .. drawers.Where(d => d.Difference != 0 && d.ClosedAt >= from && d.ClosedAt < before).Select(d => Money(d.ClosedAt!.Value, BookKinds.CashDifference, $"Counted difference of the drawer {d.Register}", MoneyAccounts.Cash, d.Difference)),
             .. payouts.SelectMany(s => new[]
             {
-                Money(s.CreatedAt, "Payout", "The carrier paid out", MoneyAccounts.Carrier, -s.Expected), Money(s.CreatedAt, "Payout", s.Note ?? "The carrier paid out", MoneyAccounts.Bank, s.Received),
+                Money(s.CreatedAt, "Payout", "Money of deliveries arrived", MoneyAccounts.Carrier, -s.Expected), Money(s.CreatedAt, "Payout", s.Note ?? "Money of deliveries arrived", s.CashShiftId is null ? MoneyAccounts.Bank : MoneyAccounts.Cash, s.Received),
             }),
             // Usually the fee of the carrier. Nobody has to write it down again.
-            .. payouts.Where(s => s.Expected != s.Received).Select(s => new BookLine(Book.Expenses, s.CreatedAt, "", "Fees", s.Note ?? "Kept by the carrier") { Net = s.Expected - s.Received }),
+            .. payouts.Where(s => s.Expected != s.Received).Select(s => new BookLine(Book.Expenses, s.CreatedAt, "", "Fees", s.Note ?? "Kept from the money of deliveries") { Net = s.Expected - s.Received }),
         ];
     }
 
@@ -57,7 +59,7 @@ internal sealed class MoneyBook(IReadDb db) : IBookSource
             + (await LoadDrawersAsync(before, ct)).Sum(d => d.Between + (d.ClosedAt < before ? d.Difference : 0)));
         var payouts = db.Query<DeliverySettlement>().Where(s => s.CreatedAt < before);
         Add(MoneyAccounts.Carrier, -await payouts.SumAsync(s => s.Expected, ct));
-        Add(MoneyAccounts.Bank, await payouts.SumAsync(s => s.Received, ct));
+        Add(MoneyAccounts.Bank, await payouts.Where(s => s.CashShiftId == null).SumAsync(s => s.Received, ct));
         return [.. balances.Where(b => b.Value != 0).Select(b => new BookLine(Book.Money, before, "", "Opening", "Opening balance") { Account = b.Key, In = b.Value })];
     }
 

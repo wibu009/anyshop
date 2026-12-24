@@ -71,6 +71,8 @@ export function themeStyle(theme: Theme): CSSProperties {
   return {
     colorScheme: isDark(String(theme.page)) ? 'dark' : 'light',
     '--page': theme.page,
+    // Maps come as light pictures.
+    '--map-filter': isDark(String(theme.page)) ? 'invert(1) hue-rotate(180deg) brightness(.85) contrast(.9)' : 'none',
     '--surface': theme.surface,
     '--text': theme.text,
     '--muted': theme.muted,

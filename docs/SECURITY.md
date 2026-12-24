@@ -54,6 +54,14 @@ There are no customer accounts yet. An order is opened by a link with a random s
 - What the gateway gets about an order is its number, the amount and the address of the customer's browser. It never sees the secret of the order's link.
 - The simulator takes any payment, so the application refuses to start with it outside Development.
 
+## Following a delivery
+
+- The map is behind the secret link from ordering. Nobody else can ask for it, and the secret is never a part of an address on the server. The link that somebody gets for an order number and a phone number shows the steps and the days, but neither the door nor the position: both numbers are on the label of a parcel.
+- Only the person who brings an order can share a position for it, and only between starting the trip and ending it. There is one position for each delivery, for three minutes, and no history. So nobody can find out later where a member of staff was.
+- Pictures of a map come from another server, which learns the address of the visitor and the part of the map. They only load when somebody opens a map or follows a trip. Another server for them is a setting.
+- "Show me the way" on the page of whoever delivers opens Google Maps with the door or the address of the customer. Whoever does not touch it sends nothing to Google.
+- Messages of a carrier are signed with a secret that is encrypted and never shown again, and an old message does not count. A carrier only changes shipments that have its own name.
+
 ## Tills without a connection
 
 - Only the owner allows a till, after a confirmation. Its sales are the only ones whose prices the server believes, so allow only computers of the shop.
@@ -87,7 +95,7 @@ Requests without an account are counted per address. Each of these has its own l
 
 A web shop order needs no proof that the phone number is real. So a visitor with invented numbers can order many goods with payment on delivery, and hold them as long as nobody cancels. A shop where that happens sets "Hours to confirm" on the page "Shop settings": such an order then ends by itself unless a person keeps or sends it. The shop should also call before it sends something expensive.
 
-Looking up an order needs its number and phone number, at most 10 times an hour for one phone number. It gives a link that can look but not cancel.
+Looking up an order needs its number and phone number, at most 10 times an hour for one phone number. It gives a link that can look but not cancel, and that shows no map.
 
 Outside bots that prove their identity may read public products within limits. Unknown clients get stricter limits. Public prices can still be copied slowly; customer data, orders and costs are never public.
 

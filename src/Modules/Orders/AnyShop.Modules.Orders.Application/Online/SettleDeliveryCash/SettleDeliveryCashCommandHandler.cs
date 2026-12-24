@@ -31,7 +31,7 @@ internal sealed class SettleDeliveryCashCommandHandler(OwedCash owed, IDeliveryC
             return NotOwed;
         }
 
-        var settled = await cash.SettleAsync(command.Id, ids, command.Received!.Value, note, ct);
+        var settled = await cash.SettleAsync(command.Id, ids, command.Received!.Value, note, ct, command.CashShiftId);
         return settled.IsSuccess ? command.Id : settled.Error;
     }
 }

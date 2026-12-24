@@ -61,3 +61,7 @@ export const formatSheetTime = (value: string) =>
   new Date(value).toLocaleString('sv', { dateStyle: 'short', timeStyle: 'short', timeZone: shop.timeZone })
 
 export const shopDecimals = () => shop.currencyDecimals
+
+export const formatDay = (day: string, options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', weekday: 'short' }) =>
+  new Intl.DateTimeFormat(language, { ...options, timeZone: 'UTC' }).format(new Date(`${day}T00:00:00Z`))
+

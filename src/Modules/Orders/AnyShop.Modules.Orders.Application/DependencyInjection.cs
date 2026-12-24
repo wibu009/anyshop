@@ -1,18 +1,21 @@
 using System.Reflection;
-using AnyShop.Common.Application;
 using AnyShop.Common.Application.Outbox;
+using AnyShop.Common.Application;
 using AnyShop.Modules.Accounting.Contracts;
 using AnyShop.Modules.Configuration.Contracts;
 using AnyShop.Modules.Identity.Contracts;
+using AnyShop.Modules.Inventory.Contracts;
 using AnyShop.Modules.Orders.Application.CounterSales;
 using AnyShop.Modules.Orders.Application.Offline;
+using AnyShop.Modules.Orders.Application.Online.Carriers;
+using AnyShop.Modules.Orders.Application.Online.Courier;
+using AnyShop.Modules.Orders.Application.Online.WhereIsIt;
 using AnyShop.Modules.Orders.Application.Online;
-using AnyShop.Modules.Orders.Application.Orders;
 using AnyShop.Modules.Orders.Application.Orders.GetOrder;
+using AnyShop.Modules.Orders.Application.Orders;
 using AnyShop.Modules.Orders.Application.Reports;
 using AnyShop.Modules.Orders.Application.Returns;
 using AnyShop.Modules.Orders.Application.Rules;
-using AnyShop.Modules.Inventory.Contracts;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace AnyShop.Modules.Orders.Application;
@@ -39,6 +42,11 @@ public static class DependencyInjection
             .AddScoped<ReturnDesk>()
             .AddScoped<OfflineBooks>()
             .AddScoped<OnlineSeller>()
+            .AddScoped<DeliveryDates>()
+            .AddScoped<DeliveryReporter>()
+            .AddScoped<DeliveryMaps>()
+            .AddScoped<OwnDeliveries>()
+            .AddScoped<Positions>()
             .AddScoped<OnlineDesk>()
             .AddScoped<OnlineOrderReader>()
             .AddScoped<OrderDebt>()
@@ -48,6 +56,7 @@ public static class DependencyInjection
             .AddScoped<IOutboxHandler, GatewayRefundWorker>()
             .AddScoped<OwedCash>()
             .AddScoped<IOrderWorker, OrderWorker>()
+            .AddScoped<IOtherActors, CarrierNames>()
             .AddScoped<IShopActivity, ShopActivity>()
             .AddScoped<IStartupTask, OrderCurrencyCheck>();
     }

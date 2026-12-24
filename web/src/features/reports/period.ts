@@ -1,5 +1,4 @@
 import { t } from '../../shared/i18n/t'
-import { language } from '../../shared/i18n/language'
 
 export interface Period {
   from: string
@@ -24,5 +23,4 @@ export const periods: [name: string, of: (today: string) => Period][] = [
   [t('This year'), (today) => ({ from: `${today.slice(0, 4)}-01-01`, to: today })],
 ]
 
-export const formatDay = (day: string, options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', weekday: 'short' }) =>
-  new Intl.DateTimeFormat(language, { ...options, timeZone: 'UTC' }).format(new Date(`${day}T00:00:00Z`))
+export { formatDay } from '../../shared/lib/format'

@@ -31,6 +31,28 @@ In the portal of VNPAY, enter the address from the page "Payment gateways" as th
 
 A message of a gateway that did not arrive is no problem: the server asks by itself after 2 minutes. `outbox_messages` shows such work. A row without `done_at` and with many `attempts` needs a look, and `last_error` says what kind of error it was.
 
+## Carriers that report by themselves
+
+The owner connects a carrier on the page **Carriers**, with the same name as on the shipments and a secret of at least 24 characters. The page then shows the address for the messages. Each message is a `POST` with JSON:
+
+```json
+{ "id": "0193d2f5-7c1e-7b7a-9d5c-0a4d3c1b2a10", "trackingCode": "FP1", "step": "AtPlace", "place": "Da Nang", "note": "Words for the customer", "arriveUntil": "2026-12-28" }
+```
+
+- `id`: a new UUID for every message. The same one again changes nothing, so the carrier can repeat it after a lost answer.
+- `step`: `AtPlace`, `OutForDelivery`, `Delayed`, `Delivered`, `Failed` or `TryAgain`. `Delivered` does the same as reporting it in the shop: the cash that the carrier collected is owed from then on.
+- `place`, `note` and `arriveUntil` are optional. The note of a failed delivery stays in the shop.
+- `X-AnyShop-Time`: the time in seconds since 1970. More than ten minutes of difference are refused.
+- `X-AnyShop-Signature`: HMAC-SHA256 of `<time>.<body>` with the secret, as hexadecimal digits.
+
+The answer is 204 if the message counts, 403 for a wrong signature, 404 for an unknown tracking code, and 400 for a message that cannot be read. After a change of `Secrets:Key`, the page says which carriers have to be connected again. `ops/carrier-demo.sh` plays a carrier, so you can try it without one.
+
+Large carriers have formats of their own. Nobody has tried AnyShop with one yet: it needs a small service in between that translates their messages, and an account at the carrier.
+
+## Maps
+
+The pictures of the maps come from the free server of [OpenStreetMap](https://operations.osmfoundation.org/policies/tiles/), which is for light use. A shop with many deliveries needs another one: enter its address under **Shop settings**, "Pictures of the map". Sharing a position only works over HTTPS, or on `localhost`.
+
 ## A local AI
 
 The AIs of the shop can use a model on a computer of your own, for example with Ollama or LM Studio. It needs no key and costs nothing, and nothing about the design leaves your network.

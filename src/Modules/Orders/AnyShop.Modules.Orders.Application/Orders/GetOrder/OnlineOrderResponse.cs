@@ -1,15 +1,18 @@
 using AnyShop.Common.Domain;
 using AnyShop.Modules.Identity.Contracts;
+using AnyShop.Modules.Orders.Application.Online;
 using AnyShop.Modules.Payments.Contracts;
 
 namespace AnyShop.Modules.Orders.Application.Orders.GetOrder;
 
 /// <summary>The part of an order that only orders from the web shop have.</summary>
+/// <param name="IsLate">The goods should be with the customer already.</param>
 /// <param name="Due">What the customer still has to pay.</param>
 public sealed record OnlineOrderResponse(
     string Delivery, string Payment, decimal DeliveryFee, DateTimeOffset? PayBefore, DateTimeOffset? ConfirmBefore, bool IsOnTheWay, decimal Due,
     DateTimeOffset? CancelledAt, string? CancelReason, ContactResponse Contact, IReadOnlyList<ShipmentResponse> Shipments,
-    IReadOnlyList<GatewayPaymentInfo> GatewayPayments, IReadOnlyList<GatewayRefundResponse> GatewayRefunds);
+    IReadOnlyList<GatewayPaymentInfo> GatewayPayments, IReadOnlyList<GatewayRefundResponse> GatewayRefunds,
+    ExpectedDays? Arrives, bool IsLate, IReadOnlyList<JourneyStep> Journey);
 
 /// <param name="NeedsPerson">The gateway gives no clear answer, so somebody has to look into its portal.</param>
 public sealed record GatewayRefundResponse(
@@ -20,7 +23,7 @@ public sealed record ContactResponse(
     string Name, string Phone, string? Email, string? Address, string? Note, bool IsMasked, bool IsRemoved);
 
 public sealed record ShipmentResponse(
-    Guid Id, string Carrier, string? TrackingCode, decimal ToCollect, string Status, string? FailureReason, DateTimeOffset SentAt, DateTimeOffset? ClosedAt, ActorResponse Actor);
+    Guid Id, string Carrier, string? TrackingCode, decimal ToCollect, string Status, string? FailureReason, DateTimeOffset SentAt, DateTimeOffset? ClosedAt, ActorResponse Actor, ActorResponse? Courier);
 
 public sealed record RefundRequestResponse(
     Guid Id, decimal Amount, string? Destination, string Status, DateTimeOffset RequestedAt, ActorResponse RequestedBy, DateTimeOffset? DecidedAt,

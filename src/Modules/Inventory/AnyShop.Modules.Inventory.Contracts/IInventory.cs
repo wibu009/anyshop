@@ -16,8 +16,8 @@ public interface IInventory
     /// <param name="alsoClosed">For what already happened there.</param>
     Task<Result> CheckLocationAsync(Guid locationId, CancellationToken ct, bool alsoClosed = false);
 
-    /// <summary>For the receipts. Null if nobody wrote one down.</summary>
-    Task<string?> FindAddressAsync(Guid locationId, CancellationToken ct);
+    /// <summary>What customers may know about a location.</summary>
+    Task<PlaceInfo> GetPlaceAsync(Guid locationId, CancellationToken ct);
 
     /// <summary>The ID of a location by its name.</summary>
     Task<Guid?> FindLocationAsync(string name, CancellationToken ct);

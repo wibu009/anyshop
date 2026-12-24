@@ -1428,6 +1428,14 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("closed_at");
 
+                    b.Property<double?>("Latitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("latitude");
+
+                    b.Property<double?>("Longitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("longitude");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -2234,6 +2242,105 @@ namespace AnyShop.Api.Migrations
                     b.ToTable("offline_tills", (string)null);
                 });
 
+            modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Online.CarrierLink", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("LastMessageAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_message_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<DateTimeOffset?>("RemovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("removed_at");
+
+                    b.Property<string>("Secret")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("secret");
+
+                    b.HasKey("Id")
+                        .HasName("pk_carrier_links");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_carrier_links_name")
+                        .HasFilter("removed_at IS NULL");
+
+                    b.ToTable("carrier_links", (string)null);
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Online.DeliveryStep", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("note");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_id");
+
+                    b.Property<string>("Place")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("place");
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Actor", "AnyShop.Modules.Orders.Domain.Online.DeliveryStep.Actor#Actor", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<Guid>("Id")
+                                .HasColumnType("uuid")
+                                .HasColumnName("actor_id");
+
+                            b1.Property<Guid?>("OnBehalfOfId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("actor_on_behalf_of_id");
+
+                            b1.Property<string>("Type")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("actor_type");
+                        });
+
+                    b.HasKey("Id")
+                        .HasName("pk_delivery_steps");
+
+                    b.HasIndex("OrderId")
+                        .HasDatabaseName("ix_delivery_steps_order_id");
+
+                    b.ToTable("delivery_steps", (string)null);
+                });
+
             modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Online.OrderContact", b =>
                 {
                     b.Property<Guid>("OrderId")
@@ -2249,6 +2356,14 @@ namespace AnyShop.Api.Migrations
                         .HasMaxLength(254)
                         .HasColumnType("character varying(254)")
                         .HasColumnName("email");
+
+                    b.Property<double?>("Latitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("latitude");
+
+                    b.Property<double?>("Longitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("longitude");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -2302,6 +2417,10 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("closed_at");
 
+                    b.Property<Guid?>("CourierId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("courier_id");
+
                     b.Property<string>("FailureReason")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
@@ -2353,8 +2472,14 @@ namespace AnyShop.Api.Migrations
                     b.HasKey("Id")
                         .HasName("pk_shipments");
 
+                    b.HasIndex("CourierId")
+                        .HasDatabaseName("ix_shipments_courier_id");
+
                     b.HasIndex("OrderId")
                         .HasDatabaseName("ix_shipments_order_id");
+
+                    b.HasIndex("TrackingCode")
+                        .HasDatabaseName("ix_shipments_tracking_code");
 
                     b.ToTable("shipments", (string)null);
                 });
@@ -2364,6 +2489,14 @@ namespace AnyShop.Api.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
                         .HasColumnName("id");
+
+                    b.Property<DateOnly?>("ArriveFrom")
+                        .HasColumnType("date")
+                        .HasColumnName("arrive_from");
+
+                    b.Property<DateOnly?>("ArriveUntil")
+                        .HasColumnType("date")
+                        .HasColumnName("arrive_until");
 
                     b.Property<string>("CancelReason")
                         .HasMaxLength(300)
@@ -2959,6 +3092,10 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Guid?>("CashShiftId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cash_shift_id");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -3005,6 +3142,9 @@ namespace AnyShop.Api.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_delivery_settlements");
+
+                    b.HasIndex("CashShiftId")
+                        .HasDatabaseName("ix_delivery_settlements_cash_shift_id");
 
                     b.ToTable("delivery_settlements", (string)null);
                 });
@@ -4039,6 +4179,16 @@ namespace AnyShop.Api.Migrations
                         .HasConstraintName("fk_offline_sales_offline_tills_till_id");
                 });
 
+            modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Online.DeliveryStep", b =>
+                {
+                    b.HasOne("AnyShop.Modules.Orders.Domain.Orders.Order", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_delivery_steps_order_order_id");
+                });
+
             modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Online.OrderContact", b =>
                 {
                     b.HasOne("AnyShop.Modules.Orders.Domain.Orders.Order", null)
@@ -4123,6 +4273,15 @@ namespace AnyShop.Api.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_cash_movements_cash_shift_cash_shift_id");
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Payments.Domain.DeliverySettlement", b =>
+                {
+                    b.HasOne("AnyShop.Modules.Payments.Domain.CashShifts.CashShift", null)
+                        .WithMany()
+                        .HasForeignKey("CashShiftId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_delivery_settlements_cash_shifts_cash_shift_id");
                 });
 
             modelBuilder.Entity("AnyShop.Modules.Payments.Domain.Gateways.GatewayPayment", b =>

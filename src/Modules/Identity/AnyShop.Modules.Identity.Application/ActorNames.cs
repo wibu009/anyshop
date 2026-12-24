@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Identity.Application;
 
-internal sealed class ActorNames(IReadDb db) : IActorNames
+internal sealed class ActorNames(IReadDb db, IEnumerable<IOtherActors> others) : IActorNames
 {
     public async Task<IReadOnlyDictionary<Actor, ActorResponse>> LoadAsync(IEnumerable<Actor> actors, CancellationToken ct)
     {
@@ -24,10 +24,22 @@ internal sealed class ActorNames(IReadDb db) : IActorNames
             .Select(a => new { a.Id, a.Name })
             .ToDictionaryAsync(a => a.Id, a => a.Name, ct);
         var workers = await db.Query<AiWorker>().Where(w => ids.Contains(w.Id)).Select(w => new { w.Id, w.Name }).ToDictionaryAsync(w => w.Id, w => w.Name, ct);
+        var named = new Dictionary<Guid, string>();
+        if (all.Where(a => a.Type == ActorType.Integration).Select(a => a.Id).ToList() is { Count: > 0 } integrations)
+        {
+            foreach (var other in others)
+            {
+                foreach (var (id, name) in await other.FindNamesAsync(integrations, ct))
+                {
+                    named[id] = name;
+                }
+            }
+        }
+
         return all.ToDictionary(actor => actor, actor => new ActorResponse(
             actor.Type.ToString(), Name(actor.Id), actor.OnBehalfOfId is { } person ? Name(person) : null));
 
         string Name(Guid id) =>
-            id == Actor.System.Id ? "AnyShop" : id == Actor.Customer.Id ? "Customer" : emails.GetValueOrDefault(id) ?? assistants.GetValueOrDefault(id) ?? workers.GetValueOrDefault(id, "Unknown account");
+            id == Actor.System.Id ? "AnyShop" : id == Actor.Customer.Id ? "Customer" : emails.GetValueOrDefault(id) ?? assistants.GetValueOrDefault(id) ?? workers.GetValueOrDefault(id) ?? named.GetValueOrDefault(id, "Unknown account");
     }
 }

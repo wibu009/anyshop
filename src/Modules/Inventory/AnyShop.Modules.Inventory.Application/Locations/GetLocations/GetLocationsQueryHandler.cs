@@ -13,6 +13,6 @@ internal sealed class GetLocationsQueryHandler(IReadDb db, ICurrentAccess access
     {
         var locationIds = access.Get().LocationIds;
         return await db.Query<Location>().Where(l => l.Id != Location.InTransitId && (locationIds == null || locationIds.Contains(l.Id)))
-            .OrderBy(l => l.Name).Select(l => new LocationResponse(l.Id, l.Name, l.SellsOnline, l.Address, l.ClosedAt != null)).ToListAsync(ct);
+            .OrderBy(l => l.Name).Select(l => new LocationResponse(l.Id, l.Name, l.SellsOnline, l.Address, l.ClosedAt != null, l.Latitude, l.Longitude)).ToListAsync(ct);
     }
 }

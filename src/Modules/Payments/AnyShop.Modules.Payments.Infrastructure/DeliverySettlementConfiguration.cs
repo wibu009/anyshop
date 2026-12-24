@@ -1,5 +1,6 @@
 using AnyShop.Common.Infrastructure.Data;
 using AnyShop.Modules.Payments.Domain;
+using AnyShop.Modules.Payments.Domain.CashShifts;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -13,6 +14,7 @@ internal sealed class DeliverySettlementConfiguration : IEntityTypeConfiguration
         builder.Property(s => s.Id).ValueGeneratedNever();
         builder.Property(s => s.Note).HasMaxLength(200);
         builder.Property(s => s.Fingerprint).HasMaxLength(64);
+        builder.HasOne<CashShift>().WithMany().HasForeignKey(s => s.CashShiftId).OnDelete(DeleteBehavior.Restrict);
         builder.HasActor(s => s.Actor);
         builder.HasMany(s => s.Payments).WithOne().HasForeignKey(p => p.SettlementId).OnDelete(DeleteBehavior.Restrict);
     }

@@ -1,3 +1,4 @@
+using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
 
 namespace AnyShop.Modules.Payments.Contracts;
@@ -32,7 +33,8 @@ public interface IPayments
     Task<Result<OrderBalance>> RecordTransferAsync(Guid id, Guid orderId, decimal amount, string? reference, CancellationToken ct);
 
     /// <summary>The customer paid the carrier.</summary>
-    Task<OrderBalance> RecordCashOnDeliveryAsync(Guid orderId, decimal amount, CancellationToken ct);
+    /// <param name="actor">Who says so, if nobody is signed in.</param>
+    Task<OrderBalance> RecordCashOnDeliveryAsync(Guid orderId, decimal amount, CancellationToken ct, Actor? actor = null);
 
     Task<OrderBalance> GetBalanceAsync(Guid orderId, CancellationToken ct);
 

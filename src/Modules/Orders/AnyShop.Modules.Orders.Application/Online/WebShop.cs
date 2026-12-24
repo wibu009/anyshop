@@ -36,6 +36,23 @@ public static class WebShop
         "An order that is paid on delivery ends after this time, unless someone in the shop keeps or sends it. This frees goods that were ordered as a joke. "
         + "0 means that these orders stay until someone cancels them.", 0, 0, 720);
 
+    public static readonly NumberSetting DaysToPrepare = new("web-days-to-prepare", Group, "Days to prepare an order",
+        "Working days until an order leaves the shop, or is ready to be picked up. Customers see on which days they can expect it.", 1, 0, 60);
+
+    public static readonly NumberSetting FewestDaysOnTheWay = new("web-days-on-the-way-from", Group, "Days on the way, at least",
+        "Working days from the shop to the door, if everything goes well.", 1, 0, 60);
+
+    public static readonly NumberSetting MostDaysOnTheWay = new("web-days-on-the-way-to", Group, "Days on the way, at most",
+        "Working days that a delivery can take. After that, the order counts as late.", 3, 0, 60);
+
+    public static readonly YesNoSetting WorksOnSundays = new("web-works-on-sundays", Group, "Sundays are working days",
+        "Turn it off if nothing leaves the shop or arrives on Sundays.", true);
+
+    public static readonly TextSetting MapTiles = new("web-map-tiles", Group, "Pictures of the map",
+        "Where the maps for deliveries come from. The standard is the free server of OpenStreetMap, which is only meant for few visitors. "
+        + "Enter the address of another server with {z}, {x} and {y} in it, or nothing for a map without streets.", "https://tile.openstreetmap.org/{z}/{x}/{y}.png", 300);
+
     internal static readonly IReadOnlyList<SettingDefinition> Settings =
-        [Delivery, Pickup, PayOnReceipt, PayByTransfer, PayOnline, DeliveryFee, FreeDeliveryFrom, HoursToPay, MinutesToPay, HoursToConfirm];
+        [Delivery, Pickup, PayOnReceipt, PayByTransfer, PayOnline, DeliveryFee, FreeDeliveryFrom, HoursToPay, MinutesToPay, HoursToConfirm,
+            DaysToPrepare, FewestDaysOnTheWay, MostDaysOnTheWay, WorksOnSundays, MapTiles];
 }

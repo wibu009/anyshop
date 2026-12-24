@@ -53,6 +53,27 @@ internal sealed class TemporaryNotes(SideConnections connections, TimeProvider c
         return taken is [var note] && note.Kind == kind && note.Owner == owner && clock.GetUtcNow() < note.ExpiresAt ? new TemporaryNote(note.Text) : null;
     }
 
+    public async Task<TemporaryNote?> FindLatestAsync(string kind, string owner, CancellationToken ct)
+    {
+        await using var db = connections.Open();
+        var now = clock.GetUtcNow();
+        return await db.Set<TemporaryNoteRow>().AsNoTracking().Where(n => n.Kind == kind && n.Owner == owner && n.ExpiresAt > now)
+            .OrderByDescending(n => n.ExpiresAt).FirstOrDefaultAsync(ct) is { } note ? new TemporaryNote(note.Text) : null;
+    }
+
+    public async Task ClearAsync(string kind, string owner, CancellationToken ct)
+    {
+        await using var db = connections.Open();
+        await db.Set<TemporaryNoteRow>().Where(n => n.Kind == kind && n.Owner == owner).ExecuteDeleteAsync(ct);
+    }
+
+    public async Task ClearExpiredAsync(CancellationToken ct)
+    {
+        await using var db = connections.Open();
+        var now = clock.GetUtcNow();
+        await db.Set<TemporaryNoteRow>().Where(n => n.ExpiresAt <= now).ExecuteDeleteAsync(ct);
+    }
+
     public async Task<bool> MayTryAsync(string kind, string owner, int most, TimeSpan window, CancellationToken ct)
     {
         await using var db = connections.Open();
