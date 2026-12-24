@@ -93,4 +93,14 @@ test('a customer pays a part by bank transfer while another sale waits, and gets
   await page.goto('/admin/#/online-orders')
   await expect(page.getByRole('heading', { name: 'Counter sales with money to pay back' })).toBeVisible()
   await expect(page.getByRole('listitem').filter({ hasText: '50,000 VND' }).first()).toContainText('Approve the refund')
+
+  // Somebody who works in Vietnamese can write goods off, too.
+  await page.locator('.top').getByLabel('Language').first().selectOption({ label: 'Tiếng Việt' })
+  await expect(page.locator('html')).toHaveAttribute('lang', 'vi')
+  await page.goto('/admin/#/write-off')
+  await page.getByLabel('Địa điểm').selectOption({ label: sandbox })
+  await page.locator('main').getByLabel('Sản phẩm').selectOption({ label: `AI - Tea ${id} (AI-TEA-${id.toUpperCase()})` })
+  await page.getByLabel('Số lượng').fill('1')
+  await page.getByRole('button', { name: 'Lấy ra khỏi kho' }).click()
+  await expect(page.getByRole('status').getByRole('link', { name: 'Xem sổ kho' })).toBeVisible()
 })

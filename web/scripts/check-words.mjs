@@ -28,6 +28,7 @@ for (const path of globSync('src/**/*.{ts,tsx}', { cwd: here })) {
     if (!node || typeof node !== 'object') return
     if (Array.isArray(node)) return node.forEach(visit)
     if (node.type === 'JSXElement' && ['code', 'pre'].includes(node.openingElement.name.name)) return
+    if (node.type === 'JSXElement' && node.openingElement.name.name === 'option' && !node.openingElement.attributes.some((a) => a.name?.name === 'value') && /(?<!\w)(t|say)\(/.test(code.slice(node.start, node.end))) complain(node, 'An option without a value sends its translated text')
     if (node.type === 'JSXText' && !isName(node.value)) complain(node, 'is not in t()')
     if (node.type === 'JSXElement' || node.type === 'JSXFragment') node.children.filter((c) => c.type === 'JSXExpressionContainer').flatMap((c) => shown(c.expression)).forEach((e) => complain(e, 'is not in t()'))
     if (node.type === 'JSXAttribute' && shownAttributes.has(node.name.name)) (node.value?.type === 'JSXExpressionContainer' ? shown(node.value.expression) : isShown(node.value) ? [node.value] : []).forEach((e) => complain(e, 'is not in t()'))
