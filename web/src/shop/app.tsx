@@ -12,7 +12,7 @@ import { ProductsPage } from './pages/products-page'
 import { TrackPage } from './pages/track-page'
 import { isPreview, usePreview } from './preview'
 import { useLocation } from './router'
-import { ShopContext, type ShopState } from './shop-context'
+import { ShopContext, useShop, type ShopState } from './shop-context'
 import { loadFonts, themeAttributes, themeStyle } from './theme'
 import type { Front, Kind } from './types'
 import { api, ApiError } from '../shared/api/client'
@@ -20,6 +20,8 @@ import { setShopFormat } from '../shared/lib/format'
 import { ErrorBoundary } from '../shared/ui/error-boundary'
 
 function Page() {
+  // With an event, prices begin and end. What is on the screen loads again then.
+  const during = String(useShop().front.eventEndsAt)
   const { pathname, hash } = useLocation()
   const [name = '', item, ...rest] = pathname.split('/').filter(Boolean).map((part) => {
     try {
@@ -29,14 +31,14 @@ function Page() {
     }
   })
   if (rest.length > 0) return <NotFound />
-  if (name === 'product' && item) return <ProductPage key={item} slug={item} />
+  if (name === 'product' && item) return <ProductPage key={`${item} ${during}`} slug={item} />
   if (name === 'paid' && item) return <PaidPage key={item} number={item} />
   if (item) return <NotFound />
   switch (name) {
     case '':
       return <ContentPage pageKey="home" />
     case 'products':
-      return <ProductsPage />
+      return <ProductsPage key={during} />
     case 'cart':
       return <CartPage />
     case 'checkout':
@@ -50,14 +52,30 @@ function Page() {
   }
 }
 
+/** Six hours. Longer timers are not exact, and a shop that was published in the meantime also shows up. */
+const longest = 6 * 3_600_000
+
 function useShopState() {
   const [state, setState] = useState<ShopState>()
   const [error, setError] = useState<unknown>()
   useEffect(() => {
-    Promise.all([api.get<Front>('/web-shop'), api.get<Kind[]>('/web-shop/kinds')]).then(([front, kinds]) => {
-      setShopFormat(front)
-      setState({ front, kinds })
-    }, setError)
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let isGone = false
+    const again = (wait: number) => void (timer = setTimeout(() => void load().catch(() => !isGone && again(60_000)), wait))
+    const load = (): Promise<void> =>
+      Promise.all([api.get<Front>('/web-shop'), api.get<Kind[]>('/web-shop/kinds')]).then(([front, kinds]) => {
+        if (isGone) return
+        setShopFormat(front)
+        setState({ front, kinds })
+        // An open page changes with the shop. Not all visitors in the same second, and never in a hurry if a clock is wrong.
+        const wait = front.changesAt ? Date.parse(front.changesAt) - Date.now() + 1000 + Math.random() * 9000 : longest
+        again(Math.min(longest, Math.max(30_000, wait)))
+      })
+    load().catch(setError)
+    return () => {
+      isGone = true
+      clearTimeout(timer)
+    }
   }, [])
   return { state, error }
 }
@@ -90,7 +108,8 @@ export function App() {
             <Page />
           </ErrorBoundary>
         </Shell>
-        <Falling what={String(theme.falling)} />
+        {/* Not where people compare, fill in and pay. */}
+        {!['/products', '/product', '/cart', '/checkout', '/order', '/paid', '/track'].some((path) => pathname === path || pathname.startsWith(`${path}/`)) && <Falling what={String(theme.falling)} />}
       </ShopContext>
     </div>
   )

@@ -39,7 +39,7 @@ internal sealed class QuoteCartQueryHandler(
         {
             var v = variants.Value[l.VariantId];
             // A product that left the web shop keeps its new price to itself.
-            var price = v is { IsOnline: true, IsArchived: false } ? v.Price : 0;
+            var price = v is { IsOnline: true, IsArchived: false } ? v.WebPrice : 0;
             // The order has a line for every piece with a serial number, and tax is rounded for every line.
             var (lines, each) = v.HasSerials && l.Quantity <= 1000 ? ((int)l.Quantity.Value, 1) : (1, l.Quantity!.Value);
             return Enumerable.Repeat(new PricedItem(v.Id, v.ProductName, v.Options, v.Sku, null, null, each, price, 0, v.TaxRate, null), lines);
@@ -53,13 +53,19 @@ internal sealed class QuoteCartQueryHandler(
         var fee = await seller.GetDeliveryFeeAsync(query.Delivery, goods, ct);
         var freeFrom = await settings.GetAsync(WebShop.FreeDeliveryFrom, ct);
         var problems = query.Lines!.Where(l => l.Quantity > available[l.VariantId])
-            .Select(l => (variants.Value[l.VariantId].Label, Left: available[l.VariantId]))
-            .Select(l => l.Left == 0 ? $"\"{l.Label}\" is sold out." : $"You can order at most {DecimalText.Format(l.Left)} of \"{l.Label}\".");
+            .Select(l => (Variant: variants.Value[l.VariantId], Left: available[l.VariantId]))
+            // Neither does it say what it is called now.
+            .Select(l => l.Variant is not { IsOnline: true, IsArchived: false } ? "Something in the cart is not sold here any more. Remove it to go on."
+                : l.Left == 0 ? $"\"{l.Variant.Label}\" is sold out." : $"You can order at most {DecimalText.Format(l.Left)} of \"{l.Variant.Label}\".").Distinct();
         return new CartResponse(currency.Code,
-            [.. priced.Value.GroupBy(l => l.VariantId).Select(g => new CartLineResponse(g.Key, g.First().ProductName, g.First().Options, g.Sum(l => l.Quantity),
+            [.. priced.Value.GroupBy(l => l.VariantId).Select(g => new CartLineResponse(g.Key, IsSold(g.Key) ? g.First().ProductName : "", IsSold(g.Key) ? g.First().Options : "", g.Sum(l => l.Quantity),
                 available[g.Key], g.First().UnitPrice, g.Sum(l => l.LineTotal)))],
-            goods, priced.Value.Sum(l => l.TaxAmount), includeTax, fee, goods + fee, freeFrom > 0 ? freeFrom : null,
+            goods, priced.Value.Sum(l => l.TaxAmount), includeTax, fee, goods + fee,
+            // Without a fee, there is nothing to save.
+            freeFrom > 0 && await settings.GetAsync(WebShop.DeliveryFee, ct) > 0 ? freeFrom : null,
             await seller.GetDeliveryMethodsAsync(ct), await seller.GetPaymentChoicesAsync(ct), await settings.GetAsync(WebShop.HoursToPay, ct), [.. problems],
             await gateway.FindNameAsync(ct));
+
+        bool IsSold(Guid id) => variants.Value[id] is { IsOnline: true, IsArchived: false };
     }
 }

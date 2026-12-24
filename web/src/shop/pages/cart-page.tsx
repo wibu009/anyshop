@@ -1,39 +1,57 @@
 import { setQuantity, useCart, type CartItem } from '../cart'
+import { GoesWith } from '../components/goes-with'
 import { ProductPicture } from '../components/picture'
 import { Link } from '../router'
 import type { CartQuote } from '../types'
 import { useQuote } from '../use-quote'
 import { useTitle } from '../use-title'
+import { subtractAmount } from '../../shared/lib/amounts'
 import { formatMoney } from '../../shared/lib/format'
 import { ErrorBox } from '../../shared/ui/error-box'
 
-export function Totals({ quote, showDelivery }: { quote: CartQuote; showDelivery?: boolean }) {
-  const money = (value: string) => formatMoney(value, quote.currency)
-  const missing = Number(quote.freeDeliveryFrom ?? 0) - Number(quote.goodsTotal)
+/** How much is missing until nobody pays for the delivery. */
+function FreeDelivery({ quote }: { quote: CartQuote }) {
+  if (!quote.freeDeliveryFrom || !quote.deliveryMethods.includes('Delivery')) return null
+  const isFree = Number(quote.goodsTotal) >= Number(quote.freeDeliveryFrom)
+  const part = Math.min(100, (Number(quote.goodsTotal) / Number(quote.freeDeliveryFrom)) * 100)
   return (
-    <dl className="totals">
-      <div>
-        <dt>Products</dt>
-        <dd>{money(quote.goodsTotal)}</dd>
-      </div>
-      {showDelivery && (
+    <div className="free-delivery">
+      <p>{isFree ? 'The delivery is free.' : `${formatMoney(subtractAmount(quote.freeDeliveryFrom, quote.goodsTotal), quote.currency)} more, and the delivery is free.`}</p>
+      <span aria-hidden="true">
+        <i style={{ width: `${part}%` }} />
+      </span>
+    </div>
+  )
+}
+
+export function Totals({ quote, showDelivery, isPickup }: { quote: CartQuote; showDelivery?: boolean; isPickup?: boolean }) {
+  const money = (value: string) => formatMoney(value, quote.currency)
+  return (
+    <>
+      <dl className="totals">
         <div>
-          <dt>Delivery</dt>
-          <dd>{quote.deliveryFee === '0' ? 'Free' : money(quote.deliveryFee)}</dd>
+          <dt>Products</dt>
+          <dd>{money(quote.goodsTotal)}</dd>
         </div>
-      )}
-      <div className="sum">
-        <dt>Total</dt>
-        <dd>{money(showDelivery ? quote.total : quote.goodsTotal)}</dd>
-      </div>
-      {quote.tax !== '0' && (
-        <div className="muted">
-          <dt>With tax</dt>
-          <dd>{money(quote.tax)}</dd>
+        {showDelivery && (
+          <div>
+            <dt>Delivery</dt>
+            <dd>{quote.deliveryFee === '0' ? 'Free' : money(quote.deliveryFee)}</dd>
+          </div>
+        )}
+        <div className="sum">
+          <dt>Total</dt>
+          <dd>{money(showDelivery ? quote.total : quote.goodsTotal)}</dd>
         </div>
-      )}
-      {missing > 0 && <p className="muted">Free delivery from {money(quote.freeDeliveryFrom!)}.</p>}
-    </dl>
+        {quote.tax !== '0' && (
+          <div className="muted">
+            <dt>With tax</dt>
+            <dd>{money(quote.tax)}</dd>
+          </div>
+        )}
+      </dl>
+      {!isPickup && <FreeDelivery quote={quote} />}
+    </>
   )
 }
 
@@ -48,7 +66,7 @@ function Line({ item, quote }: { item: CartItem; quote?: CartQuote }) {
       <div>
         <Link href={`/product/${item.slug}`}>{item.name}</Link>
         {item.options && <p className="muted">{item.options}</p>}
-        {line && <p>{formatMoney(line.unitPrice, quote!.currency)}</p>}
+        {line && (line.productName ? <p>{formatMoney(line.unitPrice, quote!.currency)}</p> : <p className="error">Not sold here any more</p>)}
       </div>
       <div className="cart-amount">
         <label>
@@ -113,6 +131,7 @@ export function CartPage() {
           <p className="muted">You do not need an account.</p>
         </aside>
       </div>
+      <GoesWith variantIds={items.map((i) => i.variantId)} hide={items.map((i) => i.slug)} />
     </div>
   )
 }

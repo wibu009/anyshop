@@ -7,13 +7,20 @@ import { Link } from '../router'
 import { useShop } from '../shop-context'
 import { prepareTransition } from '../transition'
 import type { ProductSummary } from '../types'
+import { percentOff } from '../../shared/lib/amounts'
 import { formatMoney, shopCurrency } from '../../shared/lib/format'
 
-export function PriceRange({ price, priceTo }: { price: string; priceTo: string }) {
+export function PriceRange({ price, priceTo, regularPrice }: { price: string; priceTo: string; regularPrice?: string | null }) {
   return (
     <span className="price">
       {price !== priceTo && <span className="from">from </span>}
       {formatMoney(price, shopCurrency())}
+      {regularPrice && (
+        <>
+          {' '}
+          <span className="hidden">instead of</span> <s>{formatMoney(regularPrice, shopCurrency())}</s>
+        </>
+      )}
     </span>
   )
 }
@@ -64,11 +71,12 @@ export function ProductCard({ product }: { product: ProductSummary }) {
             </span>
           )}
           {!product.isInStock && <span className="badge">Sold out</span>}
+          {product.isInStock && product.regularPrice && percentOff(product.price, product.regularPrice) > 0 && <span className="badge sale">−{percentOff(product.price, product.regularPrice)}%</span>}
         </span>
         <span className="card-text">
           {theme.showType === true && <span className="kind">{product.kind}</span>}
           <span className="name">{product.name}</span>
-          <PriceRange price={product.price} priceTo={product.priceTo} />
+          <PriceRange price={product.price} priceTo={product.priceTo} regularPrice={product.regularPrice} />
         </span>
       </Link>
       {theme.quickAdd === true && <QuickAdd product={product} />}

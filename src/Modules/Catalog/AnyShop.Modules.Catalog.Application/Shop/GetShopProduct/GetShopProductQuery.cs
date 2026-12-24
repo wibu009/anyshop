@@ -16,5 +16,6 @@ public sealed record ShopFact(string Name, string Value);
 
 public sealed record ShopOption(string Key, string Name, IReadOnlyList<string> Values);
 
+/// <param name="RegularPrice">What it costs without the sale. Empty if it is not cheaper now.</param>
 /// <param name="Available">At most as many as one customer can order, because the stock is a secret of the shop.</param>
-public sealed record ShopVariant(Guid Id, IReadOnlyDictionary<string, string> Options, decimal Price, decimal Available);
+public sealed record ShopVariant(Guid Id, IReadOnlyDictionary<string, string> Options, decimal Price, decimal? RegularPrice, decimal Available);

@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Catalog.Application.Shop.GetShopProduct;
 
-internal sealed class GetShopProductQueryHandler(IReadDb db, IWebShop shop, IAvailability availability) : IQueryHandler<GetShopProductQuery, ShopProductResponse>
+internal sealed class GetShopProductQueryHandler(IReadDb db, IWebShop shop, IAvailability availability, SalePrices sales) : IQueryHandler<GetShopProductQuery, ShopProductResponse>
 {
     public async Task<Result<ShopProductResponse>> HandleAsync(GetShopProductQuery query, CancellationToken ct)
     {
@@ -28,6 +28,7 @@ internal sealed class GetShopProductQueryHandler(IReadDb db, IWebShop shop, IAva
         }
 
         var type = product!.Type;
+        var sale = await sales.LoadAsync(ct);
         var most = await shop.GetMostPiecesAsync(ct);
         var available = await availability.GetAsync([.. variants.Select(v => v.Id)], ct);
         return new ShopProductResponse(product.Slug!, product.Name, product.Description, type.Key, type.Name, product.ImageIds,
@@ -39,7 +40,11 @@ internal sealed class GetShopProductQueryHandler(IReadDb db, IWebShop shop, IAva
                     return new ShopOption(o.Key, o.Name, [.. o.Values.Where(used.Contains).Concat(used.Except(o.Values))]);
                 }).Where(o => o.Values.Count > 0),
             ],
-            variants.ConvertAll(v => new ShopVariant(v.Id, v.OptionValues, v.Price, Math.Min(most, available.GetValueOrDefault(v.Id)))));
+            variants.ConvertAll(v =>
+            {
+                var price = sale.InWebShop(v.Price, type.Key, product.Id);
+                return new ShopVariant(v.Id, v.OptionValues, price, price < v.Price ? v.Price : null, Math.Min(most, available.GetValueOrDefault(v.Id)));
+            }));
     }
 
     private static string Show(JsonNode value) => value.GetValueKind() switch

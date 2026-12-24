@@ -146,7 +146,7 @@ public sealed partial record VideoField(string Key, string Name, string Group, s
 /// <summary>A moment, such as the end of a sale. Visitors all over the world see it at the same time.</summary>
 public sealed record MomentField(string Key, string Name, string Group, string Description) : Field(Key, Name, Group, Description)
 {
-    private const string Format = "yyyy-MM-dd'T'HH:mm:ss'Z'";
+    public const string Format = "yyyy-MM-dd'T'HH:mm:ss'Z'";
 
     public override string Kind => "Moment";
     public override JsonNode Default => "";
@@ -166,6 +166,17 @@ public sealed record ProductTypeField(string Key, string Name, string Group, str
     public override JsonObject Schema => new() { ["type"] = "string", ["pattern"] = "^[a-z0-9-]{0,50}$", ["description"] = Requirement };
 
     public override bool Accepts(JsonNode? value) => Text(value) is { } text && (text.Length == 0 || (text.Length <= 50 && text.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == '-')));
+}
+
+/// <summary>One product of the catalog.</summary>
+public sealed record ProductField(string Key, string Name, string Group, string Description) : Field(Key, Name, Group, Description)
+{
+    public override string Kind => "Product";
+    public override JsonNode Default => "";
+    public override string Requirement => "empty, or the ID of a product";
+    public override JsonObject Schema => new() { ["type"] = "string", ["description"] = Requirement };
+
+    public override bool Accepts(JsonNode? value) => Text(value) is { } text && (text.Length == 0 || Guid.TryParseExact(text, "D", out _));
 }
 
 /// <summary>Several things of the same kind, such as the pictures of a gallery.</summary>

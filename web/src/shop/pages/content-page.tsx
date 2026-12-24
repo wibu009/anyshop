@@ -9,7 +9,8 @@ import { useTitle } from '../use-title'
 import { shopName } from '../../shared/lib/format'
 
 export function Blocks({ page }: { page: FrontPage }) {
-  const shown = page.page.blocks.flatMap((block, index) => (isOver(block) ? [] : [{ block, index }]))
+  const { front } = useShop()
+  const shown = page.page.blocks.flatMap((block, index) => (isOver(block, front.eventEndsAt) ? [] : [{ block, index }]))
   return shown.map(({ block, index }, i) => <BlockView key={`${block.type}-${index}`} block={block} images={page.images} index={index} isFirst={i === 0} />)
 }
 
@@ -38,8 +39,9 @@ function PlainHome() {
 }
 
 export function ContentPage({ pageKey }: { pageKey: string }) {
-  const { draftPages } = useShop()
-  if (!draftPages) return <PublishedPage key={pageKey} pageKey={pageKey} />
+  const { draftPages, front } = useShop()
+  // With an event, the start page can be another one.
+  if (!draftPages) return <PublishedPage key={`${pageKey} ${front.eventEndsAt}`} pageKey={pageKey} />
   const draft = draftPages.find((p) => p.key === pageKey)
   return draft ? <Blocks page={draft} /> : pageKey === 'home' ? <PlainHome /> : <NotFound />
 }

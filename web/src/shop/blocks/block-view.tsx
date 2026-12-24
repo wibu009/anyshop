@@ -100,7 +100,7 @@ function Products({ block, isFirst }: Props) {
   const { front } = useShop()
   const kind = text(block, 'kind')
   const sort = { newest: 'Newest', cheapest: 'Cheapest', name: 'Name' }[text(block, 'sort')] ?? 'Newest'
-  const query = new URLSearchParams({ sort, size: String(block.count), ...(kind && { kind }), ...(block.onlyInStock === true && { inStock: 'true' }) })
+  const query = new URLSearchParams({ sort, size: String(block.count), ...(kind && { kind }), ...(block.onlyInStock === true && { inStock: 'true' }), ...(block.onlyOnSale === true && { onSale: 'true' }) })
   const { data } = useLoad<ProductList>(`/web-shop/products?${query}`)
   const layout = block.layout === 'theme' ? String(front.theme.productList) : text(block, 'layout')
   // A block without products would only show a title, so it stays away.
@@ -293,7 +293,8 @@ function Contact({ block, describe, isFirst }: Props) {
 }
 
 function Countdown({ block, isFirst }: Props) {
-  const seconds = useSecondsUntil(text(block, 'until'))
+  const { front } = useShop()
+  const seconds = useSecondsUntil(text(block, 'until') || (front.eventEndsAt ?? ''))
   if (seconds === undefined) return null
   return (
     <div className="countdown" data-layout={text(block, 'layout')}>

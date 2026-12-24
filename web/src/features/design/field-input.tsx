@@ -1,9 +1,12 @@
 import { useId, useState } from 'react'
+import { toMoment } from './events'
 import { PicturePicker } from './picture-picker'
 import { pictureUrl } from './pictures'
 import type { Field } from './types'
-import type { ProductType } from '../catalog/types'
+import type { Product, ProductType } from '../catalog/types'
 import type { Item } from '../configuration/types'
+import { useLoad } from '../../shared/hooks/use-load'
+import { fromWall, toWall } from '../../shared/lib/shop-time'
 
 interface Props {
   field: Field
@@ -54,7 +57,7 @@ function ListInput({ field, value, types, onChange }: Props) {
       {items.map((item, index) => (
         <details key={index} open={items.length < 4}>
           <summary>
-            {index + 1}. {String(item.title ?? item.question ?? item.label ?? item.text ?? item.name ?? item.caption ?? '').slice(0, 40)}
+            {index + 1}. {String(item.title ?? item.question ?? item.label ?? item.text ?? item.name ?? item.caption ?? (item.percent === undefined ? '' : `${String(item.percent)}% off`)).slice(0, 40)}
           </summary>
           <FieldInputs fields={field.fields ?? []} value={item} types={types} onChange={(key, next) => replace(index, (old) => ({ ...old, [key]: next }))} />
           <div className="tools">
@@ -77,10 +80,44 @@ function ListInput({ field, value, types, onChange }: Props) {
   )
 }
 
-/** The input of a browser wants the time of the place where the person is. */
-function toLocal(moment: string) {
-  const date = new Date(moment)
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+/** Finds a product by its name. The list of the browser narrows down while somebody types. */
+function ProductInput({ id, value, onChange }: { id: string; value: string; onChange: (value: string) => void }) {
+  const { data } = useLoad<Product[]>('/products')
+  const [typed, setTyped] = useState<string>()
+  // Two products can have the same name.
+  const labelOf = (p: Product) => `${p.name} (${p.variants[0]?.sku})`
+  const labels = new Map(data?.map((p) => [labelOf(p), p.id]))
+  const find = (text: string) => {
+    const same = data?.filter((p) => p.name === text) ?? []
+    return labels.get(text) ?? (same.length === 1 ? same[0]!.id : '')
+  }
+  const chosen = data?.find((p) => p.id === value)
+  return (
+    <>
+      <input
+        id={id}
+        list={`${id}-products`}
+        value={typed ?? (chosen ? labelOf(chosen) : '')}
+        placeholder="Type a name"
+        aria-invalid={!value}
+        onChange={(e) => {
+          setTyped(e.target.value)
+          onChange(find(e.target.value))
+        }}
+        // From here on, the field shows what is really chosen, also after the rows have moved.
+        onBlur={() => setTyped(undefined)}
+      />
+      <datalist id={`${id}-products`}>
+        {[...labels.keys()].map((label) => <option key={label} value={label} />)}
+      </datalist>
+      {data && !value && <small className="field-error">Choose a product from the list.</small>}
+    </>
+  )
+}
+
+/** Everybody who works here means the time of the shop, wherever they are. */
+export function MomentInput({ id, value, onChange }: { id: string; value: string; onChange: (value: string) => void }) {
+  return <input id={id} type="datetime-local" value={value && toWall(new Date(value))} onChange={(e) => onChange(e.target.value ? toMoment(fromWall(e.target.value)) : '')} />
 }
 
 /** The input follows from the kind of field, so something new on the server needs no change here. */
@@ -132,7 +169,7 @@ function FieldInput(props: Props) {
       case 'ProductType':
         return (
           <select id={id} value={text} onChange={(e) => onChange(e.target.value)}>
-            <option value="">All products</option>
+            <option value="">{field.onlyIf ? 'Choose…' : 'All products'}</option>
             {types.filter((t) => !t.isArchived).map((type) => (
               <option key={type.key} value={type.key}>
                 {type.name}
@@ -140,15 +177,10 @@ function FieldInput(props: Props) {
             ))}
           </select>
         )
+      case 'Product':
+        return <ProductInput id={id} value={text} onChange={onChange} />
       case 'Moment':
-        return (
-          <input
-            id={id}
-            type="datetime-local"
-            value={text && toLocal(text)}
-            onChange={(e) => onChange(e.target.value ? new Date(e.target.value).toISOString().replace(/\.\d+Z$/, 'Z') : '')}
-          />
-        )
+        return <MomentInput id={id} value={text} onChange={onChange} />
       case 'LongText':
         return <textarea id={id} rows={4} value={text} maxLength={field.maxLength ?? undefined} onChange={(e) => onChange(e.target.value)} />
       case 'Image':

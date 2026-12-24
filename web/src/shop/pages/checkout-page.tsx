@@ -172,7 +172,7 @@ export function CheckoutPage() {
               </li>
             ))}
           </ul>
-          {quote && <Totals quote={quote} showDelivery />}
+          {quote && <Totals quote={quote} showDelivery isPickup={delivery === 'Pickup'} />}
           {quote?.problems.map((problem) => (
             <p className="notice" key={problem}>
               {problem} <Link href="/cart">Change the cart</Link>

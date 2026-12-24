@@ -126,7 +126,7 @@ export function PagesPanel({ fields, types, pages, pageKey, presets, selected, o
             .sort(([a], [b]) => (a === 'home' ? -1 : b === 'home' ? 1 : a.localeCompare(b)))
             .map(([key, p]) => (
               <option key={key} value={key}>
-                {String(p.title)} (/{key === 'home' ? '' : key})
+                {String(p.title)} {!key.includes(':') && `(/${key === 'home' ? '' : key})`}
               </option>
             ))}
         </select>
@@ -186,7 +186,7 @@ export function PagesPanel({ fields, types, pages, pageKey, presets, selected, o
         <details className="field-group">
           <summary>About this page</summary>
           <FieldInputs fields={fields.page} value={page} types={types} onChange={(key, value) => setPage(key, (p) => ({ ...p, [key]: value }))} />
-          {pageKey !== 'home' && (
+          {pageKey !== 'home' && !pageKey.includes(':') && (
             <button
               type="button"
               className="secondary"

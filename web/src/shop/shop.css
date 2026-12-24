@@ -168,8 +168,10 @@ fieldset { border: 0; min-width: 0; }
 .card-text .kind { color: var(--muted); font-size: .85em; }
 .card-text .name { font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .price { font-variant-numeric: tabular-nums; font-weight: 600; }
+.price s { color: var(--muted); font-weight: 400; font-size: .85em; white-space: nowrap; }
+.badge.sale { background: var(--highlight); color: var(--page); }
 .price .from { color: var(--muted); font-size: .85em; font-weight: 400; }
-.badge { position: absolute; left: .6rem; top: .6rem; background: var(--surface); color: var(--highlight); font-size: .8em; font-weight: 600; padding: .15rem .55rem; border-radius: var(--radius-small); }
+.badge { position: absolute; left: .6rem; bottom: .6rem; background: var(--surface); color: var(--highlight); font-size: .8em; font-weight: 600; padding: .15rem .55rem; border-radius: var(--radius-small); }
 .second-picture { position: absolute; inset: 0; opacity: 0; }
 [data-card='framed'] .product-card a { border: max(1px, var(--border)) solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--surface); box-shadow: var(--shadow); }
 [data-card='framed'] .card-picture, [data-card='panel'] .card-picture { border-radius: 0; }
@@ -196,7 +198,7 @@ fieldset { border: 0; min-width: 0; }
 .product-grid[data-layout='rows'] a { display: grid; grid-template-columns: 7rem 1fr; gap: 1rem; align-items: center; }
 .product-grid[data-layout='rows'] { grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr)); }
 .product-grid[data-layout='rows'] .card-text { position: static; background: none; color: inherit; padding: .5rem .5rem .5rem 0; border: 0; text-align: left; justify-items: start; }
-.product-grid[data-layout='rows'] .badge { left: 0; top: 0; }
+.product-grid[data-layout='rows'] .badge { left: 0; bottom: 0; }
 .product-grid[data-layout='compact'] { gap: calc(.8 * var(--gap)); }
 .product-grid[data-layout='compact'] .card-text { font-size: .92em; }
 .product-grid[data-layout='scroll'] { grid-auto-flow: column; grid-auto-columns: minmax(12rem, calc((100% - 3 * 1.25 * var(--gap)) / 4.3)); grid-template-columns: none; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: .75rem; }
@@ -524,3 +526,8 @@ main > .inner { padding-block: clamp(1.5rem, 4vw, 3rem); }
   .hero[data-layout='center'] .fan li { width: 38%; --step: 19%; }
 }
 @media (max-width: 40rem) { .kinds[data-layout='tiles'] .kind-name { font-size: 1.1rem; padding: .8rem .9rem; } }
+
+/* How much is missing until the delivery is free */
+.free-delivery { margin-top: 1rem; }
+.free-delivery span { display: block; height: .5rem; margin-top: .5rem; border-radius: 99px; background: color-mix(in srgb, var(--text) 10%, transparent); overflow: hidden; }
+.free-delivery i { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width .4s; }

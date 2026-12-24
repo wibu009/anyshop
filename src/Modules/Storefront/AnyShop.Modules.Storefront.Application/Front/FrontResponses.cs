@@ -5,10 +5,13 @@ namespace AnyShop.Modules.Storefront.Application.Front;
 
 /// <summary>What every page of the web shop needs.</summary>
 /// <param name="IsOpen">False while only people with an account see the web shop.</param>
+/// <param name="EventEndsAt">The end of the event that people see now, for a countdown.</param>
+/// <param name="HasSale">Whether the event makes something cheaper.</param>
+/// <param name="ChangesAt">When the shop looks different the next time, so an open page can load it.</param>
 /// <param name="LogoText">What the logo shows, for people who cannot see it.</param>
 public sealed record FrontResponse(
     string Name, string Currency, int CurrencyDecimals, string NumberFormat, string CurrencyDisplay, bool IsOpen, JsonObject Theme, string? LogoText,
-    IReadOnlyList<FrontPageLink> Pages);
+    IReadOnlyList<FrontPageLink> Pages, DateTimeOffset? EventEndsAt, bool HasSale, DateTimeOffset? ChangesAt);
 
 public sealed record FrontPageLink(string Key, string Title, bool InMenu, bool InFooter, decimal Position);
 

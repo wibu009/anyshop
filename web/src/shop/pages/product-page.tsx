@@ -1,18 +1,18 @@
 import { useState } from 'react'
 import { NotFound } from './not-found'
 import { addToCart } from '../cart'
-import { ProductGrid } from '../components/product-grid'
+import { GoesWith } from '../components/goes-with'
 import { knownProduct } from '../known-products'
 import { ProductPicture } from '../components/picture'
 import { PriceRange } from '../components/product-card'
 import { RichText } from '../components/rich-text'
 import { Link } from '../router'
 import { useShop } from '../shop-context'
-import type { Product, ProductList, ProductVariant } from '../types'
+import type { Product, ProductVariant } from '../types'
 import { useTitle } from '../use-title'
 import { ApiError } from '../../shared/api/client'
 import { useLoad } from '../../shared/hooks/use-load'
-import { formatMoney, formatNumber, shopCurrency } from '../../shared/lib/format'
+import { formatNumber } from '../../shared/lib/format'
 
 const few = 3
 
@@ -57,7 +57,11 @@ function BuyForm({ product }: { product: Product }) {
       }}
     >
       <p className="big-price">
-        {variant ? formatMoney(variant.price, shopCurrency()) : <PriceRange price={prices[0] ?? '0'} priceTo={prices.at(-1) ?? '0'} />}
+        {variant ? (
+          <PriceRange price={variant.price} priceTo={variant.price} regularPrice={variant.regularPrice} />
+        ) : (
+          <PriceRange price={prices[0] ?? '0'} priceTo={prices.at(-1) ?? '0'} />
+        )}
       </p>
       {options.map((option) => (
         <fieldset key={option.key} className="choices">
@@ -112,18 +116,6 @@ function BuyForm({ product }: { product: Product }) {
   )
 }
 
-function Related({ product }: { product: Product }) {
-  const { data } = useLoad<ProductList>(`/web-shop/products?kind=${encodeURIComponent(product.kindKey)}&size=6&inStock=true`)
-  const others = data?.products.filter((p) => p.slug !== product.slug).slice(0, 5) ?? []
-  if (others.length < 2) return null
-  return (
-    <section className="inner related" aria-label="More like this">
-      <h2>More like this</h2>
-      <ProductGrid products={others} layout="scroll" />
-    </section>
-  )
-}
-
 export function ProductPage({ slug }: { slug: string }) {
   const { theme } = useShop().front
   const { data: product, error } = useLoad<Product>(`/web-shop/products/${encodeURIComponent(slug)}`)
@@ -142,7 +134,7 @@ export function ProductPage({ slug }: { slug: string }) {
           <p className="eyebrow">{hint.kind}</p>
           <h1>{hint.name}</h1>
           <p className="big-price">
-            <PriceRange price={hint.price} priceTo={hint.priceTo} />
+            <PriceRange price={hint.price} priceTo={hint.priceTo} regularPrice={hint.regularPrice} />
           </p>
         </div>
       </div>
@@ -191,7 +183,9 @@ export function ProductPage({ slug }: { slug: string }) {
           )}
         </div>
       </div>
-      <Related product={product} />
+      <div className="inner">
+        <GoesWith variantIds={product.variants.map((v) => v.id)} kind={product.kindKey} hide={[product.slug]} />
+      </div>
     </>
   )
 }

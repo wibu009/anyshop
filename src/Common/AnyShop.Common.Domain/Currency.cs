@@ -23,6 +23,9 @@ public sealed record Currency(string Code, int Decimals)
     private static Dictionary<string, int> List(params (int Decimals, string Codes)[] groups) =>
         groups.SelectMany(g => g.Codes.Split(' ').Select(code => (code, g.Decimals))).ToDictionary(c => c.code, c => c.Decimals);
 
+    /// <summary>Such as 0.01 USD.</summary>
+    public decimal SmallestUnit => new(1, 0, 0, false, (byte)Decimals);
+
     /// <summary>Rounds an amount to the smallest unit; halves round away from zero (rule 1.2).</summary>
     public decimal Round(decimal amount) => Math.Round(amount, Decimals, MidpointRounding.AwayFromZero);
 

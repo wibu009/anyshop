@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ownedByShop } from '../events'
+import { EventsPanel } from '../events-panel'
 import { FieldInputs } from '../field-input'
 import { LookChoices } from '../looks'
 import { surprise } from '../palette'
@@ -17,7 +19,7 @@ import { ErrorBox } from '../../../shared/ui/error-box'
 /** What belongs to the shop and not to a look. */
 const keepLogo = (now: Item, next: Item): Item => ({
   ...next,
-  ...Object.fromEntries(['logo', 'logoHeight', 'announcement', 'footerNote'].flatMap((key) => (now[key] === undefined ? [] : [[key, now[key]]]))),
+  ...Object.fromEntries(ownedByShop.flatMap((key) => (now[key] === undefined ? [] : [[key, now[key]]]))),
 })
 
 const widths = { Phone: 390, Tablet: 820, Computer: 1280 }
@@ -30,18 +32,40 @@ function designOf(sections: Configuration['sections'], changes: Change[] = []): 
     if (change.value) pages[change.key] = change.value
     else delete pages[change.key]
   }
-  return { theme: theme ? (theme.value ?? {}) : (sections.theme?.theme ?? {}), pages }
+  const events = { ...sections.events }
+  for (const change of changes.filter((c) => c.section === 'events')) {
+    if (change.value) events[change.key] = change.value
+    else delete events[change.key]
+  }
+  return { theme: theme ? (theme.value ?? {}) : (sections.theme?.theme ?? {}), pages, events }
 }
 
 /** What has to go into a draft so that the published design becomes this one. */
 function changesTo(design: Design, published: Design): Change[] {
-  const keys = new Set([...Object.keys(design.pages), ...Object.keys(published.pages)])
-  return [
-    ...(same(design.theme, published.theme) ? [] : [{ section: 'theme', key: 'theme', value: design.theme }]),
-    ...[...keys]
-      .filter((key) => !same(design.pages[key], published.pages[key]))
-      .map((key) => ({ section: 'pages', key, value: design.pages[key] ?? null })),
-  ]
+  const itemsOf = (section: 'pages' | 'events') =>
+    [...new Set([...Object.keys(design[section]), ...Object.keys(published[section])])]
+      .filter((key) => !same(design[section][key], published[section][key]))
+      .map((key) => ({ section, key, value: design[section][key] ?? null }))
+  return [...(same(design.theme, published.theme) ? [] : [{ section: 'theme', key: 'theme', value: design.theme }]), ...itemsOf('pages'), ...itemsOf('events')]
+}
+
+/** The start page of an event is edited like every other page. Real pages have no colon in their key. */
+const eventPage = 'event:'
+
+function withEventPages({ pages, events }: Design): Record<string, Item> {
+  const homes = Object.entries(events).flatMap(([key, e]) => (e.home ? [[eventPage + key, { ...(e.home as Item), title: `Start page: ${String(e.name)}` }]] : []))
+  return { ...pages, ...Object.fromEntries(homes) }
+}
+
+function withoutEventPages(design: Design, all: Record<string, Item>): Design {
+  const isEvent = (key: string) => key.startsWith(eventPage)
+  const events = Object.fromEntries(
+    Object.entries(design.events).map(([key, e]) => {
+      const page = all[eventPage + key]
+      return [key, page ? { ...e, home: { ...page, title: (e.home as Item).title } } : e]
+    }),
+  )
+  return { ...design, events, pages: Object.fromEntries(Object.entries(all).filter(([key]) => !isEvent(key))) }
 }
 
 /** The real web shop in a frame. It gets the design by message, so nothing has to be saved to see it. */
@@ -100,8 +124,9 @@ export function DesignPage({ draftId }: { draftId?: string }) {
   const { now: design, canUndo, canRedo, start, change, undo, redo } = useHistory<Design>()
   // The blocks may be in another order then, so none stays open.
   const step = useCallback((go: () => void) => (setSelected(undefined), go()), [])
-  const [tab, setTab] = useState<'look' | 'pages'>('look')
+  const [tab, setTab] = useState<'look' | 'pages' | 'events'>('look')
   const [pageKey, setPageKey] = useState('home')
+  const [eventKey, setEventKey] = useState<string>()
   const [showsProducts, setShowsProducts] = useState(false)
   const [selected, setSelected] = useState<number>()
   const [device, setDevice] = useState<keyof typeof widths>('Computer')
@@ -114,7 +139,9 @@ export function DesignPage({ draftId }: { draftId?: string }) {
     if (!sections) return
     // Work that was not saved, for example because someone opened another page or the session ended.
     const begin = (saved: Design) => {
-      const unsaved = readStored<Design>(session, storeKey)
+      const stored = readStored<Design>(session, storeKey)
+      // Work from before there were events.
+      const unsaved = stored && { ...stored, events: stored.events ?? saved.events }
       setIsRestored(unsaved !== undefined && !same(unsaved, saved))
       start(unsaved ?? saved)
     }
@@ -132,7 +159,7 @@ export function DesignPage({ draftId }: { draftId?: string }) {
     if (design) store(session, storeKey, isChanged ? design : undefined)
   }, [design, isChanged, storeKey])
   // Undoing "Add page" removes the page that is open.
-  const isPageGone = design !== undefined && pageKey !== 'home' && !design.pages[pageKey]
+  const isPageGone = design !== undefined && pageKey !== 'home' && !withEventPages(design)[pageKey]
   if (isPageGone) setPageKey('home')
   useEffect(() => {
     if (!isChanged) return
@@ -150,9 +177,14 @@ export function DesignPage({ draftId }: { draftId?: string }) {
     return () => window.removeEventListener('keydown', keys)
   }, [step, undo, redo])
 
+  // While an event is shown, the start page in the preview can be the one of the event.
+  const openEvent = tab === 'events' ? eventKey : tab === 'pages' && pageKey.startsWith(eventPage) ? pageKey.slice(eventPage.length) : undefined
   const shown = useMemo(() => {
     if (!design || !fields.data) return undefined
-    const pages = Object.entries(design.pages).map(([key, page]) => ({
+    // An event that somebody edits is shown as if it were going on.
+    const shownEvent = design.events[openEvent ?? '']
+    const seen: Record<string, Item> = shownEvent?.home ? { ...design.pages, home: shownEvent.home as Item } : design.pages
+    const pages = Object.entries(seen).map(([key, page]) => ({
       key,
       page: {
         ...complete(fields.data!.page, page),
@@ -163,18 +195,20 @@ export function DesignPage({ draftId }: { draftId?: string }) {
       },
       images: media.data ?? [],
     }))
-    const theme = complete(fields.data.theme, design.theme)
+    const theme = complete(fields.data.theme, { ...design.theme, ...(shownEvent?.theme as Item | undefined) })
     return {
       pages,
       front: {
         theme,
+        hasSale: ((shownEvent?.prices as Item[] | undefined)?.length ?? 0) > 0,
+        eventEndsAt: shownEvent ? String(shownEvent.to) : null,
         logoText: media.data?.find((m) => m.id === theme.logo)?.description ?? null,
         pages: pages
           .map(({ key, page }) => ({ key, ...(page as Item) }) as unknown as { key: string; position: number; title: string })
           .sort((a, b) => a.position - b.position || a.title.localeCompare(b.title)),
       },
     }
-  }, [design, fields.data, media.data])
+  }, [design, fields.data, media.data, openEvent])
 
   if (draft && draft.status !== 'Open') {
     return (
@@ -190,9 +224,11 @@ export function DesignPage({ draftId }: { draftId?: string }) {
   const loadError = configuration.error ?? fields.error ?? presets.error ?? types.error ?? media.error
   if (!design || !fields.data || !presets.data || !types.data || !shown) return <ErrorBox error={draftError ?? loadError} />
 
+  const pageOf = (page: string) => (page === 'home' && openEvent && design.events[openEvent]?.home ? eventPage + openEvent : page)
+
   const save = (draft?: Draft) =>
     run(async () => {
-      const others = draft?.changes.filter((c) => c.section !== 'theme' && c.section !== 'pages') ?? []
+      const others = draft?.changes.filter((c) => !['theme', 'pages', 'events'].includes(c.section)) ?? []
       const body = { title: draft?.title ?? 'New design of the web shop', changes: [...others, ...changes] }
       const next = draft
         ? await api.put<Draft>(`/configuration/drafts/${draft.id}`, { ...body, revision: draft.revision })
@@ -248,8 +284,29 @@ export function DesignPage({ draftId }: { draftId?: string }) {
           <button type="button" className="secondary" aria-pressed={tab === 'pages'} onClick={() => (setTab('pages'), setShowsProducts(false))}>
             Pages
           </button>
+          <button type="button" className="secondary" aria-pressed={tab === 'events'} onClick={() => (setTab('events'), setShowsProducts(false))}>
+            Events
+          </button>
         </div>
-        {tab === 'look' ? (
+        {tab === 'events' && (
+          <EventsPanel
+            fields={fields.data}
+            types={types.data}
+            presets={presets.data}
+            events={design.events}
+            theme={design.theme}
+            home={design.pages.home}
+            selected={eventKey}
+            onSelect={setEventKey}
+            onChange={(what, edit) => change(what, (d) => ({ ...d, events: edit(d.events) }))}
+            onEditHome={(key) => {
+              setTab('pages')
+              setSelected(undefined)
+              setPageKey(eventPage + key)
+            }}
+          />
+        )}
+        {tab === 'look' && (
           <>
             <div className="panel-title">
               <h2>Ready looks</h2>
@@ -278,11 +335,12 @@ export function DesignPage({ draftId }: { draftId?: string }) {
               onChange={(key, value) => change(`theme ${key}`, (d) => ({ ...d, theme: { ...d.theme, [key]: value } }))}
             />
           </>
-        ) : (
+        )}
+        {tab === 'pages' && (
           <PagesPanel
             fields={fields.data}
             types={types.data}
-            pages={design.pages}
+            pages={withEventPages(design)}
             pageKey={pageKey}
             presets={presets.data}
             selected={selected}
@@ -291,26 +349,29 @@ export function DesignPage({ draftId }: { draftId?: string }) {
               setPageKey(key)
               setSelected(undefined)
             }}
-            onChange={(what, edit) => change(what, (d) => ({ ...d, pages: edit(d.pages) }))}
+            onChange={(what, edit) => change(what, (d) => withoutEventPages(d, edit(withEventPages(d))))}
           />
         )}
       </aside>
       <Preview
         draft={shown}
-        path={showsProducts ? '/products?preview=1' : `/${pageKey === 'home' ? '' : pageKey}?preview=1`}
+        path={showsProducts ? '/products?preview=1' : `/${tab !== 'pages' || pageKey === 'home' || pageKey.startsWith(eventPage) ? '' : pageKey}?preview=1`}
         width={widths[device]}
         selected={tab === 'pages' ? selected : undefined}
-        onMove={(page, block, item, moved) =>
+        onMove={(shownPage, block, item, moved) => {
+          const page = pageOf(shownPage)
           change(`${page} ${block} ${item} move`, (d) => {
-            const old = d.pages[page]
+            const all = withEventPages(d)
+            const old = all[page]
             if (!old) return d
             const blocks = blocksOf(old).map((b, i) => (i === block ? { ...b, items: (b.items as Item[]).map((x, j) => (j === item ? { ...x, ...moved } : x)) } : b))
-            return { ...d, pages: { ...d.pages, [page]: { ...old, blocks } } }
+            return withoutEventPages(d, { ...all, [page]: { ...old, blocks } })
           })
-        }
-        onSelect={(block, page) => {
+        }}
+        onSelect={(block, shownPage) => {
           // Links work in the preview, so it may show another page than the one that is open here.
-          if (page !== 'home' && !design.pages[page]) return
+          const page = pageOf(shownPage)
+          if (page !== 'home' && !withEventPages(design)[page]) return
           setTab('pages')
           setShowsProducts(false)
           setPageKey(page)

@@ -7,18 +7,23 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Catalog.Application.Products.GetProducts;
 
-internal sealed class GetProductsQueryHandler(IReadDb db, ICurrentAccess access) : IQueryHandler<GetProductsQuery, IReadOnlyList<ProductResponse>>
+internal sealed class GetProductsQueryHandler(IReadDb db, ICurrentAccess access, SalePrices sales) : IQueryHandler<GetProductsQuery, IReadOnlyList<ProductResponse>>
 {
     public async Task<Result<IReadOnlyList<ProductResponse>>> HandleAsync(GetProductsQuery query, CancellationToken ct)
     {
         var seesCosts = access.Get().Has(Permission.ViewCosts);
-        return await db.Query<Product>()
+        var products = await db.Query<Product>()
             .OrderBy(p => p.Name).ThenBy(p => p.Id)
-            .Select(p => new ProductResponse(p.Id, p.ProductTypeId, p.Name, p.Attributes,
+            .Select(p => new { p.Type.Key, Response = new ProductResponse(p.Id, p.ProductTypeId, p.Name, p.Attributes,
                 p.Variants.OrderBy(v => v.Id)
                     .Select(v => new VariantResponse(
-                        v.Id, v.Sku, v.Price, seesCosts ? v.AverageCost : null, v.OptionValues, v.Barcode, v.IsArchived)).ToList(), p.Description, p.IsOnline,
-                p.ImageIds, p.Slug))
+                        v.Id, v.Sku, v.Price, seesCosts ? v.AverageCost : null, v.OptionValues, v.Barcode, v.IsArchived, null)).ToList(), p.Description, p.IsOnline,
+                p.ImageIds, p.Slug) })
             .ToListAsync(ct);
+        var sale = await sales.LoadAsync(ct);
+        return products.ConvertAll(p => p.Response with
+        {
+            Variants = [.. p.Response.Variants.Select(v => sale.AtCounter(v.Price, p.Key, p.Response.Id) is var price && price < v.Price ? v with { SalePrice = price } : v)],
+        });
     }
 }
