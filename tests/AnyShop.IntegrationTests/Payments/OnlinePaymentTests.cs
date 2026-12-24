@@ -413,7 +413,7 @@ public sealed class OnlinePaymentTests : IAsyncLifetime
 
     /// <summary>VNPAY recognizes a repeated request only on the same day.</summary>
     [Fact]
-    public async Task A_refund_is_not_sent_again_on_another_day_or_behind_the_back_of_a_person()
+    public async Task A_refund_is_not_sent_again_on_another_day()
     {
         var (order, payment) = await CancelledAfterPayingAsync();
         await RefundAsync(payment, 80_000);
@@ -425,6 +425,25 @@ public sealed class OnlinePaymentTests : IAsyncLifetime
         Assert.Empty(payment.Refunds);
         Assert.True((await _shop.GetOrderAsync(order)).Online!.GatewayRefunds[0].NeedsPerson);
         await WorkAsync(TimeSpan.FromHours(4));
+        Assert.Empty(payment.Refunds);
+    }
+
+    /// <summary>The person may be paying it back in the portal at this moment.</summary>
+    [Fact]
+    public async Task Nothing_is_sent_once_a_person_has_to_decide()
+    {
+        await UntilMorningAsync();
+        var (order, payment) = await CancelledAfterPayingAsync();
+        await RefundAsync(payment, 80_000);
+        _vnpay.Simulator.Trouble = Trouble.Unreachable;
+        for (var i = 0; i < 9; i++)
+        {
+            await WorkAsync(TimeSpan.FromMinutes(31));
+        }
+
+        Assert.True((await _shop.GetOrderAsync(order)).Online!.GatewayRefunds[0].NeedsPerson);
+        _vnpay.Simulator.Trouble = Trouble.None;
+        await WorkAsync(TimeSpan.FromHours(3));
         Assert.Empty(payment.Refunds);
     }
 
