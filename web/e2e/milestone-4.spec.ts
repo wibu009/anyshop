@@ -54,7 +54,7 @@ test('the owner creates a cashier, who gets in with a passkey and sees only thei
   await till.getByRole('button', { name: 'Change password' }).click()
   await till.getByLabel('Your password').fill('first-password')
   await till.getByRole('button', { name: 'Confirm' }).click()
-  await expect(till.getByRole('navigation').getByRole('link')).toHaveText(['Sell', 'Orders', 'Stock', 'My account'])
+  await expect(till.getByRole('navigation').getByRole('link')).toHaveText(['Sell', 'Till without a connection', 'Orders', 'Stock', 'My account'])
 
   await open(till, 'My account')
   await till.getByLabel('Name of the device').fill('Till tablet')
