@@ -10,9 +10,9 @@ namespace AnyShop.Modules.Orders.Application.Reports.GetSalesReport;
 [Requires(Permission.ViewReports)]
 public sealed record GetSalesReportQuery(DateOnly? From, DateOnly? To, Guid? LocationId) : IQuery<SalesReport>;
 
-/// <param name="MoreProducts">How many products are not in the list, because it shows the best ones only.</param>
+/// <param name="Products">All of them, the best one first, so they add up to the total.</param>
 public sealed record SalesReport(
-    DateOnly From, DateOnly To, DateOnly Today, SalesFigures Total, IReadOnlyList<SalesOfDay> Days, IReadOnlyList<SalesOfProduct> Products, int MoreProducts);
+    DateOnly From, DateOnly To, DateOnly Today, SalesFigures Total, IReadOnlyList<SalesOfDay> Days, IReadOnlyList<SalesOfProduct> Products);
 
 /// <param name="Sold">What customers paid or owe for goods, with tax and after discounts.</param>
 /// <param name="Returned">The part of it that came back.</param>

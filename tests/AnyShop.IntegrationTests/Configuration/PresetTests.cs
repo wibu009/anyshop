@@ -2,8 +2,8 @@ using System.Net;
 using AnyShop.IntegrationTests.Abstractions;
 using AnyShop.Modules.Catalog.Application.ProductTypes;
 using AnyShop.Modules.Catalog.Application.Products;
-using AnyShop.Modules.Configuration.Application.Presets;
 using AnyShop.Modules.Configuration.Application.Drafts.GetDraft;
+using AnyShop.Modules.Configuration.Application.Presets;
 using AnyShop.Modules.Configuration.Application.Presets.GetPresets;
 using AnyShop.Modules.Configuration.Application.Settings.GetSettings;
 using AnyShop.Modules.Configuration.Application.Shop.GetShop;
@@ -49,7 +49,7 @@ public sealed class PresetTests
             var sold = serials ? await shop.SellSerialAsync(variant, "IMEI-1", 100_000) : await shop.SellAsync(Guid.NewGuid(), 100_000, (variant, 1));
             Assert.True(sold.Status == HttpStatusCode.Created, sold.Body);
             var order = sold.Read<OrderResponse>();
-            Assert.Equal(returnDays, (order.ReturnableUntil!.Value - order.CreatedAt).TotalDays, 3);
+            Assert.Equal(Shop.EndAfter(order.CreatedAt, returnDays), order.ReturnableUntil);
             Assert.Equal((40_000m, "Refunded"), (order.Lines[0].Profit, (await shop.ReturnPartAsync(order, 1)).Read<OrderResponse>().PaymentStatus));
             Assert.Equal(1, await shop.OnHandAsync(variant));
         }
@@ -68,14 +68,14 @@ public sealed class PresetTests
     public async Task Settings_have_defaults_change_through_drafts_and_refuse_nonsense()
     {
         await using var shop = await Shop.StartAsync();
-        Assert.Equal(new ShopResponse("", "VND", 0, "1,234.56", "Code"), await shop.GetAsync<ShopResponse>("/api/shop"));
+        Assert.Equal(new ShopResponse("", "VND", 0, "1,234.56", "Code", "Asia/Ho_Chi_Minh"), await shop.GetAsync<ShopResponse>("/api/shop"));
         var before = await SettingAsync("return-days");
         Assert.Equal("0", before.Value.ToJsonString());
 
         await shop.Owner.PublishAsync(
             new Change("settings", "shop-name", new { value = "Tiệm sách" }), new Change("settings", "number-format", new { value = "1.234,56" }),
             new Change("settings", "currency-display", new { value = "Symbol" }), new Change("settings", "return-days", new { value = 30 }));
-        Assert.Equal(new ShopResponse("Tiệm sách", "VND", 0, "1.234,56", "Symbol"), await shop.GetAsync<ShopResponse>("/api/shop"));
+        Assert.Equal(new ShopResponse("Tiệm sách", "VND", 0, "1.234,56", "Symbol", "Asia/Ho_Chi_Minh"), await shop.GetAsync<ShopResponse>("/api/shop"));
         Assert.Equal("30", (await SettingAsync("return-days")).Value.ToJsonString());
 
         foreach (var (key, value) in new (string, object)[]

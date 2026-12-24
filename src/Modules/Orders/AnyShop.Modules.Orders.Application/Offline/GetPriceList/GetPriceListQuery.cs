@@ -11,10 +11,14 @@ public sealed record GetPriceListQuery(Guid TillId) : IQuery<TillState>;
 public sealed record TillState(string Status, string Name, PriceList? PriceList);
 
 /// <param name="GoodUntil">After that, the till must not sell without a connection (rule 8.5).</param>
+/// <param name="ReturnEnds">For the receipts, one for each business day on which the till can sell. Empty if goods can always come back.</param>
 /// <param name="MaxDiscountPercent">What the shop and the role of the signed-in person allow.</param>
 public sealed record PriceList(
     string Prefix, Guid LocationId, DateTimeOffset At, DateTimeOffset GoodUntil, bool PricesIncludeTax, decimal MaxDiscountPercent, bool DiscountReasonRequired,
-    int ReturnDays, string ReceiptHeader, string ReceiptFooter, string ReceiptPaper, IReadOnlyList<PriceListItem> Items, IReadOnlyList<PriceListPiece> Pieces);
+    IReadOnlyList<ReturnEnd> ReturnEnds, string ReceiptHeader, string ReceiptFooter, string ReceiptPaper, IReadOnlyList<PriceListItem> Items, IReadOnlyList<PriceListPiece> Pieces);
+
+/// <summary>What was sold before this moment, and after the entry above, can come back until then.</summary>
+public sealed record ReturnEnd(DateTimeOffset SoldBefore, DateTimeOffset Until);
 
 public sealed record PriceListItem(
     Guid Id, string ProductName, string Options, string Sku, string? Barcode, decimal Price, decimal TaxRate, bool HasSerials, bool IsArchived);

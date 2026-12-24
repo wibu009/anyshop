@@ -11,7 +11,6 @@ public sealed record GetStockReportQuery(Guid? LocationId) : IQuery<StockReport>
 public sealed record StockReport(decimal? Value, IReadOnlyList<StockOfProduct> Products);
 
 /// <param name="Value">The quantity times the average cost, or the cost of each piece with a serial number.</param>
-/// <param name="LastSoldAt">Empty if it was never sold at these locations.</param>
-/// <param name="FirstReceivedAt">So a new product does not look like one that nobody buys.</param>
+/// <param name="LastReceivedAt">So something that just arrived does not look like something that nobody buys.</param>
 public sealed record StockOfProduct(
-    Guid VariantId, string Name, string Sku, decimal OnHand, decimal Reserved, decimal? Value, DateTimeOffset? LastSoldAt, DateTimeOffset? FirstReceivedAt);
+    Guid VariantId, string Name, string Sku, decimal OnHand, decimal Reserved, decimal? Value, DateTimeOffset? LastReceivedAt);

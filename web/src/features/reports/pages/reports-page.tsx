@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { ColumnChart, type Column } from '../column-chart'
 import { formatDay, periods, type Period } from '../period'
-import type { MoneyReport, SalesReport, StockReport } from '../types'
+import type { LastSales, MoneyReport, SalesReport, StockReport } from '../types'
 import type { Location } from '../../inventory/types'
 import { useLoad } from '../../../shared/hooks/use-load'
 import { addAmounts } from '../../../shared/lib/amounts'
 import { downloadCsv } from '../../../shared/lib/csv'
-import { formatMoney, formatNumber, formatTime, shopCurrency } from '../../../shared/lib/format'
+import { formatMoney, formatNumber, formatSheetTime, formatTime, shopCurrency } from '../../../shared/lib/format'
 import { ErrorBox } from '../../../shared/ui/error-box'
 import { Field } from '../../../shared/ui/field'
 
@@ -87,7 +87,7 @@ function Sales({ query }: { query: string }) {
                 </tr>
               </thead>
               <tbody>
-                {data.products.map((p) => (
+                {data.products.slice(0, 100).map((p) => (
                   <tr key={p.variantId}>
                     <td>
                       {p.name}
@@ -101,7 +101,7 @@ function Sales({ query }: { query: string }) {
               </tbody>
             </table>
           </div>
-          {data.moreProducts > 0 && <p className="muted">{data.moreProducts} more products are not in this list.</p>}
+          {data.products.length > 100 && <p className="muted">{data.products.length - 100} more are in the download.</p>}
           <button
             type="button"
             className="secondary"
@@ -164,7 +164,7 @@ function Sales({ query }: { query: string }) {
   )
 }
 
-function Money({ query, locations }: { query: string; locations?: Location[] }) {
+function Money({ query, name, locations }: { query: string; name: string; locations?: Location[] }) {
   const { data, error } = useLoad<MoneyReport>(`/reports/money${query}`)
   if (!data) return error ? <ErrorBox error={error} /> : <p>Loading…</p>
   return (
@@ -174,6 +174,7 @@ function Money({ query, locations }: { query: string; locations?: Location[] }) 
       {data.methods === null && <p className="muted">Payments belong to the whole shop. Choose all locations to see them, if you work at all of them.</p>}
       {data.methods?.length === 0 && <p>No money moved in this time.</p>}
       {data.methods && data.methods.length > 0 && (
+        <>
         <div className="table">
           <table>
             <thead>
@@ -194,6 +195,16 @@ function Money({ query, locations }: { query: string; locations?: Location[] }) 
             </tbody>
           </table>
         </div>
+        <button
+          type="button"
+          className="secondary"
+          onClick={() =>
+            downloadCsv(`Money ${name}`, [['How', 'Received', 'Paid back'], ...data.methods!.map((m) => [methods[m.method] ?? m.method, m.received, m.paidBack])])
+          }
+        >
+          Download money
+        </button>
+        </>
       )}
       <h2>Closed cash shifts</h2>
       {data.shifts.length === 0 && <p>No shift was closed in this time.</p>}
@@ -230,9 +241,9 @@ function Money({ query, locations }: { query: string; locations?: Location[] }) 
             type="button"
             className="secondary"
             onClick={() =>
-              downloadCsv('Cash shifts', [
+              downloadCsv(`Cash shifts ${name}`, [
                 ['Closed', 'Location', 'Register', 'Expected', 'Counted', 'Difference'],
-                ...data.shifts.map((s) => [s.closedAt, locations?.find((l) => l.id === s.locationId)?.name ?? '', s.register, s.expected, s.counted, s.difference]),
+                ...data.shifts.map((s) => [formatSheetTime(s.closedAt), locations?.find((l) => l.id === s.locationId)?.name ?? '', s.register, s.expected, s.counted, s.difference]),
               ])
             }
           >
@@ -247,14 +258,17 @@ function Money({ query, locations }: { query: string; locations?: Location[] }) 
 const daysSince = (time: string) => Math.floor((Date.now() - new Date(time).getTime()) / 86_400_000)
 
 function Stock({ query }: { query: string }) {
-  const { data, error } = useLoad<StockReport>(`/reports/stock${query}`)
+  const { data, error: stockError } = useLoad<StockReport>(`/reports/stock${query}`)
+  const sales = useLoad<LastSales>(`/reports/last-sales${query}`)
   const [slowDays, setSlowDays] = useState('')
-  if (!data) return error ? <ErrorBox error={error} /> : <p>Loading…</p>
+  const error = stockError ?? sales.error
+  if (!data || !sales.data) return error ? <ErrorBox error={error} /> : <p>Loading…</p>
   const seesValue = data.value !== null
+  const lastSales = new Map(sales.data.map((s) => [s.variantId, s.at]))
   // Something that arrived last week is not slow yet.
   const isSlow = (p: StockReport['products'][number]) => {
-    const last = p.lastSoldAt ?? p.firstReceivedAt
-    return Number(p.onHand) > 0 && last !== null && daysSince(last) >= Number(slowDays)
+    const last = [lastSales.get(p.variantId), p.lastReceivedAt].filter((time) => time != null)
+    return Number(p.onHand) > 0 && last.length > 0 && last.every((time) => daysSince(time) >= Number(slowDays))
   }
   const products = slowDays ? data.products.filter(isSlow) : data.products
   return (
@@ -300,7 +314,7 @@ function Stock({ query }: { query: string }) {
                     <td className="number">{formatNumber(p.onHand)}</td>
                     <td className="number">{formatNumber(p.reserved)}</td>
                     {seesValue && <td className="number">{formatMoney(p.value!)}</td>}
-                    <td>{p.lastSoldAt ? formatTime(p.lastSoldAt) : 'Never'}</td>
+                    <td>{lastSales.has(p.variantId) ? formatTime(lastSales.get(p.variantId)!) : 'Never'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -313,7 +327,7 @@ function Stock({ query }: { query: string }) {
             onClick={() =>
               downloadCsv('Stock', [
                 ['Product', 'SKU', 'In stock', 'Reserved', ...(seesValue ? ['Value'] : []), 'Last sold'],
-                ...products.map((p) => [p.name, p.sku, p.onHand, p.reserved, ...(seesValue ? [p.value] : []), p.lastSoldAt]),
+                ...products.map((p) => [p.name, p.sku, p.onHand, p.reserved, ...(seesValue ? [p.value] : []), lastSales.has(p.variantId) ? formatSheetTime(lastSales.get(p.variantId)!) : null]),
               ])
             }
           >
@@ -385,7 +399,7 @@ export function ReportsPage() {
       {!isValid && kind !== 'stock' && <p className="muted">Choose a first day and a last day that is not before it.</p>}
       {kind === 'stock' && <Stock key={query} query={query} />}
       {kind === 'sales' && isValid && <Sales key={query} query={query} />}
-      {kind === 'money' && isValid && <Money key={query} query={query} locations={locations.data} />}
+      {kind === 'money' && isValid && <Money key={query} query={query} name={`${period.from} to ${period.to}`} locations={locations.data} />}
     </>
   )
 }

@@ -31,6 +31,9 @@ public sealed record BusinessCalendar(TimeZoneInfo Zone, int DayStartHour)
 
         return start;
     }
+
+    /// <summary>The last second of the business day that is some days after a moment, such as the end of the time to return goods (rule 7.8).</summary>
+    public DateTimeOffset EndAfter(DateTimeOffset moment, int days) => StartOf(DayOf(moment).AddDays(days + 1)).AddSeconds(-1);
 }
 
 /// <summary>The days of a report, both included.</summary>

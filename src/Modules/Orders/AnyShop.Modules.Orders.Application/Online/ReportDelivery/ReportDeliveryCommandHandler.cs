@@ -1,13 +1,14 @@
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
+using AnyShop.Modules.Configuration.Contracts;
 using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Orders.Domain.Online;
 using AnyShop.Modules.Payments.Contracts;
 
 namespace AnyShop.Modules.Orders.Application.Online.ReportDelivery;
 
-internal sealed class ReportDeliveryCommandHandler(OnlineDesk desk, IPayments payments, OrderDebt debt, IAuditLog audit, Currency currency, TimeProvider clock) : ICommandHandler<ReportDeliveryCommand, Guid>
+internal sealed class ReportDeliveryCommandHandler(OnlineDesk desk, IPayments payments, OrderDebt debt, IAuditLog audit, Currency currency, ISettings settings, TimeProvider clock) : ICommandHandler<ReportDeliveryCommand, Guid>
 {
     public async Task<Result<Guid>> HandleAsync(ReportDeliveryCommand command, CancellationToken ct)
     {
@@ -49,7 +50,7 @@ internal sealed class ReportDeliveryCommandHandler(OnlineDesk desk, IPayments pa
 
         if (command.Report == DeliveryReport.Delivered)
         {
-            order.Arrive(clock.GetUtcNow());
+            order.Arrive(clock.GetUtcNow(), (await BusinessCalendar.LoadAsync(settings, ct)).EndAfter);
             if ((command.Collected ?? shipment.ToCollect) is > 0 and var collected)
             {
                 await payments.RecordCashOnDeliveryAsync(order.Id, collected, ct);

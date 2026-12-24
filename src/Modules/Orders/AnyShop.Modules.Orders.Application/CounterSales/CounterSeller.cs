@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using AnyShop.Common.Application;
 using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Data;
@@ -9,7 +10,6 @@ using AnyShop.Modules.Inventory.Contracts;
 using AnyShop.Modules.Orders.Domain.Orders;
 using AnyShop.Modules.Orders.Domain.Pricing;
 using Microsoft.EntityFrameworkCore;
-using System.Collections.ObjectModel;
 
 namespace AnyShop.Modules.Orders.Application.CounterSales;
 
@@ -65,7 +65,8 @@ internal sealed class CounterSeller(
 
         var now = clock.GetUtcNow();
         var returnDays = await settings.GetAsync(OrderSettings.ReturnDays, ct);
-        var terms = new SaleTerms(await settings.GetAsync(OrderSettings.PricesIncludeTax, ct), returnDays > 0 ? now.AddDays((double)returnDays) : null);
+        var terms = new SaleTerms(await settings.GetAsync(OrderSettings.PricesIncludeTax, ct), 
+            returnDays > 0 ? (await BusinessCalendar.LoadAsync(settings, ct)).EndAfter(now, (int)returnDays) : null);
         return Order.SellAtCounter(id, await orders.NextNumberAsync("C", ct), locationId, currency, lines.Value, terms,
             sale.HasDiscount ? sale.DiscountReason : null, exchangeReturnId, currentActor.Get(), fingerprint, now);
     }

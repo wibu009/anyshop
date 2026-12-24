@@ -21,7 +21,6 @@ export interface SalesReport {
   total: SalesFigures
   days: { day: string; figures: SalesFigures }[]
   products: { variantId: string; name: string; sku: string; quantity: Decimal; net: Decimal; profit: Decimal | null }[]
-  moreProducts: number
 }
 
 export interface MoneyReport {
@@ -29,6 +28,8 @@ export interface MoneyReport {
   methods: { method: string; received: Decimal; paidBack: Decimal }[] | null
   shifts: { id: string; locationId: string; register: string; openedAt: string; closedAt: string; expected: Decimal; counted: Decimal; difference: Decimal }[]
 }
+
+export type LastSales = { variantId: string; at: string }[]
 
 export interface StockReport {
   value: Decimal | null
@@ -39,7 +40,6 @@ export interface StockReport {
     onHand: Decimal
     reserved: Decimal
     value: Decimal | null
-    lastSoldAt: string | null
-    firstReceivedAt: string | null
+    lastReceivedAt: string | null
   }[]
 }

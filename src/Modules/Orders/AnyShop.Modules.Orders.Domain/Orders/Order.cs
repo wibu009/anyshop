@@ -139,7 +139,8 @@ public sealed class Order
     }
 
     /// <summary>The customer takes the goods at the counter. The caller takes them out of stock and records the payment.</summary>
-    public Result HandToCustomer(DateTimeOffset now)
+    /// <param name="endAfter">The end of the business day that is some days after a moment.</param>
+    public Result HandToCustomer(DateTimeOffset now, Func<DateTimeOffset, int, DateTimeOffset> endAfter)
     {
         if (Status != OrderStatus.Confirmed || FulfillmentStatus != FulfillmentStatus.Unfulfilled)
         {
@@ -147,15 +148,16 @@ public sealed class Order
         }
 
         (FulfillmentStatus, ConfirmBefore) = (FulfillmentStatus.Fulfilled, null);
-        ReachCustomer(now);
+        ReachCustomer(now, endAfter);
         return Result.Success;
     }
 
     /// <summary>The carrier brought the goods to the customer.</summary>
-    public void Arrive(DateTimeOffset now)
+    /// <param name="endAfter">The end of the business day that is some days after a moment.</param>
+    public void Arrive(DateTimeOffset now, Func<DateTimeOffset, int, DateTimeOffset> endAfter)
     {
         IsOnTheWay = false;
-        ReachCustomer(now);
+        ReachCustomer(now, endAfter);
     }
 
     /// <summary>The goods of a failed delivery are back. The customer never had them, so the order is cancelled after all.</summary>
@@ -195,7 +197,8 @@ public sealed class Order
     private void Close(string reason, DateTimeOffset now) =>
         (Status, CancelReason, CancelledAt, PayBefore, ConfirmBefore) = (OrderStatus.Cancelled, reason, now, null, null);
 
-    private void ReachCustomer(DateTimeOffset now) => (HandedOverAt, ReturnableUntil) = (now, ReturnDays > 0 ? now.AddDays(ReturnDays) : null);
+    private void ReachCustomer(DateTimeOffset now, Func<DateTimeOffset, int, DateTimeOffset> endAfter) =>
+        (HandedOverAt, ReturnableUntil) = (now, ReturnDays > 0 ? endAfter(now, ReturnDays) : null);
 
     /// <summary>The payment status follows from the money received and given back. Nobody sets it by hand (rule 5.1).</summary>
     /// <remarks>An order that is paid and handed over is completed, and stays so (rule 5.2).</remarks>

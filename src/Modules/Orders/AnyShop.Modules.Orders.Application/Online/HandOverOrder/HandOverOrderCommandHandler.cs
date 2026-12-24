@@ -1,13 +1,14 @@
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
+using AnyShop.Modules.Configuration.Contracts;
 using AnyShop.Modules.Orders.Domain.Online;
 using AnyShop.Modules.Orders.Domain.Orders;
 using AnyShop.Modules.Payments.Contracts;
 
 namespace AnyShop.Modules.Orders.Application.Online.HandOverOrder;
 
-internal sealed class HandOverOrderCommandHandler(OnlineDesk desk, IPayments payments, OrderDebt debt, Currency currency, TimeProvider clock)
+internal sealed class HandOverOrderCommandHandler(OnlineDesk desk, IPayments payments, OrderDebt debt, Currency currency, ISettings settings, TimeProvider clock)
     : ICommandHandler<HandOverOrderCommand, Guid>
 {
     public async Task<Result<Guid>> HandleAsync(HandOverOrderCommand command, CancellationToken ct)
@@ -36,7 +37,7 @@ internal sealed class HandOverOrderCommandHandler(OnlineDesk desk, IPayments pay
             return OrderErrors.TotalChanged(due, command.ExpectedAmount ?? 0, currency.Code);
         }
 
-        var handedOver = order.HandToCustomer(clock.GetUtcNow());
+        var handedOver = order.HandToCustomer(clock.GetUtcNow(), (await BusinessCalendar.LoadAsync(settings, ct)).EndAfter);
         if (!handedOver.IsSuccess)
         {
             return handedOver.Error;

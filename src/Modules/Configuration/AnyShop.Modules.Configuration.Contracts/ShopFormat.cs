@@ -29,5 +29,14 @@ public static class ShopFormat
     public static readonly NumberSetting DayStart = new("day-start-hour", Group, "Hour at which a new day begins",
         "A shop that is open after midnight can count those sales to the evening before. For example 4, if it closes at 3.", 0, 0, 12);
 
+    /// <summary>A small server image can come without time zones. That has to be noticed at the start, and not in the first report.</summary>
+    public static void CheckTimeZones()
+    {
+        if (TimeZone.Choices.FirstOrDefault(zone => !TimeZoneInfo.TryFindSystemTimeZoneById(zone, out _)) is { } missing)
+        {
+            throw new InvalidOperationException($"This computer does not know the time zone {missing}. Install the time zone data of the system, for example the package tzdata.");
+        }
+    }
+
     public static readonly IReadOnlyList<SettingDefinition> All = [Name, NumberFormat, CurrencyDisplay, TimeZone, DayStart];
 }

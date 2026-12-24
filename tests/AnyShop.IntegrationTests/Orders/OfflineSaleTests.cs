@@ -299,9 +299,13 @@ public sealed class OfflineSaleTests : IAsyncLifetime
         await _shop.PostAsync($"/api/offline-tills/{id}/allow", new { });
         Assert.Equal(["T2-", "T1-"], (await _shop.GetAsync<List<TillResponse>>("/api/offline-tills")).Select(t => t.Prefix));
 
+        await _shop.SetAsync("return-days", 7);
         var body = await staff.Client.SendAsync(HttpMethod.Get, $"/api/offline-tills/{id}/price-list");
         Assert.DoesNotContain("51234", body.Body);
         var list = body.Read<TillState>().PriceList!;
+        // The receipt of the till says the same day as the order will.
+        Assert.InRange(list.ReturnEnds.Count, 2, 3);
+        Assert.All(list.ReturnEnds, end => Assert.Equal(Shop.EndAfter(end.SoldBefore.AddSeconds(-1), 7), end.Until));
         Assert.Equal((2, "S1", 5m, 24), (list.Items.Count, list.Pieces.Single().Serial, list.MaxDiscountPercent, (int)(list.GoodUntil - list.At).TotalHours));
 
         var elsewhere = await _shop.AddStaffAsync([Permission.Sell], locationId: await _shop.AddLocationAsync());

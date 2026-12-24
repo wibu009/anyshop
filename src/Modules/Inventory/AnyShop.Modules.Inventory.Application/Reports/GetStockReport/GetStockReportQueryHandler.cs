@@ -27,7 +27,7 @@ internal sealed class GetStockReportQueryHandler(IReadDb db, ICatalog catalog, C
             .Where(m => (query.LocationId == null || m.LocationId == query.LocationId) && (locationIds == null || locationIds.Contains(m.LocationId)))
             .GroupBy(m => m.VariantId).Select(g => new
             {
-                g.Key, LastSold = g.Where(m => m.Reason == MovementReason.Sale).Max(m => (DateTimeOffset?)m.CreatedAt), First = g.Min(m => m.CreatedAt),
+                g.Key, First = g.Min(m => m.CreatedAt), LastReceived = g.Where(m => m.Reason == MovementReason.Receipt).Max(m => (DateTimeOffset?)m.CreatedAt),
             }).ToDictionaryAsync(g => g.Key, ct);
         var variants = await catalog.GetVariantsAsync([.. levels.Select(l => l.VariantId)], ct);
         if (!variants.IsSuccess)
@@ -39,7 +39,7 @@ internal sealed class GetStockReportQueryHandler(IReadDb db, ICatalog catalog, C
         {
             var (variant, moved) = (variants.Value[l.VariantId], moves.GetValueOrDefault(l.VariantId));
             var value = currency.Round(variant.HasSerials ? pieces.GetValueOrDefault(l.VariantId) : l.OnHand * variant.AverageCost);
-            return new StockOfProduct(l.VariantId, variant.Label, variant.Sku, l.OnHand, l.Reserved, seesCosts ? value : null, moved?.LastSold, moved?.First);
+            return new StockOfProduct(l.VariantId, variant.Label, variant.Sku, l.OnHand, l.Reserved, seesCosts ? value : null, moved?.LastReceived ?? moved?.First);
         });
         return new StockReport(seesCosts ? products.Sum(p => p.Value) : null, [.. products.OrderByDescending(p => p.Value).ThenBy(p => p.Name).ThenBy(p => p.Sku)]);
     }

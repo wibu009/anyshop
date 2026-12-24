@@ -1,10 +1,17 @@
 using System.Net;
+using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
 using AnyShop.Common.Application.Access;
+using AnyShop.Common.Infrastructure.Data;
 using AnyShop.IntegrationTests.Abstractions;
 using AnyShop.Modules.Configuration.Contracts;
 using AnyShop.Modules.Inventory.Application.Reports.GetStockReport;
+using AnyShop.Modules.Orders.Application.Reports.GetLastSales;
 using AnyShop.Modules.Orders.Application.Reports.GetSalesReport;
+using AnyShop.Modules.Orders.Domain.Orders;
 using AnyShop.Modules.Payments.Application.Reports.GetMoneyReport;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace AnyShop.IntegrationTests.Api;
 
@@ -73,6 +80,95 @@ public sealed class ReportTests : IAsyncLifetime
         })).Status < 300);
         var total = (await SalesAsync()).Total;
         Assert.Equal((1, 80_000m, 0m), (total.Orders, total.Sold, total.Returned));
+    }
+
+    /// <summary>The carrier lost or broke it: nobody bought it, but the shop paid for it.</summary>
+    [Theory]
+    [InlineData("Lost")]
+    [InlineData("Damaged")]
+    public async Task Goods_that_a_carrier_lost_or_broke_cost_the_shop(string condition)
+    {
+        await _shop.OpenWebShopAsync(withBankAccount: false);
+        var book = await _shop.AddBookAsync(stock: 5);
+        var order = await _shop.PlaceOkAsync(80_000, [(book, 1)]);
+        var shipment = await _shop.SendAsync(order);
+        await _shop.ReportAsync(shipment, "Failed", "An accident");
+        await SkipAsync(TimeSpan.FromDays(1));
+        Assert.True((int)(await _shop.PostAsync($"/api/shipments/{shipment}/came-back", new
+        {
+            id = Guid.NewGuid(), lines = new[] { new { orderLineId = (await _shop.GetOrderAsync(order)).Lines[0].Id, quantity = 1, condition } },
+        })).Status < 300);
+        var report = await SalesAsync();
+        Assert.Equal((0, 0m, 0m, 0m, 50_000m, -50_000m),
+            (report.Total.Orders, report.Total.Sold, report.Total.Returned, report.Total.Net, report.Total.Cost!.Value, report.Total.Profit!.Value));
+        Assert.Equal((0m, -50_000m), (Assert.Single(report.Products).Quantity, report.Products[0].Profit!.Value));
+        Assert.Empty(await _shop.GetAsync<List<LastSale>>("/api/reports/last-sales"));
+    }
+
+    /// <summary>The average cost has more digits than the currency, so every line is rounded, and its parts add up.</summary>
+    [Fact]
+    public async Task The_profit_is_the_same_as_on_the_orders_to_the_last_unit()
+    {
+        var book = await _shop.AddBookAsync(stock: 2);
+        await _shop.ReceiveAsync(book, 1, 50_001);
+        var order = await _shop.SellOkAsync(book, 3, 240_000);
+        var profit = (await _shop.GetOrderAsync(order.Id)).Lines[0].Profit!.Value;
+        Assert.Equal(89_999m, profit);
+        Assert.Equal((150_001m, profit), ((await SalesAsync()).Total.Cost!.Value, (await SalesAsync()).Total.Profit!.Value));
+        for (var left = 2; left >= 0; left--)
+        {
+            await _shop.ReturnPartAsync(order, 1);
+            var report = await SalesAsync();
+            var cost = report.Total.Cost!.Value;
+            Assert.Equal((decimal.Truncate(cost), report.Total.Profit), (cost, report.Products[0].Profit));
+            Assert.InRange(cost, (left * 50_000m), (left * 50_000m) + 1);
+        }
+
+        Assert.Equal((0m, 0m, 0m), ((await SalesAsync()).Total.Net, (await SalesAsync()).Total.Cost!.Value, (await SalesAsync()).Total.Profit!.Value));
+    }
+
+    [Fact]
+    public async Task All_products_are_in_the_report_so_they_add_up_to_the_total()
+    {
+        for (var i = 0; i < 101; i++)
+        {
+            await _shop.SellOkAsync(await _shop.AddBookAsync(stock: 1));
+        }
+
+        var report = await SalesAsync();
+        Assert.Equal((101, 8_080_000m, 8_080_000m), (report.Products.Count, report.Total.Net, report.Products.Sum(p => p.Net)));
+    }
+
+    /// <summary>What the migration fills in for old orders must be what new orders get.</summary>
+    [Fact]
+    public async Task The_migration_finds_the_day_of_old_orders()
+    {
+        await _shop.OpenWebShopAsync(withBankAccount: false);
+        var book = await _shop.AddBookAsync(stock: 5);
+        await _shop.SellOkAsync(book);
+        var (delivered, open) = (await _shop.PlaceOkAsync(80_000, [(book, 1)]), await _shop.PlaceOkAsync(80_000, [(book, 1)]));
+        var shipment = await _shop.SendAsync(delivered);
+        await _shop.SendAsync(open);
+        await SkipAsync(TimeSpan.FromDays(1));
+        await _shop.ReportAsync(shipment, "Delivered");
+
+        await using var scope = _shop.Factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AnyShopDbContext>();
+        var before = await ReadAsync();
+        // An offline sale arrives later than it was made, so its goods left the stock later in the books.
+        await db.Database.ExecuteSqlRawAsync("UPDATE orders SET handed_over_at = NULL");
+        var update = Regex.Match(await File.ReadAllTextAsync(MigrationFile()), "\"\"\"(?<sql>.*?)\"\"\"", RegexOptions.Singleline).Groups["sql"].Value;
+        await db.Database.ExecuteSqlRawAsync(update);
+        var after = await ReadAsync();
+        Assert.Equal((3, 1), (before.Count, before.Count(o => o.At is null)));
+        Assert.All(before.Zip(after), pair => Assert.Equal(pair.First.At is null, pair.Second.At is null));
+        Assert.All(before.Zip(after).Where(p => p.First.At is not null), p => Assert.Equal(p.First.At!.Value, p.Second.At!.Value, TimeSpan.FromSeconds(5)));
+
+        async Task<List<(Guid Id, DateTimeOffset? At)>> ReadAsync() =>
+            [.. (await db.Set<Order>().AsNoTracking().OrderBy(o => o.Id).Select(o => new { o.Id, o.HandedOverAt }).ToListAsync()).Select(o => (o.Id, o.HandedOverAt))];
+
+        static string MigrationFile([CallerFilePath] string here = "") =>
+            Directory.GetFiles(Path.Combine(Path.GetDirectoryName(here)!, "../../../src/API/AnyShop.Api/Migrations"), "*_Reports.cs").Single();
     }
 
     [Fact]

@@ -9,5 +9,6 @@ internal sealed class GetShopQueryHandler(ISettings settings, Currency currency)
 {
     public async Task<Result<ShopResponse>> HandleAsync(GetShopQuery query, CancellationToken ct) =>
         new ShopResponse(await settings.GetAsync(ShopFormat.Name, ct), currency.Code, currency.Decimals,
-            await settings.GetAsync(ShopFormat.NumberFormat, ct), await settings.GetAsync(ShopFormat.CurrencyDisplay, ct));
+            await settings.GetAsync(ShopFormat.NumberFormat, ct), await settings.GetAsync(ShopFormat.CurrencyDisplay, ct),
+            await settings.GetAsync(ShopFormat.TimeZone, ct));
 }

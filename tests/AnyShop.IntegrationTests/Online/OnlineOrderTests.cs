@@ -49,7 +49,7 @@ public sealed class OnlineOrderTests : IAsyncLifetime
         Assert.Equal(("Completed", "Paid"), (done.Status, done.PaymentStatus));
         Assert.Equal(("CashOnDelivery", 110_000m), (Assert.Single(done.Payments).Method, done.Payments[0].Amount));
         // The days to return count from when the customer has the goods.
-        Assert.Equal(7, (done.ReturnableUntil!.Value - _shop.Factory.Clock.GetUtcNow()).TotalDays, 0.01);
+        Assert.Equal(Shop.EndAfter(_shop.Factory.Clock.GetUtcNow(), 7), done.ReturnableUntil);
 
         var owed = Assert.Single(await _shop.GetAsync<List<OwedDeliveryCash>>("/api/delivery-cash"));
         Assert.Equal((110_000m, "Fast Post", done.Number), (owed.Amount, owed.Carrier, owed.Number));

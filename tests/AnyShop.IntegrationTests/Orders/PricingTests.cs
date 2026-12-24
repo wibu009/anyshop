@@ -179,7 +179,7 @@ public sealed class PricingTests(Shop shop) : IClassFixture<Shop>
 
         Assert.Equal((88_000m, 8_000m, false), (order.Total, order.Tax, order.PricesIncludeTax));
         Assert.Equal(88_000 - 8_000 - 50_000, order.Lines[0].Profit);
-        Assert.Equal(7, (order.ReturnableUntil!.Value - order.CreatedAt).TotalDays, 3);
+        Assert.Equal(Shop.EndAfter(order.CreatedAt, 7), order.ReturnableUntil);
         // Rule 9.2: the earlier order keeps what was true when it was sold.
         Assert.Equal((100_000m, 0m, null), (before.Total, (await own.GetOrderAsync(before.Id)).Tax, (await own.GetOrderAsync(before.Id)).ReturnableUntil));
 
