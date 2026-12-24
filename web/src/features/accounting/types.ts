@@ -13,6 +13,7 @@ export interface SheetDefinition {
   accounts?: string[]
   kinds?: string[]
   opening?: boolean
+  note?: string
 }
 
 export interface FigureDefinition {
@@ -41,6 +42,8 @@ export interface PackDefinition {
   figures: FigureDefinition[]
 }
 
+export const accountNames: Record<string, string> = { Cash: 'Cash in the drawers', Bank: 'Bank', Carrier: 'Held by carriers', Gateway: 'Payment gateway', NoShift: 'Cash without a cash shift', Goods: 'Goods in stock' }
+
 export interface Pack {
   key: string
   name: string
@@ -50,7 +53,17 @@ export interface Pack {
   sources: string[]
   /** The shop made or changed it. */
   isOwn: boolean
+  /** Removing an own form brings the one of AnyShop back. */
+  hasOriginal: boolean
   definition: PackDefinition
+}
+
+export interface Packs {
+  /** The day of the shop. This computer can be in another time zone. */
+  today: string
+  packs: Pack[]
+  /** Own forms that this version cannot read. */
+  unreadable: { key: string; problem: string }[]
 }
 
 export interface Cell {
@@ -68,8 +81,9 @@ export interface Books {
   notice: string
   localNotice: string | null
   figures: { title: string; amount: Decimal; note: string | null }[]
-  sheets: { title: string; columns: string[]; rows: { cells: Cell[]; orderId: string | null }[]; rowCount: number; totals: Cell[] }[]
-  closed: { id: string; from: string; to: string; closedAt: string; changes: { name: string; then: Decimal; now: Decimal }[] } | null
+  sheets: { title: string; note: string | null; columns: string[]; rows: { cells: Cell[]; orderId: string | null }[]; rowCount: number; totals: Cell[] }[]
+  /** Every closed period that has one of these days. */
+  closed: { id: string; from: string; to: string; closedAt: string; changes: { name: string; then: Decimal; now: Decimal }[] }[]
 }
 
 export interface ClosedPeriod {
@@ -81,6 +95,13 @@ export interface ClosedPeriod {
   openedAt: string | null
   openedBy: Actor | null
   openedWhy: string | null
+}
+
+export interface Expenses {
+  from: string
+  to: string
+  today: string
+  expenses: Expense[]
 }
 
 export interface Expense {

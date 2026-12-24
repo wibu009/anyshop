@@ -27,6 +27,7 @@ test('the owner writes down an expense and gives the books to the accountant', a
 
   // A form of one's own, without code.
   await boss.getByRole('button', { name: 'Change the form' }).click()
+  await boss.getByLabel('Name', { exact: true }).fill(`AI - Own form ${id}`)
   await boss.getByLabel('Percentage of figure 7').fill('17')
   await boss.getByRole('button', { name: 'Save as draft' }).click()
   await expect(boss.getByText('Let your accountant check it.')).toBeVisible()

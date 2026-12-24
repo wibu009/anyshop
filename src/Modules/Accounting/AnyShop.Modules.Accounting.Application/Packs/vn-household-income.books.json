@@ -116,7 +116,8 @@
           "value": "balance"
         }
       ],
-      "opening": true
+      "opening": true,
+      "note": "Hàng đang giao đã ra khỏi kho, nhưng chỉ tính vào giá vốn khi giao xong."
     },
     {
       "title": "S2e-HKD Tiền mặt",
@@ -186,7 +187,8 @@
       "accounts": [
         "Bank"
       ],
-      "opening": true
+      "opening": true,
+      "note": "Chỉ có những gì AnyShop biết: chuyển khoản của khách, tiền từ đơn vị giao hàng và chi phí. Còn thiếu tiền trả nhà cung cấp, tiền mặt nộp vào ngân hàng, tiền riêng của chủ và tiền từ cổng thanh toán. Hãy đối chiếu với sao kê ngân hàng."
     }
   ],
   "figures": [
@@ -203,7 +205,8 @@
     {
       "key": "expenses",
       "title": "Chi phí khác",
-      "sum": "expenses.gross"
+      "sum": "expenses.gross",
+      "note": "Không gồm thuế GTGT và TNCN đã nộp, vì đó không phải chi phí."
     },
     {
       "key": "lost",

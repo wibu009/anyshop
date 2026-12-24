@@ -17,10 +17,15 @@ namespace AnyShop.Modules.Accounting.Application.Books;
 
 /// <summary>Which sets of books there are.</summary>
 [Requires(Permission.KeepBooks)]
-public sealed record GetBookPacksQuery : IQuery<IReadOnlyList<PackResponse>>;
+public sealed record GetBookPacksQuery : IQuery<BookPacksResponse>;
+
+/// <param name="Today">The day of the shop. The computer of a person can be in another time zone.</param>
+public sealed record BookPacksResponse(DateOnly Today, IReadOnlyList<PackResponse> Packs, IReadOnlyList<UnreadablePack> Unreadable);
+
+public sealed record UnreadablePack(string Key, string Problem);
 
 /// <param name="Definition">To copy and change it.</param>
-public sealed record PackResponse(string Key, string Name, string? Country, string Period, string? About, IReadOnlyList<string> Sources, bool IsOwn, JsonObject Definition);
+public sealed record PackResponse(string Key, string Name, string? Country, string Period, string? About, IReadOnlyList<string> Sources, bool IsOwn, bool HasOriginal, JsonObject Definition);
 
 /// <summary>The books of some days in the form of a pack.</summary>
 [Requires(Permission.KeepBooks)]
@@ -28,14 +33,14 @@ public sealed record GetBooksQuery(string? Pack, DateOnly? From, DateOnly? To) :
 
 /// <param name="Notice">Nobody has verified the form. People read it before every number.</param>
 /// <param name="LocalNotice">The same in the language of the country.</param>
-/// <param name="Closed">Only if somebody closed exactly these days or days around them.</param>
+/// <param name="Closed">Every closed period that has one of these days.</param>
 public sealed record BooksResponse(
-    string Pack, DateOnly From, DateOnly To, DateOnly Today, string Currency, string Notice, string? LocalNotice, IReadOnlyList<FilledFigure> Figures, IReadOnlyList<SheetResponse> Sheets, ClosedState? Closed);
+    string Pack, DateOnly From, DateOnly To, DateOnly Today, string Currency, string Notice, string? LocalNotice, IReadOnlyList<FilledFigure> Figures, IReadOnlyList<SheetResponse> Sheets, IReadOnlyList<ClosedState> Closed);
 
 /// <param name="RowCount">All of them. The page only shows the first ones, and the file has all.</param>
-public sealed record SheetResponse(string Title, IReadOnlyList<string> Columns, IReadOnlyList<FilledRow> Rows, int RowCount, IReadOnlyList<Cell> Totals);
+public sealed record SheetResponse(string Title, string? Note, IReadOnlyList<string> Columns, IReadOnlyList<FilledRow> Rows, int RowCount, IReadOnlyList<Cell> Totals);
 
-/// <param name="Changes">What is different from the moment of closing.</param>
+/// <param name="Changes">What is different from the moment of closing, about all days of the closed period.</param>
 public sealed record ClosedState(Guid Id, DateOnly From, DateOnly To, DateTimeOffset ClosedAt, IReadOnlyList<LateChange> Changes);
 
 public sealed record LateChange(string Name, decimal Then, decimal Now);
@@ -52,10 +57,12 @@ internal static class BookNotice
         + "hand anything in. The numbers come straight from the records of this shop.";
 }
 
-internal sealed class GetBookPacksQueryHandler(PackLibrary library) : IQueryHandler<GetBookPacksQuery, IReadOnlyList<PackResponse>>
+internal sealed class GetBookPacksQueryHandler(PackLibrary library, ISettings settings, TimeProvider clock) : IQueryHandler<GetBookPacksQuery, BookPacksResponse>
 {
-    public async Task<Result<IReadOnlyList<PackResponse>>> HandleAsync(GetBookPacksQuery query, CancellationToken ct) =>
-        Result.From<IReadOnlyList<PackResponse>>([.. (await library.GetAsync(ct)).Select(p => new PackResponse(p.Key, p.Pack.Name, p.Pack.Country, p.Pack.Period, p.Pack.About, p.Pack.Sources ?? [], p.IsOwn, p.Written))]);
+    public async Task<Result<BookPacksResponse>> HandleAsync(GetBookPacksQuery query, CancellationToken ct) => new BookPacksResponse(
+        (await BusinessCalendar.LoadAsync(settings, ct)).DayOf(clock.GetUtcNow()),
+        [.. (await library.GetAsync(ct)).Select(p => new PackResponse(p.Key, p.Pack.Name, p.Pack.Country, p.Pack.Period, p.Pack.About, p.Pack.Sources ?? [], p.IsOwn, p.HasOriginal, p.Written))],
+        [.. (await library.GetUnreadableAsync(ct)).Select(u => new UnreadablePack(u.Key, u.Problem))]);
 }
 
 internal sealed class GetBooksQueryHandler(PackLibrary library, BookKeeper keeper, IBookRepository books, ICurrentAccess access, ISettings settings, Currency currency, TimeProvider clock)
@@ -75,23 +82,24 @@ internal sealed class GetBooksQueryHandler(PackLibrary library, BookKeeper keepe
             return BookErrors.NoPack;
         }
 
-        if (ReportPeriod.Create(await BusinessCalendar.LoadAsync(settings, ct), query.From, query.To, clock.GetUtcNow()) is not { } period)
+        var calendar = await BusinessCalendar.LoadAsync(settings, ct);
+        if (ReportPeriod.Create(calendar, query.From, query.To, clock.GetUtcNow()) is not { } period)
         {
             return ReportErrors.WrongPeriod;
         }
 
         var filled = await keeper.FillAsync(known.Pack, period, ct);
-        ClosedState? state = null;
-        if (await books.FindClosedAsync(period.From, period.To, ct) is { } closed)
+        var states = new List<ClosedState>();
+        foreach (var closed in await books.ListClosedAsync(period.From, period.To, ct))
         {
-            // Compared only if the days are the same, because the sums are about all of them.
-            var isSame = (closed.From, closed.To) == (period.From, period.To);
-            state = new ClosedState(closed.Id, closed.From, closed.To, closed.ClosedAt,
-                isSame ? [.. filled.Totals.Where(t => closed.Totals.GetValueOrDefault(t.Key) != t.Value).Select(t => new LateChange(t.Key, closed.Totals.GetValueOrDefault(t.Key), t.Value))] : []);
+            // About its own days, whatever somebody looks at: a quarter can have a month that is closed.
+            var now = await keeper.GetTotalsAsync(ReportPeriod.Of(calendar, closed.From, closed.To, period.Today), ct);
+            states.Add(new ClosedState(closed.Id, closed.From, closed.To, closed.ClosedAt,
+                [.. closed.Totals.Keys.Union(now.Keys).Order(StringComparer.Ordinal).Select(k => new LateChange(k, closed.Totals.GetValueOrDefault(k), now.GetValueOrDefault(k))).Where(c => c.Then != c.Now)]));
         }
 
         return new BooksResponse(known.Pack.Name, period.From, period.To, period.Today, currency.Code, BookNotice.Text, known.Pack.Notice, filled.Figures,
-            [.. filled.Sheets.Select(s => new SheetResponse(s.Title, s.Columns, [.. s.Rows.Take(MostRows)], s.Rows.Count, s.Totals))], state);
+            [.. filled.Sheets.Select(s => new SheetResponse(s.Title, s.Note, s.Columns, [.. s.Rows.Take(MostRows)], s.Rows.Count, s.Totals))], states);
     }
 }
 
@@ -118,6 +126,11 @@ internal sealed class DownloadBooksCommandHandler(
         }
 
         var filled = await keeper.FillAsync(pack, period, ct);
+        if (filled.Sheets.Any(s => s.Rows.Count > Workbook.MostRows - 10))
+        {
+            return BookErrors.TooLong;
+        }
+
         var (days, shop) = ($"{period.From:yyyy-MM-dd} to {period.To:yyyy-MM-dd}", await settings.GetAsync(ShopFormat.Name, ct));
         var who = (await actorNames.LoadAsync([currentActor.Get()], ct))[currentActor.Get()].Name;
         Workbook.Row Line(string text, int style = 0) => new([new Cell(text, null)], style);
@@ -136,7 +149,7 @@ internal sealed class DownloadBooksCommandHandler(
         }
 
         sheets.AddRange(filled.Sheets.Select(s => new Workbook.Sheet(s.Title,
-            [Line($"{s.Title}, {days}", 1), Line(BookNotice.Text), new Workbook.Row([.. s.Columns.Select(c => new Cell(c, null))], 1), .. s.Rows.Select(r => new Workbook.Row(r.Cells)), new Workbook.Row(s.Totals, 1)])));
+            [Line($"{s.Title}, {days}", 1), Line(s.Note is null ? BookNotice.Text : $"{BookNotice.Text} {s.Note}"), new Workbook.Row([.. s.Columns.Select(c => new Cell(c, null))], 1), .. s.Rows.Select(r => new Workbook.Row(r.Cells)), new Workbook.Row(s.Totals, 1)])));
         audit.Record(new AuditEvent("books.downloaded", "Books", known.Key, $"Downloaded the books \"{pack.Name}\", {days}"));
         await unitOfWork.SaveChangesAsync(ct);
         return new BookFile($"{known.Key} {days}.xlsx", Workbook.Write(sheets));

@@ -189,7 +189,8 @@
     {
       "key": "expenses",
       "title": "Expenses without tax",
-      "sum": "expenses.net"
+      "sum": "expenses.net",
+      "note": "Without income tax and value added tax that you paid, because they are no cost."
     },
     {
       "key": "profit",

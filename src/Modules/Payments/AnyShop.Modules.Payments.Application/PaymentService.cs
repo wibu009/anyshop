@@ -51,7 +51,8 @@ internal sealed class PaymentService(
         var kind = shift is null || shift.LocationId != locationId || shift.ClosedAt < paidAt ? OfflineCash.NoShift
             : shift.IsOpen ? OfflineCash.InShift
             : OfflineCash.ShiftClosed;
-        payments.Add(Payment.Cash(orderId, cash, cashReceived, kind == OfflineCash.InShift ? shift!.Id : null, currentActor.Get(), paidAt));
+        payments.Add(Payment.Cash(orderId, cash, cashReceived, kind == OfflineCash.InShift ? shift!.Id : null, currentActor.Get(), paidAt,
+            countedInShiftId: kind == OfflineCash.ShiftClosed ? shift!.Id : null));
         await unitOfWork.SaveChangesAsync(ct);
         return kind;
     }

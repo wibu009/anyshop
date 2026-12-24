@@ -16,7 +16,8 @@ internal sealed class ExpenseBook(IReadDb db, ISettings settings) : IBookSource
         var expenses = await db.Query<Expense>().Where(e => e.Day >= first && e.Day < end).ToListAsync(ct);
         return
         [
-            .. expenses.Select(e => new BookLine(Book.Expenses, calendar.StartOf(e.Day), e.Document ?? "", e.Kind.ToString(), e.Text) { Partner = e.Partner, Net = e.Total - e.Tax, Tax = e.Tax, TaxRate = e.TaxRate }),
+            // Income tax and value added tax go to the state, but they are no cost. Otherwise paying a tax would make the next one smaller.
+            .. expenses.Where(e => e.Kind != ExpenseKind.PaidTaxes).Select(e => new BookLine(Book.Expenses, calendar.StartOf(e.Day), e.Document ?? "", e.Kind.ToString(), e.Text) { Partner = e.Partner, Net = e.Total - e.Tax, Tax = e.Tax, TaxRate = e.TaxRate }),
             // What came out of a drawer is in the cash shift already, and the money of the owner is not the shop's.
             .. expenses.Where(e => e.PaidFrom == PaidFrom.Bank).Select(e => new BookLine(Book.Money, calendar.StartOf(e.Day), e.Document ?? "", "Expense", e.Text)
             {

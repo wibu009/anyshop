@@ -12,5 +12,7 @@ public static class BookErrors
     public static readonly Error PeriodNotFound = Error.NotFound("This period does not exist.");
     public static readonly Error NotOver = Error.InvalidField("to", "This period is not over yet.");
 
+    public static readonly Error TooLong = Error.Invalid("too_many_rows", "These are more rows than a spreadsheet can have. Choose a shorter time.");
+
     public static Error Closed(ClosedPeriod period) => Error.Conflict("period_closed", $"The books from {period.From:yyyy-MM-dd} to {period.To:yyyy-MM-dd} are closed. Open them again, or choose another day.");
 }

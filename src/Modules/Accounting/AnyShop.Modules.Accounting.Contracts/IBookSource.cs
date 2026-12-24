@@ -15,8 +15,11 @@ public interface IBookSource
 /// <summary>Lets the books name an order, although only one module knows it.</summary>
 public interface IOrderNames
 {
-    /// <param name="ids">Of orders or of returns. Others are missing in the answer.</param>
-    Task<IReadOnlyDictionary<Guid, OrderName>> FindAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct);
+    /// <summary>IDs that are unknown are missing in the answer.</summary>
+    Task<IReadOnlyDictionary<Guid, OrderName>> FindOrdersAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct);
+
+    /// <summary>The orders whose goods came back. Both halves of an exchange have the same ID, so a return needs its own question.</summary>
+    Task<IReadOnlyDictionary<Guid, OrderName>> FindReturnsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct);
 }
 
 public sealed record OrderName(Guid OrderId, string Number);
@@ -39,6 +42,24 @@ public enum Book
     Goods,
 }
 
+/// <summary>The kinds of lines in each book. A form can choose some of them.</summary>
+public static class BookKinds
+{
+    public const string CashAdded = "CashAdded";
+    public const string CashRemoved = "CashRemoved";
+    public const string CashDifference = "CashDifference";
+    public const string CashFloat = "CashFloat";
+
+    public static IReadOnlyDictionary<Book, IReadOnlyList<string>> All { get; } = new Dictionary<Book, IReadOnlyList<string>>
+    {
+        [Book.Sales] = ["Sale", "Delivery", "Return"],
+        [Book.Purchases] = ["Receipt"],
+        [Book.Expenses] = ["Rent", "Wages", "Utilities", "Transport", "Marketing", "Supplies", "Repairs", "Fees", "Taxes", "Other"],
+        [Book.Money] = ["Payment", "Refund", CashAdded, CashRemoved, CashDifference, CashFloat, "Payout", "Expense"],
+        [Book.Goods] = ["Receipt", "Sale", "Return", "WriteOff", "Count"],
+    };
+}
+
 /// <param name="Document">The number that people know, such as the one of an order.</param>
 /// <param name="Kind">What kind of thing happened, such as <c>Sale</c>, <c>Return</c> or <c>Rent</c>.</param>
 public sealed record BookLine(Book Book, DateTimeOffset At, string Document, string Kind, string Text)
@@ -46,8 +67,11 @@ public sealed record BookLine(Book Book, DateTimeOffset At, string Document, str
     /// <summary>The order to look at.</summary>
     public Guid? OrderId { get; init; }
 
-    /// <summary>An order or a return whose number the books have to find.</summary>
+    /// <summary>An order whose number the books have to find.</summary>
     public Guid? SourceId { get; init; }
+
+    /// <summary>The same for a return.</summary>
+    public Guid? ReturnId { get; init; }
 
     /// <summary>The supplier or whoever got the money.</summary>
     public string? Partner { get; init; }
@@ -62,6 +86,9 @@ public sealed record BookLine(Book Book, DateTimeOffset At, string Document, str
     public decimal Net { get; init; }
     public decimal TaxRate { get; init; }
     public decimal Tax { get; init; }
+
+    /// <summary>Only for sales: what the goods cost the shop. Negative for what came back and can be sold again.</summary>
+    public decimal Cost { get; init; }
 
     /// <summary>Money, or the value of goods.</summary>
     public decimal In { get; init; }
@@ -80,4 +107,9 @@ public static class MoneyAccounts
 
     /// <summary>What went through a payment gateway. The shop does not see when it pays out.</summary>
     public const string Gateway = "Gateway";
+
+    /// <summary>Cash of a till without a connection that belongs to no cash shift. It is in "Cash" as soon as somebody puts it into a drawer.</summary>
+    public const string NoShift = "NoShift";
+
+    public static IReadOnlyList<string> All { get; } = [Cash, Bank, Carrier, Gateway, NoShift];
 }

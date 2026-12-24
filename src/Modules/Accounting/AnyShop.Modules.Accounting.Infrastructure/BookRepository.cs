@@ -15,6 +15,9 @@ internal sealed class BookRepository(AnyShopDbContext db) : IBookRepository
     public Task<ClosedPeriod?> FindClosedAsync(DateOnly from, DateOnly to, CancellationToken ct) =>
         db.Set<ClosedPeriod>().Where(p => p.OpenedAt == null && p.From <= to && p.To >= from).OrderBy(p => p.From).FirstOrDefaultAsync(ct);
 
+    public async Task<IReadOnlyList<ClosedPeriod>> ListClosedAsync(DateOnly from, DateOnly to, CancellationToken ct) =>
+        await db.Set<ClosedPeriod>().AsNoTracking().Where(p => p.OpenedAt == null && p.From <= to && p.To >= from).OrderBy(p => p.From).ToListAsync(ct);
+
     public void Add(Expense expense) => db.Add(expense);
 
     public void Add(ClosedPeriod period) => db.Add(period);

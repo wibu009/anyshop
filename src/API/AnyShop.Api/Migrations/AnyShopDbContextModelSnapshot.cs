@@ -3021,6 +3021,10 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("cash_shift_id");
 
+                    b.Property<Guid?>("CountedInShiftId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("counted_in_shift_id");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -3059,6 +3063,9 @@ namespace AnyShop.Api.Migrations
 
                     b.HasIndex("CashShiftId")
                         .HasDatabaseName("ix_payments_cash_shift_id");
+
+                    b.HasIndex("CountedInShiftId")
+                        .HasDatabaseName("ix_payments_counted_in_shift_id");
 
                     b.HasIndex("OrderId")
                         .HasDatabaseName("ix_payments_order_id");
@@ -3905,6 +3912,12 @@ namespace AnyShop.Api.Migrations
                         .HasForeignKey("CashShiftId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_payments_cash_shifts_cash_shift_id");
+
+                    b.HasOne("AnyShop.Modules.Payments.Domain.CashShifts.CashShift", null)
+                        .WithMany()
+                        .HasForeignKey("CountedInShiftId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_payments_cash_shifts_counted_in_shift_id");
                 });
 
             modelBuilder.Entity("AnyShop.Modules.Payments.Domain.Refund", b =>

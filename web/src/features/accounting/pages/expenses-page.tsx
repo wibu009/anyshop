@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Expense } from '../types'
+import type { Expenses } from '../types'
 import { lastPeriods } from '../book-period'
 import { api } from '../../../shared/api/client'
 import { useAction } from '../../../shared/hooks/use-action'
@@ -11,7 +11,7 @@ import { MoneyInput } from '../../../shared/ui/money-input'
 
 const kinds: Record<string, string> = {
   Rent: 'Rent', Wages: 'Wages', Utilities: 'Electricity, water, internet', Transport: 'Transport', Marketing: 'Advertising', Supplies: 'Bags, paper and other supplies', Repairs: 'Repairs', Fees: 'Fees',
-  Taxes: 'Taxes', Other: 'Something else',
+  Taxes: 'Taxes that are a cost, such as for the shop sign', PaidTaxes: 'Income tax and VAT that you paid (no cost)', Other: 'Something else',
 }
 const payers: Record<string, string> = { Bank: 'The bank account of the shop', Drawer: 'Cash from a drawer', Owner: 'The owner, privately' }
 
@@ -19,12 +19,14 @@ const empty = { kind: 'Rent', text: '', partner: '', document: '', total: '', ta
 
 /** What the shop paid for other things than goods. */
 export function ExpensesPage() {
-  const today = new Date().toISOString().slice(0, 10)
-  const months = lastPeriods('month', today, 13)
+  // The day of the shop. This computer can be in another time zone.
+  const today = useLoad<Expenses>('/expenses').data?.today ?? ''
+  const months = today ? lastPeriods('month', today, 13) : []
   const [month, setMonth] = useState(0)
-  const period = months[month]!
-  const expenses = useLoad<Expense[]>(`/expenses?from=${period.from}&to=${period.to}`)
-  const [day, setDay] = useState(today)
+  const period = months[month]
+  const expenses = useLoad<Expenses>(period ? `/expenses?from=${period.from}&to=${period.to}` : '/expenses')
+  const [chosenDay, setDay] = useState<string>()
+  const day = chosenDay ?? today
   const [entry, setEntry] = useState(empty)
   // Kept until the expense has arrived, so sending it again after an error does not write it twice.
   const [id, setId] = useState(() => crypto.randomUUID())
@@ -101,8 +103,8 @@ export function ExpensesPage() {
         </Field>
       </div>
       <ErrorBox error={expenses.error} />
-      {expenses.data?.length === 0 && <p>Nobody wrote anything down for this month.</p>}
-      {expenses.data && expenses.data.length > 0 && (
+      {expenses.data?.expenses.length === 0 && <p>Nobody wrote anything down for this month.</p>}
+      {expenses.data && expenses.data.expenses.length > 0 && (
         <div className="table">
           <table>
             <thead>
@@ -116,7 +118,7 @@ export function ExpensesPage() {
               </tr>
             </thead>
             <tbody>
-              {expenses.data.map((e) => (
+              {expenses.data.expenses.map((e) => (
                 <tr key={e.id}>
                   <td>{e.day}</td>
                   <td>

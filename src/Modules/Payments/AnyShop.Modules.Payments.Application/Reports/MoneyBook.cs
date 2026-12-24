@@ -6,7 +6,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Payments.Application.Reports;
 
-/// <summary>All money that moved, by account: the drawers, the bank, what carriers hold and what went through a gateway.</summary>
+/// <summary>
+/// All money that moved, by account: the drawers, the bank, what carriers hold and what went through a gateway. The
+/// balance of the cash is always what the drawers hold.
+/// </summary>
 internal sealed class MoneyBook(IReadDb db) : IBookSource
 {
     public async Task<IReadOnlyList<BookLine>> GetAsync(DateTimeOffset from, DateTimeOffset before, CancellationToken ct)
@@ -15,14 +18,16 @@ internal sealed class MoneyBook(IReadDb db) : IBookSource
         var payments = await db.Query<Payment>().Where(p => p.CreatedAt >= from && p.CreatedAt < before && p.Method != PaymentMethod.Exchange).ToListAsync(ct);
         var refunds = await db.Query<Refund>().Where(r => r.CreatedAt >= from && r.CreatedAt < before && r.Method != PaymentMethod.Exchange).ToListAsync(ct);
         var moves = await db.Query<CashMovement>().Where(m => m.CreatedAt >= from && m.CreatedAt < before).ToListAsync(ct);
-        var shifts = await db.Query<CashShift>().Where(s => s.ClosedAt >= from && s.ClosedAt < before && s.CountedCash != s.ExpectedCash).ToListAsync(ct);
+        var drawers = await LoadDrawersAsync(before, ct);
         var payouts = await db.Query<DeliverySettlement>().Where(s => s.CreatedAt >= from && s.CreatedAt < before).ToListAsync(ct);
         return
         [
-            .. payments.Select(p => Money(p.CreatedAt, "Payment", "The customer paid", AccountOf(p.Method), p.Amount) with { SourceId = p.OrderId }),
+            .. payments.Select(p => Money(p.CreatedAt, "Payment", "The customer paid", IsInNoShift(p) ? MoneyAccounts.NoShift : AccountOf(p.Method), p.Amount) with { SourceId = p.OrderId }),
             .. refunds.Select(r => Money(r.CreatedAt, "Refund", "Paid back to the customer", AccountOf(r.Method), -r.Amount) with { SourceId = r.OrderId }),
-            .. moves.Select(m => Money(m.CreatedAt, m.Kind == CashMovementKind.Added ? "CashAdded" : "CashRemoved", m.Reason, MoneyAccounts.Cash, m.Kind == CashMovementKind.Added ? m.Amount : -m.Amount)),
-            .. shifts.Select(s => Money(s.ClosedAt!.Value, "CashDifference", $"Counted difference of the drawer {s.Register}", MoneyAccounts.Cash, s.Difference!.Value)),
+            .. moves.Select(m => Money(m.CreatedAt, m.Kind == CashMovementKind.Added ? BookKinds.CashAdded : BookKinds.CashRemoved, m.Reason, MoneyAccounts.Cash, m.Kind == CashMovementKind.Added ? m.Amount : -m.Amount)),
+            .. drawers.Where(d => d.Between != 0 && d.OpenedAt >= from).Select(d => Money(d.OpenedAt, BookKinds.CashFloat,
+                d.Between > 0 ? $"Put into the drawer {d.Register} before the shift" : $"Taken out of the drawer {d.Register} between two shifts", MoneyAccounts.Cash, d.Between)),
+            .. drawers.Where(d => d.Difference != 0 && d.ClosedAt >= from && d.ClosedAt < before).Select(d => Money(d.ClosedAt!.Value, BookKinds.CashDifference, $"Counted difference of the drawer {d.Register}", MoneyAccounts.Cash, d.Difference)),
             .. payouts.SelectMany(s => new[]
             {
                 Money(s.CreatedAt, "Payout", "The carrier paid out", MoneyAccounts.Carrier, -s.Expected), Money(s.CreatedAt, "Payout", s.Note ?? "The carrier paid out", MoneyAccounts.Bank, s.Received),
@@ -37,9 +42,10 @@ internal sealed class MoneyBook(IReadDb db) : IBookSource
         var balances = new Dictionary<string, decimal>();
         void Add(string account, decimal amount) => balances[account] = balances.GetValueOrDefault(account) + amount;
 
-        foreach (var x in await db.Query<Payment>().Where(p => p.CreatedAt < before && p.Method != PaymentMethod.Exchange).GroupBy(p => p.Method).Select(g => new { g.Key, Amount = g.Sum(p => p.Amount) }).ToListAsync(ct))
+        foreach (var x in await db.Query<Payment>().Where(p => p.CreatedAt < before && p.Method != PaymentMethod.Exchange)
+            .GroupBy(p => new { p.Method, IsInNoShift = p.Method == PaymentMethod.Cash && p.CashShiftId == null && p.CountedInShiftId == null }).Select(g => new { g.Key, Amount = g.Sum(p => p.Amount) }).ToListAsync(ct))
         {
-            Add(AccountOf(x.Key), x.Amount);
+            Add(x.Key.IsInNoShift ? MoneyAccounts.NoShift : AccountOf(x.Key.Method), x.Amount);
         }
 
         foreach (var x in await db.Query<Refund>().Where(r => r.CreatedAt < before && r.Method != PaymentMethod.Exchange).GroupBy(r => r.Method).Select(g => new { g.Key, Amount = g.Sum(r => r.Amount) }).ToListAsync(ct))
@@ -48,12 +54,32 @@ internal sealed class MoneyBook(IReadDb db) : IBookSource
         }
 
         Add(MoneyAccounts.Cash, await db.Query<CashMovement>().Where(m => m.CreatedAt < before).SumAsync(m => m.Kind == CashMovementKind.Added ? m.Amount : -m.Amount, ct)
-            + (await db.Query<CashShift>().Where(s => s.ClosedAt < before).SumAsync(s => s.CountedCash - s.ExpectedCash, ct) ?? 0));
+            + (await LoadDrawersAsync(before, ct)).Sum(d => d.Between + (d.ClosedAt < before ? d.Difference : 0)));
         var payouts = db.Query<DeliverySettlement>().Where(s => s.CreatedAt < before);
         Add(MoneyAccounts.Carrier, -await payouts.SumAsync(s => s.Expected, ct));
         Add(MoneyAccounts.Bank, await payouts.SumAsync(s => s.Received, ct));
         return [.. balances.Where(b => b.Value != 0).Select(b => new BookLine(Book.Money, before, "", "Opening", "Opening balance") { Account = b.Key, In = b.Value })];
     }
+
+    /// <summary>
+    /// What nobody recorded as a movement: the difference between what a drawer held when it was counted and what the next
+    /// shift began with, and what was missing or too much. Cash of a sale that arrived after the count is no difference.
+    /// </summary>
+    private async Task<IReadOnlyList<Drawer>> LoadDrawersAsync(DateTimeOffset before, CancellationToken ct)
+    {
+        var shifts = await db.Query<CashShift>().Where(s => s.OpenedAt < before).OrderBy(s => s.OpenedAt)
+            .Select(s => new { s.Id, s.LocationId, s.Register, s.OpenedAt, s.OpeningFloat, s.ClosedAt, s.CountedCash, s.ExpectedCash }).ToListAsync(ct);
+        var late = await db.Query<Payment>().Where(p => p.CountedInShiftId != null).GroupBy(p => p.CountedInShiftId!.Value).Select(g => new { g.Key, Amount = g.Sum(p => p.Amount) }).ToDictionaryAsync(g => g.Key, g => g.Amount, ct);
+        var held = new Dictionary<(Guid, string), decimal>();
+        return shifts.ConvertAll(s =>
+        {
+            var between = s.OpeningFloat - held.GetValueOrDefault((s.LocationId, s.Register));
+            held[(s.LocationId, s.Register)] = s.CountedCash ?? 0;
+            return new Drawer(s.Register, s.OpenedAt, between, s.ClosedAt, (s.CountedCash - s.ExpectedCash ?? 0) - late.GetValueOrDefault(s.Id));
+        });
+    }
+
+    private static bool IsInNoShift(Payment p) => p is { Method: PaymentMethod.Cash, CashShiftId: null, CountedInShiftId: null };
 
     private static BookLine Money(DateTimeOffset at, string kind, string text, string account, decimal amount) =>
         new(Book.Money, at, "", kind, text) { Account = account, In = Math.Max(amount, 0), Out = Math.Max(-amount, 0) };
@@ -65,4 +91,6 @@ internal sealed class MoneyBook(IReadDb db) : IBookSource
         PaymentMethod.Gateway => MoneyAccounts.Gateway,
         _ => MoneyAccounts.Bank,
     };
+
+    private sealed record Drawer(string Register, DateTimeOffset OpenedAt, decimal Between, DateTimeOffset? ClosedAt, decimal Difference);
 }

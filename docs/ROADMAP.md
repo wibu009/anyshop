@@ -173,4 +173,5 @@ The goal is one thin, working path. It may look plain.
 
 ## Later
 
+- A record for money that moves between accounts, such as cash taken to the bank, payments to suppliers and payouts of a gateway, so the bank book fits the statement of the bank.
 - Remaining core features, then toggles and plugins from `FEATURES.md`

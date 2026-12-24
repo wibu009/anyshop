@@ -219,7 +219,8 @@
       "accounts": [
         "Bank"
       ],
-      "opening": true
+      "opening": true,
+      "note": "It has what AnyShop knows: transfers of customers, payouts of carriers and expenses. What you paid to suppliers, cash that you took to the bank, money of the owner and payouts of a payment gateway are missing. Compare it with the statement of your bank."
     },
     {
       "title": "Money by account",
@@ -243,7 +244,8 @@
           "value": "balance"
         }
       ],
-      "opening": true
+      "opening": true,
+      "note": "It has what AnyShop knows: transfers of customers, payouts of carriers and expenses. What you paid to suppliers, cash that you took to the bank, money of the owner and payouts of a payment gateway are missing. Compare it with the statement of your bank."
     },
     {
       "title": "Stock by product",
@@ -283,7 +285,8 @@
           "value": "balance"
         }
       ],
-      "opening": true
+      "opening": true,
+      "note": "Goods on the way to a customer have left the stock, but they are a cost only once they are delivered."
     }
   ],
   "figures": [
@@ -315,7 +318,8 @@
     {
       "key": "expenses",
       "title": "Expenses without tax",
-      "sum": "expenses.net"
+      "sum": "expenses.net",
+      "note": "Without income tax and value added tax that you paid, because they are no cost."
     },
     {
       "key": "profit",

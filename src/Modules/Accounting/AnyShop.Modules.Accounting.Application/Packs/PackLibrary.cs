@@ -14,8 +14,24 @@ internal sealed class PackLibrary(IConfigurationReader configuration)
     public async Task<IReadOnlyList<KnownPack>> GetAsync(CancellationToken ct)
     {
         var own = (await configuration.GetItemsAsync(BooksSection.SectionName, ct)).Select(i => (i.Key, i.Value, Pack: PackFile.Read(i.Value, []))).Where(i => i.Pack is not null)
-            .Select(i => new KnownPack(i.Key, i.Pack!, i.Value, IsOwn: true)).ToList();
+            .Select(i => new KnownPack(i.Key, i.Pack!, i.Value, IsOwn: true) { HasOriginal = Ready.Value.Any(r => r.Key == i.Key) }).ToList();
         return [.. own.OrderBy(p => p.Pack.Name, StringComparer.Ordinal), .. Ready.Value.Where(r => own.TrueForAll(o => o.Key != r.Key))];
+    }
+
+    /// <summary>Own forms that this version cannot read, with the reason. They do not count, and the page says so.</summary>
+    public async Task<IReadOnlyList<(string Key, string Problem)>> GetUnreadableAsync(CancellationToken ct)
+    {
+        var unreadable = new List<(string, string)>();
+        foreach (var (key, item) in await configuration.GetItemsAsync(BooksSection.SectionName, ct))
+        {
+            var problems = new List<string>();
+            if (PackFile.Read(item, problems) is null)
+            {
+                unreadable.Add((key, string.Join(" ", problems)));
+            }
+        }
+
+        return unreadable;
     }
 
     private static IReadOnlyList<KnownPack> Load()
@@ -32,4 +48,8 @@ internal sealed class PackLibrary(IConfigurationReader configuration)
 
 /// <param name="Written">The same as it is written, to copy and change it.</param>
 /// <param name="IsOwn">The shop made or changed it.</param>
-public sealed record KnownPack(string Key, BookPack Pack, JsonObject Written, bool IsOwn);
+public sealed record KnownPack(string Key, BookPack Pack, JsonObject Written, bool IsOwn)
+{
+    /// <summary>AnyShop comes with a form of this key, so removing an own one brings that one back.</summary>
+    public bool HasOriginal { get; init; }
+}

@@ -36,6 +36,11 @@ internal sealed class ClosePeriodCommandHandler(BookKeeper keeper, IBookReposito
 {
     public async Task<Result<Guid>> HandleAsync(ClosePeriodCommand command, CancellationToken ct)
     {
+        if (!currentActor.Get().IsHuman)
+        {
+            return AccessErrors.PeopleOnly;
+        }
+
         if (!access.SeesWholeShop())
         {
             return BookErrors.WholeShop;
@@ -50,7 +55,7 @@ internal sealed class ClosePeriodCommandHandler(BookKeeper keeper, IBookReposito
         if (await books.FindPeriodAsync(command.Id, ct) is { } existing)
         {
             // The browser sends it again after a lost answer.
-            return (existing.From, existing.To) == (period.From, period.To) ? existing.Id : Common.Application.Idempotency.RequestFingerprint.Reused;
+            return (existing.From, existing.To, existing.OpenedAt) == (period.From, period.To, null) ? existing.Id : Common.Application.Idempotency.RequestFingerprint.Reused;
         }
 
         if (period.To >= period.Today)
@@ -63,7 +68,7 @@ internal sealed class ClosePeriodCommandHandler(BookKeeper keeper, IBookReposito
             return BookErrors.Closed(closed);
         }
 
-        var totals = BookKeeper.Totals(await keeper.CollectAsync(period.Start, period.End, ct));
+        var totals = await keeper.GetTotalsAsync(period, ct);
         books.Add(ClosedPeriod.Create(command.Id, period.From, period.To, new Dictionary<string, decimal>(totals), currentActor.Get(), clock.GetUtcNow()));
         audit.Record(new AuditEvent("books.closed", "Books", command.Id.ToString(), $"Closed the books from {period.From:yyyy-MM-dd} to {period.To:yyyy-MM-dd}") { After = totals });
         return command.Id;
@@ -74,6 +79,11 @@ internal sealed class OpenPeriodCommandHandler(IBookRepository books, ICurrentAc
 {
     public async Task<Result<Guid>> HandleAsync(OpenPeriodCommand command, CancellationToken ct)
     {
+        if (!currentActor.Get().IsHuman)
+        {
+            return AccessErrors.PeopleOnly;
+        }
+
         if (!access.SeesWholeShop())
         {
             return BookErrors.WholeShop;

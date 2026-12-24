@@ -12,7 +12,12 @@ public enum ExpenseKind
     Supplies,
     Repairs,
     Fees,
+
+    /// <summary>Taxes and dues that are a cost, such as one for the shop sign.</summary>
     Taxes,
+
+    /// <summary>Income tax and value added tax. They leave the bank, but they are no cost.</summary>
+    PaidTaxes,
     Other,
 }
 

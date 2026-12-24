@@ -14,7 +14,7 @@ internal sealed class BookEndpoints : IEndpoint
 {
     public void Map(IEndpointRouteBuilder api)
     {
-        api.MapGet("/books/packs", async (IQueryHandler<GetBookPacksQuery, IReadOnlyList<PackResponse>> handler, CancellationToken ct) => (await handler.HandleAsync(new GetBookPacksQuery(), ct)).ToOk());
+        api.MapGet("/books/packs", async (IQueryHandler<GetBookPacksQuery, BookPacksResponse> handler, CancellationToken ct) => (await handler.HandleAsync(new GetBookPacksQuery(), ct)).ToOk());
         api.MapGet("/books", async (string? pack, DateOnly? from, DateOnly? to, IQueryHandler<GetBooksQuery, BooksResponse> handler, CancellationToken ct) =>
             (await handler.HandleAsync(new GetBooksQuery(pack, from, to), ct)).ToOk());
         api.MapPost("/books/file", async (DownloadBooksCommand command, ICommandHandler<DownloadBooksCommand, BookFile> handler, CancellationToken ct) =>
@@ -26,7 +26,7 @@ internal sealed class BookEndpoints : IEndpoint
         api.MapPost("/books/periods", async (ClosePeriodCommand command, ICommandHandler<ClosePeriodCommand, Guid> handler, CancellationToken ct) => (await handler.HandleAsync(command, ct)).ToNoContent());
         api.MapPost("/books/periods/{id:guid}/open", async (Guid id, ReasonBody body, ICommandHandler<OpenPeriodCommand, Guid> handler, CancellationToken ct) =>
             (await handler.HandleAsync(new OpenPeriodCommand(id, body.Reason), ct)).ToNoContent());
-        api.MapGet("/expenses", async (DateOnly? from, DateOnly? to, IQueryHandler<GetExpensesQuery, IReadOnlyList<ExpenseResponse>> handler, CancellationToken ct) =>
+        api.MapGet("/expenses", async (DateOnly? from, DateOnly? to, IQueryHandler<GetExpensesQuery, ExpensesResponse> handler, CancellationToken ct) =>
             (await handler.HandleAsync(new GetExpensesQuery(from, to), ct)).ToOk());
         api.MapPost("/expenses", async (WriteExpenseCommand command, ICommandHandler<WriteExpenseCommand, SaveOutcome> handler, CancellationToken ct) => (await handler.HandleAsync(command, ct)).ToNoContent());
         api.MapPost("/expenses/{id:guid}/reverse", async (Guid id, ReverseBody body, ICommandHandler<ReverseExpenseCommand, SaveOutcome> handler, CancellationToken ct) =>

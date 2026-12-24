@@ -15,6 +15,7 @@ internal sealed class PaymentConfiguration : IEntityTypeConfiguration<Payment>
         builder.Property(p => p.Method).HasConversion<string>().HasMaxLength(20);
         builder.HasIndex(p => p.OrderId);
         builder.HasOne<CashShift>().WithMany().HasForeignKey(p => p.CashShiftId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<CashShift>().WithMany().HasForeignKey(p => p.CountedInShiftId).OnDelete(DeleteBehavior.Restrict);
         builder.HasActor(p => p.Actor);
     }
 }

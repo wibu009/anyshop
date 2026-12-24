@@ -9,8 +9,26 @@ namespace AnyShop.Modules.Accounting.Application;
 /// <summary>Collects the lines of all modules and puts them into the form of a pack.</summary>
 internal sealed class BookKeeper(IEnumerable<IBookSource> sources, IOrderNames orders, ISettings settings, Currency currency)
 {
-    /// <summary>What closing a period remembers. All of it comes straight from the ledgers, so it does not depend on a form.</summary>
-    public static IReadOnlyDictionary<string, decimal> Totals(IReadOnlyList<BookLine> lines) => BookSums.Names.ToDictionary(n => n, n => BookSums.Add(n, lines));
+    /// <summary>
+    /// What closing a period remembers: all sums, the sales of each tax rate, and what was there at the end. All of it comes
+    /// straight from the ledgers, so it does not depend on a form.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<string, decimal>> GetTotalsAsync(ReportPeriod period, CancellationToken ct)
+    {
+        var lines = await CollectAsync(period.Start, period.End, ct);
+        var totals = BookSums.Names.ToDictionary(n => n, n => BookSums.Add(n, lines));
+        foreach (var rate in lines.Where(l => l.Book == Book.Sales).GroupBy(l => l.TaxRate))
+        {
+            totals[$"sales.net {DecimalText.Format(rate.Key)}%"] = rate.Sum(l => l.Net);
+        }
+
+        foreach (var account in (await GetOpeningAsync(period.End, ct)).GroupBy(l => l.Account ?? "Goods"))
+        {
+            totals[$"balance {account.Key}"] = account.Sum(l => l.In - l.Out);
+        }
+
+        return totals;
+    }
 
     public async Task<IReadOnlyList<BookLine>> CollectAsync(DateTimeOffset from, DateTimeOffset before, CancellationToken ct)
     {
@@ -20,10 +38,11 @@ internal sealed class BookKeeper(IEnumerable<IBookSource> sources, IOrderNames o
             lines.AddRange(await source.GetAsync(from, before, ct));
         }
 
-        var names = await orders.FindAsync([.. lines.Select(l => l.SourceId).OfType<Guid>().Distinct()], ct);
+        var sold = await orders.FindOrdersAsync([.. lines.Select(l => l.SourceId).OfType<Guid>().Distinct()], ct);
+        var returned = await orders.FindReturnsAsync([.. lines.Select(l => l.ReturnId).OfType<Guid>().Distinct()], ct);
         for (var i = 0; i < lines.Count; i++)
         {
-            if (lines[i].SourceId is { } id && names.TryGetValue(id, out var order))
+            if ((sold.GetValueOrDefault(lines[i].SourceId ?? Guid.Empty) ?? returned.GetValueOrDefault(lines[i].ReturnId ?? Guid.Empty)) is { } order)
             {
                 lines[i] = lines[i] with { Document = order.Number, OrderId = order.OrderId };
             }
@@ -36,22 +55,26 @@ internal sealed class BookKeeper(IEnumerable<IBookSource> sources, IOrderNames o
     {
         var calendar = await BusinessCalendar.LoadAsync(settings, ct);
         var lines = await CollectAsync(period.Start, period.End, ct);
-        var opening = new List<BookLine>();
-        if (pack.Sheets.Any(s => s.Opening))
-        {
-            foreach (var source in sources)
-            {
-                opening.AddRange(await source.GetOpeningAsync(period.Start, ct));
-            }
-        }
+        var opening = pack.Sheets.Any(s => s.Opening) ? await GetOpeningAsync(period.Start, ct) : [];
 
         // For what counts above an amount in a year.
         var yearStart = calendar.StartOf(new DateOnly(period.From.Year, 1, 1));
         var earlier = pack.Figures.Any(f => f.Above is not null) && yearStart < period.Start ? await CollectAsync(yearStart, period.Start, ct) : [];
-        return new FilledBooks([.. pack.Sheets.Select(s => Fill(s, lines, opening, calendar))], Calculate(pack.Figures, lines, earlier), Totals(lines));
+        return new FilledBooks([.. pack.Sheets.Select(s => Fill(s, lines, opening, calendar))], Calculate(pack.Figures, lines, earlier, calendar));
     }
 
-    private IReadOnlyList<FilledFigure> Calculate(IReadOnlyList<FigureDefinition> figures, IReadOnlyList<BookLine> lines, IReadOnlyList<BookLine> earlier)
+    private async Task<IReadOnlyList<BookLine>> GetOpeningAsync(DateTimeOffset before, CancellationToken ct)
+    {
+        var opening = new List<BookLine>();
+        foreach (var source in sources)
+        {
+            opening.AddRange(await source.GetOpeningAsync(before, ct));
+        }
+
+        return opening;
+    }
+
+    private IReadOnlyList<FilledFigure> Calculate(IReadOnlyList<FigureDefinition> figures, IReadOnlyList<BookLine> lines, IReadOnlyList<BookLine> earlier, BusinessCalendar calendar)
     {
         var values = new Dictionary<string, decimal>();
         var result = new List<FilledFigure>();
@@ -63,19 +86,27 @@ internal sealed class BookKeeper(IEnumerable<IBookSource> sources, IOrderNames o
                 value = BookSums.Add(sum, lines, figure.TaxRate, figure.Kinds);
                 if (figure.Above is { } above)
                 {
+                    // Every year begins at zero again, also in the middle of a period.
                     var before = BookSums.Add(sum, earlier, figure.TaxRate, figure.Kinds);
-                    value = Math.Max(0, before + value - above) - Math.Max(0, before - above);
+                    value = 0;
+                    foreach (var year in lines.GroupBy(l => calendar.DayOf(l.At).Year).OrderBy(g => g.Key).Select((g, i) => (Lines: g, Before: i == 0 && earlier.Count > 0 && calendar.DayOf(earlier[0].At).Year == g.Key ? before : 0)))
+                    {
+                        value += Math.Max(0, year.Before + BookSums.Add(sum, year.Lines, figure.TaxRate, figure.Kinds) - above) - Math.Max(0, year.Before - above);
+                    }
                 }
             }
 
-            value += (figure.Add ?? []).Sum(k => values[k]) - (figure.Subtract ?? []).Sum(k => values[k]);
-            value = figure.Percent is { } percent ? currency.Round(value * percent / 100) : value;
+            // A chain of percentages can grow over every limit. No shop has such an amount.
+            value = Limit(value + (figure.Add ?? []).Sum(k => values[k]) - (figure.Subtract ?? []).Sum(k => values[k]));
+            value = figure.Percent is { } percent ? Limit(currency.Round(value * percent / 100)) : value;
             value = figure.NotNegative ? Math.Max(0, value) : value;
             values[figure.Key] = value;
             result.Add(new FilledFigure(figure.Title, value, figure.Note));
         }
 
         return result;
+
+        static decimal Limit(decimal value) => Math.Clamp(value, -1_000_000_000_000_000_000m, 1_000_000_000_000_000_000m);
     }
 
     private static FilledSheet Fill(SheetDefinition sheet, IReadOnlyList<BookLine> all, IReadOnlyList<BookLine> openings, BusinessCalendar calendar)
@@ -123,7 +154,7 @@ internal sealed class BookKeeper(IEnumerable<IBookSource> sources, IOrderNames o
         var totals = sheet.Columns.Select(c => Sum(c.Value, lines) is { } sum ? new Cell(null, sum)
             : c.Value == ColumnValue.Balance ? new Cell(null, opening.Concat(lines).Sum(l => l.In - l.Out)) : c.Value == ColumnValue.QuantityBalance ? new Cell(null, opening.Concat(lines).Sum(l => l.QuantityIn - l.QuantityOut))
             : Cell.Empty).ToList();
-        return new FilledSheet(sheet.Title, [.. sheet.Columns.Select(c => c.Title)], filled, totals);
+        return new FilledSheet(sheet.Title, sheet.Note, [.. sheet.Columns.Select(c => c.Title)], filled, totals);
 
         List<(List<BookLine> Lines, List<BookLine> Opening)> Group(Func<BookLine, string> by) =>
             [.. lines.GroupBy(by).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => (g.ToList(), new List<BookLine>()))];
@@ -162,6 +193,7 @@ internal sealed class BookKeeper(IEnumerable<IBookSource> sources, IOrderNames o
         ColumnValue.Net => lines.Sum(l => l.Net),
         ColumnValue.Tax => lines.Sum(l => l.Tax),
         ColumnValue.Gross => lines.Sum(l => l.Net + l.Tax),
+        ColumnValue.Cost => lines.Sum(l => l.Cost),
         ColumnValue.In => lines.Sum(l => l.In),
         ColumnValue.Out => lines.Sum(l => l.Out),
         ColumnValue.QuantityIn => lines.Sum(l => l.QuantityIn),
@@ -179,8 +211,8 @@ public sealed record Cell(string? Text, decimal? Number)
 /// <param name="OrderId">The order that the row is about.</param>
 public sealed record FilledRow(IReadOnlyList<Cell> Cells, Guid? OrderId);
 
-public sealed record FilledSheet(string Title, IReadOnlyList<string> Columns, IReadOnlyList<FilledRow> Rows, IReadOnlyList<Cell> Totals);
+public sealed record FilledSheet(string Title, string? Note, IReadOnlyList<string> Columns, IReadOnlyList<FilledRow> Rows, IReadOnlyList<Cell> Totals);
 
 public sealed record FilledFigure(string Title, decimal Amount, string? Note);
 
-internal sealed record FilledBooks(IReadOnlyList<FilledSheet> Sheets, IReadOnlyList<FilledFigure> Figures, IReadOnlyDictionary<string, decimal> Totals);
+internal sealed record FilledBooks(IReadOnlyList<FilledSheet> Sheets, IReadOnlyList<FilledFigure> Figures);

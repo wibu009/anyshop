@@ -8,6 +8,9 @@ public interface IBookRepository
 
     /// <returns>A closed period that has one of these days.</returns>
     Task<ClosedPeriod?> FindClosedAsync(DateOnly from, DateOnly to, CancellationToken ct);
+
+    /// <returns>All of them, the oldest first.</returns>
+    Task<IReadOnlyList<ClosedPeriod>> ListClosedAsync(DateOnly from, DateOnly to, CancellationToken ct);
     void Add(Expense expense);
     void Add(ClosedPeriod period);
 }

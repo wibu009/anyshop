@@ -1,16 +1,21 @@
 using System.Globalization;
 using System.IO.Compression;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Xml;
 
 namespace AnyShop.Modules.Accounting.Application;
 
 /// <summary>Writes a file for Excel and every other spreadsheet. Only what the books need: texts, numbers, bold rows and widths.</summary>
-internal static class Workbook
+internal static partial class Workbook
 {
     private const string Main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
     private const string Relations = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
     private const string Packages = "http://schemas.openxmlformats.org/package/2006/relationships";
+
+    /// <summary>What a spreadsheet can hold.</summary>
+    public const int MostRows = 1_048_576;
+    private const int MostCharacters = 32_767;
 
     public sealed record Sheet(string Name, IReadOnlyList<Row> Rows);
 
@@ -119,7 +124,7 @@ internal static class Workbook
                     xml.WriteStartElement("is", Main);
                     xml.WriteStartElement("t", Main);
                     xml.WriteAttributeString("xml", "space", null, "preserve");
-                    xml.WriteString(Clean(cell.Text!));
+                    xml.WriteString(Cut(Escape(Clean(cell.Text!)), MostCharacters));
                     xml.WriteEndElement();
                     xml.WriteEndElement();
                 }
@@ -140,7 +145,7 @@ internal static class Workbook
         foreach (var sheet in sheets)
         {
             var plain = new string([.. Clean(sheet.Name).Select(c => "[]:*?/\\'".Contains(c) ? ' ' : c)]).Trim();
-            var name = Cut(plain.Length == 0 ? "Sheet" : plain, 31);
+            var name = Cut(plain.Length == 0 ? "Sheet" : plain.Equals("History", StringComparison.OrdinalIgnoreCase) ? $"{plain} 1" : plain, 31);
             for (var n = 2; names.Contains(name, StringComparer.OrdinalIgnoreCase); n++)
             {
                 name = $"{Cut(plain, 28)} {n}";
@@ -156,6 +161,12 @@ internal static class Workbook
 
     /// <summary>Signs that XML does not allow.</summary>
     private static string Clean(string text) => string.Concat(text.EnumerateRunes().Where(r => r.Value is 0x9 or 0xA or 0xD or (>= 0x20 and not (0xFFFE or 0xFFFF)) && r != Rune.ReplacementChar).Select(r => r.ToString()));
+
+    /// <summary>A spreadsheet reads <c>_x0041_</c> as the sign with this number.</summary>
+    private static string Escape(string text) => HexSign().Replace(text, "_x005F_");
+
+    [GeneratedRegex("_(?=x[0-9A-Fa-f]{4}_)")]
+    private static partial Regex HexSign();
 
     private static string Letters(int column) => column < 26 ? $"{(char)('A' + column)}" : $"{Letters((column / 26) - 1)}{(char)('A' + (column % 26))}";
 

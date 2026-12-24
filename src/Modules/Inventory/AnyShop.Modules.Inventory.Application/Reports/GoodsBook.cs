@@ -41,7 +41,7 @@ internal sealed class GoodsBook(IReadDb db, ICatalog catalog, Currency currency)
                     _ => isIn ? "Found when counting" : "Missing when counting",
                 })
                 {
-                    SourceId = m.Reason is MovementReason.Sale or MovementReason.Return ? m.SourceId : null, Partner = m.Reason == MovementReason.Receipt ? Supplier(known.GetValueOrDefault(m.SourceId)?.SupplierId) : null,
+                    SourceId = m.Reason == MovementReason.Sale ? m.SourceId : null, ReturnId = m.Reason == MovementReason.Return ? m.SourceId : null, Partner = m.Reason == MovementReason.Receipt ? Supplier(known.GetValueOrDefault(m.SourceId)?.SupplierId) : null,
                     VariantId = m.VariantId, Product = variant.Label, Sku = variant.Sku, In = isIn ? value : 0, Out = isIn ? 0 : value, QuantityIn = isIn ? quantity : 0, QuantityOut = isIn ? 0 : quantity,
                 };
             }),

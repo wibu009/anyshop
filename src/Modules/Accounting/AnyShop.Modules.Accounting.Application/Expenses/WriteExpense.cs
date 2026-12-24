@@ -31,7 +31,10 @@ public sealed record ReverseExpenseCommand(Guid Id, Guid ExpenseId, string? Reas
 
 /// <summary>The newest day comes first.</summary>
 [Requires(Permission.KeepBooks)]
-public sealed record GetExpensesQuery(DateOnly? From, DateOnly? To) : IQuery<IReadOnlyList<ExpenseResponse>>;
+public sealed record GetExpensesQuery(DateOnly? From, DateOnly? To) : IQuery<ExpensesResponse>;
+
+/// <param name="Today">The day of the shop. The computer of a person can be in another time zone.</param>
+public sealed record ExpensesResponse(DateOnly From, DateOnly To, DateOnly Today, IReadOnlyList<ExpenseResponse> Expenses);
 
 public sealed record ExpenseResponse(
     Guid Id, DateOnly Day, string Kind, string Text, string? Partner, string? Document, decimal Total, decimal TaxRate, decimal Tax, string PaidFrom, Guid? ReversesId, bool IsReversed, DateTimeOffset CreatedAt, ActorResponse Actor);
@@ -139,9 +142,9 @@ internal sealed class ReverseExpenseCommandHandler(IBookRepository books, ICurre
     }
 }
 
-internal sealed class GetExpensesQueryHandler(IReadDb db, IActorNames actorNames, ICurrentAccess access, ISettings settings, TimeProvider clock) : IQueryHandler<GetExpensesQuery, IReadOnlyList<ExpenseResponse>>
+internal sealed class GetExpensesQueryHandler(IReadDb db, IActorNames actorNames, ICurrentAccess access, ISettings settings, TimeProvider clock) : IQueryHandler<GetExpensesQuery, ExpensesResponse>
 {
-    public async Task<Result<IReadOnlyList<ExpenseResponse>>> HandleAsync(GetExpensesQuery query, CancellationToken ct)
+    public async Task<Result<ExpensesResponse>> HandleAsync(GetExpensesQuery query, CancellationToken ct)
     {
         if (!access.SeesWholeShop())
         {
@@ -157,7 +160,7 @@ internal sealed class GetExpensesQueryHandler(IReadDb db, IActorNames actorNames
         var ids = expenses.ConvertAll(e => (Guid?)e.Id);
         var reversed = await db.Query<Expense>().Where(e => ids.Contains(e.ReversesId)).Select(e => e.ReversesId!.Value).ToListAsync(ct);
         var names = await actorNames.LoadAsync(expenses.Select(e => e.Actor), ct);
-        return expenses.ConvertAll(e => new ExpenseResponse(
-            e.Id, e.Day, e.Kind.ToString(), e.Text, e.Partner, e.Document, e.Total, e.TaxRate, e.Tax, e.PaidFrom.ToString(), e.ReversesId, reversed.Contains(e.Id), e.CreatedAt, names[e.Actor]));
+        return new ExpensesResponse(period.From, period.To, period.Today, expenses.ConvertAll(e => new ExpenseResponse(
+            e.Id, e.Day, e.Kind.ToString(), e.Text, e.Partner, e.Document, e.Total, e.TaxRate, e.Tax, e.PaidFrom.ToString(), e.ReversesId, reversed.Contains(e.Id), e.CreatedAt, names[e.Actor])));
     }
 }

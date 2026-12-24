@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import type { FigureDefinition, PackDefinition, SheetDefinition } from './types'
+import type { FigureDefinition, Pack, PackDefinition, SheetDefinition } from './types'
 import { createDraft } from '../configuration/create-draft'
 import { useAction } from '../../shared/hooks/use-action'
 import { ErrorBox } from '../../shared/ui/error-box'
 import { Field } from '../../shared/ui/field'
 
 const values: Record<string, string> = {
-  number: 'Row number', date: 'Day', month: 'Month', document: 'Document', kind: 'Kind', text: 'Description', partner: 'Partner', account: 'Account', product: 'Product', sku: 'SKU', net: 'Without tax',
+  number: 'Row number', date: 'Day', month: 'Month', document: 'Document', kind: 'Kind', text: 'Description', partner: 'Partner', account: 'Account', product: 'Product', sku: 'SKU', net: 'Without tax', cost: 'Cost of the goods',
   taxRate: 'Tax rate', tax: 'Tax', gross: 'With tax', in: 'In', out: 'Out', balance: 'Balance', quantityIn: 'Pieces in', quantityOut: 'Pieces out', quantityBalance: 'Pieces left',
 }
 const books = { sales: 'Sales', purchases: 'Purchases', expenses: 'Expenses', money: 'Money', goods: 'Goods' }
@@ -15,6 +15,13 @@ const sums = {
   'sales.net': 'Sales without tax', 'sales.tax': 'Tax on sales', 'sales.gross': 'Sales with tax', 'purchases.net': 'Purchases', 'expenses.net': 'Expenses without tax', 'expenses.tax': 'Tax in expenses',
   'expenses.gross': 'Expenses with tax', 'goods.sold': 'Cost of what was sold', 'goods.lost': 'Broken and lost goods', 'money.in': 'Money in', 'money.out': 'Money out',
 }
+
+/** What only some books know. Everything else fits everywhere. */
+const special: Record<string, string[]> = {
+  net: ['sales', 'purchases', 'expenses'], gross: ['sales', 'purchases', 'expenses'], tax: ['sales', 'expenses'], taxRate: ['sales', 'expenses'], cost: ['sales'], in: ['money', 'goods'], out: ['money', 'goods'],
+  balance: ['money', 'goods'], quantityIn: ['goods'], quantityOut: ['goods'], quantityBalance: ['goods'], product: ['goods'], sku: ['goods'], account: ['money'],
+}
+const fitting = (options: Record<string, string>, book: string) => Object.fromEntries(Object.entries(options).filter(([key]) => special[key]?.includes(book) ?? true))
 
 const number = (text: string) => (text === '' ? undefined : Number(text))
 const replace = <T,>(list: T[], index: number, next?: T) => (next === undefined ? list.filter((_, i) => i !== index) : list.map((item, i) => (i === index ? next : item)))
@@ -32,8 +39,12 @@ function Choice({ label, options, value, onChange }: { label: string; options: R
 }
 
 /** Changes a set of books without code: titles, columns, rates and limits. */
-export function PackEditor({ packKey, start, onCancel }: { packKey: string; start: PackDefinition; onCancel: () => void }) {
+export function PackEditor({ pack: original, start, onCancel }: { pack: Pack; start: PackDefinition; onCancel: () => void }) {
   const [pack, setPack] = useState(start)
+  // A form for another country begins as a copy, and the one it comes from stays.
+  const [suffix] = useState(() => `-${Date.now().toString(36)}`)
+  const [isCopy, setIsCopy] = useState(!original.isOwn)
+  const packKey = isCopy ? `own-${original.key}`.slice(0, 40) + suffix : original.key
   const { busy, error, run } = useAction()
   const change = (part: Partial<PackDefinition>) => setPack((now) => ({ ...now, ...part }))
   const setSheet = (i: number, sheet?: SheetDefinition) => change({ sheets: replace(pack.sheets, i, sheet) })
@@ -50,6 +61,9 @@ export function PackEditor({ packKey, start, onCancel }: { packKey: string; star
       <Field label="Name">
         <input value={pack.name} maxLength={120} required onChange={(e) => change({ name: e.target.value })} />
       </Field>
+      <label className="check">
+        <input type="checkbox" checked={isCopy} onChange={(e) => setIsCopy(e.target.checked)} /> Keep “{start.name}” as it is, too
+      </label>
       <h2>Figures</h2>
       <div className="table pack-figures">
         <table>
@@ -102,17 +116,17 @@ export function PackEditor({ packKey, start, onCancel }: { packKey: string; star
               <input value={sheet.title} required maxLength={120} onChange={(e) => setSheet(i, { ...sheet, title: e.target.value })} />
             </Field>
             <Field label="Shows">
-              <Choice label={`Book of sheet ${i + 1}`} options={books} value={sheet.book} onChange={(book) => setSheet(i, { title: sheet.title, by: 'line', columns: sheet.columns, book })} />
+              <Choice label={`Book of sheet ${i + 1}`} options={books} value={sheet.book} onChange={(book) => setSheet(i, { title: sheet.title, by: 'line', columns: sheet.columns.filter((c) => fitting(values, book)[c.value]), book })} />
             </Field>
             <Field label="Rows">
-              <Choice label={`Rows of sheet ${i + 1}`} options={rows} value={sheet.by} onChange={(by) => setSheet(i, { ...sheet, by })} />
+              <Choice label={`Rows of sheet ${i + 1}`} options={fitting(rows, sheet.book)} value={sheet.by} onChange={(by) => setSheet(i, { ...sheet, by })} />
             </Field>
           </div>
           <div className="pack-columns">
             {sheet.columns.map((column, c) => (
               <div key={c}>
                 <input aria-label={`Title of column ${c + 1}`} value={column.title} maxLength={120} onChange={(e) => setSheet(i, { ...sheet, columns: replace(sheet.columns, c, { ...column, title: e.target.value }) })} />
-                <Choice label={`Value of column ${c + 1}`} options={values} value={column.value} onChange={(value) => setSheet(i, { ...sheet, columns: replace(sheet.columns, c, { ...column, value }) })} />
+                <Choice label={`Value of column ${c + 1}`} options={fitting(values, sheet.book)} value={column.value} onChange={(value) => setSheet(i, { ...sheet, columns: replace(sheet.columns, c, { ...column, value }) })} />
                 <button type="button" className="plain" aria-label={`Remove column ${c + 1}`} onClick={() => setSheet(i, { ...sheet, columns: replace(sheet.columns, c) })}>
                   Remove
                 </button>
@@ -134,6 +148,11 @@ export function PackEditor({ packKey, start, onCancel }: { packKey: string; star
         <button type="button" className="secondary" onClick={() => change({ sheets: [...pack.sheets, { title: 'New sheet', book: 'sales', by: 'line', columns: [{ title: 'Date', value: 'date' }, { title: 'Amount', value: 'gross' }] }] })}>
           Add a sheet
         </button>
+        {original.isOwn && (
+          <button type="button" className="plain" disabled={busy} onClick={() => void run(() => createDraft(`Remove the books “${start.name}”`.slice(0, 200), [{ section: 'books', key: original.key, value: null }]))}>
+            {original.hasOriginal ? 'Go back to the form of AnyShop' : 'Remove this form'}
+          </button>
+        )}
         <button type="button" className="plain" onClick={onCancel}>
           Back
         </button>

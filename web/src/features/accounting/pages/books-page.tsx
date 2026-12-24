@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { lastPeriods } from '../book-period'
 import { PackEditor } from '../pack-editor'
-import type { Books, Cell, ClosedPeriod, Pack } from '../types'
+import { accountNames, type Books, type Cell, type ClosedPeriod, type Packs } from '../types'
 import { useUser } from '../../account/user-context'
 import { api } from '../../../shared/api/client'
 import { useAction } from '../../../shared/hooks/use-action'
@@ -18,11 +18,19 @@ const sumNames: Record<string, string> = {
   'expenses.gross': 'Expenses with tax', 'goods.sold': 'Cost of what was sold', 'goods.lost': 'Broken and lost goods', 'money.in': 'Money in', 'money.out': 'Money out',
 }
 
+/** Such as "sales.net", "sales.net 10%" or "balance Cash". */
+function nameOfChange(name: string) {
+  const [sum = '', rest] = name.split(' ')
+  if (sum === 'balance') return `${accountNames[rest ?? ''] ?? rest}, at the end`
+  return `${sumNames[sum] ?? sum}${rest ? `, ${rest}` : ''}`
+}
+
 const show = (cell: Cell) => (cell.number === null ? cell.text : formatNumber(cell.number, 6))
 
 function Sheet({ sheet }: { sheet: Books['sheets'][number] }) {
   return (
     <>
+      {sheet.note && <p className="muted">{sheet.note}</p>}
       <div className="table books-table">
         <table>
           <thead>
@@ -66,25 +74,25 @@ function Sheet({ sheet }: { sheet: Books['sheets'][number] }) {
 /** What an accountant needs, in the form that a country is used to. */
 export function BooksPage() {
   const user = useUser()
-  const packs = useLoad<Pack[]>('/books/packs')
+  const packs = useLoad<Packs>('/books/packs')
   const periods = useLoad<ClosedPeriod[]>('/books/periods')
   const [chosen, setChosen] = useState(() => readStored<string>(local, packKey) ?? 'international')
   const [days, setDays] = useState<{ from: string; to: string }>()
   const [tab, setTab] = useState(0)
   const [isEditing, setIsEditing] = useState(false)
-  // Made once for each closing, so sending it again after a lost answer is not a second one.
-  const [closingId, setClosingId] = useState(() => crypto.randomUUID())
   const { busy, error, run } = useAction()
-  const pack = packs.data?.find((p) => p.key === chosen) ?? packs.data?.find((p) => p.key === 'international')
-  const today = useMemo(() => new Date().toISOString().slice(0, 10), [])
-  const choices = pack ? lastPeriods(pack.period, today) : []
+  const pack = packs.data?.packs.find((p) => p.key === chosen) ?? packs.data?.packs.find((p) => p.key === 'international')
+  const choices = pack && packs.data ? lastPeriods(pack.period, packs.data.today) : []
   const period = days ?? choices[0]
   const books = useLoad<Books>(pack && period ? `/books?pack=${encodeURIComponent(pack.key)}&from=${period.from}&to=${period.to}` : '/books/packs?none')
-  const data = books.data && 'sheets' in books.data ? books.data : undefined
+  // Never the numbers of other days or another form below a new choice.
+  const data = books.data && 'sheets' in books.data && books.data.from === period?.from && books.data.to === period.to && books.data.pack === pack?.name && !books.error ? books.data : undefined
+  // The same for the same days, so sending it again after a lost answer is not a second closing.
+  const closingId = useMemo(() => crypto.randomUUID(), [period?.from, period?.to, periods.data?.length]) // eslint-disable-line react-hooks/exhaustive-deps
   const money = (value: string) => formatMoney(value, data?.currency)
   const sheet = data?.sheets[Math.min(tab, data.sheets.length - 1)]
 
-  if (isEditing && pack) return <PackEditor packKey={pack.key} start={pack.definition} onCancel={() => setIsEditing(false)} />
+  if (isEditing && pack) return <PackEditor pack={pack} start={pack.definition} onCancel={() => setIsEditing(false)} />
   return (
     <>
       <h1>Books</h1>
@@ -102,7 +110,7 @@ export function BooksPage() {
                 setTab(0)
               }}
             >
-              {packs.data?.map((p) => (
+              {packs.data?.packs.map((p) => (
                 <option key={p.key} value={p.key}>
                   {p.name}
                   {p.isOwn ? ' (changed by the shop)' : ''}
@@ -145,28 +153,28 @@ export function BooksPage() {
               </details>
             )}
           </div>
-          {data.closed && (
-            <div className={data.closed.changes.length > 0 ? 'error' : 'success'} role="status">
+          {data.closed.map((closed) => (
+            <div key={closed.id} className={closed.changes.length > 0 ? 'error' : 'success'} role="status">
               <p>
-                The books from {data.closed.from} to {data.closed.to} were closed on {formatTime(data.closed.closedAt)}.
-                {data.closed.changes.length > 0 && ' Since then, something arrived late. Tell your accountant:'}
+                The books from {closed.from} to {closed.to} were closed on {formatTime(closed.closedAt)}.
+                {closed.changes.length > 0 && ' Since then, something is different. Tell your accountant:'}
               </p>
-              {data.closed.changes.length > 0 && (
+              {closed.changes.length > 0 && (
                 <ul>
-                  {data.closed.changes.map((c) => (
+                  {closed.changes.map((c) => (
                     <li key={c.name}>
-                      {sumNames[c.name] ?? c.name}: {money(c.then)} then, {money(c.now)} now
+                      {nameOfChange(c.name)}: {money(c.then)} then, {money(c.now)} now
                     </li>
                   ))}
                 </ul>
               )}
             </div>
-          )}
+          ))}
           <div className="tools">
             <button type="button" disabled={busy} onClick={() => void run(async () => download(`${pack!.key} ${data.from} to ${data.to}.xlsx`, await api.file('/books/file', { pack: pack!.key, from: data.from, to: data.to })))}>
               {busy ? 'Working…' : 'Download for Excel'}
             </button>
-            {!data.closed && data.to < data.today && (
+            {data.closed.length === 0 && data.to < data.today && (
               <button
                 type="button"
                 className="secondary"
@@ -175,7 +183,6 @@ export function BooksPage() {
                   confirm(`Close the books from ${data.from} to ${data.to}? Nobody can write expenses into them any more.`) &&
                   void run(async () => {
                     await api.post('/books/periods', { id: closingId, from: data.from, to: data.to })
-                    setClosingId(crypto.randomUUID())
                     await Promise.all([books.reload(), periods.reload()])
                   })
                 }
@@ -214,6 +221,11 @@ export function BooksPage() {
         </>
       )}
       {!data && (books.error ? <ErrorBox error={books.error} /> : <p>Loading…</p>)}
+      {packs.data?.unreadable.map((u) => (
+        <p key={u.key} className="error">
+          Your own form “{u.key}” does not count, because this version of AnyShop cannot read it. {u.problem}
+        </p>
+      ))}
       {periods.data && periods.data.length > 0 && (
         <>
           <h2>Closed books</h2>
