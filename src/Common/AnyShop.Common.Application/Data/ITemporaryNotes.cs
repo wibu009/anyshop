@@ -18,6 +18,9 @@ public interface ITemporaryNotes
 
     Task ClearAsync(string kind, string owner, CancellationToken ct);
 
+    /// <summary>Deletes what is too old. Nobody can read it any more, but it must not wait in the database for the next note.</summary>
+    Task ClearExpiredAsync(CancellationToken ct);
+
     /// <summary>Counts a try. False if the owner already had this many in the window.</summary>
     Task<bool> MayTryAsync(string kind, string owner, int most, TimeSpan window, CancellationToken ct);
 }

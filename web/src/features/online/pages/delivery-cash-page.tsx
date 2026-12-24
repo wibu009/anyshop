@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { OwedDeliveryCash, Settlement } from '../types'
+import type { Location } from '../../inventory/types'
 import type { CashShiftSummary } from '../../payments/types'
 import { useLoad } from '../../../shared/hooks/use-load'
 import { useSafeSubmit } from '../../../shared/hooks/use-safe-submit'
@@ -19,21 +20,30 @@ export function DeliveryCashPage() {
   const [received, setReceived] = useState('')
   const [note, setNote] = useState('')
   const [isSaved, setIsSaved] = useState(false)
-  const shifts = useLoad<CashShiftSummary[]>('/cash-shifts?open=true').data
-  const [chosenShift, setShift] = useState<string>()
+  const open = useLoad<CashShiftSummary[]>('/cash-shifts?open=true')
+  const locations = useLoad<Location[]>('/locations').data
+  const [chosenPlace, setPlace] = useState<string>()
   const settlements = useLoad<Settlement[]>('/delivery-cash/settlements')
   const payout = useSafeSubmit<object, void>('payout', '/delivery-cash/settle')
   const { busy, error } = payout
+  const { reload: reloadShifts } = open
+  useEffect(() => {
+    // The drawer may have been closed in the meantime.
+    if (error) void reloadShifts()
+  }, [error, reloadShifts])
   const payments = owed.data?.filter((p) => chosen.includes(p.paymentId)) ?? []
   // Our own people bring the cash back to the shop, and a carrier sends it to the bank.
-  const usual = payments.length > 0 && payments.every((p) => p.carrier === 'Own delivery') ? (shifts?.[0]?.id ?? '') : ''
-  const cashShiftId = chosenShift ?? usual
+  const isOwn = payments.some((p) => p.courier)
+  const places = new Set(payments.map((p) => p.locationId))
+  const shifts = open.data?.filter((s) => !isOwn || places.has(s.locationId)) ?? []
+  // Cash in a wrong drawer makes two counts wrong, so the page only chooses if there is no doubt.
+  const place = chosenPlace ?? (!isOwn ? 'bank' : places.size === 1 && shifts.length === 1 ? shifts[0]!.id : '')
   const expected = addAmounts(payments.map((p) => p.amount))
   const done = () => {
     setChosen([])
     setReceived('')
     setNote('')
-    setShift(undefined)
+    setPlace(undefined)
     setIsSaved(true)
     void owed.reload()
     void settlements.reload()
@@ -55,7 +65,7 @@ export function DeliveryCashPage() {
           onSubmit={(e) => {
             e.preventDefault()
             setIsSaved(false)
-            void payout.submit({ paymentIds: chosen, received, ...(note.trim() && { note }), ...(cashShiftId && { cashShiftId }) }, done)
+            void payout.submit({ paymentIds: chosen, received, ...(note.trim() && { note }), ...(place !== 'bank' && { cashShiftId: place }) }, done)
           }}
         >
           <div className="table">
@@ -84,7 +94,7 @@ export function DeliveryCashPage() {
                       <a href={`#/orders/${p.orderId}`}>{p.number}</a>
                     </td>
                     <td>
-                      {p.carrier === 'Own delivery' ? t('Our own delivery') : p.carrier} {p.trackingCode && <span className="muted">{p.trackingCode}</span>}
+                      {p.courier ? <ActorName actor={p.courier} /> : p.carrier} {p.trackingCode && <span className="muted">{p.trackingCode}</span>}
                     </td>
                     <td>{formatTime(p.collectedAt)}</td>
                     <td className="number">{formatMoney(p.amount, p.currency)}</td>
@@ -99,18 +109,19 @@ export function DeliveryCashPage() {
               <Field label={t('What arrived at the shop')} error={fieldError(error, 'received')}>
                 <MoneyInput value={received} onChange={setReceived} required />
               </Field>
-              {shifts && shifts.length > 0 && (
-                <Field label={t('Where the money is now')}>
-                  <select value={cashShiftId} onChange={(e) => setShift(e.target.value)}>
-                    <option value="">{t('On the bank account')}</option>
-                    {shifts.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {t('In the drawer {register}', { register: s.register })}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-              )}
+              <ErrorBox error={open.error} />
+              <Field label={t('Where the money is now')}>
+                <select value={shifts.some((s) => s.id === place) || place === 'bank' ? place : ''} onChange={(e) => setPlace(e.target.value)} required>
+                  <option value="">{t('Choose…')}</option>
+                  {shifts.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {t('In the drawer {register}, {location}', { register: s.register, location: locations?.find((l) => l.id === s.locationId)?.name ?? '' })}
+                    </option>
+                  ))}
+                  <option value="bank">{t('On the bank account')}</option>
+                </select>
+              </Field>
+              {isOwn && open.data && shifts.length === 0 && <p className="warning">{t('No cash shift is open at the location of these orders. Open one first, so the cash gets into its drawer.')}</p>}
               <Field label={t('Why, if it is another amount. For example the fee of the carrier')} error={fieldError(error, 'note')}>
                 <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} />
               </Field>

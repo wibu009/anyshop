@@ -8,7 +8,7 @@ import { Field, fieldError } from '../../../shared/ui/field'
 import { t } from '../../../shared/i18n/t'
 import { usePosition } from '../../../shared/hooks/use-position'
 import type { MapPoint } from '../../../shared/lib/journey'
-import { DeliveryMapView } from '../../../shared/ui/delivery-map'
+import { ShopMap } from '../../online/shop-map'
 
 function LocationForm({ initial, onSaved }: { initial?: Location; onSaved: () => Promise<void> }) {
   const [id, setId] = useState(() => initial?.id ?? crypto.randomUUID())
@@ -46,10 +46,15 @@ function LocationForm({ initial, onSaved }: { initial?: Location; onSaved: () =>
       {isMapOpen ? (
         <>
           <p className="muted">{t('Tap the place on the map. Customers see it when they follow a delivery.')}</p>
-          <DeliveryMapView shop={point} onPick={setPoint} label={t('Map to show the location')} />
+          <ShopMap shop={point} onPick={setPoint} label={t('Map to show the location')} />
           <button type="button" className="secondary" disabled={here.busy} onClick={() => here.ask(setPoint)}>
             {t('I am there now')}
-          </button>
+          </button>{' '}
+          {point && (
+            <button type="button" className="secondary" onClick={() => setPoint(null)}>
+              {t('Take it off the map')}
+            </button>
+          )}
           {here.problem && <p className="warning">{here.problem}</p>}
         </>
       ) : (

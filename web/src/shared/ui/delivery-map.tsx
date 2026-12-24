@@ -6,7 +6,8 @@ export interface MapProps {
   shop?: MapPoint | null
   door?: MapPoint | null
   position?: (MapPoint & { accuracy?: number | null }) | null
-  tiles?: string
+  /** Where the pictures come from. Empty for a map without pictures. The shop decides. */
+  tiles: string
   /** Lets somebody choose a place. */
   onPick?: (point: MapPoint) => void
   label: string

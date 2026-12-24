@@ -1,5 +1,6 @@
 using AnyShop.Modules.Orders.Domain.Online;
 using AnyShop.Modules.Orders.Domain.Orders;
+using AnyShop.Modules.Payments.Contracts;
 
 namespace AnyShop.Modules.Orders.Application.Online;
 
@@ -11,11 +12,11 @@ public sealed record JourneyStep(string Kind, string? Place, string? Note, DateT
 /// <summary>Everything that happened to an order so far, for the customer and for the shop.</summary>
 internal static class Journey
 {
-    public static IReadOnlyList<JourneyStep> Of(Order order, IEnumerable<Shipment> shipments, IEnumerable<DeliveryStep> steps, DateTimeOffset? paidAt)
+    public static IReadOnlyList<JourneyStep> Of(Order order, IEnumerable<Shipment> shipments, IEnumerable<DeliveryStep> steps, IEnumerable<PaymentInfo> payments)
     {
         var all = new List<JourneyStep> { new("Ordered", null, null, order.CreatedAt) };
         // Cash on delivery is paid when the goods arrive, which the customer knows.
-        if (paidAt is { } paid && order.PaymentChoice != PaymentChoice.OnReceipt)
+        if (order.PaymentChoice != PaymentChoice.OnReceipt && PaidAt(order, payments) is { } paid)
         {
             all.Add(new JourneyStep("Paid", null, null, paid));
         }
@@ -41,5 +42,21 @@ internal static class Journey
         }
 
         return [.. all.OrderBy(s => s.At)];
+    }
+
+    /// <summary>When all of the money was there. A part of it does not count, because the shop still waits then.</summary>
+    private static DateTimeOffset? PaidAt(Order order, IEnumerable<PaymentInfo> payments)
+    {
+        var sum = 0m;
+        foreach (var payment in payments.OrderBy(p => p.CreatedAt))
+        {
+            sum += payment.Amount;
+            if (sum >= order.Total)
+            {
+                return payment.CreatedAt;
+            }
+        }
+
+        return null;
     }
 }

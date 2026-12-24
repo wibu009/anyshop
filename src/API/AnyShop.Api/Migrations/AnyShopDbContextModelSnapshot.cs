@@ -2262,6 +2262,10 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("name");
 
+                    b.Property<DateTimeOffset?>("RemovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("removed_at");
+
                     b.Property<string>("Secret")
                         .IsRequired()
                         .HasMaxLength(1000)
@@ -2273,7 +2277,8 @@ namespace AnyShop.Api.Migrations
 
                     b.HasIndex("Name")
                         .IsUnique()
-                        .HasDatabaseName("ix_carrier_links_name");
+                        .HasDatabaseName("ix_carrier_links_name")
+                        .HasFilter("removed_at IS NULL");
 
                     b.ToTable("carrier_links", (string)null);
                 });

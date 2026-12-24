@@ -7,7 +7,6 @@ using AnyShop.Modules.Orders.Application.Online.Carriers;
 using AnyShop.Modules.Orders.Application.Online.Courier;
 using AnyShop.Modules.Orders.Application.Online.ReportDelivery;
 using AnyShop.Modules.Orders.Application.Online.WhereIsIt;
-using AnyShop.Modules.Orders.Domain.Online;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -22,12 +21,14 @@ internal sealed class DeliveryEndpoints : IEndpoint
 
     public void Map(IEndpointRouteBuilder api)
     {
-        api.MapPost("/online-orders/{id:guid}/steps", (Guid id, StepBody body, Answer<AddStepCommand> answer, CancellationToken ct) =>
-            answer.AfterAsync(new AddStepCommand(body.Id, id, body.Kind, body.Place, body.Note, body.ArriveUntil), ct));
+        api.MapPost("/online-orders/{id:guid}/steps", (Guid id, AddStepCommand step, Answer<AddStepCommand> answer, CancellationToken ct) =>
+            answer.AfterAsync(step with { OrderId = id }, ct));
         api.MapGet("/online-orders/{id:guid}/where", async (Guid id, IQueryHandler<WhereIsOrderQuery, DeliveryMap> handler, CancellationToken ct) =>
             (await handler.HandleAsync(new WhereIsOrderQuery(id), ct)).ToOk());
         api.MapGet("/couriers", async (Guid locationId, IQueryHandler<GetCouriersQuery, IReadOnlyList<Colleague>> handler, CancellationToken ct) =>
             (await handler.HandleAsync(new GetCouriersQuery(locationId), ct)).ToOk());
+
+        api.MapGet("/map", async (IQueryHandler<GetMapQuery, MapSettings> handler, CancellationToken ct) => (await handler.HandleAsync(new GetMapQuery(), ct)).ToOk());
 
         api.MapGet("/deliveries", async (IQueryHandler<GetMyDeliveriesQuery, IReadOnlyList<MyDelivery>> handler, CancellationToken ct) =>
             (await handler.HandleAsync(new GetMyDeliveriesQuery(), ct)).ToOk());
@@ -61,8 +62,6 @@ internal sealed class DeliveryEndpoints : IEndpoint
         api.MapPost("/web-shop/orders/door", async (ShowDoorCommand command, ICommandHandler<ShowDoorCommand, Guid> handler, CancellationToken ct) =>
             (await handler.HandleAsync(command, ct)).ToNoContent()).AllowAnonymous().RequireRateLimiting(RateLimits.Order);
     }
-
-    private sealed record StepBody(Guid Id, DeliveryStepKind? Kind, string? Place, string? Note, DateOnly? ArriveUntil);
 
     private sealed record PositionBody(double? Latitude, double? Longitude, double? Accuracy);
 

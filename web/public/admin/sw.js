@@ -30,7 +30,8 @@ async function loadAll(cache, assets, known = new Set()) {
       if (!asset.endsWith('.js')) return
       const script = await (await cache.match(asset, anyVersion)).text()
       // Styles that come later are fonts for the designer. A till does not need them.
-      await loadAll(cache, named(script, /["'`](?:\.\/|\/?assets\/)([^"'`/]+\.js)["'`]/g), known)
+      // The same goes for maps, whose pictures need a connection anyway.
+      await loadAll(cache, named(script, /["'`](?:\.\/|\/?assets\/)((?!leaflet)[^"'`/]+\.js)["'`]/g), known)
     }),
   )
   return [...known]

@@ -65,14 +65,14 @@ internal sealed class OwnDeliveries(IReadDb db, ICurrentAccess access)
     }
 }
 
-internal sealed class StartTripCommandHandler(OnlineDesk desk, IOnlineOrderRepository online, ICurrentAccess access, TimeProvider clock) : ICommandHandler<StartTripCommand, Guid>
+internal sealed class StartTripCommandHandler(OnlineDesk desk, IOnlineOrderRepository online, Positions positions, ICurrentAccess access, TimeProvider clock) : ICommandHandler<StartTripCommand, Guid>
 {
     /// <summary>A trip that is started again after a break is the same trip for the customer.</summary>
     private static readonly TimeSpan SameTrip = TimeSpan.FromHours(3);
 
     public async Task<Result<Guid>> HandleAsync(StartTripCommand command, CancellationToken ct)
     {
-        var locked = await desk.LockShipmentAsync(command.ShipmentId, ct);
+        var locked = await desk.LockShipmentAsync(command.ShipmentId, ct, alsoCourier: true);
         if (!locked.IsSuccess)
         {
             return locked.Error;
@@ -94,12 +94,15 @@ internal sealed class StartTripCommandHandler(OnlineDesk desk, IOnlineOrderRepos
             online.Add(DeliveryStep.Create(Guid.CreateVersion7(), order.Id, DeliveryStepKind.OutForDelivery, null, null, actor, now));
         }
 
+        await positions.StartAsync(shipment.Id, ct);
         return shipment.Id;
     }
 }
 
 internal sealed class SharePositionCommandHandler(OwnDeliveries own, Positions positions, TimeProvider clock) : ICommandHandler<SharePositionCommand, Guid>
 {
+    private static readonly Error NoTrip = Error.Conflict("no_trip", "This trip has ended, so nobody sees where you are. Start it again.");
+
     public async Task<Result<Guid>> HandleAsync(SharePositionCommand command, CancellationToken ct)
     {
         if (!Door.IsOnEarth(command.Latitude, command.Longitude))
@@ -112,10 +115,15 @@ internal sealed class SharePositionCommandHandler(OwnDeliveries own, Positions p
             return OnlineOrderErrors.NotOnTheWay;
         }
 
+        if (!await positions.IsTripAsync(command.ShipmentId, ct))
+        {
+            return NoTrip;
+        }
+
         await positions.ShareAsync(command.ShipmentId, new Position(command.Latitude!.Value, command.Longitude!.Value,
             command.Accuracy is >= 0 and < 100_000 ? command.Accuracy : null, clock.GetUtcNow()), ct);
-        // The delivery may have ended at the same moment. Then nothing of the trip may stay.
-        if (!await own.IsOnTheWayAsync(command.ShipmentId, ct))
+        // The trip may have ended at the same moment. Then nothing of it may stay.
+        if (!await positions.IsTripAsync(command.ShipmentId, ct) || !await own.IsOnTheWayAsync(command.ShipmentId, ct))
         {
             await positions.ClearAsync(command.ShipmentId, ct);
         }

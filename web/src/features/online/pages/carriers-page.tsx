@@ -12,6 +12,7 @@ interface Carrier {
   name: string
   createdAt: string
   lastMessageAt: string | null
+  canRead: boolean
 }
 
 const addressOf = (id: string) => `${window.location.origin}/api/carriers/${id}/notify`
@@ -32,6 +33,7 @@ export function CarriersPage() {
         <section key={carrier.id} className="card wide">
           <h2>{carrier.name}</h2>
           <p>{carrier.lastMessageAt ? t('Last message {time}', { time: formatTime(carrier.lastMessageAt) }) : t('No message has arrived yet.')}</p>
+          {!carrier.canRead && <p className="warning">{t('The key of the server changed, so it cannot read the secret of this carrier any more. Disconnect it, and connect it again.')}</p>}
           <p>
             {t('Messages go to')} <code>{addressOf(carrier.id)}</code>
           </p>

@@ -71,7 +71,7 @@ internal sealed class DeliveryCash(
 
         // Money that a carrier paid out must not disappear without a trace.
         audit.Record(new AuditEvent("delivery_cash.settled", "DeliverySettlement", id.ToString(),
-            $"A carrier paid out {DecimalText.Format(received)} for {owed.Count} payments of {DecimalText.Format(expected)}"));
+            $"Money of deliveries arrived: {DecimalText.Format(received)} for {owed.Count} payments of {DecimalText.Format(expected)}"));
         settlements.Add(DeliverySettlement.Create(id, owed, received, note, currentActor.Get(), fingerprint, clock.GetUtcNow(), cashShiftId));
         await unitOfWork.SaveChangesAsync(ct);
         return true;

@@ -197,6 +197,14 @@ public sealed class Order
         return Result.Success;
     }
 
+    /// <summary>The customer chose to pay in advance, and not all of the money is there. Until then, nobody prepares the goods.</summary>
+    public bool IsWaitingForMoney =>
+        Status == OrderStatus.Confirmed && FulfillmentStatus == FulfillmentStatus.Unfulfilled && Total > 0
+        && PaymentChoice is not (null or Domain.Online.PaymentChoice.OnReceipt) && PaymentStatus is PaymentStatus.Unpaid or PaymentStatus.PartiallyPaid;
+
+    /// <summary>The customer waits for the goods, and nothing else holds them up.</summary>
+    public bool IsExpected => Status == OrderStatus.Confirmed && !IsWaitingForMoney && (FulfillmentStatus == FulfillmentStatus.Unfulfilled || IsOnTheWay);
+
     /// <summary>What the customer can expect now.</summary>
     public void Expect(DateOnly from, DateOnly until) => (ArriveFrom, ArriveUntil) = (from, until);
 

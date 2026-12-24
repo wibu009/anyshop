@@ -1,6 +1,7 @@
 using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain;
+using AnyShop.Modules.Identity.Contracts;
 
 namespace AnyShop.Modules.Orders.Application.Online.GetDeliveryCash;
 
@@ -8,5 +9,7 @@ namespace AnyShop.Modules.Orders.Application.Online.GetDeliveryCash;
 [Requires(Permission.ConfirmPayments)]
 public sealed record GetDeliveryCashQuery : IQuery<IReadOnlyList<OwedDeliveryCash>>;
 
+/// <param name="LocationId">Where the order belongs, so the cash goes into a drawer there.</param>
+/// <param name="Courier">Who of the shop has the cash, if no carrier does.</param>
 public sealed record OwedDeliveryCash(
-    Guid PaymentId, Guid OrderId, string Number, string Carrier, string? TrackingCode, string Currency, decimal Amount, DateTimeOffset CollectedAt);
+    Guid PaymentId, Guid OrderId, string Number, string Carrier, string? TrackingCode, string Currency, decimal Amount, DateTimeOffset CollectedAt, Guid LocationId, ActorResponse? Courier);

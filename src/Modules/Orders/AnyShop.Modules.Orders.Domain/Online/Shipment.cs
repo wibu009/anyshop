@@ -63,6 +63,9 @@ public sealed class Shipment
         return Result.Success;
     }
 
+    /// <summary>Somebody else of the shop brings it from now on.</summary>
+    public void GiveTo(Guid courierId) => CourierId = courierId;
+
     /// <summary>Its texts may lead to the customer (rule 10.2).</summary>
     public void Forget() => (TrackingCode, FailureReason) = (null, null);
 

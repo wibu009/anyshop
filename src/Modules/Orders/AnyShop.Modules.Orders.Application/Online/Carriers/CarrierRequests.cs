@@ -1,14 +1,15 @@
 using System.Globalization;
 using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
-using AnyShop.Common.Application;
+using System.Text;
 using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Data;
+using AnyShop.Common.Application.Idempotency;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Application.Secrets;
-using AnyShop.Common.Domain;
+using AnyShop.Common.Application;
 using AnyShop.Common.Domain.Results;
+using AnyShop.Common.Domain;
 using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Orders.Application.Online.ReportDelivery;
 using AnyShop.Modules.Orders.Application.Online.SendOrder;
@@ -22,7 +23,8 @@ namespace AnyShop.Modules.Orders.Application.Online.Carriers;
 [Requires(Permission.ManageOnlineOrders)]
 public sealed record GetCarriersQuery : IQuery<IReadOnlyList<CarrierResponse>>;
 
-public sealed record CarrierResponse(Guid Id, string Name, DateTimeOffset CreatedAt, DateTimeOffset? LastMessageAt);
+/// <param name="CanRead">False if the key of the server changed. Then no message counts until somebody connects the carrier again.</param>
+public sealed record CarrierResponse(Guid Id, string Name, DateTimeOffset CreatedAt, DateTimeOffset? LastMessageAt, bool CanRead);
 
 /// <param name="Id">Chosen by the client. It is a part of the address where the carrier sends its messages.</param>
 /// <param name="Name">The same as on the shipments.</param>
@@ -56,10 +58,11 @@ public sealed record ReceiveCarrierMessageCommand(Guid CarrierId, string? Time, 
 /// <param name="ArriveUntil">When the goods should arrive, as the carrier thinks now.</param>
 public sealed record CarrierMessage(Guid Id, string? TrackingCode, string? Step, string? Place, string? Note, DateOnly? ArriveUntil);
 
-internal sealed class GetCarriersQueryHandler(IReadDb db) : IQueryHandler<GetCarriersQuery, IReadOnlyList<CarrierResponse>>
+internal sealed class GetCarriersQueryHandler(IReadDb db, ISecretBox secrets) : IQueryHandler<GetCarriersQuery, IReadOnlyList<CarrierResponse>>
 {
     public async Task<Result<IReadOnlyList<CarrierResponse>>> HandleAsync(GetCarriersQuery query, CancellationToken ct) =>
-        await db.Query<CarrierLink>().OrderBy(c => c.Name).Select(c => new CarrierResponse(c.Id, c.Name, c.CreatedAt, c.LastMessageAt)).ToListAsync(ct);
+        (await db.Query<CarrierLink>().Where(c => c.RemovedAt == null).OrderBy(c => c.Name).ToListAsync(ct))
+            .ConvertAll(c => new CarrierResponse(c.Id, c.Name, c.CreatedAt, c.LastMessageAt, secrets.Open(CarrierSecrets.PurposeOf(c.Id), c.Secret) is not null));
 }
 
 internal sealed class AddCarrierCommandHandler(IOnlineOrderRepository online, IReadDb db, ISecretBox secrets, IAuditLog audit, TimeProvider clock) : ICommandHandler<AddCarrierCommand, Guid>
@@ -79,8 +82,15 @@ internal sealed class AddCarrierCommandHandler(IOnlineOrderRepository online, IR
             return link.Error;
         }
 
-        if (command.Id == Guid.Empty || link.Value.Name == SendOrderCommandHandler.OwnDelivery
-            || await db.Query<CarrierLink>().AnyAsync(c => c.Id == command.Id || c.Name == link.Value.Name, ct))
+        var others = await db.Query<CarrierLink>().ToListAsync(ct);
+        if (others.Find(c => c.Id == command.Id) is { RemovedAt: null } same && same.Name == link.Value.Name && secrets.Open(CarrierSecrets.PurposeOf(same.Id), same.Secret) == command.Secret)
+        {
+            // The answer to the first try got lost.
+            return same.Id;
+        }
+
+        if (command.Id == Guid.Empty || string.Equals(link.Value.Name, SendOrderCommandHandler.OwnDelivery, StringComparison.OrdinalIgnoreCase)
+            || others.Exists(c => c.Id == command.Id || (c.RemovedAt is null && string.Equals(c.Name, link.Value.Name, StringComparison.OrdinalIgnoreCase))))
         {
             return Error.InvalidField("name", "This carrier is connected already. Remove it first to give it another secret.");
         }
@@ -91,18 +101,25 @@ internal sealed class AddCarrierCommandHandler(IOnlineOrderRepository online, IR
     }
 }
 
-internal sealed class RemoveCarrierCommandHandler(IOnlineOrderRepository online, IAuditLog audit) : ICommandHandler<RemoveCarrierCommand, Guid>
+internal sealed class RemoveCarrierCommandHandler(IOnlineOrderRepository online, IAuditLog audit, TimeProvider clock) : ICommandHandler<RemoveCarrierCommand, Guid>
 {
     public async Task<Result<Guid>> HandleAsync(RemoveCarrierCommand command, CancellationToken ct)
     {
         if (await online.FindCarrierAsync(command.Id, ct) is { } link)
         {
-            online.Remove(link);
+            link.Remove(clock.GetUtcNow());
             audit.Record(new AuditEvent("carrier.removed", "Carrier", command.Id.ToString(), $"Disconnected the carrier \"{link.Name}\""));
         }
 
         return command.Id;
     }
+}
+
+/// <summary>The history names a carrier like a person, also after somebody disconnected it.</summary>
+internal sealed class CarrierNames(IReadDb db) : IOtherActors
+{
+    public async Task<IReadOnlyDictionary<Guid, string>> FindNamesAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct) =>
+        await db.Query<CarrierLink>().Where(c => ids.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.Name, ct);
 }
 
 internal static class CarrierSecrets
@@ -132,13 +149,23 @@ internal sealed class ReceiveCarrierMessageCommandHandler(
             return NotSigned;
         }
 
-        if (Read(command.Body) is not { TrackingCode: { } code } message || message.Id == Guid.Empty || message.Place?.Length > 100 || message.Note?.Length > 200)
+        if (Read(command.Body) is not { } message)
         {
             return Unreadable;
         }
 
+        var checks = new InputChecks();
+        RequestFingerprint.CheckId(checks, message.Id);
+        var code = checks.Text(message.TrackingCode, "trackingCode", "The tracking code", 100);
+        var place = checks.OptionalText(message.Place, "place", "The place", 100);
+        var note = checks.OptionalText(message.Note, "note", "The note", 200);
+        if (checks.Error is { } error)
+        {
+            return error;
+        }
+
         link.Hear(now);
-        if (await online.FindShipmentAsync(link.Name, code.Trim(), ct) is not { } shipment || await orders.LockAsync(shipment.OrderId, ct) is not { } order)
+        if (await online.FindShipmentAsync(link.Name, code, ct) is not { } shipment || await orders.LockAsync(shipment.OrderId, ct) is not { } order)
         {
             return Unknown;
         }
@@ -158,10 +185,10 @@ internal sealed class ReceiveCarrierMessageCommandHandler(
         switch (message.Step)
         {
             case nameof(DeliveryReport.Delivered) or nameof(DeliveryReport.Failed) or nameof(DeliveryReport.TryAgain):
-                var reported = await reporter.ReportAsync(order, shipment, Enum.Parse<DeliveryReport>(message.Step), message.Note ?? "The carrier could not deliver it", collected: null, actor, ct, message.Id);
+                var reported = await reporter.ReportAsync(order, shipment, Enum.Parse<DeliveryReport>(message.Step), note ?? "The carrier could not deliver it", collected: null, actor, ct, message.Id);
                 return reported.IsSuccess ? true : reported.Error;
             case nameof(DeliveryStepKind.AtPlace) or nameof(DeliveryStepKind.OutForDelivery) or nameof(DeliveryStepKind.Delayed) when shipment.ClosedAt is null:
-                online.Add(DeliveryStep.Create(message.Id, order.Id, Enum.Parse<DeliveryStepKind>(message.Step), message.Place, message.Note, actor, now));
+                online.Add(DeliveryStep.Create(message.Id, order.Id, Enum.Parse<DeliveryStepKind>(message.Step), place, note, actor, now));
                 return true;
             default:
                 return shipment.ClosedAt is null ? Unreadable : OnlineOrderErrors.NotOnTheWay;

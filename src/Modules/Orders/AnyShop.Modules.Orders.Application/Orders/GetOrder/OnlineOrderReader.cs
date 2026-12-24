@@ -31,7 +31,8 @@ internal sealed class OnlineOrderReader(
         // People write phone numbers and door codes into it, but whoever packs the order needs it.
         var note = !isMasked || access.Has(Permission.ManageOnlineOrders) ? contact.Note : null;
         var paid = (await payments.GetBalanceAsync(order.Id, ct)).Paid;
-        var isOpen = order.Status == OrderStatus.Confirmed && (order.FulfillmentStatus == FulfillmentStatus.Unfulfilled || order.IsOnTheWay);
+        var steps = await db.Query<DeliveryStep>().Where(s => s.OrderId == order.Id).ToListAsync(ct);
+        var expected = Expectation.Of(order, steps, await dates.GetTodayAsync(ct));
         return new OnlineOrderResponse(order.Delivery!.Value.ToString(), order.PaymentChoice!.Value.ToString(), order.DeliveryFee, order.PayBefore,
             order.ConfirmBefore, order.IsOnTheWay, order.Status == OrderStatus.Cancelled ? 0 : Math.Max(0, order.Total - paid), order.CancelledAt,
             order.CancelReason,
@@ -42,7 +43,6 @@ internal sealed class OnlineOrderReader(
                 s.Id, s.Carrier, s.TrackingCode, s.ToCollect, s.Status.ToString(), s.FailureReason, s.SentAt, s.ClosedAt, names[s.Actor],
                 s.CourierId is { } courier ? names[new Actor(ActorType.Human, courier, OnBehalfOfId: null)] : null)),
             online.Payments, [.. online.Refunds.Select(r => new GatewayRefundResponse(r.Id, r.PaymentId, r.Amount, r.Status, r.NeedsPerson, r.Detail, r.RequestedAt, names[r.RequestedBy]))],
-            isOpen && order is { ArriveFrom: { } from, ArriveUntil: { } until } ? new ExpectedDays(from, until) : null, isOpen && order.ArriveUntil < await dates.GetTodayAsync(ct),
-            Journey.Of(order, shipments, await db.Query<DeliveryStep>().Where(s => s.OrderId == order.Id).ToListAsync(ct), (await payments.GetMoneyAsync(order.Id, ct)).Payments.FirstOrDefault()?.CreatedAt));
+            expected.Days, expected.IsLate, Journey.Of(order, shipments, steps, (await payments.GetMoneyAsync(order.Id, ct)).Payments));
     }
 }

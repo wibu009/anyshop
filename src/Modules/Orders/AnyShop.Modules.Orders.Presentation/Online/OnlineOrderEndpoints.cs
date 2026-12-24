@@ -43,7 +43,7 @@ internal sealed class OnlineOrderEndpoints : IEndpoint
             answer.AfterAsync(command, ct));
         api.MapPost("/shipments", (SendOrderCommand command, Answer<SendOrderCommand> answer, CancellationToken ct) => answer.AfterAsync(command, ct));
         api.MapPost("/shipments/{id:guid}/report", (Guid id, ReportBody body, Answer<ReportDeliveryCommand> answer, CancellationToken ct) =>
-            answer.AfterAsync(new ReportDeliveryCommand(id, body.Report, body.Reason, body.Collected), ct));
+            answer.AfterAsync(new ReportDeliveryCommand(id, body.Report, body.Reason, body.Collected, body.CourierId), ct));
         api.MapPost("/shipments/{id:guid}/came-back", (Guid id, CameBackBody body, Answer<ReceiveFailedDeliveryCommand> answer, CancellationToken ct) =>
             answer.AfterAsync(new ReceiveFailedDeliveryCommand(body.Id, id, body.Lines), ct));
         api.MapPost("/refund-requests", (RequestRefundCommand command, Answer<RequestRefundCommand> answer, CancellationToken ct) =>
@@ -70,7 +70,7 @@ internal sealed class OnlineOrderEndpoints : IEndpoint
 
     private sealed record HandOverBody(decimal? ExpectedAmount, Guid? CashShiftId, decimal? CashReceived, TransferPart? Transfer = null);
 
-    private sealed record ReportBody(DeliveryReport? Report, string? Reason, decimal? Collected);
+    private sealed record ReportBody(DeliveryReport? Report, string? Reason, decimal? Collected, Guid? CourierId);
 
     private sealed record CameBackBody(Guid Id, List<ReturnLineInput>? Lines);
 }

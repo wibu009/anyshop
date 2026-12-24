@@ -26,22 +26,22 @@ internal sealed class OnlineDesk(
         await orders.LockAsync(orderId, ct) is { } order && access.Get().CanUse(order.LocationId) ? order : OrderErrors.NotFound;
 
     /// <summary>Locks the order of a shipment, and then loads the shipment.</summary>
-    public async Task<Result<(Order Order, Shipment Shipment)>> LockShipmentAsync(Guid shipmentId, CancellationToken ct)
+    /// <param name="alsoCourier">Whoever has the goods may finish the delivery, also after a move to another location.</param>
+    public async Task<Result<(Order Order, Shipment Shipment)>> LockShipmentAsync(Guid shipmentId, CancellationToken ct, bool alsoCourier = false)
     {
         if (await online.FindShipmentAsync(shipmentId, ct) is not { } shipment)
         {
             return OnlineOrderErrors.ShipmentNotFound;
         }
 
-        var order = await LockAsync(shipment.OrderId, ct);
-        if (!order.IsSuccess)
+        if (await orders.LockAsync(shipment.OrderId, ct) is not { } order)
         {
             return OnlineOrderErrors.ShipmentNotFound;
         }
 
         // It may have changed while this waited for the order.
         await online.ReloadAsync(shipment, ct);
-        return (order.Value, shipment);
+        return access.Get().CanUse(order.LocationId) || (alsoCourier && shipment.CourierId == access.Get().Actor.Id) ? (order, shipment) : OnlineOrderErrors.ShipmentNotFound;
     }
 
     /// <summary>Cancels the order and makes its goods available again. The order must be locked.</summary>

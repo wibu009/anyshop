@@ -45,6 +45,14 @@ function OrderTable({ isOpen }: { isOpen: boolean }) {
                       <span className="state" data-tone={tone}>
                         {step}
                       </span>
+                      {order.isLate && (
+                        <>
+                          {' '}
+                          <span className="state" data-tone="bad">
+                            {t('Late')}
+                          </span>
+                        </>
+                      )}
                       {order.payBefore && <div className="muted">{t('until {payBefore}', { payBefore: formatTime(order.payBefore) })}</div>}
                       {order.arriveUntil && <div className="muted">{t('expected until {day}', { day: formatDay(order.arriveUntil) })}</div>}
                       {order.confirmBefore && <div className="muted">{t('ends {confirmBefore}', { confirmBefore: formatTime(order.confirmBefore) })}</div>}

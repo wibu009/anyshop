@@ -16,6 +16,13 @@ namespace AnyShop.Modules.Orders.Application.Online.WhereIsIt;
 [Public]
 public sealed record WhereIsItQuery(string? Token) : IQuery<DeliveryMap>;
 
+/// <summary>The settings of a map, for whoever delivers and for whoever shows a location on it.</summary>
+[Requires(Permission.Deliver, Permission.ManageOnlineOrders, Permission.PublishConfiguration)]
+public sealed record GetMapQuery : IQuery<MapSettings>;
+
+/// <param name="Tiles">Where the pictures of the map come from. Empty for a map without pictures.</param>
+public sealed record MapSettings(string Tiles);
+
 /// <summary>The same for the shop.</summary>
 [Requires(Permission.ManageOnlineOrders)]
 public sealed record WhereIsOrderQuery(Guid OrderId) : IQuery<DeliveryMap>;
@@ -32,6 +39,11 @@ public sealed record DeliveryMap(MapPoint? Shop, MapPoint? Door, Position? Posit
 public sealed record ShowDoorCommand(string? Token, double? Latitude, double? Longitude) : ICommand<Guid>, ITransactionalCommand
 {
     string ITransactionalCommand.LockKey => $"door:{Online.TrackingToken.Hash(Token ?? "")}";
+}
+
+internal sealed class GetMapQueryHandler(ISettings settings) : IQueryHandler<GetMapQuery, MapSettings>
+{
+    public async Task<Result<MapSettings>> HandleAsync(GetMapQuery query, CancellationToken ct) => new MapSettings(await settings.GetAsync(WebShop.MapTiles, ct));
 }
 
 internal sealed class DeliveryMaps(IReadDb db, IInventory inventory, Positions positions, ISettings settings)
@@ -52,7 +64,10 @@ internal sealed class DeliveryMaps(IReadDb db, IInventory inventory, Positions p
 internal sealed class WhereIsItQueryHandler(IReadDb db, DeliveryMaps maps) : IQueryHandler<WhereIsItQuery, DeliveryMap>
 {
     public async Task<Result<DeliveryMap>> HandleAsync(WhereIsItQuery query, CancellationToken ct) =>
-        await TrackOrderQueryHandler.FindAsync(db, query.Token, ct) is { } order ? await maps.GetAsync(order, showsDoor: true, ct) : WebShopErrors.TrackingNotFound;
+        await TrackOrderQueryHandler.FindAsync(db, query.Token, ct) is not { } order ? WebShopErrors.TrackingNotFound
+        // The door is the address, and somebody who comes nearer shows it as well. The link that finding an order makes shows neither.
+        : TrackOrderQueryHandler.IsOwn(order, query.Token) ? await maps.GetAsync(order, showsDoor: true, ct)
+        : new DeliveryMap(null, null, null, "", CanShowDoor: false);
 }
 
 internal sealed class WhereIsOrderQueryHandler(IReadDb db, DeliveryMaps maps, ICurrentAccess currentAccess) : IQueryHandler<WhereIsOrderQuery, DeliveryMap>
@@ -76,7 +91,7 @@ internal sealed class ShowDoorCommandHandler(IReadDb db, IOrderRepository orders
             return Door.NoPlace;
         }
 
-        if (await TrackOrderQueryHandler.FindAsync(db, command.Token, ct) is not { Id: var id } || await orders.LockAsync(id, ct) is not { } order)
+        if (await TrackOrderQueryHandler.FindAsync(db, command.Token, ct) is not { } found || !TrackOrderQueryHandler.IsOwn(found, command.Token) || await orders.LockAsync(found.Id, ct) is not { } order)
         {
             return WebShopErrors.TrackingNotFound;
         }

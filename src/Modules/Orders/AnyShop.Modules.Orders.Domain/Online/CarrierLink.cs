@@ -20,6 +20,9 @@ public sealed class CarrierLink
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset? LastMessageAt { get; private set; }
 
+    /// <summary>It stays after that, because the history of orders names it. Only its secret is gone.</summary>
+    public DateTimeOffset? RemovedAt { get; private set; }
+
     public static Result<CarrierLink> Create(Guid id, string? name, string? secret, Func<string, string> close, DateTimeOffset now)
     {
         var checks = new InputChecks();
@@ -27,6 +30,8 @@ public sealed class CarrierLink
         checks.That(secret is { Length: >= 24 and <= 200 }, "secret", "The secret needs 24 to 200 characters.");
         return checks.Error is { } error ? error : new CarrierLink { Id = id, Name = carrier, Secret = close(secret!), CreatedAt = now };
     }
+
+    public void Remove(DateTimeOffset now) => (Secret, RemovedAt) = ("", now);
 
     public void Hear(DateTimeOffset now) => LastMessageAt = now;
 }

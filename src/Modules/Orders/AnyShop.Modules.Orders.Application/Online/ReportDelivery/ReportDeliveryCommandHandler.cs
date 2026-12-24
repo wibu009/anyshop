@@ -7,7 +7,7 @@ using AnyShop.Modules.Orders.Domain.Online;
 
 namespace AnyShop.Modules.Orders.Application.Online.ReportDelivery;
 
-internal sealed class ReportDeliveryCommandHandler(OnlineDesk desk, DeliveryReporter reporter, ICurrentAccess access, IAuditLog audit, Currency currency) : ICommandHandler<ReportDeliveryCommand, Guid>
+internal sealed class ReportDeliveryCommandHandler(OnlineDesk desk, DeliveryReporter reporter, IColleagues colleagues, ICurrentAccess access, Currency currency) : ICommandHandler<ReportDeliveryCommand, Guid>
 {
     public async Task<Result<Guid>> HandleAsync(ReportDeliveryCommand command, CancellationToken ct)
     {
@@ -24,7 +24,7 @@ internal sealed class ReportDeliveryCommandHandler(OnlineDesk desk, DeliveryRepo
             return error;
         }
 
-        var locked = await desk.LockShipmentAsync(command.ShipmentId, ct);
+        var locked = await desk.LockShipmentAsync(command.ShipmentId, ct, alsoCourier: true);
         if (!locked.IsSuccess)
         {
             return locked.Error;
@@ -36,19 +36,29 @@ internal sealed class ReportDeliveryCommandHandler(OnlineDesk desk, DeliveryRepo
             return OnlineOrderErrors.ShipmentNotFound;
         }
 
+        if (command.Report == DeliveryReport.TryAgain && shipment.CourierId is { } before)
+        {
+            var courierId = command.CourierId ?? before;
+            // Somebody who has the goods may go on. Everybody else has to be able to do it now.
+            if (courierId != access.Get().Actor.Id && (await colleagues.GetCouriersAsync(order.LocationId, ct)).All(c => c.Id != courierId))
+            {
+                return Error.InvalidField("courierId", "This person may not deliver orders of this location. Choose somebody else.");
+            }
+
+            if (courierId != before && !access.Get().Has(Permission.ManageOnlineOrders))
+            {
+                return AccessErrors.NotAllowed;
+            }
+
+            shipment.GiveTo(courierId);
+        }
+
         if (command.Report == DeliveryReport.Delivered && shipment.Status == ShipmentStatus.Delivered)
         {
             return order.Id;
         }
 
         var reported = await reporter.ReportAsync(order, shipment, command.Report!.Value, reason, command.Collected, access.Get().Actor, ct);
-        if (!reported.IsSuccess)
-        {
-            return reported.Error;
-        }
-
-        audit.Record(new AuditEvent($"delivery.{command.Report.ToString()!.ToLowerInvariant()}", "Order", order.Id.ToString(),
-            $"Reported the delivery of order {order.Number}: {command.Report}"));
-        return order.Id;
+        return reported.IsSuccess ? order.Id : reported.Error;
     }
 }

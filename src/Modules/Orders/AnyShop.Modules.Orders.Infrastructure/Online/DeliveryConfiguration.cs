@@ -29,6 +29,6 @@ internal sealed class CarrierLinkConfiguration : IEntityTypeConfiguration<Carrie
         builder.Property(c => c.Id).ValueGeneratedNever();
         builder.Property(c => c.Name).HasMaxLength(100);
         builder.Property(c => c.Secret).HasMaxLength(1000);
-        builder.HasIndex(c => c.Name).IsUnique();
+        builder.HasIndex(c => c.Name).IsUnique().HasFilter("removed_at IS NULL");
     }
 }

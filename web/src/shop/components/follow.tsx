@@ -36,7 +36,7 @@ function DoorPicker({ token, found, onSaved }: { token: string; found: DeliveryM
   const here = usePosition()
   return (
     <div className="door-picker">
-      <p>{t('Tap your door on the map. Only the shop and whoever brings your order can see it.')}</p>
+      <p>{t('Tap your door on the map. Only the shop can see it.')}</p>
       <DeliveryMapView shop={found.shop} door={door} tiles={found.tiles} onPick={setDoor} label={t('Map to show your door')} />
       <div className="actions">
         <button type="button" className="button second" disabled={here.busy} onClick={() => here.ask(setDoor)}>
@@ -86,13 +86,13 @@ export function Follow({ order, token }: { order: TrackedOrder; token: string })
         </p>
       )}
       {position && found && (
-        <div role="status">
-          <p>
+        <>
+          <p role="status">
             <strong>{found.door ? t('Your order is about {distance} away.', { distance: describeDistance(distance(position, found.door)) }) : t('Your order is on its way to you now.')}</strong>{' '}
             <span className="muted">{t('Seen at {time}', { time: formatClock(position.at) })}</span>
           </p>
           <DeliveryMapView shop={found.shop} door={found.door} position={position} tiles={found.tiles} label={t('Map with your order')} />
-        </div>
+        </>
       )}
       {found?.canShowDoor &&
         (isPicking ? (

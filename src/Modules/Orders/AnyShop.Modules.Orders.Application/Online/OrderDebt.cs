@@ -19,13 +19,16 @@ internal sealed class OrderDebt(IReadDb db, IPayments payments, DeliveryDates da
     public async Task UpdateAsync(Order order, CancellationToken ct)
     {
         var balance = await payments.GetBalanceAsync(order.Id, ct);
-        var waitedForMoney = order.PayBefore is not null;
+        var waitedForMoney = order.IsWaitingForMoney;
         order.UpdatePaymentStatus(balance.Paid, balance.Refunded);
-        if (waitedForMoney && order.PayBefore is null && order is { Status: OrderStatus.Confirmed, Delivery: { } delivery })
+        if (waitedForMoney && order is { IsExpected: true, Delivery: { } delivery })
         {
-            // Nobody prepares goods before the money is there, so the days begin now.
+            // Nobody prepares goods before the money is there, so the days begin now. A later day that the shop promised stays.
             var days = await dates.ForOrderAsync(delivery, ct);
-            order.Expect(days.From, days.Until);
+            if (order.ArriveUntil is null || days.Until > order.ArriveUntil)
+            {
+                order.Expect(days.From, days.Until);
+            }
         }
 
         order.UpdateOwed(balance.Paid, balance.Refunded,

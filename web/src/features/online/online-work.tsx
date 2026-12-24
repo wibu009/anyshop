@@ -70,13 +70,30 @@ function TransferForm(props: Props) {
   )
 }
 
+/** Who of the shop can bring an order. Nothing if nobody can. */
+function CourierSelect({ locationId, label, nobody, value, onChange, error }: { locationId: string; label: string; nobody: string; value: string; onChange: (id: string) => void; error?: string }) {
+  const couriers = useLoad<{ id: string; name: string }[]>(`/couriers?locationId=${locationId}`).data
+  if (!couriers || couriers.length === 0) return null
+  return (
+    <Field label={label} error={error}>
+      <select value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">{nobody}</option>
+        {couriers.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.name}
+          </option>
+        ))}
+      </select>
+    </Field>
+  )
+}
+
 function SendForm(props: Props) {
   const { order, online } = props
   const [carrier, setCarrier] = useState(localStorage.getItem('anyshop.carrier') ?? '')
   const [trackingCode, setTrackingCode] = useState('')
   const [courierId, setCourierId] = useState('')
   const [arriveUntil, setArriveUntil] = useState('')
-  const couriers = useLoad<{ id: string; name: string }[]>(`/couriers?locationId=${order.locationId}`).data
   const { busy, error, unanswered, notice, send } = useOrderRequest('shipment', '/shipments', props)
   return (
     <form
@@ -90,18 +107,7 @@ function SendForm(props: Props) {
       <h3>{t('Send it')}</h3>
       {notice}
       {online.due !== '0' && <p>{t('The carrier has to collect {due}.', { due: formatMoney(online.due, order.currency) })}</p>}
-      {couriers && couriers.length > 0 && (
-        <Field label={t('Who brings it')} error={fieldError(error, 'courierId')}>
-          <select value={courierId} onChange={(e) => setCourierId(e.target.value)}>
-            <option value="">{t('A carrier')}</option>
-            {couriers.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </Field>
-      )}
+      <CourierSelect locationId={order.locationId} label={t('Who brings it')} nobody={t('A carrier')} value={courierId} onChange={setCourierId} error={fieldError(error, 'courierId')} />
       {!courierId && (
         <>
           <Field label={t('Carrier')} error={fieldError(error, 'carrier')}>
@@ -182,7 +188,7 @@ function StepForm({ order, onChanged }: Props) {
 function Way(props: Props) {
   const { order, online } = props
   const user = useUser()
-  const isOpen = online.arrives !== null
+  const isOpen = order.status === 'Confirmed' && (order.fulfillmentStatus === 'Unfulfilled' || online.isOnTheWay)
   const hasCourier = online.shipments.some((s) => s.courier && s.status === 'OnTheWay')
   const [found, setFound] = useState<DeliveryMap>()
   useEffect(() => {
@@ -257,6 +263,7 @@ function ShipmentCard(props: Props & { shipment: Shipment }) {
   const [collected, setCollected] = useState(shipment.toCollect)
   const [conditions, setConditions] = useState<Record<string, string>>({})
   const back = useOrderRequest('return', `/shipments/${shipment.id}/came-back`, props)
+  const [courierId, setCourierId] = useState('')
   const { busy, error, run } = useAction()
   const report = (body: object) => void run(async () => onChanged(await api.post<Order>(`/shipments/${shipment.id}/report`, body)))
   const isOpen = shipment.closedAt === null && can(user, 'ManageOnlineOrders')
@@ -287,7 +294,7 @@ function ShipmentCard(props: Props & { shipment: Shipment }) {
           }}
         >
           {shipment.toCollect !== '0' && (
-            <Field label={t('What the customer paid to the carrier')} error={fieldError(error, 'collected')}>
+            <Field label={shipment.courier ? t('What the customer paid') : t('What the customer paid to the carrier')} error={fieldError(error, 'collected')}>
               <MoneyInput value={collected} onChange={setCollected} required />
             </Field>
           )}
@@ -311,9 +318,10 @@ function ShipmentCard(props: Props & { shipment: Shipment }) {
       )}
       {isOpen && shipment.status === 'Failed' && (
         <>
+          {shipment.courier && <CourierSelect locationId={order.locationId} label={t('Who tries it again')} nobody={t('The same person')} value={courierId} onChange={setCourierId} error={fieldError(error, 'courierId')} />}
           <p>
-            <button type="button" className="secondary" disabled={busy} onClick={() => report({ report: 'TryAgain' })}>
-              {t('The carrier tries again')}
+            <button type="button" className="secondary" disabled={busy} onClick={() => report({ report: 'TryAgain', ...(courierId && { courierId }) })}>
+              {shipment.courier ? t('Try it again') : t('The carrier tries again')}
             </button>
           </p>
           <form

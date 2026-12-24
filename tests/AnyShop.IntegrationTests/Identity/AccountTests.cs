@@ -149,8 +149,8 @@ public sealed class AccountTests : IAsyncLifetime
             .Where(e => e.RoutePattern.RawText != "/api/health")
             .Where(e => !e.RoutePattern.RawText!.Contains("/auth/sign-") && !e.RoutePattern.RawText.EndsWith("/cancel-by-link")
                 && !e.RoutePattern.RawText.Contains("/web-shop/")
-                // Its signature decides, not an account.
-                && !e.RoutePattern.RawText.EndsWith("/gateways/{key}/notify")).ToList();
+                // The signature decides, not an account.
+                && !e.RoutePattern.RawText.EndsWith("/gateways/{key}/notify") && !e.RoutePattern.RawText.EndsWith("/carriers/{id:guid}/notify")).ToList();
         Assert.True(routes.Count >= 14);
 
         foreach (var route in routes)

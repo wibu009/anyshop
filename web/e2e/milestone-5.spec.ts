@@ -113,7 +113,7 @@ test('the web shop and the counter share the last pieces, and a failed delivery 
   // The delivery fails. The piece is not in the shop, so nobody can buy it yet.
   await open(page, 'Online orders')
   await page.getByRole('link', { name: number }).click()
-  await page.getByLabel('Carrier').fill('AI Post')
+  await page.getByRole('textbox', { name: 'Carrier' }).fill('AI Post')
   await page.getByRole('button', { name: 'The carrier has the goods' }).click()
   await page.getByLabel('Or: why did it fail?').fill('Nobody at home')
   await page.getByRole('button', { name: 'The delivery failed' }).click()
@@ -126,7 +126,7 @@ test('the web shop and the counter share the last pieces, and a failed delivery 
   // It is back, so it can be sold again, and the customer sees what happened.
   await page.goto(order)
   await page.getByRole('button', { name: 'Close the delivery' }).click()
-  await expect(page.getByText('Back in the shop', { exact: true })).toBeVisible()
+  await expect(page.locator('.state', { hasText: 'Back in the shop' })).toBeVisible()
   await expect(await stockOf(page, name)).toHaveText('1')
   await late.reload()
   await expect(late.getByRole('button', { name: 'Add to cart' })).toBeEnabled()

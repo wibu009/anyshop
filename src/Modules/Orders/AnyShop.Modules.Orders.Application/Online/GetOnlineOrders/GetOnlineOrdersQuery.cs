@@ -16,9 +16,12 @@ public sealed record GetOnlineOrdersQuery(bool OpenOnly, Guid? Before) : IQuery<
 /// <param name="MissesGoods">The goods it holds are gone, for example sold without a connection (rule 8.2). Somebody has to decide.</param>
 /// <param name="IsMoneyHeld">The customer paid, but the payment gateway keeps the money back. Somebody has to look into its portal.</param>
 /// <param name="IsLate">The goods should be with the customer already.</param>
+/// <param name="IsReady">Packed, and the customer picks it up.</param>
+/// <param name="IsWaitingForMoney">Nobody has to prepare it before all of the money is there.</param>
 /// <param name="IsRefundWaiting">Someone asked for a refund, and it is not approved yet.</param>
 public sealed record OnlineOrderSummary(
     Guid Id, string Number, string Status, string PaymentStatus, string FulfillmentStatus, bool IsOnTheWay, string Delivery, string Payment,
     string Customer, string Phone, string Currency, decimal Total, DateTimeOffset CreatedAt, DateTimeOffset? PayBefore, bool IsRefundWaiting,
     DateTimeOffset? ConfirmBefore, decimal Owed, string? Shipment, decimal OnItsWayBack,
-    bool IsMoneyHeld, bool MissesGoods, bool IsLate, DateOnly? ArriveUntil);
+    bool IsMoneyHeld, bool MissesGoods, bool IsLate, DateOnly? ArriveUntil, bool IsReady,
+    bool IsWaitingForMoney);

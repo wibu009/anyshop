@@ -70,7 +70,7 @@ internal sealed class QuoteCartQueryHandler(
             await seller.GetDeliveryMethodsAsync(ct), await seller.GetPaymentChoicesAsync(ct), await settings.GetAsync(WebShop.HoursToPay, ct), [.. problems],
             await gateway.FindNameAsync(ct), RuleResponse.From(priced.Value.Rules),
             await dates.ForOrderAsync(query.Delivery ?? DeliveryMethod.Delivery, ct),
-            await inventory.GetPlaceAsync(location.Value, ct) is var place ? new PickupPlace(place.Name, place.Address) : null);
+            await settings.GetAsync(WebShop.Pickup, ct) && await inventory.GetPlaceAsync(location.Value, ct) is var place ? new PickupPlace(place.Name, place.Address) : null);
 
         bool IsSold(Guid id) => variants.Value[id] is { IsOnline: true, IsArchived: false };
     }

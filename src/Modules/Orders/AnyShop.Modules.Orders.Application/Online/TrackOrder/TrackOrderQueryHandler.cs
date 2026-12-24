@@ -29,19 +29,17 @@ internal sealed class TrackOrderQueryHandler(IReadDb db, IPayments payments, IGa
         var balance = await payments.GetBalanceAsync(order.Id, ct);
         var due = order.Status == OrderStatus.Confirmed ? Math.Max(0, order.Total - balance.Paid) : 0;
         var account = due > 0 && order.PaymentChoice == PaymentChoice.BankTransfer ? await payout.GetAsync(ct) : null;
-        var isWaiting = order.Status == OrderStatus.Confirmed && order.PayBefore is null && (order.FulfillmentStatus == FulfillmentStatus.Unfulfilled || order.IsOnTheWay);
-        var arrives = isWaiting && order is { ArriveFrom: { } from, ArriveUntil: { } until } ? new ExpectedDays(from, until) : null;
-        return new TrackedOrderResponse(order.Number, StageOf(order, shipment), order.Delivery!.Value.ToString(), order.PaymentChoice!.Value.ToString(),
+        var expected = Expectation.Of(order, steps, await dates.GetTodayAsync(ct));
+        return new TrackedOrderResponse(order.Number, StageOf(order, shipment, expected.IsReady), order.Delivery!.Value.ToString(), order.PaymentChoice!.Value.ToString(),
             order.Currency, order.Total - order.DeliveryFee, order.DeliveryFee, order.Total, balance.Paid, balance.Refunded, due, order.CreatedAt,
-            order.Status == OrderStatus.Confirmed ? order.PayBefore : null, order.ReturnableUntil, order.CancelReason, order.TrackingHash == TrackingToken.Hash(query.Token!) && CanCancel(order, balance.Paid),
+            order.Status == OrderStatus.Confirmed ? order.PayBefore : null, order.ReturnableUntil, order.CancelReason, IsOwn(order, query.Token) && CanCancel(order, balance.Paid),
             contact.Name, Mask.Phone(contact.Phone),
             account is null ? null : new TransferInstructions(account.BankName, account.AccountNumber, account.Holder, due, Message(order),
                 VietQr.Create(account.BankCode, account.AccountNumber, due, order.Currency, Message(order))),
             shipment is null ? null : new TrackedShipment(shipment.Carrier, shipment.TrackingCode, shipment.SentAt),
             [.. order.Lines.OrderBy(l => l.Position).Select(l => new TrackedLine(l.ProductName, l.Options, hasGoods ? l.Serial : null, l.Quantity, l.UnitPrice, l.LineTotal))],
             due > 0 && order.PaymentChoice == PaymentChoice.Online ? await GetOnlineStateAsync(order.Id, ct) : null,
-            arrives, arrives is not null && arrives.Until < await dates.GetTodayAsync(ct),
-            Journey.Of(order, shipments, steps, (await payments.GetMoneyAsync(order.Id, ct)).Payments.FirstOrDefault()?.CreatedAt),
+            expected.Days, expected.IsLate, Journey.Of(order, shipments, steps, (await payments.GetMoneyAsync(order.Id, ct)).Payments),
             order.Delivery == DeliveryMethod.Pickup && await inventory.GetPlaceAsync(order.LocationId, ct) is var place ? new PickupPlace(place.Name, place.Address) : null);
     }
 
@@ -51,6 +49,12 @@ internal sealed class TrackOrderQueryHandler(IReadDb db, IPayments payments, IGa
         var hash = TrackingToken.IsValid(token) ? TrackingToken.Hash(token!) : null;
         return hash is null ? null : await db.Query<Order>().Include(o => o.Lines).SingleOrDefaultAsync(o => o.TrackingHash == hash || o.FoundTrackingHash == hash, ct);
     }
+
+    /// <summary>
+    /// The link from ordering. Whoever only knows the number of an order and a phone number, for example from the label of a parcel,
+    /// gets another link, which shows less and changes nothing.
+    /// </summary>
+    internal static bool IsOwn(Order order, string? token) => order.TrackingHash == TrackingToken.Hash(token!);
 
     private async Task<OnlinePaymentState> GetOnlineStateAsync(Guid orderId, CancellationToken ct)
     {
@@ -65,11 +69,12 @@ internal sealed class TrackOrderQueryHandler(IReadDb db, IPayments payments, IGa
     /// <summary>Banks often drop punctuation, so there is none.</summary>
     private static string Message(Order order) => order.Number.Replace("-", "");
 
-    private static string StageOf(Order order, Shipment? shipment) =>
+    private static string StageOf(Order order, Shipment? shipment, bool isReady) =>
         order.Status == OrderStatus.Cancelled ? "Cancelled"
         : shipment?.Status == ShipmentStatus.Failed ? "DeliveryFailed"
         : order.IsOnTheWay ? "OnTheWay"
         : order.FulfillmentStatus == FulfillmentStatus.Fulfilled ? "Done"
-        : order.PayBefore is not null ? "WaitingForPayment"
+        : order.IsWaitingForMoney ? "WaitingForPayment"
+        : isReady ? "Ready"
         : "Preparing";
 }

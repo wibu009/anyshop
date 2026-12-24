@@ -9,10 +9,9 @@ import { t } from '../i18n/t'
 const names = { shop: t('The shop'), door: t('The door'), position: t('Your order') }
 type Kind = keyof typeof names
 
-const standardTiles = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
 const at = (point: MapPoint): [number, number] => [point.latitude, point.longitude]
 
-export default function LeafletMapView({ shop, door, position, tiles = standardTiles, onPick, label }: MapProps) {
+export default function LeafletMapView({ shop, door, position, tiles, onPick, label }: MapProps) {
   const box = useRef<HTMLDivElement>(null)
   const map = useRef<LeafletMap>(undefined)
   const markers = useRef<Partial<Record<Kind, Marker>>>({})

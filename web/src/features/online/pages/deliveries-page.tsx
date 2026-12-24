@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { api } from '../../../shared/api/client'
+import { ShopMap } from '../shop-map'
+import { api, ApiError } from '../../../shared/api/client'
 import type { Decimal } from '../../../shared/api/types'
 import { useAction } from '../../../shared/hooks/use-action'
 import { useLoad } from '../../../shared/hooks/use-load'
 import { positionProblem } from '../../../shared/hooks/use-position'
 import { formatClock, formatMoney } from '../../../shared/lib/format'
 import type { MapPoint } from '../../../shared/lib/journey'
-import { DeliveryMapView } from '../../../shared/ui/delivery-map'
 import { ErrorBox } from '../../../shared/ui/error-box'
 import { Field, fieldError } from '../../../shared/ui/field'
 import { MoneyInput } from '../../../shared/ui/money-input'
@@ -29,13 +29,20 @@ interface Delivery {
 /** The customer does not need every step of the driver, and the phone needs its battery. */
 const pause = 8_000
 
+/** A device that does not move may stay silent, but the shop forgets a position after three minutes. */
+const longestSilence = 60_000
+
 /** Sends the position of this device to one customer, as long as the page stays open. */
-function useTrip() {
+function useTrip(onEnded: () => void) {
   const [trip, setTrip] = useState<string>()
   const [here, setHere] = useState<MapPoint>()
   const [sentAt, setSentAt] = useState<string>()
   const [problem, setProblem] = useState('')
   const last = useRef(0)
+  const ended = useRef(onEnded)
+  useEffect(() => {
+    ended.current = onEnded
+  })
 
   useEffect(() => {
     if (!trip) return
@@ -46,20 +53,33 @@ function useTrip() {
     const wakeAgain = () => document.visibilityState === 'visible' && stayAwake()
     stayAwake()
     document.addEventListener('visibilitychange', wakeAgain)
+    let known: (MapPoint & { accuracy: number }) | undefined
+    const send = () => {
+      if (!known) return
+      last.current = Date.now()
+      api.post<void>(`/deliveries/${trip}/position`, known).then(
+        () => {
+          if (isOver) return
+          setProblem('')
+          setSentAt(new Date().toISOString())
+        },
+        (e: unknown) => {
+          if (isOver) return
+          if (e instanceof ApiError && [403, 404, 409].includes(e.status)) {
+            // Somebody else ended the delivery, or gave it to another person.
+            setProblem(e.message)
+            setTrip(undefined)
+            ended.current()
+          } else setProblem(t('The customer cannot see you right now, because there is no connection. It goes on by itself.'))
+        },
+      )
+    }
+    const again = setInterval(() => Date.now() - last.current >= longestSilence && send(), 10_000)
     const watch = navigator.geolocation.watchPosition(
       ({ coords }) => {
-        const point = { latitude: coords.latitude, longitude: coords.longitude }
-        setHere(point)
-        if (Date.now() - last.current < pause) return
-        last.current = Date.now()
-        api.post<void>(`/deliveries/${trip}/position`, { ...point, accuracy: coords.accuracy }).then(
-          () => {
-            if (isOver) return
-            setProblem('')
-            setSentAt(new Date().toISOString())
-          },
-          () => !isOver && setProblem(t('The customer cannot see you right now, because there is no connection. It goes on by itself.')),
-        )
+        known = { latitude: coords.latitude, longitude: coords.longitude, accuracy: coords.accuracy }
+        setHere(known)
+        if (Date.now() - last.current >= pause) send()
       },
       (error) => setProblem(positionProblem(error)),
       { enableHighAccuracy: true, maximumAge: 5_000 },
@@ -67,6 +87,7 @@ function useTrip() {
     return () => {
       isOver = true
       navigator.geolocation.clearWatch(watch)
+      clearInterval(again)
       document.removeEventListener('visibilitychange', wakeAgain)
       void lock?.release()
       last.current = 0
@@ -127,14 +148,14 @@ function DeliveryCard({ delivery, trip, onDone }: { delivery: Delivery; trip: Re
         )}
       </div>
       {isActive && (
-        <div className="trip" role="status">
-          <p>
+        <div className="trip">
+          <p role="status">
             <strong>{t('This customer sees where you are.')}</strong>{' '}
             {trip.sentAt && <span className="muted">{t('Last sent {time}', { time: formatClock(trip.sentAt) })}</span>}
           </p>
           <p className="muted">{t('Keep this page open. Sharing ends when you leave it, stop it, or report the delivery.')}</p>
           {trip.problem && <p className="warning">{trip.problem}</p>}
-          {(trip.here || delivery.door) && <DeliveryMapView door={delivery.door} position={trip.here} label={t('Map with your way')} />}
+          {(trip.here || delivery.door) && <ShopMap door={delivery.door} position={trip.here} label={t('Map with your way')} />}
           <button type="button" className="secondary" onClick={trip.stop}>
             {t('Stop sharing')}
           </button>
@@ -145,6 +166,8 @@ function DeliveryCard({ delivery, trip, onDone }: { delivery: Delivery; trip: Re
           <form
             onSubmit={(e) => {
               e.preventDefault()
+              // One wrong touch on the street would record money that nobody has.
+              if (delivery.toCollect !== '0' && !confirm(t('Did {name} pay you {amount}?', { name: delivery.name, amount: formatMoney(collected, delivery.currency) }))) return
               report({ report: 'Delivered', ...(delivery.toCollect !== '0' && { collected }) })
             }}
           >
@@ -181,11 +204,22 @@ function DeliveryCard({ delivery, trip, onDone }: { delivery: Delivery; trip: Re
 /** What the signed-in person brings to customers. Made for a phone. */
 export function DeliveriesPage() {
   const deliveries = useLoad<Delivery[]>('/deliveries')
-  const trip = useTrip()
+  const { reload } = deliveries
+  const trip = useTrip(() => void reload())
+  useEffect(() => {
+    // The office adds and cancels deliveries while somebody is on the way.
+    const timer = setInterval(() => document.visibilityState === 'visible' && void reload(), 60_000)
+    return () => clearInterval(timer)
+  }, [reload])
   return (
     <>
       <h1>{t('My deliveries')}</h1>
       <ErrorBox error={deliveries.error} />
+      {trip.problem && !trip.trip && (
+        <p className="warning" role="status">
+          {trip.problem}
+        </p>
+      )}
       {deliveries.data?.length === 0 && <p>{t('Nothing to deliver right now. Orders appear here when somebody gives them to you.')}</p>}
       {deliveries.data?.map((delivery) => (
         <DeliveryCard key={`${delivery.shipmentId} ${delivery.status}`} delivery={delivery} trip={trip} onDone={deliveries.reload} />

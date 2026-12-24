@@ -15,6 +15,7 @@ import { t } from '../../shared/i18n/t'
 const messages: Record<Stage, [title: string, text: string]> = {
   WaitingForPayment: [t('Please pay to complete your order'), t('We hold the goods for you until the money arrives.')],
   Preparing: [t('Thank you! We have your order'), t('We are getting it ready.')],
+  Ready: [t('Your order is ready'), t('You can pick it up now.')],
   OnTheWay: [t('Your order is on the way'), ''],
   DeliveryFailed: [t('The delivery did not work'), t('The carrier could not hand over the goods. Please contact the shop.')],
   Done: [t('Everything is done'), t('Enjoy it!')],
@@ -25,7 +26,7 @@ function steps(order: TrackedOrder) {
   const all = [
     ...(order.payment !== 'OnReceipt' ? [['WaitingForPayment', t('Pay')]] : []),
     ['Preparing', t('Get ready')],
-    ...(order.delivery === 'Delivery' ? [['OnTheWay', t('Deliver')]] : []),
+    order.delivery === 'Delivery' ? ['OnTheWay', t('Deliver')] : ['Ready', t('Pick up')],
     ['Done', t('Done')],
   ]
   const now = all.findIndex(([stage]) => stage === (order.stage === 'DeliveryFailed' ? 'OnTheWay' : order.stage))

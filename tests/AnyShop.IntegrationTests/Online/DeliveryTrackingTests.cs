@@ -6,6 +6,7 @@ using AnyShop.IntegrationTests.Abstractions;
 using AnyShop.Modules.Accounting.Application.Books;
 using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Inventory.Application.Locations.GetLocations;
+using AnyShop.Modules.Orders.Application.Online.Carriers;
 using AnyShop.Modules.Orders.Application.Online.Courier;
 using AnyShop.Modules.Orders.Application.Online.GetDeliveryCash;
 using AnyShop.Modules.Orders.Application.Online.GetOnlineOrders;
@@ -210,6 +211,165 @@ public sealed class DeliveryTrackingTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NoContent, (await _shop.PostAsync($"/api/carriers/{carrier}/remove", new { })).Status);
         Assert.Equal(HttpStatusCode.Forbidden, (await NotifyAsync(carrier, arrived)).Status);
         await _shop.CheckBooksAsync();
+    }
+
+    [Fact]
+    public async Task Knowing_the_two_numbers_on_a_parcel_shows_neither_the_door_nor_the_driver()
+    {
+        var book = await _shop.AddBookAsync(stock: 9);
+        var courier = await _shop.AddStaffAsync([Permission.Deliver]);
+        var (order, shipment) = (await _shop.PlaceOkAsync(80_000, [(book, 1)], phone: "0912345678"), Guid.NewGuid());
+        Assert.Equal(HttpStatusCode.NoContent, (await AsCustomerAsync("door", new { token = order.Token, latitude = 21.01, longitude = 105.82 })).Status);
+        await SendAsync(order, shipment, courier.Account.Id);
+        // Nobody sees anybody before the trip begins.
+        Assert.Equal("no_trip", (await courier.Client.SendAsync(HttpMethod.Post, $"/api/deliveries/{shipment}/position", Here)).ErrorCode);
+        await courier.Client.SendAsync(HttpMethod.Post, $"/api/deliveries/{shipment}/start", new { });
+        Assert.Equal(HttpStatusCode.NoContent, (await courier.Client.SendAsync(HttpMethod.Post, $"/api/deliveries/{shipment}/position", Here)).Status);
+
+        var found = WebShopClient.NewToken();
+        var number = (await SeeAsync(order)).Number;
+        Assert.Equal(HttpStatusCode.NoContent, (await AsCustomerAsync("find", new { number, phone = "0912345678", trackingToken = found })).Status);
+        var seen = (await AsCustomerAsync("track", new { token = found })).Read<TrackedOrderResponse>();
+        Assert.Equal(("OnTheWay", 3), (seen.Stage, seen.Journey.Count));
+        Assert.Equal(new DeliveryMap(null, null, null, "", CanShowDoor: false), (await AsCustomerAsync("where", new { token = found })).Read<DeliveryMap>());
+        Assert.Equal(HttpStatusCode.NotFound, (await AsCustomerAsync("door", new { token = found, latitude = 10.0, longitude = 100.0 })).Status);
+        Assert.Equal((21.01, 21.025), await MapAsync(order) is { Door: { } door, Position: { } position } ? (door.Latitude, position.Latitude) : default);
+
+        // After the end of the trip, a late message of the phone changes nothing. What got too old is not even in the database.
+        await courier.Client.SendAsync(HttpMethod.Post, $"/api/deliveries/{shipment}/stop", new { });
+        Assert.Equal("no_trip", (await courier.Client.SendAsync(HttpMethod.Post, $"/api/deliveries/{shipment}/position", Here)).ErrorCode);
+        Assert.Null((await MapAsync(order)).Position);
+        await courier.Client.SendAsync(HttpMethod.Post, $"/api/deliveries/{shipment}/start", new { });
+        await courier.Client.SendAsync(HttpMethod.Post, $"/api/deliveries/{shipment}/position", Here);
+        _shop.Factory.Clock.Skip(TimeSpan.FromMinutes(4));
+        await _shop.ExpireOrdersAsync();
+        Assert.Equal(0, await _shop.CountAsync("temporary_notes", "kind = 'delivery-position'"));
+    }
+
+    [Fact]
+    public async Task A_part_of_the_money_promises_nothing_and_goods_that_wait_for_the_customer_are_not_late()
+    {
+        var book = await _shop.AddBookAsync(stock: 9);
+        await _shop.SetAsync("web-days-to-prepare", 2);
+        await _shop.SetAsync("web-days-on-the-way-from", 1);
+        await _shop.SetAsync("web-days-on-the-way-to", 4);
+        var order = await _shop.PlaceOkAsync(80_000, [(book, 1)], payment: "BankTransfer");
+        var pickup = await _shop.PlaceOkAsync(80_000, [(book, 1)], delivery: "Pickup");
+        await PayAsync(_shop.Owner, order, 10_000);
+        await StepAsync(_shop.Owner, pickup, "Packed");
+        _shop.Factory.Clock.Skip(TimeSpan.FromDays(8));
+
+        var owner = await SignInAsync();
+        var partly = await SeeAsync(order);
+        Assert.Equal(("WaitingForPayment", null, false, "Ordered"), (partly.Stage, partly.Arrives, partly.IsLate, string.Join(' ', partly.Journey.Select(s => s.Kind))));
+        var ready = await SeeAsync(pickup);
+        Assert.Equal(("Ready", null, false), (ready.Stage, ready.Arrives, ready.IsLate));
+        var list = (await owner.SendAsync(HttpMethod.Get, "/api/online-orders?open=true")).Read<List<OnlineOrderSummary>>();
+        Assert.Equal((false, null, true), list.Single(o => o.Id == order.Id) is var o1 ? (o1.IsLate, o1.ArriveUntil, o1.IsWaitingForMoney) : default);
+        Assert.Equal((false, true, false), list.Single(o => o.Id == pickup.Id) is var o2 ? (o2.IsLate, o2.IsReady, o2.IsWaitingForMoney) : default);
+        var page = (await owner.SendAsync(HttpMethod.Get, $"/api/orders/{order.Id}")).Read<OrderResponse>().Online!;
+        Assert.Equal((null, false), (page.Arrives, page.IsLate));
+
+        // The days begin with the last part of the money.
+        await PayAsync(owner, order, 70_000);
+        var paid = await SeeAsync(order);
+        Assert.Equal((Today().AddDays(6), false, "Ordered Paid"), (paid.Arrives!.Until, paid.IsLate, string.Join(' ', paid.Journey.Select(s => s.Kind))));
+    }
+
+    [Fact]
+    public async Task A_day_that_the_shop_promised_stays_when_the_money_arrives()
+    {
+        var order = await _shop.PlaceOkAsync(80_000, [(await _shop.AddBookAsync(stock: 9), 1)], payment: "BankTransfer");
+        await StepAsync(_shop.Owner, order, "Delayed", arriveUntil: Today().AddDays(30));
+        await PayAsync(_shop.Owner, order, 80_000);
+        Assert.Equal(Today().AddDays(30), (await SeeAsync(order)).Arrives!.Until);
+    }
+
+    [Fact]
+    public async Task Whoever_has_the_goods_can_finish_and_the_shop_can_send_somebody_else()
+    {
+        var book = await _shop.AddBookAsync(stock: 9);
+        var (elsewhere, first, second) = (await _shop.AddLocationAsync(), await _shop.AddStaffAsync([Permission.Deliver]), await _shop.AddStaffAsync([Permission.Deliver]));
+        var (mine, theirs) = (Guid.NewGuid(), Guid.NewGuid());
+        var (kept, given) = (await _shop.PlaceOkAsync(80_000, [(book, 1)]), await _shop.PlaceOkAsync(80_000, [(book, 1)]));
+        await SendAsync(kept, mine, first.Account.Id);
+        await SendAsync(given, theirs, first.Account.Id);
+
+        // The first one works at another location from now on, and still has both parcels.
+        await _shop.Owner.ConfirmAsync(_device);
+        var moved = await _shop.Owner.SendAsync(HttpMethod.Put, $"/api/staff/{first.Account.Id}", new { first.Account.Name, first.Account.RoleId, locationIds = new[] { elsewhere } });
+        Assert.True(moved.Status == HttpStatusCode.OK, moved.Body);
+        Assert.Equal(2, (await DeliveriesAsync(first.Client)).Count);
+        foreach (var (path, body) in new (string, object)[] { ("start", new { }), ("position", Here), ("report", new { report = "Failed", reason = "Nobody there" }), ("report", new { report = "TryAgain" }), ("report", new { report = "Delivered" }) })
+        {
+            var reply = await first.Client.SendAsync(HttpMethod.Post, $"/api/deliveries/{mine}/{path}", body);
+            Assert.True(reply.Status == HttpStatusCode.NoContent, reply.Body);
+        }
+
+        // The other parcel goes to somebody who may bring it. The first one may not decide that.
+        await _shop.ReportAsync(theirs, "Failed", "Ill");
+        _shop.Factory.Clock.Skip(TimeSpan.FromHours(20));
+        var owner = await SignInAsync();
+        Assert.Equal(HttpStatusCode.BadRequest, (await AgainAsync(null)).Status);
+        Assert.Equal(HttpStatusCode.BadRequest, (await AgainAsync(first.Account.Id)).Status);
+        var again = await AgainAsync(second.Account.Id);
+        Assert.True(again.Status == HttpStatusCode.OK, again.Body);
+        Assert.StartsWith(second.Account.Name, again.Read<OrderResponse>().Online!.Shipments[0].Courier!.Name, StringComparison.Ordinal);
+        Assert.Equal((Today(), false), again.Read<OrderResponse>().Online is { } online ? (online.Arrives!.Until, online.IsLate) : default);
+        Assert.Equal(1, await _shop.CountAsync("shipments", $"courier_id = '{second.Account.Id}'"));
+        Assert.Equal(1, await _shop.CountAsync("shipments", $"courier_id = '{first.Account.Id}'"));
+
+        // The shop sees who has the cash, and where it belongs.
+        var owed = Assert.Single((await owner.SendAsync(HttpMethod.Get, "/api/delivery-cash")).Read<List<OwedDeliveryCash>>());
+        Assert.Equal(_shop.LocationId, owed.LocationId);
+        Assert.StartsWith(first.Account.Name, owed.Courier!.Name, StringComparison.Ordinal);
+
+        Task<Reply> AgainAsync(Guid? courierId) => owner.SendAsync(HttpMethod.Post, $"/api/shipments/{theirs}/report", new { report = "TryAgain", courierId });
+    }
+
+    [Fact]
+    public async Task The_history_names_a_carrier_and_strange_messages_do_no_harm()
+    {
+        var (carrier, book) = (Guid.NewGuid(), await _shop.AddBookAsync(stock: 9));
+        var connect = new { id = carrier, name = "Fast Post", secret = Secret };
+        await _shop.Owner.ConfirmAsync(_device);
+        // The answer to the first try got lost.
+        Assert.Equal(HttpStatusCode.NoContent, (await _shop.PostAsync("/api/carriers", connect)).Status);
+        Assert.Equal(HttpStatusCode.NoContent, (await _shop.PostAsync("/api/carriers", connect)).Status);
+        Assert.Equal(HttpStatusCode.BadRequest, (await _shop.PostAsync("/api/carriers", new { id = Guid.NewGuid(), name = "fast post", secret = Secret })).Status);
+
+        var order = await _shop.PlaceOkAsync(80_000, [(book, 1)]);
+        await SendAsync(order, Guid.NewGuid(), courierId: null, "fast POST", "FP1");
+        Assert.Equal(HttpStatusCode.BadRequest, (await NotifyAsync(carrier, new { id = Guid.NewGuid(), trackingCode = "FP1", step = "AtPlace", place = "Da\0Nang" })).Status);
+        Assert.Equal(HttpStatusCode.BadRequest, (await NotifyAsync(carrier, new { id = Guid.NewGuid(), trackingCode = "FP\01", step = "AtPlace" })).Status);
+        Assert.Equal(HttpStatusCode.NoContent, (await NotifyAsync(carrier, new { id = Guid.NewGuid(), trackingCode = "FP1", step = "AtPlace", place = "   " })).Status);
+        Assert.Null((await SeeAsync(order)).Journey[^1].Place);
+        Assert.Equal(HttpStatusCode.NoContent, (await NotifyAsync(carrier, new { id = Guid.NewGuid(), trackingCode = "FP1", step = "Delivered" })).Status);
+        Assert.Equal(1, await _shop.CountAsync("audit_entries", $"action = 'delivery.delivered' AND actor_id = '{carrier}'"));
+
+        await _shop.PostAsync($"/api/carriers/{carrier}/remove", new { });
+        Assert.Empty(await _shop.GetAsync<List<CarrierResponse>>("/api/carriers"));
+        Assert.Equal("Fast Post", Assert.Single((await _shop.GetOrderAsync(order.Id)).Payments).Actor.Name);
+        Assert.Equal(1, await _shop.CountAsync("carrier_links", "secret = ''"));
+        // The name is free again.
+        Assert.Equal(HttpStatusCode.NoContent, (await _shop.PostAsync("/api/carriers", new { id = Guid.NewGuid(), name = "Fast Post", secret = Secret })).Status);
+    }
+
+    [Fact]
+    public async Task Only_a_shop_with_pickup_says_where_it_is()
+    {
+        var book = await _shop.AddBookAsync(stock: 9);
+        Assert.NotNull((await QuoteAsync()).PickupAt);
+        await _shop.SetAsync("web-pickup", false);
+        Assert.Null((await QuoteAsync()).PickupAt);
+
+        async Task<CartResponse> QuoteAsync() => (await _shop.PostAsync("/api/web-shop/cart", new { lines = new[] { new { variantId = book, quantity = 1 } } })).Read<CartResponse>();
+    }
+
+    private static async Task PayAsync(HttpClient client, WebOrder order, decimal amount)
+    {
+        var reply = await client.SendAsync(HttpMethod.Post, "/api/bank-transfers", new { id = Guid.NewGuid(), orderId = order.Id, amount });
+        Assert.True(reply.Status == HttpStatusCode.OK, reply.Body);
     }
 
     /// <summary>The session of the start does not last for days.</summary>

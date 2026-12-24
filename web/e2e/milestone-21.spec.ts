@@ -85,6 +85,7 @@ test('a customer follows an order from the shop to the door', async ({ page, bro
   await expect(journey).toContainText('On the way to the door')
   expect(await customer.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 
+  page.once('dialog', (dialog) => void dialog.accept())
   await card.getByRole('button', { name: 'Delivered', exact: true }).click()
   await expect(card).toHaveCount(0)
   await customer.reload()
@@ -95,7 +96,7 @@ test('a customer follows an order from the shop to the door', async ({ page, bro
   // The cash goes into the drawer, not to the bank.
   await open(page, 'Money from carriers')
   await page.getByLabel(`Payout covers ${number}`).check()
-  await expect(page.getByLabel('Where the money is now')).not.toHaveValue('')
+  await expect(page.getByLabel('Where the money is now').getByRole('option', { selected: true })).toContainText(sandbox)
   await page.getByLabel('What arrived at the shop').fill('60000')
   await page.getByRole('button', { name: 'Record the payout' }).click()
   await expect(page.getByText('The payout is recorded.')).toBeVisible()

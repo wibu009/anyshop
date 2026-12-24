@@ -32,10 +32,10 @@ internal sealed class MoneyBook(IReadDb db) : IBookSource
             .. drawers.Where(d => d.Difference != 0 && d.ClosedAt >= from && d.ClosedAt < before).Select(d => Money(d.ClosedAt!.Value, BookKinds.CashDifference, $"Counted difference of the drawer {d.Register}", MoneyAccounts.Cash, d.Difference)),
             .. payouts.SelectMany(s => new[]
             {
-                Money(s.CreatedAt, "Payout", "The carrier paid out", MoneyAccounts.Carrier, -s.Expected), Money(s.CreatedAt, "Payout", s.Note ?? "The carrier paid out", s.CashShiftId is null ? MoneyAccounts.Bank : MoneyAccounts.Cash, s.Received),
+                Money(s.CreatedAt, "Payout", "Money of deliveries arrived", MoneyAccounts.Carrier, -s.Expected), Money(s.CreatedAt, "Payout", s.Note ?? "Money of deliveries arrived", s.CashShiftId is null ? MoneyAccounts.Bank : MoneyAccounts.Cash, s.Received),
             }),
             // Usually the fee of the carrier. Nobody has to write it down again.
-            .. payouts.Where(s => s.Expected != s.Received).Select(s => new BookLine(Book.Expenses, s.CreatedAt, "", "Fees", s.Note ?? "Kept by the carrier") { Net = s.Expected - s.Received }),
+            .. payouts.Where(s => s.Expected != s.Received).Select(s => new BookLine(Book.Expenses, s.CreatedAt, "", "Fees", s.Note ?? "Kept from the money of deliveries") { Net = s.Expected - s.Received }),
         ];
     }
 

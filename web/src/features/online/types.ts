@@ -30,6 +30,9 @@ export interface OnlineOrderSummary {
   /** The goods should be with the customer already. */
   isLate: boolean
   arriveUntil: string | null
+  /** Packed, and the customer picks it up. */
+  isReady: boolean
+  isWaitingForMoney: boolean
   /** The goods it holds are gone, for example sold without a connection. */
   missesGoods: boolean
   /** The status of the last shipment. */
@@ -129,6 +132,9 @@ export interface OwedDeliveryCash {
   currency: string
   amount: Decimal
   collectedAt: string
+  locationId: string
+  /** Who of the shop has the cash, if no carrier does. */
+  courier: Actor | null
 }
 
 /** A payout of a carrier. */

@@ -4,10 +4,12 @@ using AnyShop.Modules.Orders.Domain.Orders;
 
 namespace AnyShop.Modules.Orders.Application.Online;
 
-internal sealed class OrderWorker(IOnlineOrderRepository online, IOrderRepository orders, OnlineDesk desk, IUnitOfWork unitOfWork, TimeProvider clock)
+internal sealed class OrderWorker(IOnlineOrderRepository online, IOrderRepository orders, OnlineDesk desk, IUnitOfWork unitOfWork, ITemporaryNotes notes, TimeProvider clock)
     : IOrderWorker
 {
     public Task<IReadOnlyList<Guid>> GetExpiredAsync(CancellationToken ct) => online.GetExpiredIdsAsync(clock.GetUtcNow(), ct);
+
+    public Task ForgetPositionsAsync(CancellationToken ct) => notes.ClearExpiredAsync(ct);
 
     public Task ExpireAsync(Guid orderId, CancellationToken ct) =>
         unitOfWork.InTransactionAsync<bool>($"expire:{orderId}", async () =>

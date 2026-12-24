@@ -5,7 +5,7 @@ type Tone = 'wait' | 'good' | 'bad' | undefined
 
 /** Whether somebody has to pack the order now. */
 export const isToPack = (order: OnlineOrderSummary) =>
-  order.status === 'Confirmed' && !order.isMoneyHeld && !order.missesGoods && !order.isRefundWaiting && order.shipment !== 'Failed' && !order.isOnTheWay && !(order.payment !== 'OnReceipt' && (order.payBefore || order.paymentStatus === 'PartiallyPaid'))
+  order.status === 'Confirmed' && !order.isMoneyHeld && !order.missesGoods && !order.isRefundWaiting && order.shipment !== 'Failed' && !order.isOnTheWay && !order.isWaitingForMoney && !order.isReady
 
 /** What someone in the shop has to do next, in a few words. */
 export function nextStep(order: OnlineOrderSummary): [text: string, tone: Tone] {
@@ -17,9 +17,8 @@ export function nextStep(order: OnlineOrderSummary): [text: string, tone: Tone] 
   if (order.owed !== '0' && order.status !== 'Confirmed') return order.onItsWayBack === order.owed ? [t('Refund on its way'), undefined] : [t('Pay money back'), 'bad']
   if (order.status === 'Cancelled') return [t('Cancelled'), undefined]
   if (order.status === 'Completed') return [t('Done'), 'good']
-  if (order.isLate) return [t('Late'), 'bad']
   if (order.isOnTheWay) return [t('On the way'), undefined]
-  if (order.payment !== 'OnReceipt' && order.payBefore) return [t('Wait for the money'), 'wait']
-  if (order.payment !== 'OnReceipt' && order.paymentStatus === 'PartiallyPaid') return [t('Partly paid'), 'wait']
+  if (order.isWaitingForMoney) return [order.paymentStatus === 'PartiallyPaid' ? t('Partly paid') : t('Wait for the money'), 'wait']
+  if (order.isReady) return [t('Waits to be picked up'), undefined]
   return [order.delivery === 'Pickup' ? t('Pack for pick up') : t('Pack and send'), 'wait']
 }

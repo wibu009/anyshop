@@ -138,7 +138,7 @@ export interface CartQuote {
   rules: { key: string; name: string; do: string; amount: Decimal; text: string | null }[]
 }
 
-export type Stage = 'WaitingForPayment' | 'Preparing' | 'OnTheWay' | 'DeliveryFailed' | 'Done' | 'Cancelled'
+export type Stage = 'WaitingForPayment' | 'Preparing' | 'Ready' | 'OnTheWay' | 'DeliveryFailed' | 'Done' | 'Cancelled'
 
 export interface TrackedOrder {
   number: string

@@ -20,7 +20,7 @@
   "A button in the header. Good for older people.": "Một nút trên đầu trang. Tốt cho người lớn tuổi.",
   "A button in the header. The other colors are made from the accent, so everything can still be read. Your logo should be readable on both.": "Một nút trên đầu trang. Các màu còn lại được tạo từ màu nhấn nên mọi thứ vẫn đọc được. Logo của bạn nên nhìn rõ trên cả hai nền.",
   "A card on the picture": "Thẻ nằm trên hình",
-  "A carrier paid out {0} for {1} payments of {2}": "Đơn vị giao hàng đã chuyển {0} cho {1} lần thanh toán, tổng {2}",
+  "Money of deliveries arrived: {0} for {1} payments of {2}": "Đã nhận tiền từ giao hàng: {0} cho {1} lần thanh toán, tổng {2}",
   "A cash shift is still open at this location. Close it first.": "Ở địa điểm này vẫn còn ca tiền mặt đang mở. Hãy đóng ca trước.",
   "A change of the same kind is already waiting. Cancel it first.": "Đã có thay đổi cùng loại đang chờ. Hãy hủy nó trước.",
   "A checked cloth, round plates and a felt pen. For a café, a bakery or a lunch place.": "Khăn ca rô, đĩa tròn và bút dạ. Cho quán cà phê, tiệm bánh hoặc quán ăn trưa.",
@@ -473,7 +473,7 @@
   "It was cancelled.": "Đã bị hủy.",
   "It wiggles": "Lắc lư",
   "JetBrains Mono, typewriter": "JetBrains Mono, máy đánh chữ",
-  "Kept by the carrier": "Đơn vị giao hàng giữ lại",
+  "Kept from the money of deliveries": "Giữ lại từ tiền giao hàng",
   "kind of product": "loại sản phẩm",
   "Kind of these products": "Loại của các sản phẩm này",
   "Kinds": "Các loại",
@@ -926,7 +926,7 @@
   "The card rises": "Thẻ nhô lên",
   "The carrier": "Đơn vị giao hàng",
   "The carrier could not deliver it": "Hãng không giao được",
-  "The carrier paid out": "Đơn vị giao hàng chuyển tiền",
+  "Money of deliveries arrived": "Nhận tiền từ giao hàng",
   "The cash in the drawer": "Tiền mặt trong két",
   "The cash received": "Tiền mặt nhận được",
   "The cash register": "Két tiền",
@@ -1411,5 +1411,7 @@
   "{0}: sold for {1}, but the price is {2}.": "{0}: đã bán giá {1}, nhưng giá là {2}.",
   "{0}: sold with {1}% tax, but it is {2}%.": "{0}: đã bán với thuế {1}%, nhưng đúng là {2}%.",
   "{0}: the stock is {1} now. Count it.": "{0}: tồn kho bây giờ là {1}. Hãy đếm lại.",
-  "{0}{1}: the shop never received this piece. The stock stays as it is.": "{0}{1}: cửa hàng chưa từng nhập cái này. Tồn kho giữ nguyên."
+  "{0}{1}: the shop never received this piece. The stock stays as it is.": "{0}{1}: cửa hàng chưa từng nhập cái này. Tồn kho giữ nguyên.",
+  "This person may not deliver orders of this location. Choose somebody else.": "Người này không được giao đơn của địa điểm này. Hãy chọn người khác.",
+  "This trip has ended, so nobody sees where you are. Start it again.": "Chuyến này đã kết thúc nên không ai thấy vị trí của bạn. Hãy bắt đầu lại."
 }
