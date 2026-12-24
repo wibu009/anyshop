@@ -45,6 +45,8 @@ test('a known customer takes goods, pays later, and brings some back', async ({ 
   await page.getByLabel(/^Pays later/).fill('40000')
   await page.getByRole('button', { name: 'Hold this sale' }).click()
   await expect(page.getByRole('button', { name: 'Hold this sale' })).toHaveCount(0)
+  // This browser keeps no names, because nobody could remove them from here.
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain(person)
   await page.getByRole('button', { name: `Go on with ${person}` }).click()
   await expect(page.getByLabel(/^Pays later/)).toHaveValue('40000')
   await page.getByRole('button', { name: 'Take cash and complete sale' }).click()
@@ -66,6 +68,8 @@ test('a known customer takes goods, pays later, and brings some back', async ({ 
   await expect(page.getByText('This customer may only owe 60000 more.')).toBeVisible()
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/buyer.png` })
   await page.getByRole('link', { name: 'Take money for it' }).click()
+  // The page before also asks for a location.
+  await expect(page.getByRole('heading', { name: `Money from ${person}` })).toBeVisible()
 
   // The customer pays a part, and brings one piece back for the rest.
   await page.getByLabel('Location').selectOption({ label: sandbox })
@@ -84,6 +88,24 @@ test('a known customer takes goods, pays later, and brings some back', async ({ 
   await page.getByRole('button', { name: 'Take the goods back' }).click()
   await expect(page.getByText('Goods are taken back. The customer has to pay less now.')).toBeVisible()
   await expect(page.getByText('Completed')).toBeVisible()
+
+  // An empty cart is the next customer, so nobody buys on the name of the last one.
+  await open(page, 'Sell')
+  await page.getByLabel('Location').selectOption({ label: sandbox })
+  const scanOne = async () => {
+    await code.fill(`COFFEE-${id}`)
+    await code.press('Enter')
+    await expect(page.getByText('Total: 30,000 VND')).toBeVisible()
+  }
+  await scanOne()
+  await page.getByRole('button', { name: 'Add a customer' }).click()
+  await page.getByLabel('Customer: a part of the name or phone number').fill(phone.slice(0, 7))
+  await page.getByRole('button', { name: person }).click()
+  await page.getByLabel(/^Pays later/).fill('30000')
+  await page.getByRole('button', { name: `Remove ${name}` }).click()
+  await scanOne()
+  await expect(page.getByRole('button', { name: 'Add a customer' })).toBeVisible()
+  await expect(page.getByLabel(/^Pays later/)).toHaveCount(0)
 
   await page.setViewportSize({ width: 390, height: 844 })
   for (const at of ['customers', 'sell']) {

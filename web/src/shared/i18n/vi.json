@@ -1884,5 +1884,6 @@
   "The shop still has to pay {amount} to its {link}.": "Cửa hàng còn nợ {link} {amount}.",
   "suppliers": "nhà cung cấp",
   "Let customers take goods and pay later, up to the limit of each customer": "Cho khách mua nợ, trong hạn mức của từng khách",
-  "Change customers, see everything they bought, and decide how much they may owe": "Sửa khách hàng, xem mọi thứ họ đã mua và quyết định được nợ bao nhiêu"
+  "Change customers, see everything they bought, and decide how much they may owe": "Sửa khách hàng, xem mọi thứ họ đã mua và quyết định được nợ bao nhiêu",
+  "Customer: a part of the name, the phone number or its last 3 digits": "Khách hàng: một phần tên, cả số điện thoại hoặc 3 số cuối"
 }

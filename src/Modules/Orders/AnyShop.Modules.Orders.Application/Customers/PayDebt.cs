@@ -57,26 +57,20 @@ internal sealed class PayDebtCommandHandler(
         }
 
         var amount = command.Amount!.Value;
-        var (left, transferred) = (amount, command.Transfer?.Amount ?? 0);
+        var parts = new List<(Order Order, decimal Part)>();
+        var left = amount;
+        // All orders before the first money: whoever takes goods back also locks the order first and the cash shift then.
         foreach (var orderId in await customers.GetUnpaidOrdersAsync(customer.Id, ct))
         {
             // Goods may have come back while this waited for the order.
             var order = (await orders.LockAsync(orderId, ct))!;
             var part = Math.Min(left, order.Due);
-            if (part == 0)
+            if (part > 0)
             {
-                continue;
+                parts.Add((order, part));
+                left -= part;
             }
 
-            var byTransfer = Math.Min(part, transferred);
-            var paid = await payments.TakeAsync(order, part, byTransfer > 0 ? command.Transfer! with { Amount = byTransfer } : null, command.CashShiftId, cashReceived: null, ct, locationId: command.LocationId);
-            if (!paid.IsSuccess)
-            {
-                return paid.Error;
-            }
-
-            await debt.UpdateAsync(order, ct);
-            (left, transferred) = (left - part, transferred - byTransfer);
             if (left == 0)
             {
                 break;
@@ -86,6 +80,20 @@ internal sealed class PayDebtCommandHandler(
         if (left > 0)
         {
             return CustomerErrors.TooMuch(amount - left);
+        }
+
+        var transferred = command.Transfer?.Amount ?? 0;
+        foreach (var (order, part) in parts)
+        {
+            var byTransfer = Math.Min(part, transferred);
+            var paid = await payments.TakeAsync(order, part, byTransfer > 0 ? command.Transfer! with { Amount = byTransfer } : null, command.CashShiftId, cashReceived: null, ct, locationId: command.LocationId);
+            if (!paid.IsSuccess)
+            {
+                return paid.Error;
+            }
+
+            await debt.UpdateAsync(order, ct);
+            transferred -= byTransfer;
         }
 
         customers.Add(CustomerPayment.Create(command.Id, customer.Id, command.LocationId, amount, currentActor.Get(), fingerprint, clock.GetUtcNow()));

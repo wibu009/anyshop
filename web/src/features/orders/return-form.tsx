@@ -33,6 +33,8 @@ interface ReturnBody {
   locationId?: string
   /** The shop owes the money until a refund to a bank account is approved. */
   refundLater?: boolean
+  /** What the page shows. The server refuses the return if it is another amount by now. */
+  expectedRefund?: string
 }
 
 interface ExchangeBody extends PaymentPart {
@@ -130,7 +132,7 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
   const settle = () => {
     const late = { orderId: order.id, allowLate: isLate && allowLate, ...place }
     const shared = { ...late, ...(shift.id && { cashShiftId: shift.id }) }
-    if (!isExchange) return goodsReturn.submit(refundLater ? { ...late, lines: chosen, refundLater } : { ...shared, lines: chosen }, returned)
+    if (!isExchange) return goodsReturn.submit({ ...(refundLater ? { ...late, refundLater } : shared), lines: chosen, expectedRefund: refund }, returned)
     if (!content || !quote) return undefined
     return exchange.submit(
       {

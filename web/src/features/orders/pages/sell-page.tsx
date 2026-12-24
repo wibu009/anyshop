@@ -61,6 +61,10 @@ export function SellPage() {
   const due = payNow(quote?.total, buyer)
   const payment = useCounterPayment(due)
   const [confirmed, setConfirmed] = useConfirmations(quote?.rules, cart.lines.length === 0)
+  // An empty cart is the next customer.
+  useEffect(() => {
+    if (cart.lines.length === 0) setBuyer(undefined)
+  }, [cart.lines.length])
   useUnsavedWarning(cart.lines.length > 0)
   const [quoteError, setQuoteError] = useState<unknown>()
   const [sold, setSold] = useState<Order>()

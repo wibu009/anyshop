@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { Cart, SellItem } from './cart'
-import type { Buyer } from '../customers/types'
+import type { Buyer, CustomerMatch } from '../customers/types'
 import type { CounterPaymentState, PaymentDraft } from '../payments/counter-payment'
+import { api } from '../../shared/api/client'
 import { formatClock } from '../../shared/lib/format'
 import { local, readStored, store } from '../../shared/lib/storage'
 import { t } from '../../shared/i18n/t'
@@ -11,7 +12,8 @@ interface HeldSale {
   at: string
   cart: Cart
   payment: PaymentDraft
-  buyer?: Buyer
+  /** Without a name. It would stay in this browser after somebody asked to be forgotten. */
+  buyer?: Omit<Buyer, 'name'>
 }
 
 const most = 20
@@ -32,6 +34,25 @@ interface Props {
   isScanning: boolean
 }
 
+/** The names of the customers whose sales wait. Nothing for somebody who was removed. */
+function useNames(ids: string[]) {
+  const [names, setNames] = useState<Record<string, string>>({})
+  const wanted = [...new Set(ids)].join(' ')
+  useEffect(() => {
+    let current = true
+    for (const id of wanted.split(' ').filter(Boolean))
+      api.get<CustomerMatch>(`/customers/${id}/match`).then(
+        ({ name }) => current && setNames((all) => ({ ...all, [id]: name })),
+        // The sale then has the name of its goods.
+        () => {},
+      )
+    return () => {
+      current = false
+    }
+  }, [wanted])
+  return names
+}
+
 /**
  * Sales that wait while the next customer pays. They stay in this browser, also over a reload and without a connection.
  * They hold no stock: what somebody else buys in the meantime is gone.
@@ -41,6 +62,7 @@ export function HeldSales({ locationId, cart, onChange, find, payment, buyer, on
   const read = () => readStored<HeldSale[]>(local, key) ?? []
   const [held, setHeld] = useState(read)
   const [problem, setProblem] = useState('')
+  const names = useNames(onBuyer ? held.flatMap((h) => h.buyer?.id ?? []) : [])
   const empty: Cart = { lines: [], discount: '', discountReason: '' }
 
   // Another tab of the same till works with the same sales.
@@ -60,7 +82,7 @@ export function HeldSales({ locationId, cart, onChange, find, payment, buyer, on
     setProblem(isSaved ? '' : t('This browser could not save it. Its storage may be full.'))
     return isSaved
   }
-  const now = (): HeldSale => ({ id: crypto.randomUUID(), at: new Date().toISOString(), cart, payment: payment.draft, ...(buyer && { buyer }) })
+  const now = (): HeldSale => ({ id: crypto.randomUUID(), at: new Date().toISOString(), cart, payment: payment.draft, ...(buyer && { buyer: { id: buyer.id, later: buyer.later } }) })
   const show = (sale?: HeldSale) => {
     onChange(() => sale?.cart ?? empty)
     payment.reset(sale?.payment)
@@ -82,7 +104,7 @@ export function HeldSales({ locationId, cart, onChange, find, payment, buyer, on
   }
   const nameOf = (sale: HeldSale) => {
     const [first, ...others] = sale.cart.lines
-    const name = sale.buyer?.name ?? find(first?.variantId ?? '')?.name ?? '…'
+    const name = names[sale.buyer?.id ?? ''] ?? find(first?.variantId ?? '')?.name ?? '…'
     return others.length === 0 ? name : t('{name} and {count} more', { name, count: others.length })
   }
 

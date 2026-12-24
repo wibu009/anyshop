@@ -50,19 +50,22 @@ export function BuyerPicker(props: Props) {
 }
 
 function Search({ onChoose, onClose }: { onChoose: (customer: { id: string; name: string }) => void; onClose: () => void }) {
+  const seesContacts = can(useUser(), 'ViewContacts')
   const [text, setText] = useState('')
-  const [found, setFound] = useState<CustomerMatch[]>()
+  const [answer, setAnswer] = useState<{ words: string; all: CustomerMatch[] }>()
   const [error, setError] = useState<unknown>()
   const [isNew, setIsNew] = useState(false)
   const words = text.trim()
+  // An answer to other words never counts, or Enter would choose somebody else.
+  const found = answer?.words === words ? answer.all : undefined
   useEffect(() => {
-    if (words.length < 2) return setFound(undefined)
+    if (words.length < 2) return
     let current = true
     const timer = setTimeout(() => {
       api.get<CustomerMatch[]>(`/customers/find?text=${encodeURIComponent(words)}`).then(
         (all) => {
           if (!current) return
-          setFound(all)
+          setAnswer({ words, all })
           setError(undefined)
         },
         (e: unknown) => current && setError(e),
@@ -76,7 +79,7 @@ function Search({ onChoose, onClose }: { onChoose: (customer: { id: string; name
   if (isNew) return <CustomerForm name={/\d{3}/.test(words) ? '' : words} onSaved={onChoose} onCancel={() => setIsNew(false)} />
   return (
     <div className="buyer" role="group" aria-label={t('Customer')}>
-      <Field label={t('Customer: a part of the name or phone number')}>
+      <Field label={seesContacts ? t('Customer: a part of the name or phone number') : t('Customer: a part of the name, the phone number or its last 3 digits')}>
         <input
           value={text}
           autoFocus
@@ -120,7 +123,7 @@ function Chosen({ buyer, onChange, total, currency, refusal }: Props & { buyer: 
   return (
     <div className="buyer" role="group" aria-label={t('Customer')}>
       <p>
-        <strong>{buyer.name}</strong> <span className="muted">{data?.phone}</span>{' '}
+        <strong>{data?.name ?? buyer.name ?? '…'}</strong> <span className="muted">{data?.phone}</span>{' '}
         <button type="button" className="plain" onClick={() => onChange()}>
           {t('Remove')}
         </button>

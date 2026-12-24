@@ -167,6 +167,93 @@ public sealed class CustomerTests : IAsyncLifetime
         await _shop.CheckBooksAsync();
     }
 
+    [Theory]
+    [InlineData("+84 912 345 678")]
+    [InlineData("0912345678")]
+    [InlineData("0912.345.678")]
+    public async Task A_number_is_found_however_it_was_saved_and_is_typed(string saved)
+    {
+        await OkAsync(SaveAsync(_shop.Owner, _lan, "Lan Nguyen", saved));
+        await OkAsync(SaveAsync(_shop.Owner, Guid.NewGuid(), "Bill", "+1 212 555 0123"));
+        foreach (var typed in new[] { "0912", "0912 345", "0912 345 67", "0912345678", "+84 912", "+84 912 345 67", "+84912345678", "0084 912", "912 345", "345 678", "678" })
+        {
+            Assert.True(await FindAsync(_shop.Owner, typed) is [{ Name: "Lan Nguyen" }], typed);
+        }
+
+        Assert.Equal("Bill", Assert.Single(await FindAsync(_shop.Owner, "212 555")).Name);
+        Assert.Empty(await FindAsync(_shop.Owner, "0913"));
+
+        // Whoever sees only the end cannot work out the rest, digit by digit.
+        var cashier = (await _shop.AddStaffAsync([Permission.Sell])).Client;
+        foreach (var typed in new[] { "0912 345 678", "+84 912 345 678", "678", "lan" })
+        {
+            Assert.True(await FindAsync(cashier, typed) is [{ Phone: "••••••678" }], typed);
+        }
+
+        foreach (var typed in new[] { "5678", "0912", "912", "12345678", "+84 912" })
+        {
+            Assert.True(await FindAsync(cashier, typed) is [], typed);
+        }
+
+        var lead = (await _shop.AddStaffAsync([Permission.ManageCustomers])).Client;
+        Assert.Empty((await lead.SendAsync(HttpMethod.Get, "/api/customers?text=5678")).Read<CustomersResponse>().Customers);
+    }
+
+    [Fact]
+    public async Task Paying_a_debt_and_returning_goods_at_the_same_moment_do_not_block_each_other()
+    {
+        var (book, tea) = (await _shop.AddBookAsync(stock: 9), await _shop.AddBookAsync(stock: 9));
+        var second = Guid.NewGuid();
+        await OkAsync(SellAsync(book, 1, 80_000, later: 80_000));
+        _shop.Factory.Clock.Skip(TimeSpan.FromMinutes(1));
+        await OkAsync(SellAsync(tea, 2, 160_000, later: 20_000, id: second));
+        var order = await _shop.GetOrderAsync(second);
+
+        // The return has the second order and waits for the goods, while the payment begins with the first order.
+        var replies = await _shop.Database.OverlapInOrderAsync($"SELECT 1 FROM variants WHERE id = '{tea}' FOR UPDATE", () => _shop.ReturnPartAsync(order, 1), () => PayAsync(90_000));
+        Assert.True(replies[0].Status == HttpStatusCode.Created, replies[0].Body);
+        // The goods that came back paid for the rest of the second order.
+        Assert.Contains("only owes 80000", replies[1].Body);
+        await OkAsync(PayAsync(80_000));
+        Assert.Equal((0m, 1_160_000m), ((await HistoryAsync()).Customer.Due, (await _shop.GetShiftAsync()).Cash.Expected));
+        await _shop.CheckBooksAsync();
+    }
+
+    [Fact]
+    public async Task A_return_never_pays_out_money_that_nobody_saw()
+    {
+        var book = await _shop.AddBookAsync(stock: 9);
+        var id = Guid.NewGuid();
+        await OkAsync(SellAsync(book, 1, 80_000, later: 80_000, id: id));
+        var line = new { orderLineId = (await _shop.GetOrderAsync(id)).Lines[0].Id, quantity = 1, condition = "Resellable" };
+        // The page says that no money moves, and then the customer pays at another till.
+        await OkAsync(PayAsync(80_000));
+        Task<Reply> ReturnAsync(decimal expectedRefund, bool refundLater = false) => _shop.PostAsync("/api/returns", new { id = Guid.NewGuid(), orderId = id, lines = new[] { line }, expectedRefund, refundLater });
+        Assert.Equal("refund_changed", (await ReturnAsync(0)).ErrorCode);
+        Assert.Equal("refund_changed", (await ReturnAsync(0, refundLater: true)).ErrorCode);
+        Assert.Empty((await _shop.GetOrderAsync(id)).Returns);
+        Assert.Equal(1_080_000, (await _shop.GetShiftAsync()).Cash.Expected);
+        await OkAsync(ReturnAsync(80_000));
+        Assert.Equal(1_000_000, (await _shop.GetShiftAsync()).Cash.Expected);
+        await _shop.CheckBooksAsync();
+    }
+
+    [Fact]
+    public async Task A_debt_does_not_keep_a_location_open()
+    {
+        var (second, book) = (await _shop.AddLocationAsync(), await _shop.AddBookAsync());
+        await _shop.ReceiveAsync(book, 1, 50_000, locationId: second);
+        await OkAsync(_shop.PostAsync("/api/counter-sales", new
+        {
+            id = Guid.NewGuid(), locationId = second, expectedTotal = 80_000, lines = new[] { new { variantId = book, quantity = 1 } }, customerId = _lan, paidLater = 80_000,
+        }));
+        await OkAsync(_shop.PostAsync($"/api/locations/{second}/close", new { }));
+        // Another location takes the money.
+        await OkAsync(PayAsync(80_000));
+        Assert.Equal(0, (await HistoryAsync()).Customer.Due);
+        await _shop.CheckBooksAsync();
+    }
+
     private Task<Reply> SellAsync(Guid variantId, decimal quantity, decimal total, decimal? later = null, Guid? id = null, HttpClient? client = null, Guid? customer = null) => (client ?? _shop.Owner).SendAsync(HttpMethod.Post, "/api/counter-sales", new
     {
         id = id ?? Guid.NewGuid(), locationId = _shop.LocationId, expectedTotal = total, lines = new[] { new { variantId, quantity } }, customerId = customer == Guid.Empty ? (Guid?)null : customer ?? _lan, paidLater = later,

@@ -28,4 +28,9 @@ public static class OrderErrors
         Error.Conflict("total_changed",
             $"The total is now {DecimalText.Format(total)} {currency}, not {DecimalText.Format(expected)}. "
             + "A price has changed. Nothing was sold; check the new total and try again.");
+
+    public static Error RefundChanged(decimal refund, decimal expected, string currency) =>
+        Error.Conflict("refund_changed",
+            $"The customer now gets {DecimalText.Format(refund)} {currency} back, not {DecimalText.Format(expected)}. "
+            + "Somebody paid or returned something in the meantime. Nothing was taken back; check the new amount and try again.");
 }

@@ -60,11 +60,31 @@ internal static class CustomerSearch
     }
 
     /// <summary>By a part of the name or of the number, however people write it.</summary>
-    public static IQueryable<Customer> Match(this IQueryable<Customer> customers, string text)
+    /// <param name="seesContacts">
+    /// Everybody else only finds a complete number or its last three digits, which they see anyway. With any part, they could
+    /// work out the hidden digits one by one.
+    /// </param>
+    public static IQueryable<Customer> Match(this IQueryable<Customer> customers, string text, bool seesContacts)
     {
         var (name, digits) = (text.ToLowerInvariant(), string.Concat(text.Where(char.IsAsciiDigit)));
+        if (digits.Length < 3)
+        {
+            return customers.Where(c => c.Name.ToLower().Contains(name));
+        }
+
         var key = OrderContact.KeyOf(digits);
-        return digits.Length >= 3 ? customers.Where(c => c.PhoneKey.Contains(key) || c.Name.ToLower().Contains(name)) : customers.Where(c => c.Name.ToLower().Contains(name));
+        if (!seesContacts)
+        {
+            var isEnd = digits.Length == 3;
+            return customers.Where(c => c.PhoneKey == key || (isEnd && c.PhoneKey.EndsWith(digits)) || c.Name.ToLower().Contains(name));
+        }
+
+        // The beginning of the same number: 0912 of somebody saved as +84 912, and the other way round. A country has 1 to 3 digits.
+        var isInternational = text.StartsWith('+') || digits.StartsWith("00", StringComparison.Ordinal);
+        var local = digits.TrimStart('0');
+        List<string> beginnings = [.. (isInternational ? Enumerable.Range(1, 3).Where(n => local.Length >= n + 3).Select(n => local[n..]) : [local]).Where(b => b.Length >= 2)];
+        return customers.Where(c => c.PhoneKey == key || beginnings.Any(b => c.PhoneKey.StartsWith(b)) || c.Name.ToLower().Contains(name)
+            || c.Phone.Replace(" ", "").Replace("-", "").Replace(".", "").Replace("(", "").Replace(")", "").Contains(digits));
     }
 }
 
@@ -81,7 +101,7 @@ internal sealed class FindCustomersQueryHandler(IReadDb db, ICurrentAccess acces
             return Result.From<IReadOnlyList<CustomerMatch>>([]);
         }
 
-        return await db.Query<Customer>().Where(c => c.RemovedAt == null).Match(text).OrderBy(c => c.Name).ThenBy(c => c.Id).Take(Most).LoadMatchesAsync(db, access, ct);
+        return await db.Query<Customer>().Where(c => c.RemovedAt == null).Match(text, access.Get().Has(Permission.ViewContacts)).OrderBy(c => c.Name).ThenBy(c => c.Id).Take(Most).LoadMatchesAsync(db, access, ct);
     }
 }
 
@@ -97,13 +117,13 @@ internal sealed class GetCustomersQueryHandler(IReadDb db, ICurrentAccess access
 
     public async Task<Result<CustomersResponse>> HandleAsync(GetCustomersQuery query, CancellationToken ct)
     {
+        var seesContacts = access.Get().Has(Permission.ViewContacts);
         var customers = db.Query<Customer>().Where(c => c.RemovedAt == null);
         if (query.Text?.Trim() is { Length: > 0 and <= 100 } text && !text.Contains('\0'))
         {
-            customers = customers.Match(text);
+            customers = customers.Match(text, seesContacts);
         }
 
-        var seesContacts = access.Get().Has(Permission.ViewContacts);
         var all = customers.Select(c => new
         {
             Customer = c, Due = db.Query<Order>().Where(o => o.CustomerId == c.Id).Sum(o => o.Due),

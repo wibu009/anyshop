@@ -32,6 +32,7 @@ export interface CustomerHistory {
 /** Who buys, and how much of it they pay another time. It waits together with a sale on hold. */
 export interface Buyer {
   id: string
-  name: string
+  /** Not known for a sale that waited: this browser keeps no names. */
+  name?: string
   later: string
 }
