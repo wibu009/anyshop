@@ -13,4 +13,4 @@ public sealed record AiWorkersResponse(IReadOnlyList<AiJobInfo> Jobs, IReadOnlyL
 /// <param name="LockReason">Which limit it went over, if it is locked.</param>
 public sealed record AiWorkerResponse(
     Guid Id, string Name, AiJob Job, string Responsible, DateTimeOffset KeyExpiresAt, DateTimeOffset? LastWorkedAt, DateTimeOffset? LockedAt,
-    string? LockReason, DateTimeOffset? ClosedAt, WorkLimits Limits, int RequestsThisHour, int ReadToday, int ChangedToday);
+    string? LockReason, DateTimeOffset? ClosedAt, WorkLimits Limits, int RequestsThisHour, int ReadToday, int ChangedToday, bool IsBuiltIn);

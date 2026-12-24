@@ -897,6 +897,10 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("hour_started_at");
 
+                    b.Property<bool>("IsBuiltIn")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_built_in");
+
                     b.Property<string>("Job")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -3019,6 +3023,53 @@ namespace AnyShop.Api.Migrations
                     b.ToTable("transfer_references", (string)null);
                 });
 
+            modelBuilder.Entity("AnyShop.Modules.Storefront.Domain.Designer.DesignerAccount", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Address")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("address");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
+                    b.Property<string>("KeyBox")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("key_box");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("model");
+
+                    b.Property<int>("MostPerDay")
+                        .HasColumnType("integer")
+                        .HasColumnName("most_per_day");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("provider");
+
+                    b.Property<Guid>("WorkerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("worker_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_designer_accounts");
+
+                    b.ToTable("designer_accounts", (string)null);
+                });
+
             modelBuilder.Entity("AnyShop.Modules.Storefront.Domain.Media.MediaContent", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3124,6 +3175,10 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("character varying(2000)")
                         .HasColumnName("answer");
 
+                    b.Property<DateTimeOffset?>("BuiltInAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("built_in_at");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -3141,6 +3196,14 @@ namespace AnyShop.Api.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("page");
+
+                    b.Property<Guid?>("RunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("run_id");
+
+                    b.Property<int>("Runs")
+                        .HasColumnType("integer")
+                        .HasColumnName("runs");
 
                     b.Property<string>("Status")
                         .IsRequired()

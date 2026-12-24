@@ -16,5 +16,10 @@ internal sealed class WishRepository(AnyShopDbContext db) : IWishRepository
 
     public Task<bool> IsAnyOpenAsync(Guid draftId, CancellationToken ct) => db.Set<DesignWish>().Where(Open).AnyAsync(w => w.DraftId == draftId, ct);
 
+    public Task<bool> IsAnyOpenAsync(CancellationToken ct) => db.Set<DesignWish>().AnyAsync(Open, ct);
+
+    public async Task<bool> KeepRunAsync(Guid id, Guid runId, DateTimeOffset now, CancellationToken ct) =>
+        await db.Set<DesignWish>().Where(w => w.Id == id && w.RunId == runId && w.Status == WishStatus.Working).ExecuteUpdateAsync(s => s.SetProperty(w => w.MovedAt, now), ct) == 1;
+
     public void Add(DesignWish wish) => db.Add(wish);
 }

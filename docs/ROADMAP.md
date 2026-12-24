@@ -129,6 +129,14 @@ The goal is one thin, working path. It may look plain.
 
 **Acceptance check:** a person asks for another look in their own words, watches the preview change, and publishes it. The AI cannot publish, and its link shows nothing else.
 
+## Milestone 13: An AI designer with a key
+
+- [x] The owner enters the key of an AI provider, and the server does the wishes from "Ask AI" itself, without another computer
+- [x] Claude, OpenAI and every provider that works like OpenAI. The key is tried before it is saved, encrypted, and never shown again
+- [x] A limit for wishes in a day and for rounds in a wish
+
+**Acceptance check:** an owner who knows nothing about scripts enters a key, writes a wish and sees the draft change. A wrong key is explained. After the limit, nobody asks the provider any more.
+
 ## Later
 
 - Remaining core features, then toggles and plugins from `FEATURES.md`

@@ -29,6 +29,7 @@ public sealed class Shop : IAsyncLifetime
 {
     private ProductTypeResponse _bookType = null!;
     private Dictionary<string, string> _settings = [];
+    private Func<string, HttpMessageHandler>? _ai;
 
     public TestDatabase Database { get; private set; } = null!;
     public ShopFactory Factory { get; private set; } = null!;
@@ -40,9 +41,9 @@ public sealed class Shop : IAsyncLifetime
 
     /// <summary>For tests that change settings or shifts, which the tests of one class would otherwise share.</summary>
     /// <param name="settings">Settings of the server, such as the address of a payment gateway.</param>
-    public static async Task<Shop> StartAsync(Dictionary<string, string>? settings = null)
+    public static async Task<Shop> StartAsync(Dictionary<string, string>? settings = null, Func<string, HttpMessageHandler>? ai = null)
     {
-        var shop = new Shop { _settings = settings ?? [] };
+        var shop = new Shop { _settings = settings ?? [], _ai = ai };
         await shop.InitializeAsync();
         return shop;
     }
@@ -50,7 +51,7 @@ public sealed class Shop : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         Database = await TestDatabase.CreateAsync();
-        Factory = new ShopFactory(Database.ConnectionString) { Settings = _settings };
+        Factory = new ShopFactory(Database.ConnectionString) { Settings = _settings, Ai = _ai };
         Owner = await Factory.SignInAsync();
         LocationId = (await GetAsync<List<LocationResponse>>("/api/locations")).Single().Id;
         ShiftId = await OpenShiftAsync("Main", 1_000_000);

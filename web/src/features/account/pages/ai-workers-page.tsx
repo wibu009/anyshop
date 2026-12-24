@@ -98,14 +98,14 @@ function WorkerCard({ worker, jobName, onKey, onChanged }: { worker: AiWorker; j
       </p>
       {worker.lockedAt && !worker.closedAt && (
         <p className="error">
-          It did {worker.lockReason}, {formatTime(worker.lockedAt)}. Find out why before you give it a new key: the old one may be stolen.
+          It did {worker.lockReason}, {formatTime(worker.lockedAt)}. {worker.isBuiltIn ? 'Look at its last wishes before you save the page “AI designer” again.' : 'Find out why before you give it a new key: the old one may be stolen.'}
         </p>
       )}
       <dl>
         <dt>Responsible</dt>
         <dd>{worker.responsible}</dd>
-        <dt>Key expires</dt>
-        <dd>{formatTime(worker.keyExpiresAt)}</dd>
+        <dt>{worker.isBuiltIn ? 'Runs' : 'Key expires'}</dt>
+        <dd>{worker.isBuiltIn ? <>In this server. See <a href="#/ai-designer">AI designer</a>.</> : formatTime(worker.keyExpiresAt)}</dd>
         <dt>Last work</dt>
         <dd>{worker.lastWorkedAt ? formatTime(worker.lastWorkedAt) : 'Never'}</dd>
         <dt>This hour</dt>
@@ -117,7 +117,7 @@ function WorkerCard({ worker, jobName, onKey, onChanged }: { worker: AiWorker; j
           {worker.readToday} of {worker.limits.readPerDay} records read, {worker.changedToday} of {worker.limits.changedPerDay} changed
         </dd>
       </dl>
-      {!worker.closedAt && (
+      {!worker.closedAt && !worker.isBuiltIn && (
         <details>
           <summary>New key</summary>
           <form
@@ -140,7 +140,7 @@ function WorkerCard({ worker, jobName, onKey, onChanged }: { worker: AiWorker; j
           </form>
         </details>
       )}
-      {!worker.closedAt && (
+      {!worker.closedAt && !worker.isBuiltIn && (
         <button
           type="button"
           className="plain"

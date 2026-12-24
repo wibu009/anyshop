@@ -56,6 +56,7 @@ const sections: Section[] = [
     entries: [
       ['design', 'Design', (u) => can(u, 'PrepareConfiguration')],
       ['pictures', 'Pictures', (u) => can(u, 'ManageProducts', 'PrepareConfiguration')],
+      ['ai-designer', 'AI designer', isOwnerInPerson],
       ['web-shop', 'Web shop', (u) => can(u, 'PrepareConfiguration')],
     ],
   },

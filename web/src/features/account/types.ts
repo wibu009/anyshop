@@ -109,6 +109,8 @@ export interface AiWorker {
   requestsThisHour: number
   readToday: number
   changedToday: number
+  /** It lives in the server, so nobody has its key. */
+  isBuiltIn: boolean
 }
 
 export interface PayoutAccount {

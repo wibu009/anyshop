@@ -15,6 +15,8 @@ export interface DraftActivity {
   isOpen: boolean
   /** The newest comes first. */
   wishes: Wish[]
+  /** Whether the server has an AI of its own. */
+  designer: 'None' | 'Ready' | 'Stopped' | 'DoneForToday'
 }
 
 const every = 3000

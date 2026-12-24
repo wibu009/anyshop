@@ -74,6 +74,7 @@ public static class IdentityModule
             .AddScoped<INotificationQueue, SecurityRepository>()
             .AddScoped<IAiAssistantRepository, AiAssistantRepository>()
             .AddScoped<IAiWorkerRepository, AiWorkerRepository>()
+            .AddScoped<IBuiltInWorkers, BuiltInWorkers>()
             .AddScoped<IAuditRepository, AuditRepository>()
             .AddScoped<AccessLoader>()
             .AddScoped<ICurrentAccess, CurrentAccess>()

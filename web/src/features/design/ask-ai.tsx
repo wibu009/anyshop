@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Wish } from './use-draft-activity'
+import type { DraftActivity, Wish } from './use-draft-activity'
 import { useUser } from '../account/user-context'
 import { api } from '../../shared/api/client'
 import { useAction } from '../../shared/hooks/use-action'
@@ -21,13 +21,14 @@ interface Props {
   page: string
   pageName: string
   wishes: Wish[]
+  designer?: DraftActivity['designer']
   /** Saves what is on the screen, so the AI starts from it, and gives the draft. */
   onSave: () => Promise<string>
   onAsked: (draftId: string) => void
 }
 
 /** People say in their own words what they want. An AI worker changes the draft, and they watch. */
-export function AskAi({ draftId, page, pageName, wishes, onSave, onAsked }: Props) {
+export function AskAi({ draftId, page, pageName, wishes, designer, onSave, onAsked }: Props) {
   const user = useUser()
   const [text, setText] = useState('')
   const [link, setLink] = useState<{ address: string; endsAt: string }>()
@@ -61,9 +62,14 @@ export function AskAi({ draftId, page, pageName, wishes, onSave, onAsked }: Prop
         <button disabled={busy || open !== undefined || text.trim() === ''}>Ask</button>
       </form>
       <ErrorBox error={error} />
-      {isLonely && (
+      {designer === 'Stopped' && (
+        <p className="warning">The AI of this shop does not work at the moment. {user.isOwner ? <a href="#/ai-designer">See why</a> : 'Tell the owner.'}</p>
+      )}
+      {designer === 'DoneForToday' && <p className="warning">The AI did as many wishes as the owner allows in a day. It goes on when the oldest of them is a day old.</p>}
+      {designer === 'None' && (wishes.length === 0 || isLonely) && (
         <p className="warning">
-          No AI has taken your wish yet. {user.isOwner ? <>One has to run on a computer: see <a href="#/ai-workers">AI workers</a>.</> : 'Ask the owner whether the AI worker runs.'}
+          {isLonely ? 'No AI has taken your wish yet. ' : 'This server has no AI of its own. Your wish waits until a worker on a computer takes it. '}
+          {user.isOwner ? <a href="#/ai-designer">Set one up with a key</a> : 'The owner can set one up.'}
         </p>
       )}
       <ul className="wishes">

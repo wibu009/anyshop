@@ -19,6 +19,9 @@ public sealed class AiWorker
 
     public Guid Id { get; private set; }
     public string Name { get; private set; } = null!;
+
+    /// <summary>It works inside the server, so nobody has its key. It is counted and locked like every other worker.</summary>
+    public bool IsBuiltIn { get; private set; }
     public AiJob Job { get; private set; }
     public Guid ResponsibleUserId { get; private set; }
 
@@ -47,6 +50,14 @@ public sealed class AiWorker
             Id = Guid.CreateVersion7(), Name = name, Job = job, Limits = limits, ResponsibleUserId = creator.Id, KeyHash = keyHash,
             KeyExpiresAt = now.AddDays(daysValid), CreatedAt = now, HourStartedAt = now, DayStartedAt = now,
         };
+
+    /// <param name="keyHash">Of a key that nobody ever saw.</param>
+    public static AiWorker CreateBuiltIn(string name, AiJob job, WorkLimits limits, Actor creator, string keyHash, DateTimeOffset now)
+    {
+        var worker = Create(name, job, limits, creator, keyHash, daysValid: 0, now);
+        (worker.IsBuiltIn, worker.KeyExpiresAt) = (true, now.AddYears(100));
+        return worker;
+    }
 
     public int RequestsInHourOf(DateTimeOffset now) => now - HourStartedAt < TimeSpan.FromHours(1) ? RequestsThisHour : 0;
 
