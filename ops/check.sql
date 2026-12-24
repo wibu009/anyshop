@@ -90,10 +90,10 @@ BEGIN
                 'orders', 'stock_reservations', 'refund_requests', 'shipments', 'order_contacts',
                 'gateway_setups', 'gateway_payments', 'gateway_refunds', 'offline_tills', 'offline_sales', 'stock_transfers', 'delivery_steps')
         UNION ALL
-        SELECT 'missing locks on finished records', 14 - count(*) FROM pg_trigger
+        SELECT 'missing locks on finished records', 15 - count(*) FROM pg_trigger
             WHERE tgname = 'append_only' AND tgenabled = 'O' AND tgrelid::regclass::text IN (
                 'stock_movements', 'payments', 'refunds', 'order_lines', 'returns', 'return_lines', 'audit_entries', 'configuration_versions',
-                'delivery_settlements', 'delivery_settlement_payments', 'money_moves', 'supplier_returns', 'supplier_return_lines', 'customer_payments')
+                'delivery_settlements', 'delivery_settlement_payments', 'money_moves', 'supplier_returns', 'supplier_return_lines', 'customer_payments', 'product_imports')
     ) checks WHERE wrong <> 0;
     IF problem IS NOT NULL THEN
         RAISE EXCEPTION 'The books are not correct: %', problem;

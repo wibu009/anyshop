@@ -4,10 +4,10 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml;
 
-namespace AnyShop.Modules.Accounting.Application;
+namespace AnyShop.Common.Application.Spreadsheets;
 
-/// <summary>Writes a file for Excel and every other spreadsheet. Only what the books need: texts, numbers, bold rows and widths.</summary>
-internal static partial class Workbook
+/// <summary>Writes a file for Excel and every other spreadsheet. Only what the shop needs: texts, numbers, bold rows and widths.</summary>
+public static partial class Workbook
 {
     private const string Main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
     private const string Relations = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -189,4 +189,10 @@ internal static partial class Workbook
 
         xml.WriteEndElement();
     }
+}
+
+/// <summary>A text or a number, never both.</summary>
+public sealed record Cell(string? Text, decimal? Number)
+{
+    public static readonly Cell Empty = new(null, null);
 }

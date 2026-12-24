@@ -126,3 +126,29 @@ export async function publishType(browser: Browser, type: string) {
   await approveAndPublish(page)
   await page.context().close()
 }
+
+/** A person opens the shop: only they may publish and choose which stock it sells. Returns its name. */
+export async function openWebShop(browser: Browser) {
+  const page = await openAsOwner(browser)
+  await open(page, 'Quick start')
+  await page.getByRole('button', { name: 'Set up a book shop' }).click()
+  await expect(page.getByRole('heading', { name: 'Decide' })).toBeVisible()
+  if (await page.getByRole('button', { name: 'Approve this revision' }).isEnabled()) await approveAndPublish(page)
+
+  await open(page, 'Shop settings')
+  const shopName = `Shop ${Date.now().toString(36)}`
+  await page.getByLabel(/^Shop name/).fill(shopName)
+  await page.getByRole('button', { name: 'Save as draft' }).click()
+  await approveAndPublish(page)
+
+  await open(page, 'Web shop')
+  await page.getByRole('button', { name: sandbox }).click()
+  await expect(page.getByRole('button', { name: sandbox })).toHaveAttribute('aria-pressed', 'true')
+  const start = page.getByRole('button', { name: 'Open the web shop' })
+  if (await start.isVisible()) {
+    await start.click()
+    await approveAndPublish(page)
+  }
+  await page.context().close()
+  return shopName
+}

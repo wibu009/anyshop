@@ -54,12 +54,14 @@ export function ReceivePage() {
   const [saved, setSaved] = useState(false)
   // How many receipts this page saved. Every one can change what a drawer holds.
   const [turn, setTurn] = useState(0)
+  const [arrived, setArrived] = useState('')
 
   const change = (id: number, patch: Partial<Row>) =>
     setRows((all) => all.map((row) => (row.id === id ? { ...row, ...patch } : row)))
   const done = () => {
     setSaved(true)
     setTurn((n) => n + 1)
+    setArrived(rows.map((row) => `${row.variantId}~${catalog.find(row.variantId)?.hasSerials ? splitValues(row.serials).length : Math.min(9999, Math.ceil(Number(row.quantity) || 0))}`).join(','))
     setReference('')
     // The products stay chosen, because the next delivery is often the same.
     setRows((all) => all.map((row) => ({ ...emptyRow(row.id), variantId: row.variantId })))
@@ -192,7 +194,8 @@ export function ReceivePage() {
       </form>
       {saved && (
         <div className="success" role="status">
-          {t('Goods received. {link}', { link: <a href="#/stock">{t('See stock')}</a> })}
+          {t('Goods received. {link}', { link: <a href="#/stock">{t('See stock')}</a> })}{' '}
+          <a href={`#/labels/${arrived}`}>{t('Print labels')}</a>
         </div>
       )}
     </>

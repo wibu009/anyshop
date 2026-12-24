@@ -20,6 +20,9 @@ public sealed class Product
     public ProductType Type { get; private set; } = null!;
     public string Name { get; private set; } = null!;
 
+    /// <summary>Where customers and staff look for it. It can be in none.</summary>
+    public Guid? CategoryId { get; private set; }
+
     /// <summary>What the owner typed. The SKUs of the variants start with it.</summary>
     public string Sku { get; private set; } = null!;
     public JsonObject Attributes { get; private set; } = null!;
@@ -107,6 +110,38 @@ public sealed class Product
     {
         (Name, Description, IsOnline, ImageIds) = (name, description, isOnline, imageIds);
         UpdateSearch();
+    }
+
+    public void PutInto(Guid? categoryId) => CategoryId = categoryId;
+
+    /// <summary>The variant with exactly these options.</summary>
+    public Variant? FindVariant(IReadOnlyDictionary<string, string> options) => _variants.FirstOrDefault(v => v.HasOptions(options));
+
+    /// <summary>Changes some attributes. The other ones stay, also those that the type does not offer any more.</summary>
+    public Result ChangeAttributes(IReadOnlyDictionary<string, JsonElement> changed)
+    {
+        var offered = Type.Attributes.Where(a => !a.IsArchived).ToList();
+        var all = offered.Where(a => Attributes[a.Key] is not null).ToDictionary(a => a.Key, a => JsonSerializer.SerializeToElement(Attributes[a.Key]));
+        foreach (var (key, value) in changed)
+        {
+            all[key] = value;
+        }
+
+        var checks = new InputChecks();
+        var values = AttributeValues.Validate(offered, all, checks);
+        if (checks.Error is { } error)
+        {
+            return error;
+        }
+
+        foreach (var (key, value) in Attributes.Where(a => offered.All(o => o.Key != a.Key)))
+        {
+            values[key] = value?.DeepClone();
+        }
+
+        Attributes = values;
+        UpdateSearch();
+        return Result.Success;
     }
 
     /// <param name="slug">One that no other product has.</param>

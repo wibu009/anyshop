@@ -3,13 +3,16 @@ using AnyShop.Common.Application.Data;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
-using AnyShop.Modules.Catalog.Domain.Products;
+using AnyShop.Modules.Catalog.Application.Categories;
+using AnyShop.Modules.Catalog.Domain.Categories;
 using AnyShop.Modules.Catalog.Domain.ProductTypes;
+using AnyShop.Modules.Catalog.Domain.Products;
+using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Catalog.Application.Products.CreateProduct;
 
 internal sealed class CreateProductCommandHandler(
-    IProductTypeRepository types, IProductRepository products, IUnitOfWork unitOfWork, ICurrentAccess access, Currency currency)
+    IProductTypeRepository types, IProductRepository products, IReadDb db, IUnitOfWork unitOfWork, ICurrentAccess access, Currency currency)
     : ICommandHandler<CreateProductCommand, ProductResponse>
 {
     public async Task<Result<ProductResponse>> HandleAsync(CreateProductCommand command, CancellationToken ct)
@@ -25,6 +28,16 @@ internal sealed class CreateProductCommandHandler(
         if (!product.IsSuccess)
         {
             return product.Error;
+        }
+
+        if (command.CategoryId is { } categoryId)
+        {
+            if (!await db.Query<Category>().AnyAsync(c => c.Id == categoryId, ct))
+            {
+                return CategoryLock.Unknown;
+            }
+
+            product.Value.PutInto(categoryId);
         }
 
         // Two new products with the same name take turns here, so they get different addresses.

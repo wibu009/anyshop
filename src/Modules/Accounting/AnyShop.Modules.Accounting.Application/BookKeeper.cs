@@ -1,4 +1,5 @@
 using System.Globalization;
+using AnyShop.Common.Application.Spreadsheets;
 using AnyShop.Common.Domain;
 using AnyShop.Modules.Accounting.Application.Packs;
 using AnyShop.Modules.Accounting.Contracts;
@@ -200,12 +201,6 @@ internal sealed class BookKeeper(IEnumerable<IBookSource> sources, IOrderNames o
         ColumnValue.QuantityOut => lines.Sum(l => l.QuantityOut),
         _ => null,
     };
-}
-
-/// <summary>A text or a number, never both.</summary>
-public sealed record Cell(string? Text, decimal? Number)
-{
-    public static readonly Cell Empty = new(null, null);
 }
 
 /// <param name="OrderId">The order that the row is about.</param>

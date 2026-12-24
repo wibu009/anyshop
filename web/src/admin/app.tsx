@@ -16,6 +16,9 @@ import { SignInPage } from '../features/account/pages/sign-in-page'
 import { StaffPage } from '../features/account/pages/staff-page'
 import type { User } from '../features/account/types'
 import { UserContext } from '../features/account/user-context'
+import { CategoriesPage } from '../features/catalog/pages/categories-page'
+import { ImportPage } from '../features/catalog/pages/import-page'
+import { LabelsPage } from '../features/catalog/pages/labels-page'
 import { NewProductPage } from '../features/catalog/pages/new-product-page'
 import { ProductPage } from '../features/catalog/pages/product-page'
 import { ProductTypesPage } from '../features/catalog/pages/product-types-page'
@@ -110,6 +113,12 @@ function Page({ path, onAccountChanged }: { path: string[]; onAccountChanged: ()
       return id ? <CustomerPage key={id} id={id} /> : <CustomersPage />
     case 'pay':
       return id ? <PayPage key={id} id={id} /> : <CustomersPage />
+    case 'categories':
+      return <CategoriesPage />
+    case 'import':
+      return <ImportPage />
+    case 'labels':
+      return <LabelsPage key={id} chosen={id} />
     case 'money':
       return <MoneyPage />
     case 'reorder':

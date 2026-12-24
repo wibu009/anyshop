@@ -87,6 +87,15 @@ export interface Kind {
   filters: { key: string; name: string; values: string[] }[]
 }
 
+/** A shelf of the shop. */
+export interface Category {
+  slug: string
+  name: string
+  /** The address of the one that it is in. */
+  parent: string | null
+  products: number
+}
+
 export interface ProductVariant {
   id: string
   options: Record<string, string>

@@ -12,6 +12,11 @@ public interface IProductRepository
     /// <summary>Locks the product until the transaction ends and loads it with its type and variants.</summary>
     Task<Product?> LockAsync(Guid id, CancellationToken ct);
 
+    /// <summary>The same for many products at once. Without the lock, only to look at them.</summary>
+    Task<IReadOnlyList<Product>> LoadAsync(IReadOnlyCollection<Guid> ids, bool isLocked, CancellationToken ct);
+
+    Task<IReadOnlyList<string>> GetSlugsAsync(CancellationToken ct);
+
     /// <summary>SKUs in the shop that could clash with a new variant of a product with this SKU.</summary>
     Task<IReadOnlyList<string>> GetSkusLikeAsync(string productSku, CancellationToken ct);
 

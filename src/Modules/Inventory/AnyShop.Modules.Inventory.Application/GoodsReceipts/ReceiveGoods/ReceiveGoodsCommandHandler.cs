@@ -14,11 +14,17 @@ using AnyShop.Modules.Inventory.Domain.Suppliers;
 
 namespace AnyShop.Modules.Inventory.Application.GoodsReceipts.ReceiveGoods;
 
-internal sealed class ReceiveGoodsCommandHandler(
-    IGoodsReceiptRepository receipts, ISupplierRepository suppliers, IStockRepository stock, Reservations reservations, StockKeeper keeper, IInventory inventory,
-    ICatalog catalog, ISupplierPayments payments, Currency currency, ICurrentAccess access, ICurrentActor currentActor, TimeProvider clock) : ICommandHandler<ReceiveGoodsCommand, SaveOutcome>
+internal sealed class ReceiveGoodsCommandHandler(GoodsReceiver receiver) : ICommandHandler<ReceiveGoodsCommand, SaveOutcome>
 {
-    public async Task<Result<SaveOutcome>> HandleAsync(ReceiveGoodsCommand command, CancellationToken ct)
+    public Task<Result<SaveOutcome>> HandleAsync(ReceiveGoodsCommand command, CancellationToken ct) => receiver.ReceiveAsync(command, ct);
+}
+
+/// <summary>Puts goods into stock at their cost. Call it inside of a transaction.</summary>
+internal sealed class GoodsReceiver(
+    IGoodsReceiptRepository receipts, ISupplierRepository suppliers, IStockRepository stock, Reservations reservations, StockKeeper keeper, IInventory inventory,
+    ICatalog catalog, ISupplierPayments payments, Currency currency, ICurrentAccess access, ICurrentActor currentActor, TimeProvider clock)
+{
+    public async Task<Result<SaveOutcome>> ReceiveAsync(ReceiveGoodsCommand command, CancellationToken ct)
     {
         var lines = command.Lines!;
         var fingerprint = RequestFingerprint.Of(new

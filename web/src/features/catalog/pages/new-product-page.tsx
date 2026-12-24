@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { AttributeFields, type Values } from '../attribute-fields'
 import { OptionFields } from '../option-fields'
+import { CategorySelect } from '../category-select'
 import type { Product, ProductType } from '../types'
 import { api } from '../../../shared/api/client'
 import { useAction } from '../../../shared/hooks/use-action'
@@ -19,6 +20,7 @@ export function NewProductPage() {
   const [sku, setSku] = useState('')
   const [price, setPrice] = useState('')
   const [barcode, setBarcode] = useState('')
+  const [categoryId, setCategoryId] = useState('')
   const [values, setValues] = useState<Values>({})
   const [options, setOptions] = useState<Record<string, string>>({})
   const [saved, setSaved] = useState<Product>()
@@ -36,6 +38,7 @@ export function NewProductPage() {
         barcode,
         price,
         attributes: values,
+        ...(categoryId && { categoryId }),
         options: Object.fromEntries(chosen.filter(([, list]) => list.length > 0)),
       })
       setSaved(product)
@@ -56,6 +59,7 @@ export function NewProductPage() {
           {t('Create a {link} first.', { link: <a href="#/product-types">{t('product type')}</a> })}
         </p>
       )}
+      <p className="muted">{t('Many products at once? {link}', { link: <a href="#/import">{t('Bring them from a file')}</a> })}</p>
       <form
         className="card"
         onSubmit={(e) => {
@@ -86,6 +90,7 @@ export function NewProductPage() {
             <Field label={t('Name')} error={fieldError(error, 'name')}>
               <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={200} />
             </Field>
+            <CategorySelect label={t('Category (optional)')} value={categoryId} onChange={setCategoryId} error={fieldError(error, 'categoryId')} />
             <AttributeFields
               attributes={type.attributes.filter((a) => !a.isArchived)}
               values={values}

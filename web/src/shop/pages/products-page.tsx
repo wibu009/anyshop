@@ -15,14 +15,18 @@ const sorts = [
 ]
 
 export function ProductsPage() {
-  const { front, kinds } = useShop()
+  const { front, kinds, categories } = useShop()
   const query = useLocation().searchParams
   const kind = kinds.find((k) => k.key === query.get('kind'))
+  const category = categories.find((c) => c.slug === query.get('category'))
+  // The open one, or the one that it is in.
+  const shelf = category?.parent ?? category?.slug
+  const inner = categories.filter((c) => c.parent !== null && c.parent === shelf)
   const search = query.get('search') ?? ''
   const filters = query.getAll('filter')
   const page = Math.max(1, Number(query.get('page')) || 1)
   const { data, error } = useLoad<ProductList>(`/web-shop/products?${query}&size=${size}`)
-  const title = search ? t('Results for “{search}”', { search }) : (kind?.name ?? t('All products'))
+  const title = search ? t('Results for “{search}”', { search }) : (category?.name ?? kind?.name ?? t('All products'))
   useTitle(title)
 
   /** Everything about the list is in the address, so it can be shared and the back button works. */
@@ -50,7 +54,47 @@ export function ProductsPage() {
     <div className="inner products-page">
       <h1>{title}</h1>
       <div className="list-tools">
-        {kinds.length > 1 && (
+        {categories.length > 0 && (
+          <div className="chips" role="group" aria-label={t('Category')}>
+            {[{ slug: '', name: t('All') }, ...categories.filter((c) => c.parent === null)].map((c) => (
+              <button key={c.slug} type="button" aria-pressed={(shelf ?? '') === c.slug} onClick={() => set('category', c.slug)}>
+                {c.name}
+              </button>
+            ))}
+          </div>
+        )}
+        {inner.length > 0 && (
+          <div className="chips inner-shelves" role="group" aria-label={t('Part of the category')}>
+            {inner.map((c) => (
+              <button key={c.slug} type="button" aria-pressed={category?.slug === c.slug} onClick={() => set('category', category?.slug === c.slug ? shelf! : c.slug)}>
+                {c.name}
+              </button>
+            ))}
+          </div>
+        )}
+        {kinds.length > 1 && categories.length > 0 && (
+          <label className="inline">
+            <span className="hidden">{t('Kind of product')}</span>
+            <select
+              value={kind?.key ?? ''}
+              onChange={(e) =>
+                change((next) => {
+                  next.delete('filter')
+                  if (e.target.value) next.set('kind', e.target.value)
+                  else next.delete('kind')
+                })
+              }
+            >
+              <option value="">{t('All kinds')}</option>
+              {kinds.map((k) => (
+                <option key={k.key} value={k.key}>
+                  {k.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {kinds.length > 1 && categories.length === 0 && (
           <div className="chips" role="group" aria-label={t('Kind of product')}>
             {[{ key: '', name: t('All') }, ...kinds].map((k) => (
               <button

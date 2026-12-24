@@ -89,7 +89,7 @@ An **AI employee** in the server uses a key of the owner at an AI provider. The 
 
 AIs work for the shop only. Their instructions tell them to decline everything else at once, but an AI can be talked into forgetting that. So the limits are also in the server: an AI has only the tools of its job, none of them runs a program, an answer has at most 600 characters, one wish writes at most 30,000 characters into a draft, and texts in a design are plain text. So people who may prepare drafts can still trick an AI into writing something else, but not much of it, and the limits for a wish and for a day hold.
 
-Every request above 1 MB is refused before it is read, and a draft can have at most 100 changes and 200,000 characters.
+Every request above 1 MB is refused before it is read, except a file with products from somebody who is signed in, which can have 4 MB. Such a file comes from outside, so its unpacked size, rows and columns have limits, and nothing in it can make the server open another file or address. A text in an export stays a text, so no spreadsheet calculates it. A draft can have at most 100 changes and 200,000 characters.
 
 Requests without an account are counted per address. Each of these has its own limit in a minute: reading, pictures, orders, signing in, and looking up an order by its number and phone. A browser on a shared address shares its limit. Behind a reverse proxy, the server must know that proxy (`Shop:TrustedProxies`). Without that setting, it believes nobody who claims to pass on another address, so all visitors look like one.
 

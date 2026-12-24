@@ -411,6 +411,45 @@ namespace AnyShop.Api.Migrations
                     b.ToTable("money_moves", (string)null);
                 });
 
+            modelBuilder.Entity("AnyShop.Modules.Catalog.Domain.Categories.Category", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid?>("ParentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("parent_id");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("slug");
+
+                    b.HasKey("Id")
+                        .HasName("pk_categories");
+
+                    b.HasIndex("ParentId")
+                        .HasDatabaseName("ix_categories_parent_id");
+
+                    b.HasIndex("Slug")
+                        .IsUnique()
+                        .HasDatabaseName("ix_categories_slug");
+
+                    b.ToTable("categories", (string)null);
+                });
+
             modelBuilder.Entity("AnyShop.Modules.Catalog.Domain.ProductTypes.ProductType", b =>
                 {
                     b.Property<Guid>("Id")
@@ -475,6 +514,10 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("jsonb")
                         .HasColumnName("attributes");
 
+                    b.Property<Guid?>("CategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("category_id");
+
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasMaxLength(5000)
@@ -524,6 +567,9 @@ namespace AnyShop.Api.Migrations
                     b.HasKey("Id")
                         .HasName("pk_products");
 
+                    b.HasIndex("CategoryId")
+                        .HasDatabaseName("ix_products_category_id");
+
                     b.HasIndex("ProductTypeId")
                         .HasDatabaseName("ix_products_product_type_id");
 
@@ -532,6 +578,59 @@ namespace AnyShop.Api.Migrations
                         .HasDatabaseName("ix_products_slug");
 
                     b.ToTable("products", (string)null);
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Catalog.Domain.Products.ProductImport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Changes")
+                        .HasColumnType("integer")
+                        .HasColumnName("changes");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("file_name");
+
+                    b.Property<int>("NewProducts")
+                        .HasColumnType("integer")
+                        .HasColumnName("new_products");
+
+                    b.Property<int>("NewVariants")
+                        .HasColumnType("integer")
+                        .HasColumnName("new_variants");
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Actor", "AnyShop.Modules.Catalog.Domain.Products.ProductImport.Actor#Actor", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<Guid>("Id")
+                                .HasColumnType("uuid")
+                                .HasColumnName("actor_id");
+
+                            b1.Property<Guid?>("OnBehalfOfId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("actor_on_behalf_of_id");
+
+                            b1.Property<string>("Type")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("actor_type");
+                        });
+
+                    b.HasKey("Id")
+                        .HasName("pk_product_imports");
+
+                    b.ToTable("product_imports", (string)null);
                 });
 
             modelBuilder.Entity("AnyShop.Modules.Catalog.Domain.Products.Variant", b =>
@@ -4285,8 +4384,23 @@ namespace AnyShop.Api.Migrations
                         .HasConstraintName("fk_money_moves_money_moves_reverses_id");
                 });
 
+            modelBuilder.Entity("AnyShop.Modules.Catalog.Domain.Categories.Category", b =>
+                {
+                    b.HasOne("AnyShop.Modules.Catalog.Domain.Categories.Category", null)
+                        .WithMany()
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_categories_categories_parent_id");
+                });
+
             modelBuilder.Entity("AnyShop.Modules.Catalog.Domain.Products.Product", b =>
                 {
+                    b.HasOne("AnyShop.Modules.Catalog.Domain.Categories.Category", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_products_categories_category_id");
+
                     b.HasOne("AnyShop.Modules.Catalog.Domain.ProductTypes.ProductType", "Type")
                         .WithMany()
                         .HasForeignKey("ProductTypeId")

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { CategorySelect } from './category-select'
 import type { Product } from './types'
 import { PicturePicker } from '../design/picture-picker'
 import { pictureUrl } from '../design/pictures'
@@ -13,6 +14,7 @@ export function ShopWindowForm({ product, onSaved }: { product: Product; onSaved
   const [name, setName] = useState(product.name)
   const [description, setDescription] = useState(product.description)
   const [isOnline, setIsOnline] = useState(product.isOnline)
+  const [categoryId, setCategoryId] = useState(product.categoryId ?? '')
   const [imageIds, setImageIds] = useState(product.imageIds)
   const [isChoosing, setIsChoosing] = useState(false)
   const [isSaved, setIsSaved] = useState(false)
@@ -25,7 +27,7 @@ export function ShopWindowForm({ product, onSaved }: { product: Product; onSaved
       onSubmit={(e) => {
         e.preventDefault()
         void run(async () => {
-          await api.put<Product>(`/products/${product.id}`, { name, description, isOnline, imageIds })
+          await api.put<Product>(`/products/${product.id}`, { name, description, isOnline, imageIds, ...(categoryId && { categoryId }) })
           setIsSaved(true)
           await onSaved()
         })
@@ -38,6 +40,7 @@ export function ShopWindowForm({ product, onSaved }: { product: Product; onSaved
         <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={6} maxLength={5000} />
         <small className="muted">{t('Empty lines make paragraphs, lines that start with - make a list, and **stars** make bold text.')}</small>
       </Field>
+      <CategorySelect value={categoryId} onChange={setCategoryId} error={fieldError(error, 'categoryId')} />
       <h3>{t('Pictures')}</h3>
       <div className="picture-row">
         {imageIds.map((id, i) => (

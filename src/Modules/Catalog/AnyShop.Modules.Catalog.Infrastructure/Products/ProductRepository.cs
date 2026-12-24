@@ -33,6 +33,20 @@ internal sealed class ProductRepository(AnyShopDbContext db) : IProductRepositor
         return await db.Set<Product>().Include(p => p.Type).Include(p => p.Variants).SingleOrDefaultAsync(p => p.Id == id, ct);
     }
 
+    public async Task<IReadOnlyList<Product>> LoadAsync(IReadOnlyCollection<Guid> ids, bool isLocked, CancellationToken ct)
+    {
+        if (isLocked)
+        {
+            await db.LockRowsAsync<ProductType>(await db.Set<Product>().Where(p => ids.Contains(p.Id)).Select(p => p.ProductTypeId).Distinct().ToListAsync(ct), ct);
+            await db.LockRowsAsync<Product>(ids, ct);
+            await db.LockRowsAsync<Variant>(await db.Set<Variant>().Where(v => ids.Contains(v.ProductId)).Select(v => v.Id).ToListAsync(ct), ct);
+        }
+
+        return await db.Set<Product>().Include(p => p.Type).Include(p => p.Variants).Where(p => ids.Contains(p.Id)).ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<string>> GetSlugsAsync(CancellationToken ct) => await db.Set<Product>().Where(p => p.Slug != null).Select(p => p.Slug!).ToListAsync(ct);
+
     public async Task<IReadOnlyList<string>> GetSkusLikeAsync(string productSku, CancellationToken ct)
     {
         // A long SKU is shortened to make room for the options, so only its beginning is certain.

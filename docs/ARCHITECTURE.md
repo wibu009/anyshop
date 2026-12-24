@@ -6,7 +6,7 @@ AnyShop is a modular monolith: one application and one PostgreSQL database, spli
 
 | Module | Responsibility |
 |---|---|
-| Catalog | Product types, attributes, options, products, variants |
+| Catalog | Product types, attributes, options, products, variants, categories, import and export |
 | Inventory | Locations, suppliers, receipts, write-offs, counts, movements, reservations, serial units |
 | Orders | Carts, prices, orders, handovers, returns, exchanges |
 | Payments | Payments, refunds, cash shifts, gateway connectors |
@@ -112,6 +112,8 @@ The rules behind these tables are in [BUSINESS_RULES.md](BUSINESS_RULES.md). Tab
 |---|---|---|
 | `product_types` | Name, tracking mode, attribute definitions (JSONB) | Yes |
 | `products` | Type, name, attribute values (JSONB), status | Yes |
+| `categories` | Two levels of shelves for finding products | M24 |
+| `product_imports` | Files that were imported, append-only | M24 |
 | `variants` | SKU, barcode, price, average cost, option values (JSONB) | Yes |
 | `locations` | Shops and warehouses, and one row for goods between two of them | Yes |
 | `stock_transfers`, `stock_transfer_lines` | Goods sent from one location to another, and what arrived | M20 |

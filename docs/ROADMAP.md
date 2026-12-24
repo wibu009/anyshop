@@ -243,9 +243,9 @@ The goal is one thin, working path. It may look plain.
 
 ## Milestone 24: Bring your products along
 
-- [ ] Categories, in the admin area and as a filter in the web shop
-- [ ] Import and export of products and prices as a spreadsheet, with a preview of what changes
-- [ ] Labels with barcodes and prices to print
+- [x] Categories, in the admin area and as a filter in the web shop
+- [x] Import and export of products and prices as a spreadsheet, with a preview of what changes
+- [x] Labels with barcodes and prices to print
 
 **Fits with:** product types, attributes and variants, serial numbers, opening stock and its cost, the price history, the tools of AI assistants and the blocks of the web shop.
 
