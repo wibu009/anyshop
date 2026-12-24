@@ -51,6 +51,10 @@ Both ways write the same configuration through drafts, so a quick start is a sta
 - **Pictures:** JPEG, PNG, WebP and GIF. The browser makes them smaller before sending them, which also removes hidden data such as the place of a photo. SVG is refused, because it can contain code.
 - **Videos** stay at YouTube or Vimeo. Their player loads only after a click, so nobody follows a visitor before that.
 
+## Rules for selling
+
+On the page "Shop rules", a shop decides things that no setting covers, such as "three for two", a happy hour, a wholesale price from ten pieces on, at most two for each sale, or a check of the age. Each rule has a when, an if and a then. Start with a template, read the rule in words, and see what it would have done to the last 300 orders. Then it takes the path of every other change: draft, approval, publishing. An AI assistant can write rules too, in the section `rules`.
+
 The admin area is not part of the configuration. It is neutral on purpose, because people look at it all day: black on white, with colors only for what is good, waits or is wrong. Every person can choose an accent color, the spacing and the size of the text on their own device, on the page "My account". Ctrl+K opens any page.
 
 **Why not Puck:** the first plan was the page builder Puck. Its package brings a rich text editor, a simulated browser and a command line tool that is always the newest version. The forms already follow from the field definitions, so a small builder of our own needs none of that, and the server checks every value either way.

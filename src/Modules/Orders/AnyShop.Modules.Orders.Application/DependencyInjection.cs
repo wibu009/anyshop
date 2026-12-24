@@ -1,6 +1,7 @@
 using System.Reflection;
 using AnyShop.Common.Application;
 using AnyShop.Common.Application.Outbox;
+using AnyShop.Modules.Configuration.Contracts;
 using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Orders.Application.CounterSales;
 using AnyShop.Modules.Orders.Application.Offline;
@@ -8,6 +9,7 @@ using AnyShop.Modules.Orders.Application.Online;
 using AnyShop.Modules.Orders.Application.Orders;
 using AnyShop.Modules.Orders.Application.Orders.GetOrder;
 using AnyShop.Modules.Orders.Application.Returns;
+using AnyShop.Modules.Orders.Application.Rules;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace AnyShop.Modules.Orders.Application;
@@ -23,6 +25,9 @@ public static class DependencyInjection
 
         return services
             .AddHandlers(typeof(DependencyInjection).Assembly)
+            .AddScoped<IConfigurationSection, RulesSection>()
+            .AddScoped<RuleText>()
+            .AddScoped<ShopRules>()
             .AddScoped<CounterSeller>()
             .AddScoped<ReturnDesk>()
             .AddScoped<OfflineBooks>()

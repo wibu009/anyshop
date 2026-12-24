@@ -9,16 +9,18 @@ using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Inventory.Contracts;
 using AnyShop.Modules.Orders.Application.CounterSales;
 using AnyShop.Modules.Orders.Application.Offline.SyncSale;
+using AnyShop.Modules.Orders.Application.Rules;
 using AnyShop.Modules.Orders.Domain.Offline;
 using AnyShop.Modules.Orders.Domain.Orders;
 using AnyShop.Modules.Orders.Domain.Pricing;
+using AnyShop.Modules.Orders.Domain.Rules;
 using AnyShop.Modules.Payments.Contracts;
 
 namespace AnyShop.Modules.Orders.Application.Offline;
 
 /// <summary>Turns what a till sent into an order, its payment and its stock movements, and writes down what does not fit.</summary>
 internal sealed class OfflineBooks(
-    IOrderRepository orders, ICatalog catalog, IInventory inventory, IPayments payments, IColleagues colleagues, ISettings settings,
+    IOrderRepository orders, ICatalog catalog, IInventory inventory, IPayments payments, IColleagues colleagues, ShopRules shopRules, ISettings settings,
     IUnitOfWork unitOfWork, ICurrentAccess access, Currency currency)
 {
     /// <summary>Clocks of computers are never exactly the same.</summary>
@@ -35,6 +37,23 @@ internal sealed class OfflineBooks(
         {
             currency.CheckUnitAmount(checks, line.UnitPrice, $"lines.{index}.unitPrice", "The price");
             Percentage.Check(checks, line.TaxRate, $"lines.{index}.taxRate", "The tax");
+            if (line.RuleDiscount is { } less)
+            {
+                currency.CheckUnitAmount(checks, less, $"lines.{index}.ruleDiscount", "The discount of the rules");
+            }
+        }
+
+        checks.That((content.Rules?.Count ?? 0) <= 200, "rules", "These are too many rules.");
+        foreach (var rule in content.Rules ?? [])
+        {
+            if (rule is null)
+            {
+                checks.That(false, "rules", "This is not a rule.");
+                continue;
+            }
+
+            currency.CheckUnitAmount(checks, rule.Amount, "rules", "The discount of a rule");
+            checks.That(Enum.IsDefined(rule.Do) && rule.Key is { Length: > 0 and <= 100 } && rule.Name is { Length: > 0 and <= 80 } && (rule.Text is null or { Length: <= 200 }), "rules", "This is not a rule.");
         }
 
         if (checks.Error is { } error)
@@ -60,12 +79,14 @@ internal sealed class OfflineBooks(
 
         await CheckRulesAsync(sale, content, items, problems, ct);
         var soldAt = await CheckTimeAsync(sale, content, problems, ct);
+        await CompareShopRulesAsync(content, items, variants.Value, soldAt, problems, ct);
         problems.AddRange((await inventory.GetCountedSinceAsync(till.LocationId, variants.Value.Keys.ToList(), soldAt, ct))
             .Select(id => $"{variants.Value[id].Label}: it was counted after this sale and before the sale arrived, so the goods may have left the stock twice. Count them again."));
         var returnDays = await settings.GetAsync(OrderSettings.ReturnDays, ct);
         var order = Order.SellAtCounter(sale.Id, await TakeNumberAsync(sale, till, content.Number!.Trim(), problems, ct), till.LocationId, currency, lines.Value,
             new SaleTerms(content.PricesIncludeTax.Value, returnDays > 0 ? (await BusinessCalendar.LoadAsync(settings, ct)).EndAfter(soldAt, (int)returnDays) : null),
             string.IsNullOrWhiteSpace(content.DiscountReason) ? null : content.DiscountReason.Trim(), exchangeReturnId: null, access.Get().Actor, sale.Fingerprint, soldAt);
+        order.Remember((content.Rules ?? []).Select(r => new RuleRecord(r.Key!, r.Name!, r.Do, r.Amount, r.Text)));
         if (order.Total != sale.Total)
         {
             problems.Add($"The customer paid {DecimalText.Format(sale.Total)}, but the products add up to {DecimalText.Format(order.Total)}.");
@@ -125,6 +146,34 @@ internal sealed class OfflineBooks(
         }
     }
 
+    /// <summary>The customer has paid already, so a difference only goes to a person (rule 8.1).</summary>
+    private async Task CompareShopRulesAsync(
+        SyncSaleCommand content, IReadOnlyList<PricedItem> items, IReadOnlyDictionary<Guid, VariantInfo> variants, DateTimeOffset soldAt, List<string> problems, CancellationToken ct)
+    {
+        var (_, outcome) = await shopRules.ApplyAsync(items, variants, RulePlace.Counter, ct, soldAt);
+        var (taken, right) = (items.Sum(i => i.RuleDiscount), outcome.Discounts.Sum());
+        if (taken != right)
+        {
+            problems.Add($"The rules of the shop took {DecimalText.Format(taken)} off, but now they would take {DecimalText.Format(right)} off.");
+        }
+        else if (!items.Select(i => i.RuleDiscount).SequenceEqual(outcome.Discounts))
+        {
+            problems.Add("The rules of the shop took the right amount off, but from other products. A return would give back a wrong amount.");
+        }
+        else if (!(content.Rules ?? []).Where(r => r.Amount > 0).Select(r => (r.Key!, r.Amount)).ToHashSet().SetEquals(outcome.Applied.Where(a => a.Amount > 0).Select(a => (a.Rule.Key, a.Amount))))
+        {
+            problems.Add("The till names other rules for the discount than the shop has now.");
+        }
+
+        problems.AddRange(outcome.ToConfirm.Where(r => (content.Rules ?? []).TrueForAll(c => c.Do != RuleAction.Confirm || c.Key != r.Key))
+            .Select(r => $"Nobody confirmed the rule \"{r.Name}\": {r.Then.Text}"));
+
+        if (outcome.Refusal is { } refusal)
+        {
+            problems.Add($"The rule \"{refusal.Name}\" would have refused this sale: {refusal.Then.Text}");
+        }
+    }
+
     /// <returns>The time of the sale. If the clock of the till cannot be right, the time when it arrived.</returns>
     private async Task<DateTimeOffset> CheckTimeAsync(OfflineSale sale, SyncSaleCommand content, List<string> problems, CancellationToken ct)
     {
@@ -171,7 +220,7 @@ internal sealed class OfflineBooks(
         }
 
         return new PricedItem(variant.Id, variant.ProductName, variant.Options, variant.Sku, isHere ? unit!.Id : null, serial, serial is null ? line.Quantity!.Value : 1,
-            line.UnitPrice!.Value, unit?.UnitCost ?? variant.AverageCost, line.TaxRate!.Value, line.Discount);
+            line.UnitPrice!.Value, unit?.UnitCost ?? variant.AverageCost, line.TaxRate!.Value, line.Discount) { RuleDiscount = line.RuleDiscount ?? 0 };
     }
 
     private async Task<string> TakeNumberAsync(OfflineSale sale, OfflineTill till, string printed, List<string> problems, CancellationToken ct)

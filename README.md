@@ -114,6 +114,10 @@ An assistant can read the configuration and write drafts. Only you can approve a
 
 4. Ask for something, such as "prepare a product type for comics". The assistant answers with a link to the draft.
 
+## Make your own rules
+
+On the page "Shop rules", choose a template such as "Buy 2, get 1 free" or "Check the age", change what you like and save the draft. Once you publish it, the rule holds at the counter, in the web shop and on tills without a connection. The page also shows what the rule would have done to your last orders.
+
 ## Sell without a connection
 
 1. On the page "Till without a connection", ask for it. The owner allows it on the page "Offline sales".

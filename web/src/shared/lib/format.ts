@@ -57,3 +57,5 @@ export const formatTime = (value: string) =>
 /** The same moment, in a form that every spreadsheet understands. */
 export const formatSheetTime = (value: string) =>
   new Date(value).toLocaleString('sv', { dateStyle: 'short', timeStyle: 'short', timeZone: shop.timeZone })
+
+export const shopDecimals = () => shop.currencyDecimals

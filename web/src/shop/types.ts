@@ -131,6 +131,8 @@ export interface CartQuote {
   problems: string[]
   /** Who takes the payment if the customer pays online. */
   gatewayName: string | null
+  /** What the rules of the shop did, and what the customer has to confirm. */
+  rules: { key: string; name: string; do: string; amount: Decimal; text: string | null }[]
 }
 
 export type Stage = 'WaitingForPayment' | 'Preparing' | 'OnTheWay' | 'DeliveryFailed' | 'Done' | 'Cancelled'

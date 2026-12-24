@@ -483,3 +483,49 @@ button.place:hover:not(:disabled) { border-color: var(--ink); background: var(--
   .work-list summary .state { flex: 1 1 auto; }
   .work-list summary .wish { flex: 1 1 100%; order: 3; }
 }
+
+/* Rules of the shop: a list, templates, and a builder that reads like a sentence */
+.sale-rules { list-style: none; margin: 0 0 .75rem; padding: 0; display: grid; gap: .375rem; }
+.sale-rules li { display: flex; justify-content: space-between; gap: .75rem; padding: .5rem .75rem; background: var(--sunk); border-radius: var(--small); }
+.sale-rules li[data-kind='Refuse'] { color: var(--bad); }
+.sale-rules label { display: flex; gap: .5rem; align-items: center; font-weight: 500; }
+.sale-rules input[type='checkbox'], .check input[type='checkbox'] { width: 1.125rem; height: 1.125rem; flex: none; margin: 0; }
+.check { display: flex; gap: .5rem; align-items: center; margin-top: .75rem; }
+.rule-list { list-style: none; margin: 1.25rem 0 2rem; padding: 0; border: 1px solid var(--line); border-radius: var(--round); }
+.rule-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1.5rem; padding: 1rem 1.25rem; }
+.rule-list li + li { border-top: 1px solid var(--line); }
+.rule-list li > div:first-child { flex: 1 1 20rem; }
+.rule-list :is(h2, p) { margin: 0; }
+.rule-list h2 { font-size: .9375rem; }
+.rule-list p { color: var(--soft); margin-top: .125rem; }
+.rule-templates { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; margin-bottom: 1.5rem; }
+.rule-templates button.place { padding: .875rem 1rem; gap: .125rem; }
+.rule-builder { display: grid; grid-template-columns: minmax(0, 1fr) minmax(17rem, 21rem); gap: 1.5rem; align-items: start; }
+.rule-form { display: grid; gap: 1rem; }
+.rule-part { display: grid; grid-template-columns: 4rem minmax(0, 1fr); gap: 1rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
+.rule-part > h2 { margin: 0; font-size: 1.125rem; }
+.rule-part > div { display: grid; gap: .75rem; }
+.rule-part > div > button { justify-self: start; }
+.rule-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.rule-days { display: flex; flex-wrap: wrap; gap: .375rem; border: 0; margin: 0; padding: 0; }
+.rule-days legend { padding: 0; margin-bottom: .375rem; font-weight: 500; }
+.rule-days button { min-width: 3.25rem; padding-inline: .5rem; }
+.rule-condition { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; border: 0; margin: 0; padding: 0; }
+.rule-condition :is(select, input) { width: auto; margin: 0; }
+.rule-condition input[type='number'] { width: 7rem; }
+.rule-goods { display: flex; flex-wrap: wrap; gap: .5rem; }
+.rule-trial { position: sticky; top: 5rem; }
+.rule-trial h2 { font-size: .9375rem; }
+.rule-trial .error { padding-left: 1rem; }
+.rule-examples { list-style: none; margin: .75rem 0; padding: 0; font-size: .8125rem; }
+.rule-examples li { display: flex; gap: .5rem; justify-content: space-between; padding: .375rem 0; border-top: 1px solid var(--line); }
+@media (max-width: 60rem) {
+  .rule-builder { grid-template-columns: minmax(0, 1fr); }
+  .rule-trial { position: static; }
+}
+@media (max-width: 48rem) {
+  .rule-templates { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 40rem) {
+  .rule-part { grid-template-columns: minmax(0, 1fr); gap: .5rem; }
+}

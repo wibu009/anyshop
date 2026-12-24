@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Messaging;
 
@@ -15,13 +16,17 @@ public sealed record TillState(string Status, string Name, PriceList? PriceList)
 /// <param name="MaxDiscountPercent">What the shop and the role of the signed-in person allow.</param>
 public sealed record PriceList(
     string Prefix, Guid LocationId, DateTimeOffset At, DateTimeOffset GoodUntil, bool PricesIncludeTax, decimal MaxDiscountPercent, bool DiscountReasonRequired,
-    IReadOnlyList<ReturnEnd> ReturnEnds, string ReceiptHeader, string ReceiptFooter, string ReceiptPaper, IReadOnlyList<PriceListItem> Items, IReadOnlyList<PriceListPiece> Pieces);
+    IReadOnlyList<ReturnEnd> ReturnEnds, string ReceiptHeader, string ReceiptFooter, string ReceiptPaper, IReadOnlyList<PriceListItem> Items, IReadOnlyList<PriceListPiece> Pieces,
+    IReadOnlyList<PriceListRule> Rules, int DayStartHour);
+
+/// <summary>A rule of the shop, as it is written in the configuration. The till reads it itself.</summary>
+public sealed record PriceListRule(string Key, JsonObject Value);
 
 /// <summary>What was sold before this moment, and after the entry above, can come back until then.</summary>
 public sealed record ReturnEnd(DateTimeOffset SoldBefore, DateTimeOffset Until);
 
 public sealed record PriceListItem(
-    Guid Id, string ProductName, string Options, string Sku, string? Barcode, decimal Price, decimal TaxRate, bool HasSerials, bool IsArchived);
+    Guid Id, string ProductName, string Options, string Sku, string? Barcode, decimal Price, decimal TaxRate, bool HasSerials, bool IsArchived, Guid ProductId, string Kind);
 
 /// <param name="Price">Only if the piece has a price of its own.</param>
 public sealed record PriceListPiece(Guid VariantId, string Serial, decimal? Price);

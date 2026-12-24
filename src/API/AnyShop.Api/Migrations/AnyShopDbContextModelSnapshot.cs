@@ -2368,6 +2368,57 @@ namespace AnyShop.Api.Migrations
                     b.ToTable("return_lines", (string)null);
                 });
 
+            modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Rules.OrderRule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("action");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(28, 4)
+                        .HasColumnType("numeric(28,4)")
+                        .HasColumnName("amount");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("key");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_id");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<string>("Text")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("text");
+
+                    b.HasKey("Id")
+                        .HasName("pk_order_rules");
+
+                    b.HasIndex("OrderId")
+                        .HasDatabaseName("ix_order_rules_order_id");
+
+                    b.ToTable("order_rules", (string)null);
+                });
+
             modelBuilder.Entity("AnyShop.Modules.Payments.Domain.CashShifts.CashMovement", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3625,6 +3676,16 @@ namespace AnyShop.Api.Migrations
                         .HasConstraintName("fk_return_lines_returns_return_id");
                 });
 
+            modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Rules.OrderRule", b =>
+                {
+                    b.HasOne("AnyShop.Modules.Orders.Domain.Orders.Order", null)
+                        .WithMany("Rules")
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_order_rules_orders_order_id");
+                });
+
             modelBuilder.Entity("AnyShop.Modules.Payments.Domain.CashShifts.CashMovement", b =>
                 {
                     b.HasOne("AnyShop.Modules.Payments.Domain.CashShifts.CashShift", null)
@@ -3743,6 +3804,8 @@ namespace AnyShop.Api.Migrations
             modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Orders.Order", b =>
                 {
                     b.Navigation("Lines");
+
+                    b.Navigation("Rules");
                 });
 
             modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Returns.Return", b =>

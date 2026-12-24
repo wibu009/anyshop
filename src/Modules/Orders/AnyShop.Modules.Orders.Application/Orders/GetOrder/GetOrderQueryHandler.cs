@@ -4,9 +4,11 @@ using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Identity.Contracts;
+using AnyShop.Modules.Orders.Application.Rules;
 using AnyShop.Modules.Orders.Domain.Offline;
 using AnyShop.Modules.Orders.Domain.Orders;
 using AnyShop.Modules.Orders.Domain.Returns;
+using AnyShop.Modules.Orders.Domain.Rules;
 using AnyShop.Modules.Payments.Contracts;
 using Microsoft.EntityFrameworkCore;
 
@@ -54,7 +56,8 @@ internal sealed class GetOrderQueryHandler(IReadDb db, OnlineOrderReader online,
             [.. money.Refunds.Select(r => new RefundResponse(r.Id, r.ReturnId, r.Method, r.Amount, r.CreatedAt, names[r.Actor]))],
             [.. returns.Select(r => new ReturnResponse(r.Id, r.LocationId, r.Amount, exchangedFor.GetValueOrDefault(r.Id), r.CreatedAt, names[r.Actor],
                 [.. r.Lines.Select(l => new ReturnLineResponse(l.OrderLineId, l.Quantity, l.Condition.ToString(), l.Amount))]))],
-            await online.ReadAsync(order, ct), await FindOriginAsync(order.Id, ct));
+            await online.ReadAsync(order, ct), await FindOriginAsync(order.Id, ct),
+            await db.Query<OrderRule>().Where(r => r.OrderId == order.Id).OrderBy(r => r.Position).Select(r => new RuleResponse(r.Key, r.Name, r.Action.ToString(), r.Amount, r.Text)).ToListAsync(ct));
     }
 
     private async Task<OfflineOrigin?> FindOriginAsync(Guid orderId, CancellationToken ct)

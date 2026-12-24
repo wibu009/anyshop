@@ -66,6 +66,7 @@ Project references enforce most of this, so code that breaks it does not compile
 - **Payment gateways** implement `IPaymentGateway`, which only translates between AnyShop and one provider. `GatewayContractTests` say what every one of them must do. Calls to a gateway never run while a row is locked.
 - **Secrets** are encrypted by `ISecretBox`. Its key comes from the configuration of the server and is not in the database.
 - **Settings:** something that shops decide differently is a `YesNoSetting`, `NumberSetting`, `TextSetting` or `ChoiceSetting` that its module registers. It gets a default, checks, a preview, rollback and a field on the page "Shop settings" without more code. What must stay true when an order is old, such as the last day to return goods, is copied to the order. Rules about money and stock are not settings.
+- **Rules of the shop** are the section `rules`. `RuleFile` reads one, `RuleText` says it in words, and `RuleBook` applies them; `SalePricing` takes the result before all other discounts. `web/src/features/offline/rules.ts` is the only copy of `RuleBook`, for tills without a connection, and both are tested with `tests/rules.json`. A new fact or action needs a line in each of them. Rules are a closed list on purpose: no formulas and no scripts, so every rule can be explained, tried and undone.
 - **Theme and pages:** `ThemeDefinition` and `BlockDefinition` list every field once, with its kind, limits and default. The checks, the preview, the MCP schema and the forms of the designer all follow from that list. A new field needs one line there and the CSS or component that uses it.
 - **Two web apps** come from one build, so a visitor does not download the admin area, and the admin area does not load what a shop designed. The designer shows the real web shop in a frame and sends it the unsaved design as a message.
 - **Presets** are the files `*.preset.json` in the configuration module. A new one needs no code.
@@ -108,6 +109,7 @@ The rules behind these tables are in [BUSINESS_RULES.md](BUSINESS_RULES.md). Tab
 | `stock_counts`, `stock_count_lines` | Expected, counted and corrected quantities, and the last movement before each product was counted. One open count per location | M3 |
 | `orders` | ID, number, channel, location, status, totals, currency, actor | Yes |
 | `order_lines` | Copied name, options, SKU, serial number, price, discounts, tax, cost and quantity | Yes |
+| `order_rules` | What the shop's own rules did to an order, copied | M15 |
 | `payments`, `refunds` | Method, amount, status, reference, actor | Yes |
 | `returns`, `return_lines` | Returned quantity, condition and amount, linked to order lines | Yes |
 | `order_contacts` | Name, phone and address of an online order, and the hash of its tracking link. Can be emptied | M5 |

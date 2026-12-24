@@ -21,7 +21,7 @@ internal sealed class ExchangeGoodsCommandHandler(
     public async Task<Result<SaveOutcome>> HandleAsync(ExchangeGoodsCommand command, CancellationToken ct)
     {
         var items = ReturnLineInput.ToItems(command.ReturnedLines!);
-        var sale = SaleContent.Create(command.Lines!, command.Discount, command.DiscountReason);
+        var sale = SaleContent.Create(command.Lines!, command.Discount, command.DiscountReason) with { ConfirmedRules = command.ConfirmedRules };
         var fingerprint = RequestFingerprint.Of(new
         {
             Exchange = command.OrderId, Returned = items, Lines = sale.SortedLines, command.ExpectedDifference, sale.Discount, sale.DiscountReason,

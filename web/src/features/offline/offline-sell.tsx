@@ -1,12 +1,15 @@
 import { useMemo, useState } from 'react'
 import { priceSale, PricingError, type Priced } from './pricing'
+import { applyRules, momentOf } from './rules'
 import type { Remembered, WaitingSale } from './till-store'
 import { saveSale } from './till-store'
 import type { OfflineLine } from './types'
 import { canSellOffline, hasUnansweredSale, useTill } from './use-till'
+import type { AppliedRule } from '../orders/types'
 import { addToCart, emptyCart, readCart, type Cart, type SellItem } from '../orders/cart'
 import { CartPicker } from '../orders/cart-editor'
 import { ProductTiles } from '../orders/product-tiles'
+import { useConfirmations } from '../orders/sale-rules'
 import { SaleSlip } from '../orders/sale-slip'
 import { keepEnter } from '../orders/scanner'
 import { Receipt } from '../orders/receipt'
@@ -81,15 +84,23 @@ function usePriceList({ list, shop }: Remembered, sales: WaitingSale[]) {
       if (!isPercent(readCart(cart)?.discount?.percent)) throw new PricingError('A discount can have at most 2 decimal places.')
       return lines
     }
+    /** Lists that were saved before the shop had rules have none. */
+    const rule = (lines: OfflineLine[]) => {
+      const { discounts, applied } = applyRules(list.rules ?? [], lines.map((l) => {
+        const item = details.get(l.variantId)!
+        return { kind: item.kind, product: item.productId, quantity: l.quantity ?? '1', unitPrice: l.unitPrice }
+      }), momentOf(new Date(), list.dayStartHour ?? 0), shop.currencyDecimals)
+      return { rules: applied, lines: lines.map((l, i): OfflineLine => (discounts[i] === '0' ? l : { ...l, ruleDiscount: discounts[i] })) }
+    }
     const price = (lines: OfflineLine[], cart: Cart) =>
       priceSale(lines.map((l) => ({ ...l, quantity: l.quantity ?? '1' })), readCart(cart)?.discount, {
         currencyDecimals: shop.currencyDecimals, pricesIncludeTax: list.pricesIncludeTax, maxDiscountPercent: list.maxDiscountPercent,
       })
-    return { items, find: (id: string) => byId.get(id), details, scan, piecesOf: (id: string) => pieces.filter((p) => p.variantId === id).map((p) => ({ serial: p.serial, note: null })), toLines, price }
+    return { items, find: (id: string) => byId.get(id), details, scan, piecesOf: (id: string) => pieces.filter((p) => p.variantId === id).map((p) => ({ serial: p.serial, note: null })), toLines, rule, price }
   }, [list, shop, sales])
 }
 
-function calculate(work: () => { lines: OfflineLine[]; priced: Priced } | undefined) {
+function calculate(work: () => { lines: OfflineLine[]; priced: Priced; rules: AppliedRule[] } | undefined) {
   try {
     return { sale: work(), problem: undefined }
   } catch (e) {
@@ -113,9 +124,12 @@ export function OfflineSell({ remembered, onLeave }: { remembered: Remembered; o
   const canSell = canSellOffline(till)
 
   const { sale, problem } = calculate(() => {
-    const lines = prices.toLines(cart)
-    return lines && { lines, priced: prices.price(lines, cart) }
+    const plain = prices.toLines(cart)
+    if (!plain) return undefined
+    const { lines, rules } = prices.rule(plain)
+    return { lines, rules, priced: prices.price(lines, cart) }
   })
+  const [confirmed, setConfirmed] = useConfirmations(sale?.rules, cart.lines.length === 0)
   const hasDiscount = Boolean(cart.discount || cart.lines.some((l) => l.discount))
   const needsReason = hasDiscount && list.discountReasonRequired && !cart.discountReason.trim()
   const received = cashReceived.trim()
@@ -130,6 +144,7 @@ export function OfflineSell({ remembered, onLeave }: { remembered: Remembered; o
       variantId: l.variantId, serial: l.serial ?? null, quantity: l.quantity ?? '1', unitPrice: l.unitPrice, discount: sale.priced.lines[i]!.discount,
       lineTotal: sale.priced.lines[i]!.lineTotal,
     })),
+    rules: sale.rules,
   }
 
   const changeCart = (update: (cart: Cart) => Cart) => {
@@ -146,6 +161,7 @@ export function OfflineSell({ remembered, onLeave }: { remembered: Remembered; o
         sale: {
           id, tillId: till.till!.id, number, soldAt: soldAt.toISOString(), soldBy: user.id, pricesFrom: list.at, pricesIncludeTax: list.pricesIncludeTax,
           lines: sale.lines, total: quote.total,
+          ...(sale.rules.length > 0 && { rules: sale.rules }),
           ...(cart.discount.trim() && { discount: readCart(cart)?.discount }),
           ...(hasDiscount && cart.discountReason.trim() && { discountReason: cart.discountReason.trim() }),
           ...(received && { cashReceived: received }),
@@ -158,11 +174,13 @@ export function OfflineSell({ remembered, onLeave }: { remembered: Remembered; o
             const item = prices.details.get(l.variantId)!
             return { ...l, id: String(i), productName: item.productName, options: item.options, orderDiscount: '0' }
           }),
+          rules: quote.rules,
           payments: [{ id, method: 'Cash', amount: quote.total, cashReceived: received || null, change }],
         },
       }))
       setSold(saved)
       setCart(emptyCart)
+      setConfirmed([])
       setCashReceived('')
       await till.load()
       if (till.isConnected) await till.send()
@@ -241,6 +259,8 @@ export function OfflineSell({ remembered, onLeave }: { remembered: Remembered; o
             locationId={list.locationId}
             offline={prices}
             quote={quote}
+            confirmed={confirmed}
+            onConfirm={setConfirmed}
             error={problem ?? error}
             cashReceived={cashReceived}
             onCash={setCashReceived}

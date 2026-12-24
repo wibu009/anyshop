@@ -534,3 +534,8 @@ main > .inner { padding-block: clamp(1.5rem, 4vw, 3rem); }
 
 /* Somebody looks at a draft with a link */
 .draft-note { margin: 0; padding: .375rem 1rem; background: #1b1b19; color: #fff; font: 500 .8125rem/1.4 system-ui, sans-serif; text-align: center; }
+
+/* What the rules of the shop did */
+.totals .saved { color: var(--accent, inherit); }
+.confirm-rule { display: flex; align-items: flex-start; gap: .625rem; margin-block: .75rem; }
+.confirm-rule input { flex: none; width: 1.125rem; height: 1.125rem; margin-top: .2rem; }

@@ -1,5 +1,6 @@
 using AnyShop.Common.Domain;
 using AnyShop.Modules.Identity.Contracts;
+using AnyShop.Modules.Orders.Application.Rules;
 using AnyShop.Modules.Orders.Domain.Orders;
 using AnyShop.Modules.Orders.Domain.Pricing;
 
@@ -9,6 +10,7 @@ namespace AnyShop.Modules.Orders.Application.Orders.GetOrder;
 /// <param name="Tax">A part of the total.</param>
 /// <param name="Online">Only for orders from the web shop.</param>
 /// <param name="Offline">Only for sales that a till made without a connection.</param>
+/// <param name="Rules">What the rules of the shop did to it.</param>
 /// <param name="ExchangedFrom">The order whose goods came back for this one.</param>
 public sealed record OrderResponse(
     Guid Id, string Number, string Channel, Guid LocationId, string Status, string PaymentStatus, string FulfillmentStatus,
@@ -16,7 +18,7 @@ public sealed record OrderResponse(
     DateTimeOffset? ReturnableUntil, OrderLink? ExchangedFrom, DateTimeOffset CreatedAt, ActorResponse Actor,
     IReadOnlyList<OrderLineResponse> Lines, IReadOnlyList<PaymentResponse> Payments,
     IReadOnlyList<RefundResponse> Refunds, IReadOnlyList<ReturnResponse> Returns,
-    OnlineOrderResponse? Online, OfflineOrigin? Offline);
+    OnlineOrderResponse? Online, OfflineOrigin? Offline, IReadOnlyList<RuleResponse> Rules);
 
 /// <summary>Where a sale without a connection happened. The person is who the till says, and the server cannot check it.</summary>
 public sealed record OfflineOrigin(string Till, ActorResponse SoldBy, DateTimeOffset ReceivedAt);

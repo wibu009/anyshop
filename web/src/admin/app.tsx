@@ -42,6 +42,7 @@ import { OrderPage } from '../features/orders/pages/order-page'
 import { OrdersPage } from '../features/orders/pages/orders-page'
 import { ReceiptPage } from '../features/orders/pages/receipt-page'
 import { ReportsPage } from '../features/reports/pages/reports-page'
+import { RulesPage } from '../features/orders/pages/rules-page'
 import { SellPage } from '../features/orders/pages/sell-page'
 import { CashPage } from '../features/payments/pages/cash-page'
 import { ShiftPage } from '../features/payments/pages/shift-page'
@@ -107,6 +108,8 @@ function Page({ path, onAccountChanged }: { path: string[]; onAccountChanged: ()
       return <SecurityPage />
     case 'audit-log':
       return <AuditLogPage />
+    case 'rules':
+      return <RulesPage />
     case 'settings':
       return <SettingsPage />
     case 'quick-start':
