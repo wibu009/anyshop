@@ -29,6 +29,8 @@ public sealed class StolenStaffTests(Shop shop) : IClassFixture<Shop>
     {
         var staff = await shop.AddStaffAsync([]);
         var routes = shop.Factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+            // A load balancer asks it, and it only says that the server works.
+            .Where(e => e.RoutePattern.RawText != "/api/health")
             .Where(e => !e.RoutePattern.RawText!.Contains("/mcp") && !e.RoutePattern.RawText.Contains("/web-shop/")
                 // Its signature decides, not an account.
                 && !e.RoutePattern.RawText.EndsWith("/gateways/{key}/notify")

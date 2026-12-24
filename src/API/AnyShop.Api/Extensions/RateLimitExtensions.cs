@@ -36,7 +36,14 @@ internal static class RateLimitExtensions
 
         // Behind a reverse proxy, every request seems to come from the proxy. Only a proxy that is named here is believed
         // when it says who really asks, because anyone can send that header.
-        var proxies = (configuration.GetSection("Shop:TrustedProxies").Get<string[]>() ?? []).Where(p => p.Length > 0).ToList();
+        // One after another (Shop:TrustedProxies:0), or all in one text with commas.
+        var section = configuration.GetSection("Shop:TrustedProxies");
+        var proxies = (section.Get<string[]>() ?? []).Append(section.Value ?? "").SelectMany(p => p.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)).Distinct().ToList();
+        if (proxies.Find(p => !IPAddress.TryParse(p, out _) && !System.Net.IPNetwork.TryParse(p, out _)) is { } wrong)
+        {
+            throw new InvalidOperationException($"Shop:TrustedProxies needs addresses such as 10.0.0.9, or networks such as 10.0.0.0/24, not \"{wrong}\".");
+        }
+
         services.Configure<ForwardedHeadersOptions>(options =>
         {
             options.KnownIPNetworks.Clear();
@@ -51,7 +58,14 @@ internal static class RateLimitExtensions
             options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
             foreach (var proxy in proxies)
             {
-                options.KnownProxies.Add(IPAddress.Parse(proxy));
+                if (IPAddress.TryParse(proxy, out var address))
+                {
+                    options.KnownProxies.Add(address);
+                }
+                else
+                {
+                    options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(proxy));
+                }
             }
         });
         return services;

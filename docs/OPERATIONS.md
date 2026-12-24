@@ -24,8 +24,8 @@ openssl rand -base64 32
 ```
 
 - The setting is `Secrets__Key`. In Development, the application makes one by itself, outside the repository.
-- **Keep a copy, but not next to the backups.** A backup with this key opens the secrets. A backup without it still restores the shop, and you enter the keys of the gateway again.
-- To change it, set the new one, start the application, and enter the keys of the gateway again. Until then, nobody can pay online, and refunds of earlier payments need the portal of the gateway.
+- **Keep a copy, but not next to the backups.** A backup with this key opens the secrets, and whoever has both can sign in as anybody. A backup without it still restores the shop, and you enter the keys of the gateway again.
+- To change it, set the new one, start the application, and enter the keys of the gateway again. Everybody has to sign in again. Until then, nobody can pay online, and refunds of earlier payments need the portal of the gateway.
 
 In the portal of VNPAY, enter the address from the page "Payment gateways" as the IPN URL. It must be reachable from the internet over HTTPS. The addresses that the server calls can be changed with `Gateways__Vnpay__Sandbox`, `Gateways__Vnpay__LivePage` and `Gateways__Vnpay__LiveApi`. Compare the last two with what VNPAY gives you before you go live.
 
@@ -53,6 +53,29 @@ The AIs of the shop can use a model on a computer of your own, for example with 
 4. Point `ConnectionStrings__AnyShop` to the new database and start the application.
 5. Everyone has to sign in again, and security changes that were waiting are cancelled. Look at the pages "Staff", "Roles" and "My account" at once: accounts that were closed and passkeys that were removed after the backup are back.
 6. Sales after the backup are missing, so compare the cash, and the payments and refunds in the portal of the gateway. The shop asks the gateway about every refund that was on its way before it sends anything again.
+
+## Grow
+
+One server is enough for most shops. On a computer with 4 cores that also ran the database and other work, the web shop answered more than 1,000 page requests a second, and a few hundred lists of products. Look at what is busy before you change anything.
+
+**A bigger computer.** The application uses all cores and needs no setting for that. The database needs two:
+
+- `shared_buffers` in PostgreSQL: about a quarter of the memory. The default of 128 MB is meant for very small computers.
+- `Maximum Pool Size` in the connection string: how many connections one server opens at most, 100 if you say nothing. All servers together have to stay below `max_connections` of PostgreSQL, which is 100 by default, with a few left for backups. Each server opens up to 4 more for small notes beside its work. Two to four for each core of the database computer are plenty. More make it slower.
+
+**More servers.** Start the same version several times behind a load balancer, with the same connection string and the same settings. Requests of one person can go to any server.
+
+- `Secrets__Key` has to be the same everywhere. It also protects the keys for the sessions, which are in the database. Without it, every server knows only its own sessions, and people are signed out all the time.
+- `Shop__TrustedProxies` needs the address of the load balancer, or its network, such as `10.0.0.0/24`. Otherwise all visitors look like one, and soon all of them reach the limit for requests together.
+- The load balancer asks `/api/health`. The answer is 200 if the server reaches its database, and 503 if not. It has no limit, but it asks the database at most once in two seconds.
+- The clocks of all servers have to agree within a few seconds (NTP). With more than some minutes, passkeys fail and work in the background can happen twice.
+- The limits for requests (`RateLimits`) count on each server. With three servers, an address can do up to three times as much, so divide them if that is too much. The limits for wrong passwords and for finding an order by phone number count for the whole shop.
+- Work in the background runs on every server and shares the work through the database. Nothing has to be chosen as the main server.
+- Servers that start together prepare the database one after another. Until then, a server does not answer yet, and its log says that it waits. PgBouncer works only in the mode `session`. For a new version, stop all servers, make a backup, and start them again: an old version does not know the tables of a new one.
+
+**The database** stays one PostgreSQL server, because a sale, its payment and its stock are saved together. It is what limits a very large shop, so give it the best computer. A second PostgreSQL server that follows the first one (streaming replication) protects against a broken computer.
+
+The web app consists of files that do not change, so any web server or CDN can deliver them.
 
 ## Test the backups
 

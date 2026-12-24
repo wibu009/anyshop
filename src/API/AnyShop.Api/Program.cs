@@ -71,6 +71,7 @@ builder.Services
         allowHttpCookies: builder.Environment.IsDevelopment());
 
 builder.Services.AddRateLimits(builder.Configuration);
+builder.Services.AddHealth();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ErrorHandler>();
 // Unreadable requests also go through ErrorHandler, in every environment.
@@ -103,6 +104,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapGroup("/api").MapEndpoints();
+app.MapHealth();
 
 app.Run();
 

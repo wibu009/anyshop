@@ -77,6 +77,18 @@ Project references enforce most of this, so code that breaks it does not compile
 
 Modules call each other directly through contracts, because a counter sale must be saved in one transaction. An order that nobody paid is found by a background worker, which checks it again under its lock.
 
+## Several servers
+
+The application keeps nothing in its memory that another request needs, so any number of servers can work side by side (`docs/OPERATIONS.md`, "Grow"). To keep it that way:
+
+- What has to be remembered for minutes goes through `ITemporaryNotes`: questions for a passkey, and limits that count for the whole shop. It saves apart from the transaction of the request, with connections of its own (`SideConnections`): a request that waits for a second connection can stop a whole server.
+- The keys for the session cookies are in `server_keys`, encrypted with `Secrets:Key`.
+- Work in the background takes its next piece with a row lock and `SKIP LOCKED`, or checks everything again under a lock. It never relies on being alone.
+- Rules that need order use locks of PostgreSQL, never a lock of C#.
+- Migrations and first records run under one lock, so servers that start together do it once.
+
+Only the limits for requests from one address count on each server. `SeveralServersTests` starts three servers on one database.
+
 ## Splitting a module later
 
 AnyShop stays one application until there is a real reason to change that, such as one module needing its own release cycle or much more load than the rest. Until then, only the cheap preparation is done, and the architecture tests keep it in place:
@@ -130,6 +142,8 @@ The rules behind these tables are in [BUSINESS_RULES.md](BUSINESS_RULES.md). Tab
 | `reorder_suggestions` | What a worker suggests to order again, and who decided | M7 |
 | `expenses` | What the shop paid for other things than goods, append-only | M16 |
 | `closed_periods` | Days whose books somebody closed, with what they added up to | M16 |
+| `temporary_notes` | What all servers have to remember for minutes | M17 |
+| `server_keys` | Keys for the session cookies, encrypted | M17 |
 | `outbox_messages` | Work that happens after a transaction | M6 |
 | `media_files`, `media_contents` | Pictures and their description. In the database, so one backup holds everything | M5 |
 | `cash_shifts`, `cash_movements` | Opening float, expected and counted cash, and cash added or removed | M3 |

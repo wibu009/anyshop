@@ -23,19 +23,19 @@ internal sealed partial class WebAuthnPasskeys(
     {
         var options = await handler.MakeCreationOptionsAsync(
             new PasskeyUserEntity { Id = user.Id.ToString(), Name = user.Email, DisplayName = user.Name }, Context);
-        return Challenge(ChallengePurpose.AddPasskey, user.Id, options.AttestationState, options.CreationOptionsJson);
+        return await ChallengeAsync(ChallengePurpose.AddPasskey, user.Id, options.AttestationState, options.CreationOptionsJson);
     }
 
     public async Task<Result<PasskeyCredential>> FinishAddingAsync(User user, Guid challengeId, string? credential)
     {
         if (credential is not { Length: > 0 and <= MaxLength }
-            || !challenges.TryTake(challengeId, ChallengePurpose.AddPasskey, user.Id, out var state))
+            || await challenges.TakeAsync(challengeId, ChallengePurpose.AddPasskey, user.Id) is not { } challenge)
         {
             return PasskeyErrors.Refused;
         }
 
         var result = await handler.PerformAttestationAsync(
-            new PasskeyAttestationContext { HttpContext = Context, CredentialJson = credential, AttestationState = state });
+            new PasskeyAttestationContext { HttpContext = Context, CredentialJson = credential, AttestationState = challenge.Text });
         if (!result.Succeeded || result.UserEntity.Id != user.Id.ToString())
         {
             LogRefused(result.Failure?.Message);
@@ -48,18 +48,19 @@ internal sealed partial class WebAuthnPasskeys(
     public async Task<PasskeyChallenge> StartProvingAsync(User? user)
     {
         var options = await handler.MakeRequestOptionsAsync(user, Context);
-        return Challenge(ChallengePurpose.Prove, user?.Id, options.AssertionState, options.RequestOptionsJson);
+        return await ChallengeAsync(ChallengePurpose.Prove, user?.Id, options.AssertionState, options.RequestOptionsJson);
     }
 
     public async Task<Result<Guid>> FinishProvingAsync(Guid? userId, Guid challengeId, string? credential, CancellationToken ct)
     {
-        if (credential is not { Length: > 0 and <= MaxLength } || !challenges.TryTake(challengeId, ChallengePurpose.Prove, userId, out var state))
+        if (credential is not { Length: > 0 and <= MaxLength }
+            || await challenges.TakeAsync(challengeId, ChallengePurpose.Prove, userId) is not { } challenge)
         {
             return PasskeyErrors.Refused;
         }
 
         var result = await handler.PerformAssertionAsync(
-            new PasskeyAssertionContext { HttpContext = Context, CredentialJson = credential, AssertionState = state });
+            new PasskeyAssertionContext { HttpContext = Context, CredentialJson = credential, AssertionState = challenge.Text });
         if (!result.Succeeded || (userId is not null && result.User.Id != userId))
         {
             LogRefused(result.Failure?.Message);
@@ -71,8 +72,8 @@ internal sealed partial class WebAuthnPasskeys(
         return result.User.Id;
     }
 
-    private PasskeyChallenge Challenge(ChallengePurpose purpose, Guid? userId, string? state, string options) =>
-        new(challenges.Add(purpose, userId, state), JsonNode.Parse(options)!);
+    private async Task<PasskeyChallenge> ChallengeAsync(ChallengePurpose purpose, Guid? userId, string? state, string options) =>
+        new(await challenges.AddAsync(purpose, userId, state), JsonNode.Parse(options)!);
 
     private static PasskeyCredential ToCredential(UserPasskeyInfo p) =>
         new(p.CredentialId, p.PublicKey, p.CreatedAt, p.SignCount, p.Transports ?? [], p.IsUserVerified, p.IsBackupEligible, p.IsBackedUp,

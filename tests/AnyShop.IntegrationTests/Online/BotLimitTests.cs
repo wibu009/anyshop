@@ -23,7 +23,7 @@ public sealed class BotLimitTests
             .Where(e => e.Metadata.GetMetadata<IAllowAnonymous>() is not null && e.Metadata.GetMetadata<EnableRateLimitingAttribute>() is null)
             .Select(e => e.RoutePattern.RawText);
         // Signing out only removes a cookie.
-        Assert.Equal(["/api/auth/sign-out"], open);
+        Assert.Equal(["/api/auth/sign-out", "/api/health"], open);
 
         Task<Reply> FindAsync() => visitor.SendAsync(HttpMethod.Post, "/api/web-shop/orders/find", new { number = "W-1", phone = "0912345678" });
         for (var i = 0; i < 3; i++)

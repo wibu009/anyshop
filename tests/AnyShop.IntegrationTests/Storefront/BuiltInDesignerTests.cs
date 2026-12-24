@@ -674,6 +674,28 @@ public sealed class BuiltInDesignerTests : IAsyncLifetime
     [InlineData("https://user:pass@ai.example/v1")]
     public async Task An_address_has_no_room_for_secrets(string address) => Assert.Contains("https address", (await SetUpAsync("Compatible", address)).Body);
 
+    /// <summary>A local AI on one computer would get the work of every server at once.</summary>
+    [Fact]
+    public async Task One_ai_does_one_wish_after_another_whichever_server_looks_for_work()
+    {
+        _ai.Next(Text("yes"));
+        await SetUpAsync("OpenAi", null);
+        await WishAsync(Mai);
+        await WishAsync(Mai);
+        var (now, most) = (0, 0);
+        _ai.During = async _ =>
+        {
+            most = Math.Max(most, Interlocked.Increment(ref now));
+            await Task.Delay(500);
+            Interlocked.Decrement(ref now);
+        };
+        _ai.Next([.. Enumerable.Range(0, 9).Select(_ => Text("ok"))]);
+        await Task.WhenAll(WorkAsync(), WorkAsync(), WorkAsync());
+        Assert.Equal(1, most);
+        await WorkAsync();
+        Assert.Equal(0, await _shop.CountAsync("design_wishes", "status IN ('Waiting', 'Working')"));
+    }
+
     private async Task<Reply> SetUpAsync(string provider, string? address, int mostPerDay = 30)
     {
         await _shop.Owner.ConfirmAsync();
