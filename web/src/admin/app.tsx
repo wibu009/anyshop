@@ -4,6 +4,8 @@ import { Sign } from './sign'
 import { HomePage } from './pages/home-page'
 import { NewPasswordForm } from '../features/account/new-password-form'
 import { AccountPage } from '../features/account/pages/account-page'
+import { BooksPage } from '../features/accounting/pages/books-page'
+import { ExpensesPage } from '../features/accounting/pages/expenses-page'
 import { AiPage } from '../features/account/pages/ai-page'
 import { AuditLogPage } from '../features/account/pages/audit-log-page'
 import { CancelChangePage } from '../features/account/pages/cancel-change-page'
@@ -88,6 +90,10 @@ function Page({ path, onAccountChanged }: { path: string[]; onAccountChanged: ()
       return <HomePage />
     case 'reports':
       return <ReportsPage />
+    case 'books':
+      return <BooksPage />
+    case 'expenses':
+      return <ExpensesPage />
     case 'reorder':
       return <ReorderPage />
     case 'ai':

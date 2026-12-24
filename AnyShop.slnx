@@ -8,6 +8,13 @@
     <Project Path="src/Common/AnyShop.Common.Infrastructure/AnyShop.Common.Infrastructure.csproj" />
     <Project Path="src/Common/AnyShop.Common.Presentation/AnyShop.Common.Presentation.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/Accounting/">
+    <Project Path="src/Modules/Accounting/AnyShop.Modules.Accounting.Application/AnyShop.Modules.Accounting.Application.csproj" />
+    <Project Path="src/Modules/Accounting/AnyShop.Modules.Accounting.Contracts/AnyShop.Modules.Accounting.Contracts.csproj" />
+    <Project Path="src/Modules/Accounting/AnyShop.Modules.Accounting.Domain/AnyShop.Modules.Accounting.Domain.csproj" />
+    <Project Path="src/Modules/Accounting/AnyShop.Modules.Accounting.Infrastructure/AnyShop.Modules.Accounting.Infrastructure.csproj" />
+    <Project Path="src/Modules/Accounting/AnyShop.Modules.Accounting.Presentation/AnyShop.Modules.Accounting.Presentation.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Catalog/">
     <Project Path="src/Modules/Catalog/AnyShop.Modules.Catalog.Application/AnyShop.Modules.Catalog.Application.csproj" />
     <Project Path="src/Modules/Catalog/AnyShop.Modules.Catalog.Contracts/AnyShop.Modules.Catalog.Contracts.csproj" />

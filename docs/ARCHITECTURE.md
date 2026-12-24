@@ -10,6 +10,7 @@ AnyShop is a modular monolith: one application and one PostgreSQL database, spli
 | Inventory | Locations, suppliers, receipts, write-offs, counts, movements, reservations, serial units |
 | Orders | Carts, prices, orders, handovers, returns, exchanges |
 | Payments | Payments, refunds, cash shifts, gateway connectors |
+| Accounting | Books for the accountant, expenses, closed periods |
 | Storefront | Theme, pages, pictures, and what the web shop shows |
 | Configuration | Drafts, versions, feature toggles, settings, presets |
 | Identity | Users, passkeys, AI agents, roles, permissions, security settings, messages to the owner, audit log |
@@ -67,6 +68,7 @@ Project references enforce most of this, so code that breaks it does not compile
 - **Secrets** are encrypted by `ISecretBox`. Its key comes from the configuration of the server and is not in the database.
 - **Settings:** something that shops decide differently is a `YesNoSetting`, `NumberSetting`, `TextSetting` or `ChoiceSetting` that its module registers. It gets a default, checks, a preview, rollback and a field on the page "Shop settings" without more code. What must stay true when an order is old, such as the last day to return goods, is copied to the order. Rules about money and stock are not settings.
 - **Rules of the shop** are the section `rules`. `RuleFile` reads one, `RuleText` says it in words, and `RuleBook` applies them; `SalePricing` takes the result before all other discounts. `web/src/features/offline/rules.ts` is the only copy of `RuleBook`, for tills without a connection, and both are tested with `tests/rules.json`. A new fact or action needs a line in each of them. Rules are a closed list on purpose: no formulas and no scripts, so every rule can be explained, tried and undone.
+- **Books:** every module that has something for the accountant implements `IBookSource` and gives its lines from its own ledgers. `BookKeeper` puts them into the form of a pack. The packs are the files `*.books.json` in the accounting module, and a shop can have its own in the section `books`, so a new country needs no code. A pack can only choose, group, add up and take a percentage. The sales report and the books count what came back with the same query, `ReturnedGoods`. `Workbook` writes the file for spreadsheets.
 - **Theme and pages:** `ThemeDefinition` and `BlockDefinition` list every field once, with its kind, limits and default. The checks, the preview, the MCP schema and the forms of the designer all follow from that list. A new field needs one line there and the CSS or component that uses it.
 - **Two web apps** come from one build, so a visitor does not download the admin area, and the admin area does not load what a shop designed. The designer shows the real web shop in a frame and sends it the unsaved design as a message.
 - **Presets** are the files `*.preset.json` in the configuration module. A new one needs no code.
@@ -126,6 +128,8 @@ The rules behind these tables are in [BUSINESS_RULES.md](BUSINESS_RULES.md). Tab
 | `designer_accounts` | AI employees: name, way of working, provider, model, limit and the encrypted key | M13 |
 | `design_wishes` | What people ask the AI to change in a draft, and its answer | M12 |
 | `reorder_suggestions` | What a worker suggests to order again, and who decided | M7 |
+| `expenses` | What the shop paid for other things than goods, append-only | M16 |
+| `closed_periods` | Days whose books somebody closed, with what they added up to | M16 |
 | `outbox_messages` | Work that happens after a transaction | M6 |
 | `media_files`, `media_contents` | Pictures and their description. In the database, so one backup holds everything | M5 |
 | `cash_shifts`, `cash_movements` | Opening float, expected and counted cash, and cash added or removed | M3 |

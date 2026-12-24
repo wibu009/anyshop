@@ -160,6 +160,18 @@ The goal is one thin, working path. It may look plain.
 
 **Acceptance check:** the owner makes "three for two" and "check the age" from templates and publishes them. The next sale is cheaper, and the cashier cannot finish it without the confirmation. Bringing back a part of the goods refunds exactly their share. An independent program, the server and a till agree on 300 random cases to the last unit.
 
+## Milestone 16: Books for the accountant and the tax return
+
+- [x] Books of sales, purchases, expenses, money and goods, straight from the ledgers, with a link from every sale to its order
+- [x] One file for Excel with all of them, and figures such as profit and the tax to pay
+- [x] Forms for several countries as plain data: an international one, three for Vietnam, and the United Kingdom, the European Union, the United States, Singapore, Japan and Thailand. All of them say that nobody has verified them
+- [x] A shop changes titles, columns, rates and limits of a form, or makes one for another country, without code
+- [x] Expenses, which are reversed and never changed
+- [x] Closing the books of a period, and a warning if something changed afterwards
+
+**Acceptance check:** the books of a month with returns, broken goods, tax, a delivery and expenses add up to the same amounts as the reports, the stock and the drawer. The file opens in a spreadsheet and has the warning on every sheet. After closing, an expense for that month is refused, and a late sale shows up as a difference.
+
 ## Later
 
+- A record for money that moves between accounts, such as cash taken to the bank, payments to suppliers and payouts of a gateway, so the bank book fits the statement of the bank.
 - Remaining core features, then toggles and plugins from `FEATURES.md`

@@ -19,15 +19,21 @@ public sealed class Payment
 
     /// <summary>The drawer that got the cash.</summary>
     public Guid? CashShiftId { get; private set; }
+
+    /// <summary>
+    /// Only for a sale without a connection: the drawer that got the cash was counted before the sale arrived, so the
+    /// difference of that shift contains it (rule 8.6).
+    /// </summary>
+    public Guid? CountedInShiftId { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
     public Actor Actor { get; private set; } = null!;
 
     public static Payment Cash(
-        Guid orderId, decimal amount, decimal? cashReceived, Guid? cashShiftId, Actor actor, DateTimeOffset now) =>
+        Guid orderId, decimal amount, decimal? cashReceived, Guid? cashShiftId, Actor actor, DateTimeOffset now, Guid? countedInShiftId = null) =>
         new()
         {
             Id = Guid.CreateVersion7(), OrderId = orderId, Method = PaymentMethod.Cash, Amount = amount, CashReceived = cashReceived,
-            CashShiftId = cashShiftId, Actor = actor, CreatedAt = now,
+            CashShiftId = cashShiftId, CountedInShiftId = countedInShiftId, Actor = actor, CreatedAt = now,
         };
 
     /// <param name="id">Chosen by the client, so nobody records one transfer twice.</param>

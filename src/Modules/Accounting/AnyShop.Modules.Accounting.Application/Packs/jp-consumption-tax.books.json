@@ -1,0 +1,156 @@
+{
+  "name": "日本: 消費税 (10% / 8%)",
+  "country": "JP",
+  "period": "year",
+  "about": "Sales and consumption tax for the normal rate of 10% and the reduced rate of 8%.",
+  "notice": "この様式は参考用であり、公式の様式として確認されたものではありません。提出前に必ず税理士などの専門家に確認してください。数字は店舗の記録に基づいています。",
+  "sources": [
+    "https://www.nta.go.jp/english/taxes/consumption_tax/index.htm"
+  ],
+  "sheets": [
+    {
+      "title": "売上 (税率別)",
+      "book": "sales",
+      "by": "taxRate",
+      "columns": [
+        {
+          "title": "税率 %",
+          "value": "taxRate"
+        },
+        {
+          "title": "税抜金額",
+          "value": "net"
+        },
+        {
+          "title": "消費税",
+          "value": "tax"
+        },
+        {
+          "title": "税込金額",
+          "value": "gross"
+        }
+      ]
+    },
+    {
+      "title": "売上帳",
+      "book": "sales",
+      "by": "line",
+      "columns": [
+        {
+          "title": "日付",
+          "value": "date"
+        },
+        {
+          "title": "番号",
+          "value": "document"
+        },
+        {
+          "title": "摘要",
+          "value": "text"
+        },
+        {
+          "title": "税率 %",
+          "value": "taxRate"
+        },
+        {
+          "title": "税抜金額",
+          "value": "net"
+        },
+        {
+          "title": "消費税",
+          "value": "tax"
+        },
+        {
+          "title": "税込金額",
+          "value": "gross"
+        }
+      ]
+    },
+    {
+      "title": "経費帳",
+      "book": "expenses",
+      "by": "line",
+      "columns": [
+        {
+          "title": "日付",
+          "value": "date"
+        },
+        {
+          "title": "番号",
+          "value": "document"
+        },
+        {
+          "title": "支払先",
+          "value": "partner"
+        },
+        {
+          "title": "科目",
+          "value": "kind"
+        },
+        {
+          "title": "摘要",
+          "value": "text"
+        },
+        {
+          "title": "税率 %",
+          "value": "taxRate"
+        },
+        {
+          "title": "税抜金額",
+          "value": "net"
+        },
+        {
+          "title": "消費税",
+          "value": "tax"
+        },
+        {
+          "title": "税込金額",
+          "value": "gross"
+        }
+      ]
+    }
+  ],
+  "figures": [
+    {
+      "key": "s10",
+      "title": "売上 10% (税抜)",
+      "sum": "sales.net",
+      "taxRate": 10
+    },
+    {
+      "key": "t10",
+      "title": "消費税 10%",
+      "sum": "sales.tax",
+      "taxRate": 10
+    },
+    {
+      "key": "s8",
+      "title": "売上 8% (税抜)",
+      "sum": "sales.net",
+      "taxRate": 8
+    },
+    {
+      "key": "t8",
+      "title": "消費税 8%",
+      "sum": "sales.tax",
+      "taxRate": 8
+    },
+    {
+      "key": "in",
+      "title": "経費の消費税",
+      "sum": "expenses.tax",
+      "note": "Only the tax of the expenses that somebody wrote down. The tax of purchased goods is not in AnyShop: add it from the invoices of your suppliers."
+    },
+    {
+      "key": "due",
+      "title": "差引税額",
+      "add": [
+        "t10",
+        "t8"
+      ],
+      "subtract": [
+        "in"
+      ]
+    }
+  ]
+}

@@ -118,6 +118,10 @@ An assistant can read the configuration and write drafts. Only you can approve a
 
 On the page "Shop rules", choose a template such as "Buy 2, get 1 free" or "Check the age", change what you like and save the draft. Once you publish it, the rule holds at the counter, in the web shop and on tills without a connection. The page also shows what the rule would have done to your last orders.
 
+## Give your books to the accountant
+
+On the page "Books", choose the form of your country and a month, a quarter or a year, and download the file for Excel. Write down rent, wages and other costs on the page "Expenses" first. The numbers come from the records of the shop. The forms are only suggestions that nobody has verified, so let an accountant check them before you hand anything in.
+
 ## Sell without a connection
 
 1. On the page "Till without a connection", ask for it. The owner allows it on the page "Offline sales".

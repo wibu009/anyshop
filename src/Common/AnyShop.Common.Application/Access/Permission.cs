@@ -57,4 +57,7 @@ public enum Permission
 
     /// <summary>See what the shop sold and what is in stock. The profit also needs <see cref="ViewCosts"/>.</summary>
     ViewReports,
+
+    /// <summary>See and download the books for the accountant, write down expenses, and close a period. It shows costs.</summary>
+    KeepBooks,
 }

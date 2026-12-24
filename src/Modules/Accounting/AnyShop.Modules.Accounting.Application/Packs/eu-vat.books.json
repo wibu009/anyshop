@@ -1,0 +1,220 @@
+{
+  "name": "European Union: VAT by rate",
+  "country": "EU",
+  "period": "month",
+  "about": "What the VAT returns of most member states ask for: net sales and VAT for each rate, and VAT that can be deducted. Every country has its own form and rates.",
+  "notice": "This is not an official form of any member state. Let an accountant there check it before you file anything.",
+  "sources": [
+    "https://taxation-customs.ec.europa.eu/taxation/vat_en"
+  ],
+  "sheets": [
+    {
+      "title": "Sales by tax rate",
+      "book": "sales",
+      "by": "taxRate",
+      "columns": [
+        {
+          "title": "Tax rate %",
+          "value": "taxRate"
+        },
+        {
+          "title": "Net",
+          "value": "net"
+        },
+        {
+          "title": "Tax",
+          "value": "tax"
+        },
+        {
+          "title": "Total",
+          "value": "gross"
+        }
+      ]
+    },
+    {
+      "title": "Sales",
+      "book": "sales",
+      "by": "line",
+      "columns": [
+        {
+          "title": "No.",
+          "value": "number"
+        },
+        {
+          "title": "Date",
+          "value": "date"
+        },
+        {
+          "title": "Document",
+          "value": "document"
+        },
+        {
+          "title": "Kind",
+          "value": "kind"
+        },
+        {
+          "title": "Description",
+          "value": "text"
+        },
+        {
+          "title": "Net",
+          "value": "net"
+        },
+        {
+          "title": "Tax rate %",
+          "value": "taxRate"
+        },
+        {
+          "title": "Tax",
+          "value": "tax"
+        },
+        {
+          "title": "Total",
+          "value": "gross"
+        }
+      ]
+    },
+    {
+      "title": "Expenses",
+      "book": "expenses",
+      "by": "line",
+      "columns": [
+        {
+          "title": "No.",
+          "value": "number"
+        },
+        {
+          "title": "Date",
+          "value": "date"
+        },
+        {
+          "title": "Document",
+          "value": "document"
+        },
+        {
+          "title": "Paid to",
+          "value": "partner"
+        },
+        {
+          "title": "Kind",
+          "value": "kind"
+        },
+        {
+          "title": "Description",
+          "value": "text"
+        },
+        {
+          "title": "Net",
+          "value": "net"
+        },
+        {
+          "title": "Tax rate %",
+          "value": "taxRate"
+        },
+        {
+          "title": "Tax",
+          "value": "tax"
+        },
+        {
+          "title": "Total",
+          "value": "gross"
+        }
+      ]
+    },
+    {
+      "title": "Purchases of goods",
+      "book": "purchases",
+      "by": "line",
+      "columns": [
+        {
+          "title": "No.",
+          "value": "number"
+        },
+        {
+          "title": "Date",
+          "value": "date"
+        },
+        {
+          "title": "Document",
+          "value": "document"
+        },
+        {
+          "title": "Supplier",
+          "value": "partner"
+        },
+        {
+          "title": "Description",
+          "value": "text"
+        },
+        {
+          "title": "Amount",
+          "value": "net"
+        }
+      ]
+    },
+    {
+      "title": "Cash book",
+      "book": "money",
+      "by": "line",
+      "columns": [
+        {
+          "title": "Date",
+          "value": "date"
+        },
+        {
+          "title": "Document",
+          "value": "document"
+        },
+        {
+          "title": "Description",
+          "value": "text"
+        },
+        {
+          "title": "In",
+          "value": "in"
+        },
+        {
+          "title": "Out",
+          "value": "out"
+        },
+        {
+          "title": "Balance",
+          "value": "balance"
+        }
+      ],
+      "accounts": [
+        "Cash"
+      ],
+      "opening": true
+    }
+  ],
+  "figures": [
+    {
+      "key": "net",
+      "title": "Net sales",
+      "sum": "sales.net"
+    },
+    {
+      "key": "out",
+      "title": "VAT on sales",
+      "sum": "sales.tax",
+      "note": "Delivery fees are in it without tax."
+    },
+    {
+      "key": "in",
+      "title": "VAT that can be deducted",
+      "sum": "expenses.tax",
+      "note": "Only the tax of the expenses that somebody wrote down. The tax of purchased goods is not in AnyShop: add it from the invoices of your suppliers."
+    },
+    {
+      "key": "due",
+      "title": "VAT to pay",
+      "add": [
+        "out"
+      ],
+      "subtract": [
+        "in"
+      ]
+    }
+  ]
+}

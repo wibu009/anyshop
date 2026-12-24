@@ -1,5 +1,6 @@
 using AnyShop.Common.Infrastructure;
 using AnyShop.Common.Infrastructure.Data;
+using AnyShop.Modules.Accounting.Infrastructure;
 using AnyShop.Modules.Catalog.Infrastructure;
 using AnyShop.Modules.Configuration.Infrastructure;
 using AnyShop.Modules.Identity.Infrastructure;
@@ -23,6 +24,7 @@ internal static class DatabaseExtensions
         typeof(InventoryModule).Assembly,
         typeof(PaymentsModule).Assembly,
         typeof(OrdersModule).Assembly,
+        typeof(AccountingModule).Assembly,
         typeof(StorefrontModule).Assembly,
     ];
 

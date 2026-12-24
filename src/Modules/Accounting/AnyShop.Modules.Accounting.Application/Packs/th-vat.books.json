@@ -1,0 +1,102 @@
+{
+  "name": "ประเทศไทย: ภาษีมูลค่าเพิ่ม (ภ.พ.30)",
+  "country": "TH",
+  "period": "month",
+  "about": "Sales, output tax and input tax for the monthly VAT return P.P. 30.",
+  "notice": "แบบนี้เป็นเพียงตัวอย่าง ยังไม่ได้รับการยืนยันว่าเป็นแบบทางการ โปรดให้นักบัญชีหรือผู้สอบบัญชีตรวจสอบก่อนยื่น ตัวเลขมาจากบันทึกของร้านโดยตรง",
+  "sources": [
+    "https://www.rd.go.th/english/6043.html"
+  ],
+  "sheets": [
+    {
+      "title": "รายงานภาษีขาย",
+      "book": "sales",
+      "by": "line",
+      "columns": [
+        {
+          "title": "ลำดับ",
+          "value": "number"
+        },
+        {
+          "title": "วันที่",
+          "value": "date"
+        },
+        {
+          "title": "เลขที่เอกสาร",
+          "value": "document"
+        },
+        {
+          "title": "รายการ",
+          "value": "text"
+        },
+        {
+          "title": "มูลค่าสินค้า",
+          "value": "net"
+        },
+        {
+          "title": "ภาษีมูลค่าเพิ่ม",
+          "value": "tax"
+        }
+      ]
+    },
+    {
+      "title": "รายงานภาษีซื้อ (ค่าใช้จ่าย)",
+      "book": "expenses",
+      "by": "line",
+      "columns": [
+        {
+          "title": "ลำดับ",
+          "value": "number"
+        },
+        {
+          "title": "วันที่",
+          "value": "date"
+        },
+        {
+          "title": "เลขที่เอกสาร",
+          "value": "document"
+        },
+        {
+          "title": "ชื่อผู้ขาย",
+          "value": "partner"
+        },
+        {
+          "title": "มูลค่าสินค้า",
+          "value": "net"
+        },
+        {
+          "title": "ภาษีมูลค่าเพิ่ม",
+          "value": "tax"
+        }
+      ]
+    }
+  ],
+  "figures": [
+    {
+      "key": "net",
+      "title": "ยอดขาย",
+      "sum": "sales.net"
+    },
+    {
+      "key": "out",
+      "title": "ภาษีขาย",
+      "sum": "sales.tax"
+    },
+    {
+      "key": "in",
+      "title": "ภาษีซื้อ",
+      "sum": "expenses.tax",
+      "note": "Only the tax of the expenses that somebody wrote down. The tax of purchased goods is not in AnyShop: add it from the invoices of your suppliers."
+    },
+    {
+      "key": "due",
+      "title": "ภาษีที่ต้องชำระ",
+      "add": [
+        "out"
+      ],
+      "subtract": [
+        "in"
+      ]
+    }
+  ]
+}

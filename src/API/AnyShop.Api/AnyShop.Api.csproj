@@ -7,6 +7,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../Common/AnyShop.Common.Presentation/AnyShop.Common.Presentation.csproj" />
+    <ProjectReference Include="../../Modules/Accounting/AnyShop.Modules.Accounting.Infrastructure/AnyShop.Modules.Accounting.Infrastructure.csproj" />
     <ProjectReference Include="../../Modules/Catalog/AnyShop.Modules.Catalog.Infrastructure/AnyShop.Modules.Catalog.Infrastructure.csproj" />
     <ProjectReference Include="../../Modules/Configuration/AnyShop.Modules.Configuration.Infrastructure/AnyShop.Modules.Configuration.Infrastructure.csproj" />
     <ProjectReference Include="../../Modules/Identity/AnyShop.Modules.Identity.Infrastructure/AnyShop.Modules.Identity.Infrastructure.csproj" />

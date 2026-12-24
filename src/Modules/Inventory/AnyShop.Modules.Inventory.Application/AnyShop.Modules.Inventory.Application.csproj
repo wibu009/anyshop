@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <ProjectReference Include="../../Accounting/AnyShop.Modules.Accounting.Contracts/AnyShop.Modules.Accounting.Contracts.csproj" />
     <ProjectReference Include="../../../Common/AnyShop.Common.Application/AnyShop.Common.Application.csproj" />
     <ProjectReference Include="../AnyShop.Modules.Inventory.Domain/AnyShop.Modules.Inventory.Domain.csproj" />
     <ProjectReference Include="../AnyShop.Modules.Inventory.Contracts/AnyShop.Modules.Inventory.Contracts.csproj" />

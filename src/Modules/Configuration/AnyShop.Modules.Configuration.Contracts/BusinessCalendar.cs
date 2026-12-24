@@ -41,13 +41,17 @@ public sealed record ReportPeriod(DateOnly From, DateOnly To, DateOnly Today, Da
 {
     private const int MostDays = 366;
 
+    /// <summary>For days that somebody checked before.</summary>
+    public static ReportPeriod Of(BusinessCalendar calendar, DateOnly from, DateOnly to, DateOnly today) =>
+        new(from, to, today, calendar.StartOf(from), calendar.StartOf(to.AddDays(1)));
+
     /// <returns>Null if the days make no sense.</returns>
     public static ReportPeriod? Create(BusinessCalendar calendar, DateOnly? from, DateOnly? to, DateTimeOffset now)
     {
         var today = calendar.DayOf(now);
         var (first, last) = (from ?? today, to ?? from ?? today);
         return first > last || last.DayNumber - first.DayNumber >= MostDays || first.Year < 2000 || last.Year > 2200 ? null
-            : new ReportPeriod(first, last, today, calendar.StartOf(first), calendar.StartOf(last.AddDays(1)));
+            : Of(calendar, first, last, today);
     }
 }
 

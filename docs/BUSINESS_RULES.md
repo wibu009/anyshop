@@ -116,6 +116,16 @@ An order has three separate statuses because payment and delivery do not happen 
 - 10.6 Every order, payment, refund, return, goods receipt, movement and audit entry records its actor: type (`Human`, `AiAgent`, `Integration` or `System`), ID, and the person it acted for, if any.
 - 10.7 The name, phone number and address of an online order are kept apart from the order. People without the permission to see them get a masked phone number and no address. Removing them (10.2) also removes the words of the bank next to a transfer, bank accounts, tracking codes and the reasons people typed. It has to wait while the shop owes the customer money.
 
+## 11. Books for the accountant
+
+- 11.1 The books show what the ledgers of the shop say, line by line, and every line leads back to its document. Nobody types a number into them. They use the business days and the days of the reports (10.5), so revenue and the cost of the goods belong to the day on which the customer got them, also if a sale without a connection arrives later.
+- 11.2 The form of a country is only a suggestion. Nobody has verified it, and every page and every file says so. Rates and limits are data that a shop can change, because laws change more often than programs. A person who knows the law checks everything before it is handed in.
+- 11.3 An expense is what the shop paid for other things than goods. It is never edited or deleted: another entry reverses it. Income tax and value added tax leave the bank, but they are no cost. Cash that came out of a drawer is in the cash shift, so the books of money take it from there.
+- 11.4 A person can close the books of days that are over, never an AI. Then nobody writes expenses into them, and a correction belongs to the day on which somebody makes it. If something changes all the same, such as a late sale of a till without a connection or an expense for an earlier day, the books say what is different from the moment of closing: sums, tax rates, and what was in the drawers, in the bank and in stock at the end. Closed books can be opened again with a reason, and that stays in the history.
+- 11.5 The value of goods in the books is the sum of the stock ledger at the cost of each movement (4.2). It can differ from the value in the stock report by the smallest amounts, because the average cost is rounded. Goods on the way to a customer have left the stock and are not a cost yet.
+- 11.6 The cash in the books is what the drawers hold. What changed between the count of one shift and the start of the next one is a line of its own. Cash of a late sale that the count already contained is no difference (8.6), and cash that belongs to no shift has an account of its own.
+- 11.7 The bank book has only what AnyShop knows. Payments to suppliers, cash taken to the bank, money of the owner and payouts of a gateway are missing, and the form says so.
+
 ## Edge cases that need tests
 
 Add each test in the milestone that builds the behavior.

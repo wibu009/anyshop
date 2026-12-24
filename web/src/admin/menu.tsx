@@ -59,7 +59,7 @@ const sections: Section[] = [
       ['web-shop', 'Web shop', (u) => can(u, 'PrepareConfiguration')],
     ],
   },
-  { name: 'Reports', sign: 'reports', entries: [['reports', 'Reports', (u) => can(u, 'ViewReports')]] },
+  { name: 'Reports', sign: 'reports', entries: [['reports', 'Reports', (u) => can(u, 'ViewReports')], ['books', 'Books', (u) => can(u, 'KeepBooks')], ['expenses', 'Expenses', (u) => can(u, 'KeepBooks')]] },
   {
     name: 'Set up',
     sign: 'setup',

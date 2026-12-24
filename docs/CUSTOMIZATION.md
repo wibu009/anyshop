@@ -51,6 +51,10 @@ Both ways write the same configuration through drafts, so a quick start is a sta
 - **Pictures:** JPEG, PNG, WebP and GIF. The browser makes them smaller before sending them, which also removes hidden data such as the place of a photo. SVG is refused, because it can contain code.
 - **Videos** stay at YouTube or Vimeo. Their player loads only after a click, so nobody follows a visitor before that.
 
+## Books for the accountant
+
+The page "Books" has forms for several countries. "Change the form" makes a copy that belongs to the shop: titles, columns, rates and limits. For another country, start from "International". An AI assistant can write forms too, in the section `books`. Nobody verifies these forms, so an accountant has to check them.
+
 ## Rules for selling
 
 On the page "Shop rules", a shop decides things that no setting covers, such as "three for two", a happy hour, a wholesale price from ten pieces on, at most two for each sale, or a check of the age. Each rule has a when, an if and a then. Start with a template, read the rule in words, and see what it would have done to the last 300 orders. Then it takes the path of every other change: draft, approval, publishing. An AI assistant can write rules too, in the section `rules`.

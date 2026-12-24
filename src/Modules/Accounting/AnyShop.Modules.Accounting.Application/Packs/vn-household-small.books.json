@@ -1,0 +1,46 @@
+{
+  "name": "Việt Nam: hộ kinh doanh dưới ngưỡng chịu thuế (S1a-HKD)",
+  "country": "VN",
+  "period": "year",
+  "about": "Cho hộ không phải nộp thuế GTGT và TNCN vì doanh thu cả năm không vượt ngưỡng. Các nguồn tháng 12/2026 ghi ngưỡng là 1 tỷ đồng một năm.",
+  "notice": "Mẫu này chỉ là gợi ý, chưa được xác minh là mẫu chuẩn; thuế suất và ngưỡng doanh thu có thể đã thay đổi. Kế toán hoặc kiểm toán phải đối soát lại trước khi nộp. Số liệu lấy trực tiếp từ sổ bán hàng của cửa hàng.",
+  "sources": [
+    "Thông tư 152/2025/TT-BTC (https://thuvienphapluat.vn/van-ban/Ke-toan-Kiem-toan/Thong-tu-152-2025-TT-BTC-huong-dan-ke-toan-cho-cac-ho-kinh-doanh-680351.aspx)",
+    "Nghị định 68/2026/NĐ-CP, sửa đổi bởi Nghị định 141/2026/NĐ-CP (https://thuvienphapluat.vn/van-ban/Doanh-nghiep/Nghi-dinh-68-2026-ND-CP-chinh-sach-thue-va-quan-ly-thue-doi-voi-ho-kinh-doanh-ca-nhan-kinh-doanh-685358.aspx)"
+  ],
+  "sheets": [
+    {
+      "title": "S1a-HKD Sổ doanh thu",
+      "book": "sales",
+      "by": "day",
+      "columns": [
+        {
+          "title": "Ngày, tháng",
+          "value": "date"
+        },
+        {
+          "title": "Diễn giải",
+          "value": "text"
+        },
+        {
+          "title": "Số tiền",
+          "value": "gross"
+        }
+      ]
+    }
+  ],
+  "figures": [
+    {
+      "key": "revenue",
+      "title": "Doanh thu trong kỳ",
+      "sum": "sales.gross"
+    },
+    {
+      "key": "above",
+      "title": "Phần doanh thu vượt 1 tỷ đồng tính từ đầu năm",
+      "sum": "sales.gross",
+      "above": 1000000000,
+      "note": "Lớn hơn 0 nghĩa là đã vượt ngưỡng: hỏi kế toán về mẫu sổ và tờ khai khác."
+    }
+  ]
+}
