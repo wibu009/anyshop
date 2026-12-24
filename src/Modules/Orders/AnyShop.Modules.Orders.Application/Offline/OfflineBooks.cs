@@ -42,7 +42,7 @@ internal sealed class OfflineBooks(
             return error;
         }
 
-        var variants = await catalog.LockVariantsAsync([.. content.Lines!.Select(l => l.VariantId).Distinct()], ct);
+        var variants = await catalog.LockVariantsAsync([.. content.Lines!.Select(l => l.VariantId).Distinct()], ct, content.PricesFrom);
         if (!variants.IsSuccess)
         {
             return variants.Error;
@@ -159,7 +159,7 @@ internal sealed class OfflineBooks(
             problems.Add($"{variant.Label}{(serial is null ? "" : $", serial number {serial}")}: the shop never received this piece. The stock stays as it is.");
         }
 
-        var price = unit?.Price ?? variant.Price;
+        var price = unit?.Price ?? variant.CounterPrice;
         if (price != line.UnitPrice)
         {
             problems.Add($"{variant.Label}: sold for {DecimalText.Format(line.UnitPrice!.Value)}, but the price is {DecimalText.Format(price)}.");

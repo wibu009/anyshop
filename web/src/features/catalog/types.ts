@@ -43,6 +43,8 @@ export interface Variant {
   id: string
   sku: string
   price: Decimal
+  /** What it costs at the counter now, if an event makes it cheaper. */
+  salePrice: Decimal | null
   /** null for people who may not see costs. */
   averageCost: Decimal | null
   options: Record<string, string>

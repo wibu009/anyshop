@@ -5,6 +5,7 @@ using AnyShop.Common.Presentation.Results;
 using AnyShop.Modules.Orders.Application.Online.CancelByCustomer;
 using AnyShop.Modules.Orders.Application.Online.FindTracking;
 using AnyShop.Modules.Orders.Application.Online.PayOnline;
+using AnyShop.Modules.Orders.Application.Online.GetGoesWith;
 using AnyShop.Modules.Orders.Application.Online.PlaceOrder;
 using AnyShop.Modules.Orders.Application.Online.QuoteCart;
 using AnyShop.Modules.Orders.Application.Online.TrackOrder;
@@ -20,6 +21,8 @@ internal sealed class WebShopEndpoints : IEndpoint
     public void Map(IEndpointRouteBuilder api)
     {
         var shop = api.MapGroup("/web-shop").AllowAnonymous();
+        shop.MapGet("/goes-with", async (Guid[]? variant, IQueryHandler<GetGoesWithQuery, IReadOnlyList<Guid>> handler, CancellationToken ct) =>
+            (await handler.HandleAsync(new GetGoesWithQuery(variant ?? []), ct)).ToOk()).RequireRateLimiting(RateLimits.Read);
         shop.MapPost("/cart", async (QuoteCartQuery query, IQueryHandler<QuoteCartQuery, CartResponse> handler, CancellationToken ct) =>
             (await handler.HandleAsync(query, ct)).ToOk())
             .RequireRateLimiting(RateLimits.Read);

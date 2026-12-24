@@ -39,7 +39,7 @@ internal sealed class CounterSeller(
             var variant = variants[line.VariantId];
             var unit = line.Serial is null ? null : units.Value[new SerialNumber(line.VariantId, line.Serial)];
             return new PricedItem(variant.Id, variant.ProductName, variant.Options, variant.Sku, unit?.Id, unit?.Serial, line.Quantity!.Value,
-                unit?.Price ?? variant.Price, unit?.UnitCost ?? variant.AverageCost, variant.TaxRate, line.Discount);
+                unit?.Price ?? variant.CounterPrice, unit?.UnitCost ?? variant.AverageCost, variant.TaxRate, line.Discount);
         });
         return SalePricing.Price([.. items], sale.Discount, new PricingRules(
             await settings.GetAsync(OrderSettings.PricesIncludeTax, ct),

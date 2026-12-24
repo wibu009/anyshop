@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Catalog.Application.Shop.GetShopProducts;
 
-internal sealed class GetShopProductsQueryHandler(IReadDb db, IWebShop shop, IAvailability availability) : IQueryHandler<GetShopProductsQuery, ShopProductsResponse>
+internal sealed class GetShopProductsQueryHandler(IReadDb db, IWebShop shop, IAvailability availability, SalePrices sales) : IQueryHandler<GetShopProductsQuery, ShopProductsResponse>
 {
     private const int MaxSize = 48;
     private const int MaxFilters = 30;
@@ -27,6 +27,11 @@ internal sealed class GetShopProductsQueryHandler(IReadDb db, IWebShop shop, IAv
         }
 
         var products = db.Query<Product>().Where(p => p.IsOnline && p.Variants.Any(v => !v.IsArchived));
+        if (query.VariantIds is { Count: > 0 } wanted)
+        {
+            products = products.Where(p => p.Variants.Any(v => wanted.Contains(v.Id)));
+        }
+
         if (!string.IsNullOrWhiteSpace(query.Kind))
         {
             products = products.Where(p => p.Type.Key == query.Kind);
@@ -48,6 +53,13 @@ internal sealed class GetShopProductsQueryHandler(IReadDb db, IWebShop shop, IAv
             products = products.Where(p => p.Variants.Any(v => !v.IsArchived && inStock.Contains(v.Id)));
         }
 
+        var sale = await sales.LoadAsync(ct);
+        if (query.OnSaleOnly && !sale.Online.Any(o => o.ProductId is null && o.Kind is null))
+        {
+            var (ids, kinds) = (sale.Online.Select(o => o.ProductId).OfType<Guid>().ToList(), sale.Online.Where(o => o.ProductId is null).Select(o => o.Kind).ToList());
+            products = products.Where(p => ids.Contains(p.Id) || kinds.Contains(p.Type.Key));
+        }
+
         var total = await products.CountAsync(ct);
         var sorted = query.Sort switch
         {
@@ -57,13 +69,29 @@ internal sealed class GetShopProductsQueryHandler(IReadDb db, IWebShop shop, IAv
             _ => products.OrderByDescending(p => p.Id),
         };
         var size = Math.Clamp(query.Size, 1, MaxSize);
-        var page = await sorted.Skip((Math.Clamp(query.Page, 1, 10_000) - 1) * size).Take(size)
+        var skipped = (Math.Clamp(query.Page, 1, 10_000) - 1) * size;
+        var shown = sorted.Skip(skipped).Take(size);
+        List<Guid>? order = null;
+        if (sale.Online.Count > 0 && query.Sort is ShopSort.Cheapest or ShopSort.Dearest)
+        {
+            // The database only knows the normal prices.
+            var prices = (await products.Select(p => new { p.Id, p.Type.Key, Prices = p.Variants.Where(v => !v.IsArchived).Select(v => v.Price).ToList() }).ToListAsync(ct))
+                .ConvertAll(p => (p.Id, Prices: p.Prices.ConvertAll(price => sale.InWebShop(price, p.Key, p.Id))));
+            order = [.. (query.Sort == ShopSort.Cheapest ? prices.OrderBy(p => p.Prices.Min()) : prices.OrderByDescending(p => p.Prices.Max())).ThenBy(p => p.Id).Select(p => p.Id).Skip(skipped).Take(size)];
+            shown = products.Where(p => order.Contains(p.Id));
+        }
+
+        var page = await shown
             .Select(p => new
             {
-                p.Slug, p.Name, Kind = p.Type.Name, p.ImageIds,
+                p.Id, p.Slug, p.Name, p.Type.Key, Kind = p.Type.Name, p.ImageIds,
                 Variants = p.Variants.Where(v => !v.IsArchived).Select(v => new { v.Id, v.Price }).ToList(),
             }).ToListAsync(ct);
-        return new ShopProductsResponse(total, page.ConvertAll(p => new ShopProductSummary(p.Slug!, p.Name, p.Kind, p.Variants.Min(v => v.Price),
-            p.Variants.Max(v => v.Price), p.Variants.Any(v => inStock.Contains(v.Id)), p.Variants.Count == 1 ? p.Variants[0].Id : null, p.ImageIds)));
+        return new ShopProductsResponse(total, (order is null ? page : [.. page.OrderBy(p => order.IndexOf(p.Id))]).ConvertAll(p =>
+        {
+            var (regular, prices) = (p.Variants.Min(v => v.Price), p.Variants.ConvertAll(v => sale.InWebShop(v.Price, p.Key, p.Id)));
+            return new ShopProductSummary(p.Slug!, p.Name, p.Kind, prices.Min(), prices.Max(), regular > prices.Min() ? regular : null,
+                p.Variants.Any(v => inStock.Contains(v.Id)), p.Variants.Count == 1 ? p.Variants[0].Id : null, p.ImageIds);
+        }));
     }
 }

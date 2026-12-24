@@ -19,7 +19,9 @@ public static class DependencyInjection
             .AddSingleton<SettingDefinition>(WebShopFeature.PictureSpace)
             .AddScoped<IConfigurationSection, ThemeSection>()
             .AddScoped<IConfigurationSection, PagesSection>()
+            .AddScoped<IConfigurationSection, EventsSection>()
             .AddScoped<IMediaLibrary, MediaLibrary>()
             .AddScoped<IWebShop, WebShopState>()
+            .AddScoped<IShopEvents, ShopEvents>()
             .AddScoped<FrontReader>();
 }

@@ -19,6 +19,7 @@ This is the source of truth for how selling works. If another document disagrees
 - 2.4 Quantities are decimals with a unit of measure. Whole numbers are required unless the product type allows fractions, such as goods sold by weight. Until that toggle exists, every quantity is a whole number of pieces.
 - 2.5 An attribute, product type, variant or product already in use is archived, not deleted. Products of an archived type can still be received, sold and returned. A published change can never alter the kind of a value that products already have, or remove a choice they use.
 - 2.6 A product has one variant for each combination of its option values, such as size and color. SKUs are unique. A barcode points to at most one active variant.
+- 2.7 An event can make things cheaper for a time: one product, a kind of product or everything, by a percentage. If several fit, a product wins over its kind, and a kind over everything. The server calculates the price from the normal one at the moment of the sale, rounded as in 1.2, for the web shop alone or also at the counter. The order line copies it as its price, so a later return gives back what the customer paid. A piece with a price of its own keeps that price. Discounts at the counter come on top and have their limits. A till without a connection uses the prices of its saved list.
 
 ## 3. Stock
 

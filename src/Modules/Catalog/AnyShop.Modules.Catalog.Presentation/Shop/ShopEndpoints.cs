@@ -18,10 +18,10 @@ internal sealed class ShopEndpoints : IEndpoint
         shop.MapGet("/kinds", async (IQueryHandler<GetKindsQuery, IReadOnlyList<KindResponse>> handler, CancellationToken ct) =>
             (await handler.HandleAsync(new GetKindsQuery(), ct)).ToOk());
         shop.MapGet("/products", async (
-            string? search, string? kind, string[]? filter, ShopSort? sort, bool? inStock, int? page, int? size,
+            string? search, string? kind, string[]? filter, ShopSort? sort, bool? inStock, bool? onSale, Guid[]? variant, int? page, int? size,
             IQueryHandler<GetShopProductsQuery, ShopProductsResponse> handler, CancellationToken ct) =>
             (await handler.HandleAsync(
-                new GetShopProductsQuery(search, kind, filter ?? [], sort ?? ShopSort.Newest, inStock ?? false, page ?? 1, size ?? 24), ct)).ToOk());
+                new GetShopProductsQuery(search, kind, filter ?? [], sort ?? ShopSort.Newest, inStock ?? false, onSale ?? false, page ?? 1, size ?? 24, variant?.Take(50).ToList()), ct)).ToOk());
         shop.MapGet("/products/{slug}", async (string slug, IQueryHandler<GetShopProductQuery, ShopProductResponse> handler, CancellationToken ct) =>
             (await handler.HandleAsync(new GetShopProductQuery(slug), ct)).ToOk());
     }

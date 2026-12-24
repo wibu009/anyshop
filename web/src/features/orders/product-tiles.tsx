@@ -32,7 +32,9 @@ export function ProductTiles({ items, cart, onChoose }: { items: SellItem[]; car
               {image ? <img src={pictureUrl(image)} alt="" loading="lazy" /> : <span className="letters" aria-hidden="true">{item.product.name.slice(0, 2)}</span>}
               {chosen && <span className="tile-count">{chosen}</span>}
               <span>{item.name}</span>
-              <strong>{formatMoney(item.price)}</strong>
+              <strong>
+                {formatMoney(item.salePrice ?? item.price)} {item.salePrice && <s className="muted">{formatMoney(item.price)}</s>}
+              </strong>
             </button>
           )
         })}

@@ -16,7 +16,9 @@ internal sealed class PagesSection(IMediaLibrary media) : IConfigurationSection
     public string Description => "Pages of the web shop, made of blocks. The key is the address of the page; \"home\" is the start page. "
         + "Text is plain text and never HTML. Removing a page makes its address answer that it does not exist.";
 
-    public JsonObject ItemSchema
+    public JsonObject ItemSchema => PageSchema;
+
+    internal static JsonObject PageSchema
     {
         get
         {
@@ -91,7 +93,7 @@ internal sealed class PagesSection(IMediaLibrary media) : IConfigurationSection
         {
             if (block[PageDefinition.TypeField]!.ToString() == "countdown" && block["until"]!.ToString().Length == 0)
             {
-                warnings.Add($"The countdown in block {index + 1} has no moment, so visitors do not see it.");
+                warnings.Add($"The countdown in block {index + 1} has no moment. Visitors only see it during an event.");
             }
         }
 
@@ -115,7 +117,7 @@ internal sealed class PagesSection(IMediaLibrary media) : IConfigurationSection
     public Task ApplyAsync(IReadOnlyDictionary<string, JsonObject> items, CancellationToken ct) => Task.CompletedTask;
 
     /// <summary>Everything in the block that differs from an empty one, so the person sees all of it before approving.</summary>
-    private static string? DescribeBlock(JsonObject? block)
+    internal static string? DescribeBlock(JsonObject? block)
     {
         if (block is null)
         {

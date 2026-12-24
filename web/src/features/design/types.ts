@@ -6,7 +6,7 @@ export interface Field {
   name: string
   group: string
   description: string
-  kind: 'Choice' | 'Color' | 'Number' | 'YesNo' | 'Text' | 'LongText' | 'Link' | 'Image' | 'Video' | 'ProductType' | 'Moment' | 'List'
+  kind: 'Choice' | 'Color' | 'Number' | 'YesNo' | 'Text' | 'LongText' | 'Link' | 'Image' | 'Video' | 'ProductType' | 'Product' | 'Moment' | 'List'
   default: unknown
   choices: { value: string; name: string }[] | null
   min: number | string | null
@@ -30,6 +30,7 @@ export interface BlockDefinition {
 export interface DesignFields {
   theme: Field[]
   page: Field[]
+  event: Field[]
   blocks: BlockDefinition[]
 }
 
@@ -47,6 +48,7 @@ export interface Media {
 export interface Design {
   theme: Item
   pages: Record<string, Item>
+  events: Record<string, Item>
 }
 
 /** Fills in the defaults, the way the server does it for visitors. */

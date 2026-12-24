@@ -50,14 +50,29 @@ function Page() {
   }
 }
 
+/** Six hours. Longer timers are not exact, and a shop that was published in the meantime also shows up. */
+const longest = 6 * 3_600_000
+
 function useShopState() {
   const [state, setState] = useState<ShopState>()
   const [error, setError] = useState<unknown>()
   useEffect(() => {
-    Promise.all([api.get<Front>('/web-shop'), api.get<Kind[]>('/web-shop/kinds')]).then(([front, kinds]) => {
-      setShopFormat(front)
-      setState({ front, kinds })
-    }, setError)
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let isGone = false
+    const load = () =>
+      Promise.all([api.get<Front>('/web-shop'), api.get<Kind[]>('/web-shop/kinds')]).then(([front, kinds]) => {
+        if (isGone) return
+        setShopFormat(front)
+        setState({ front, kinds })
+        // An open page changes with the shop. Not all visitors in the same second, and never in a hurry if a clock is wrong.
+        const wait = front.changesAt ? Date.parse(front.changesAt) - Date.now() + 1000 + Math.random() * 9000 : longest
+        timer = setTimeout(() => void load().catch(() => undefined), Math.min(longest, Math.max(30_000, wait)))
+      })
+    load().catch(setError)
+    return () => {
+      isGone = true
+      clearTimeout(timer)
+    }
   }, [])
   return { state, error }
 }
@@ -90,7 +105,8 @@ export function App() {
             <Page />
           </ErrorBoundary>
         </Shell>
-        <Falling what={String(theme.falling)} />
+        {/* Not where people compare, fill in and pay. */}
+        {!['/products', '/product', '/cart', '/checkout', '/order', '/paid', '/track'].some((path) => pathname === path || pathname.startsWith(`${path}/`)) && <Falling what={String(theme.falling)} />}
       </ShopContext>
     </div>
   )

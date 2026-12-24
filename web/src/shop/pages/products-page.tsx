@@ -73,6 +73,12 @@ export function ProductsPage() {
           <input type="checkbox" checked={query.get('inStock') === 'true'} onChange={(e) => set('inStock', e.target.checked ? 'true' : '')} />
           In stock
         </label>
+        {(front.hasSale || query.get('onSale') === 'true') && (
+          <label className="inline">
+            <input type="checkbox" checked={query.get('onSale') === 'true'} onChange={(e) => set('onSale', e.target.checked ? 'true' : '')} />
+            Cheaper now
+          </label>
+        )}
         <label className="inline">
           <span className="hidden">Order</span>
           <select value={query.get('sort') ?? 'Newest'} onChange={(e) => set('sort', e.target.value === 'Newest' ? '' : e.target.value)}>

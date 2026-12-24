@@ -21,6 +21,12 @@ export interface Front {
   theme: Theme
   logoText: string | null
   pages: PageLink[]
+  /** The end of the event that is going on, for a countdown. */
+  eventEndsAt: string | null
+  /** Whether something is cheaper now. */
+  hasSale: boolean
+  /** When the shop looks different the next time. */
+  changesAt: string | null
 }
 
 export type BlockItem = Record<string, string>
@@ -60,6 +66,8 @@ export interface ProductSummary {
   kind: string
   price: Decimal
   priceTo: Decimal
+  /** What the cheapest variant costs without the sale. */
+  regularPrice: Decimal | null
   isInStock: boolean
   /** Only if there is nothing to choose. */
   variantId: string | null
@@ -82,6 +90,7 @@ export interface ProductVariant {
   id: string
   options: Record<string, string>
   price: Decimal
+  regularPrice: Decimal | null
   available: Decimal
 }
 

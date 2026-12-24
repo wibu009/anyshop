@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Configuration.Contracts;
@@ -15,17 +16,24 @@ internal sealed class PreviewFrontQueryHandler(IWebShop shop, IConfigurationRead
     {
         var themes = await configuration.GetDraftItemsAsync(query.DraftId, ThemeSection.SectionName, ct);
         var pages = await configuration.GetDraftItemsAsync(query.DraftId, PagesSection.SectionName, ct);
-        if (themes is null || pages is null)
+        var events = await configuration.GetDraftItemsAsync(query.DraftId, EventsSection.SectionName, ct);
+        if (themes is null || pages is null || events is null)
         {
             return Error.NotFound("This draft does not exist or is closed.");
         }
 
+        var seen = new Dictionary<string, JsonObject>(pages);
+        if (reader.FindEventHome(events) is { } eventHome)
+        {
+            seen[PageDefinition.HomeKey] = eventHome;
+        }
+
         var shown = new List<FrontPageResponse>();
-        foreach (var (key, page) in pages.Where(p => !PageDefinition.Check(p.Key, p.Value).Any()))
+        foreach (var (key, page) in seen.Where(p => !PageDefinition.Check(p.Key, p.Value).Any()))
         {
             shown.Add(await reader.ReadPageAsync(key, page, ct));
         }
 
-        return new FrontPreviewResponse(await reader.ReadAsync(themes, pages, await shop.IsOpenAsync(ct), ct), shown);
+        return new FrontPreviewResponse(await reader.ReadAsync(themes, pages, events, await shop.IsOpenAsync(ct), ct), shown);
     }
 }

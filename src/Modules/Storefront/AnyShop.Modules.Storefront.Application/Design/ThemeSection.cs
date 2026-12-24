@@ -53,13 +53,19 @@ internal sealed class ThemeSection(IMediaLibrary media) : IConfigurationSection
             return Task.FromResult(new ItemDescription("Look of the web shop", [], []));
         }
 
-        var warnings = ThemeDefinition.Pairs
-            .Select(p => (p.Text, p.Background, Contrast: Contrast.Between(current[p.Text]!.ToString(), current[p.Background]!.ToString())))
-            .Where(p => p.Contrast < Contrast.Readable)
-            .Select(p => $"\"{NameOf(p.Text)}\" is hard to read on \"{NameOf(p.Background)}\": the contrast is {p.Contrast.ToString("0.0", CultureInfo.InvariantCulture)}, and people need {Contrast.Readable.ToString("0.0", CultureInfo.InvariantCulture)}.");
         return Task.FromResult(new ItemDescription("Look of the web shop",
             [.. ThemeDefinition.Fields.Where(f => !JsonNode.DeepEquals(old[f.Key], current[f.Key]))
-                .Select(f => new DescriptionLine($"{f.Group}: {f.Name}", DesignText.Show(f, old[f.Key]), DesignText.Show(f, current[f.Key])))], [.. warnings]));
+                .Select(f => new DescriptionLine($"{f.Group}: {f.Name}", DesignText.Show(f, old[f.Key]), DesignText.Show(f, current[f.Key])))], [.. FindUnreadable(current)]));
+    }
+
+    /// <summary>Texts that people can hardly read.</summary>
+    /// <param name="theme">Complete, with all defaults.</param>
+    internal static IEnumerable<string> FindUnreadable(JsonObject theme)
+    {
+        return ThemeDefinition.Pairs
+            .Select(p => (p.Text, p.Background, Contrast: Contrast.Between(theme[p.Text]!.ToString(), theme[p.Background]!.ToString())))
+            .Where(p => p.Contrast < Contrast.Readable)
+            .Select(p => $"\"{NameOf(p.Text)}\" is hard to read on \"{NameOf(p.Background)}\": the contrast is {p.Contrast.ToString("0.0", CultureInfo.InvariantCulture)}, and people need {Contrast.Readable.ToString("0.0", CultureInfo.InvariantCulture)}.");
 
         static string NameOf(string field) => ThemeDefinition.Fields.Single(f => f.Key == field).Name;
     }

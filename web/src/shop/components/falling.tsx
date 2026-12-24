@@ -13,7 +13,7 @@ const shapes: Record<string, { path: string; colors: string[] }> = {
   bubbles: { path: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20', colors: ['color-mix(in srgb, var(--accent) 35%, transparent)', 'color-mix(in srgb, var(--highlight) 30%, transparent)'] },
 }
 
-const pieces = Array.from({ length: 18 }, (_, i) => i)
+const pieces = Array.from({ length: 12 }, (_, i) => i)
 
 /** Decoration for a season. Nobody can click it, and screen readers do not know about it. */
 export function Falling({ what }: { what: string }) {

@@ -11,6 +11,6 @@ internal sealed class GetFrontQueryHandler(IWebShop shop, IConfigurationReader c
 {
     public async Task<Result<FrontResponse>> HandleAsync(GetFrontQuery query, CancellationToken ct) => await shop.IsVisibleAsync(ct)
         ? await reader.ReadAsync(await configuration.GetItemsAsync(ThemeSection.SectionName, ct), await configuration.GetItemsAsync(PagesSection.SectionName, ct),
-            await shop.IsOpenAsync(ct), ct)
+            await configuration.GetItemsAsync(EventsSection.SectionName, ct), await shop.IsOpenAsync(ct), ct)
         : FrontErrors.Closed;
 }

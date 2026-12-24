@@ -10,8 +10,8 @@ const units = [
 ] as const
 
 /** A countdown without a moment, or one that is over. Visitors do not see it. */
-export const isOver = (block: Block) =>
-  block.type === 'countdown' && !isPreview && !(Date.parse(String(block.until)) > Date.now())
+export const isOver = (block: Block, eventEndsAt: string | null) =>
+  block.type === 'countdown' && !isPreview && !(Date.parse(String(block.until || eventEndsAt || '')) > Date.now())
 
 /** The seconds until then, and undefined once it is over. */
 export function useSecondsUntil(moment: string) {

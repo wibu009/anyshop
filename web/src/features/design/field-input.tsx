@@ -1,9 +1,11 @@
 import { useId, useState } from 'react'
+import { toMoment } from './events'
 import { PicturePicker } from './picture-picker'
 import { pictureUrl } from './pictures'
 import type { Field } from './types'
-import type { ProductType } from '../catalog/types'
+import type { Product, ProductType } from '../catalog/types'
 import type { Item } from '../configuration/types'
+import { useLoad } from '../../shared/hooks/use-load'
 
 interface Props {
   field: Field
@@ -54,7 +56,7 @@ function ListInput({ field, value, types, onChange }: Props) {
       {items.map((item, index) => (
         <details key={index} open={items.length < 4}>
           <summary>
-            {index + 1}. {String(item.title ?? item.question ?? item.label ?? item.text ?? item.name ?? item.caption ?? '').slice(0, 40)}
+            {index + 1}. {String(item.title ?? item.question ?? item.label ?? item.text ?? item.name ?? item.caption ?? (item.percent === undefined ? '' : `${String(item.percent)}% off`)).slice(0, 40)}
           </summary>
           <FieldInputs fields={field.fields ?? []} value={item} types={types} onChange={(key, next) => replace(index, (old) => ({ ...old, [key]: next }))} />
           <div className="tools">
@@ -81,6 +83,37 @@ function ListInput({ field, value, types, onChange }: Props) {
 function toLocal(moment: string) {
   const date = new Date(moment)
   return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+}
+
+/** Finds a product by its name. The list of the browser narrows down while somebody types. */
+function ProductInput({ id, value, onChange }: { id: string; value: string; onChange: (value: string) => void }) {
+  const { data } = useLoad<Product[]>('/products')
+  const [typed, setTyped] = useState<string>()
+  const name = data?.find((p) => p.id === value)?.name ?? ''
+  const isUnknown = typed !== undefined && typed.trim() !== '' && !data?.some((p) => p.name === typed)
+  return (
+    <>
+      <input
+        id={id}
+        list={`${id}-products`}
+        value={typed ?? name}
+        placeholder="Type a name"
+        aria-invalid={isUnknown}
+        onChange={(e) => {
+          setTyped(e.target.value)
+          onChange(data?.find((p) => p.name === e.target.value)?.id ?? '')
+        }}
+      />
+      <datalist id={`${id}-products`}>
+        {data?.map((p) => <option key={p.id} value={p.name} />)}
+      </datalist>
+      {isUnknown && <small className="field-error">Choose a product from the list.</small>}
+    </>
+  )
+}
+
+export function MomentInput({ id, value, onChange }: { id: string; value: string; onChange: (value: string) => void }) {
+  return <input id={id} type="datetime-local" value={value && toLocal(value)} onChange={(e) => onChange(e.target.value ? toMoment(new Date(e.target.value)) : '')} />
 }
 
 /** The input follows from the kind of field, so something new on the server needs no change here. */
@@ -140,15 +173,10 @@ function FieldInput(props: Props) {
             ))}
           </select>
         )
+      case 'Product':
+        return <ProductInput id={id} value={text} onChange={onChange} />
       case 'Moment':
-        return (
-          <input
-            id={id}
-            type="datetime-local"
-            value={text && toLocal(text)}
-            onChange={(e) => onChange(e.target.value ? new Date(e.target.value).toISOString().replace(/\.\d+Z$/, 'Z') : '')}
-          />
-        )
+        return <MomentInput id={id} value={text} onChange={onChange} />
       case 'LongText':
         return <textarea id={id} rows={4} value={text} maxLength={field.maxLength ?? undefined} onChange={(e) => onChange(e.target.value)} />
       case 'Image':

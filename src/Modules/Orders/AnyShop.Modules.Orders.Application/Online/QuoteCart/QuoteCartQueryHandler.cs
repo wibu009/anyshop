@@ -39,7 +39,7 @@ internal sealed class QuoteCartQueryHandler(
         {
             var v = variants.Value[l.VariantId];
             // A product that left the web shop keeps its new price to itself.
-            var price = v is { IsOnline: true, IsArchived: false } ? v.Price : 0;
+            var price = v is { IsOnline: true, IsArchived: false } ? v.WebPrice : 0;
             // The order has a line for every piece with a serial number, and tax is rounded for every line.
             var (lines, each) = v.HasSerials && l.Quantity <= 1000 ? ((int)l.Quantity.Value, 1) : (1, l.Quantity!.Value);
             return Enumerable.Repeat(new PricedItem(v.Id, v.ProductName, v.Options, v.Sku, null, null, each, price, 0, v.TaxRate, null), lines);

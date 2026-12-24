@@ -26,7 +26,7 @@ internal sealed class ScanCodeQueryHandler(ICatalog catalog, IInventory inventor
         if (await catalog.FindByCodeAsync(code, ct) is { } variant)
         {
             return new ScanResponse(
-                variant.Id, variant.ProductName, variant.Options, variant.Sku, variant.Price, Serial: null, variant.HasSerials);
+                variant.Id, variant.ProductName, variant.Options, variant.Sku, variant.CounterPrice, Serial: null, variant.HasSerials);
         }
 
         if (await inventory.FindUnitAsync(query.LocationId, code, ct) is not { } unit)
@@ -36,6 +36,6 @@ internal sealed class ScanCodeQueryHandler(ICatalog catalog, IInventory inventor
 
         var found = (await catalog.GetVariantsAsync([unit.VariantId], ct)).Value[unit.VariantId];
         return new ScanResponse(
-            found.Id, found.ProductName, found.Options, found.Sku, unit.Price ?? found.Price, unit.Serial, NeedsSerial: false);
+            found.Id, found.ProductName, found.Options, found.Sku, unit.Price ?? found.CounterPrice, unit.Serial, NeedsSerial: false);
     }
 }

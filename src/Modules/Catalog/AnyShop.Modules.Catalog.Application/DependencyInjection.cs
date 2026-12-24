@@ -13,6 +13,7 @@ public static class DependencyInjection
         services
             .AddHandlers(typeof(DependencyInjection).Assembly)
             .AddScoped<IStartupTask, ProductIndexer>()
+            .AddScoped<SalePrices>()
             .AddScoped<ICatalog, CatalogService>()
             .AddScoped<IConfigurationSection, ProductTypesSection>();
 }

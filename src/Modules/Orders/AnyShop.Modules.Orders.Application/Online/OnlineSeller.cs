@@ -43,7 +43,7 @@ internal sealed class OnlineSeller(IInventory inventory, ISettings settings, IWe
 
             if (!variant.HasSerials)
             {
-                items.Add(new PricedItem(variant.Id, variant.ProductName, variant.Options, variant.Sku, null, null, quantity, variant.Price,
+                items.Add(new PricedItem(variant.Id, variant.ProductName, variant.Options, variant.Sku, null, null, quantity, variant.WebPrice,
                     variant.AverageCost, variant.TaxRate, null));
                 continue;
             }
@@ -56,7 +56,7 @@ internal sealed class OnlineSeller(IInventory inventory, ISettings settings, IWe
             }
 
             items.AddRange(units.Select(unit => new PricedItem(variant.Id, variant.ProductName, variant.Options, variant.Sku, unit.Id, unit.Serial,
-                1, variant.Price, unit.UnitCost, variant.TaxRate, null)));
+                1, variant.WebPrice, unit.UnitCost, variant.TaxRate, null)));
         }
 
         return SalePricing.Price(items, orderDiscount: null, new PricingRules(await settings.GetAsync(OrderSettings.PricesIncludeTax, ct), 0), currency);
