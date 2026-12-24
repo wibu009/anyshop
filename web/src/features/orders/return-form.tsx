@@ -52,8 +52,8 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
   const user = useUser()
   const catalog = useCatalog()
   const levels = useLoad<StockLevel[]>('/stock-levels')
-  const goodsReturn = useSafeSubmit<ReturnBody, Order>(t('return of order {id}', { id: order.id }), '/returns')
-  const exchange = useSafeSubmit<ExchangeBody, Order>(t('exchange of order {id}', { id: order.id }), '/exchanges')
+  const goodsReturn = useSafeSubmit<ReturnBody, Order>(`return of order ${order.id}`, '/returns')
+  const exchange = useSafeSubmit<ExchangeBody, Order>(`exchange of order ${order.id}`, '/exchanges')
   const [chosen, setChosen] = useState<ReturnedLine[]>([])
   const [isExchange, setIsExchange] = useState(false)
   const [cart, setCart] = useState<Cart>(emptyCart)
@@ -133,10 +133,10 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
   return (
     <>
       {goodsReturn.unanswered && (
-        <UnansweredNotice what="return" onRetry={() => void goodsReturn.retry(returned)} onDiscard={goodsReturn.discard} />
+        <UnansweredNotice what={t('return')} onRetry={() => void goodsReturn.retry(returned)} onDiscard={goodsReturn.discard} />
       )}
       {exchange.unanswered && (
-        <UnansweredNotice what="exchange" onRetry={() => void exchange.retry(exchanged)} onDiscard={exchange.discard} />
+        <UnansweredNotice what={t('exchange')} onRetry={() => void exchange.retry(exchanged)} onDiscard={exchange.discard} />
       )}
       <form
         className="card wide"

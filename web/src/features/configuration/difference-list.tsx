@@ -5,7 +5,7 @@ import { readProductType } from '../catalog/read-product-type'
 import type { AttributeDefinition, ProductTypeItem } from '../catalog/types'
 import type { Difference, Problem } from './types'
 import { t } from '../../shared/i18n/t'
-import { say } from '../../shared/i18n/say'
+import { say, sayLabels } from '../../shared/i18n/say'
 
 const kindLabels = { Added: t('New'), Changed: t('Changed'), Removed: t('Removed') }
 
@@ -62,8 +62,8 @@ export function DifferenceList(props: { differences: Difference[]; problems?: Pr
                 {d.lines.map((line) => (
                   <tr key={line.label} className={line.before === line.after ? 'muted' : undefined}>
                     <td>{say(line.label)}</td>
-                    <td>{say(line.before) ?? '—'}</td>
-                    <td>{say(line.after) ?? '—'}</td>
+                    <td>{sayLabels(line.before) ?? '—'}</td>
+                    <td>{sayLabels(line.after) ?? '—'}</td>
                   </tr>
                 ))}
               </tbody>

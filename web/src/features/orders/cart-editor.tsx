@@ -227,7 +227,7 @@ export function CartLines({ cart, onChange, catalog, locationId, quote, offline 
         <Field label={t('Discount on everything')}>
           <input
             value={cart.discount}
-            placeholder="10% or 5000"
+            placeholder={t('10% or 5000')}
             onChange={({ target }) => onChange((now) => ({ ...now, discount: target.value }))}
           />
         </Field>

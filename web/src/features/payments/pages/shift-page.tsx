@@ -15,7 +15,7 @@ import { t } from '../../../shared/i18n/t'
 
 function MoveCashForm({ shiftId, onSaved }: { shiftId: string; onSaved: () => Promise<void> }) {
   const movement = useSafeSubmit<{ cashShiftId: string; kind: string; amount: string; reason: string }, CashShift>(
-    t('cash movement of shift {shiftId}', { shiftId }),
+    `cash movement of shift ${shiftId}`,
     '/cash-movements',
   )
   const [kind, setKind] = useState('Added')

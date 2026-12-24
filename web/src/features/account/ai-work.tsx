@@ -5,7 +5,7 @@ import { useLoad } from '../../shared/hooks/use-load'
 import { formatTime } from '../../shared/lib/format'
 import { t } from '../../shared/i18n/t'
 import { language } from '../../shared/i18n/language'
-import { say } from '../../shared/i18n/say'
+import { sayExactly } from '../../shared/i18n/say'
 
 export interface AiWork {
   id: string
@@ -74,7 +74,7 @@ export function AiWorkList({ work }: { work: AiWork[] }) {
             </summary>
             <p>{item.text}</p>
             <WishSteps steps={item.steps} status={item.status} movedAt={item.movedAt} isInShop={item.workerId !== null} />
-            {item.answer && <blockquote>{say(item.answer)}</blockquote>}
+            {item.answer && <blockquote>{sayExactly(item.answer)}</blockquote>}
             <p className="muted">
               {t('{askedBy} asked.{tokens} {link}', { askedBy: item.askedBy, tokens: item.tokens > 0 && ' ' + t('It used about {part} tokens.', { part: new Intl.NumberFormat(language).format(item.tokens) }), link: <a href={`#/design/${item.draftId}`}>{t('Open the draft')}</a> })}
             </p>

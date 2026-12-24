@@ -19,6 +19,7 @@ import { readStored, session, store } from '../../../shared/lib/storage'
 import { ErrorBox } from '../../../shared/ui/error-box'
 import { t } from '../../../shared/i18n/t'
 import { say } from '../../../shared/i18n/say'
+import { useUnsavedWarning } from '../../../shared/hooks/use-unsaved-warning'
 
 /** What belongs to the shop and not to a look. */
 const keepLogo = (now: Item, next: Item): Item => ({
@@ -210,12 +211,7 @@ export function DesignPage({ draftId }: { draftId?: string }) {
   // Undoing "Add page" removes the page that is open.
   const isPageGone = design !== undefined && pageKey !== 'home' && !withEventPages(design)[pageKey]
   if (isPageGone) setPageKey('home')
-  useEffect(() => {
-    if (!isChanged) return
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
-    window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
-  }, [isChanged])
+  useUnsavedWarning(isChanged)
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z' || (e.target as Element).matches('input:not([type=range], [type=color]), textarea')) return

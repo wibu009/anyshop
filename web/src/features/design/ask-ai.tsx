@@ -8,7 +8,7 @@ import { useLoad } from '../../shared/hooks/use-load'
 import { formatTime } from '../../shared/lib/format'
 import { ErrorBox } from '../../shared/ui/error-box'
 import { t } from '../../shared/i18n/t'
-import { say } from '../../shared/i18n/say'
+import { sayExactly } from '../../shared/i18n/say'
 
 const states: Record<Wish['status'], [text: string, tone?: string]> = {
   Waiting: [t('Waiting for the AI'), 'wait'],
@@ -29,7 +29,7 @@ interface Member {
   state: 'Ready' | 'Busy' | 'DoneForToday' | 'Paused' | 'Stopped'
 }
 
-const memberStates = { Ready: '', Busy: ' (busy)', DoneForToday: ' ' + t('(done for today)'), Paused: ' ' + t('(on a break)'), Stopped: ' ' + t('(cannot work)') }
+const memberStates = { Ready: '', Busy: ' ' + t('(busy)'), DoneForToday: ' ' + t('(done for today)'), Paused: ' ' + t('(on a break)'), Stopped: ' ' + t('(cannot work)') }
 
 interface Props {
   draftId?: string
@@ -134,7 +134,7 @@ export function AskAi({ draftId, page, pageName, wishes, onSave, onAsked }: Prop
                 </details>
               )
             )}
-            {wish.answer && <blockquote>{say(wish.answer)}</blockquote>}
+            {wish.answer && <blockquote>{sayExactly(wish.answer)}</blockquote>}
             {wish === open && (
               <button type="button" className="plain" disabled={busy} onClick={() => void run(async () => (await api.post<void>(`/design/wishes/${wish.id}/cancel`, {}), onAsked(draftId!)))}>
                 {t('Cancel')}

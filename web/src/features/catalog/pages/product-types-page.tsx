@@ -57,7 +57,7 @@ export function ProductTypesPage() {
                 <td>
                   {type.attributes
                     .filter((a) => !a.isArchived)
-                    .map((a) => `${a.name} (${kindNames[a.kind].toLowerCase()}${a.required ? ', required' : ''})`)
+                    .map((a) => `${a.name} (${kindNames[a.kind].toLowerCase()}${a.required ? `, ${t('required')}` : ''})`)
                     .join('; ') || '—'}
                 </td>
                 <td>

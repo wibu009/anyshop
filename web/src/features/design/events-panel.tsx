@@ -28,9 +28,10 @@ const formatDate = (moment: unknown) => new Date(String(moment)).toLocaleDateStr
 
 function formatDays(event: Item) {
   const [first, last] = [formatDate(event.from), formatDate(new Date(Date.parse(String(event.to)) - 1))]
-  return first === last ? first : `${first} to ${last}`
+  return first === last ? first : t('{from} to {to}', { from: first, to: last })
 }
 const tones = { Now: 'good', Planned: 'wait', Over: undefined }
+const stateNames = { Now: t('Now'), Planned: t('Planned'), Over: t('Over') }
 /** What an event usually changes besides its look. */
 const extras = ['announcement', 'falling']
 
@@ -158,7 +159,7 @@ export function EventsPanel({ fields, types, presets, events, theme: normal, hom
                 <strong>{String(e.name)}</strong>
                 <span className="muted">{formatDays(e)}</span>
                 <span className="state" data-tone={tones[state]}>
-                  {state}
+                  {stateNames[state]}
                 </span>
               </button>
             </li>

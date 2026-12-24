@@ -139,7 +139,7 @@ export function PagesPanel({ fields, types, pages, pageKey, presets, selected, o
         {blocks.map((b, index) => (
           <li key={index}>
             <button type="button" className="secondary" onClick={() => onSelect(index)}>
-              <strong>{fields.blocks.find((d) => d.type === b.type)?.name ?? String(b.type)}</strong>
+              <strong>{say(fields.blocks.find((d) => d.type === b.type)?.name ?? String(b.type))}</strong>
               <span className="muted">{String(b.title ?? '').slice(0, 40)}</span>
             </button>
             <button type="button" className="plain" aria-label={t('Move block {index} up', { index: index + 1 })} disabled={index === 0} onClick={() => (move(index, -1), onSelect(undefined))}>

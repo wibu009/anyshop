@@ -34,7 +34,7 @@ export function WebShopPage() {
       <h1>{t('Web shop')}</h1>
       <p>
         <span className="state" data-tone={feature.isEnabled ? 'good' : 'wait'}>
-          {feature.isEnabled ? t('Open') : t('Closed')}
+          {feature.isEnabled ? t('Open#state') : t('Closed')}
         </span>{' '}
         {feature.isEnabled ? t('Everyone can look around and order.') : t('Only people with an account see it.')} <a href="/">{t('Look at it')}</a>
       </p>

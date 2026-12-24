@@ -19,6 +19,7 @@ import { ErrorBox } from '../../../shared/ui/error-box'
 import { fieldError } from '../../../shared/ui/field'
 import { UnansweredNotice } from '../../../shared/ui/unanswered-notice'
 import { t } from '../../../shared/i18n/t'
+import { useUnsavedWarning } from '../../../shared/hooks/use-unsaved-warning'
 
 interface SellBody {
   locationId: string
@@ -53,6 +54,7 @@ export function SellPage() {
   const [cashReceived, setCashReceived] = useState('')
   const [quote, setQuote] = useState<Quote>()
   const [confirmed, setConfirmed] = useConfirmations(quote?.rules, cart.lines.length === 0)
+  useUnsavedWarning(cart.lines.length > 0)
   const [quoteError, setQuoteError] = useState<unknown>()
   const [sold, setSold] = useState<Order>()
   const content = useMemo(() => readCart(cart), [cart])
@@ -90,7 +92,7 @@ export function SellPage() {
     <>
       <h1>{t('Sell at the counter')}</h1>
       <ErrorBox error={catalog.error ?? locations.error ?? levels.error} />
-      {sale.unanswered && <UnansweredNotice what="sale" onRetry={() => void sale.retry(done)} onDiscard={sale.discard} />}
+      {sale.unanswered && <UnansweredNotice what={t('sale')} onRetry={() => void sale.retry(done)} onDiscard={sale.discard} />}
       <form
         onKeyDown={keepEnter}
         onSubmit={(e) => {

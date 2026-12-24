@@ -12,7 +12,7 @@ import { local, readStored, store } from '../../../shared/lib/storage'
 import { ErrorBox } from '../../../shared/ui/error-box'
 import { Field } from '../../../shared/ui/field'
 import { t } from '../../../shared/i18n/t'
-import { say } from '../../../shared/i18n/say'
+import { say, sayExactly } from '../../../shared/i18n/say'
 
 const packKey = 'anyshop.books'
 const sumNames: Record<string, string> = {
@@ -53,7 +53,7 @@ function Sheet({ sheet }: { sheet: Books['sheets'][number] }) {
                 {row.cells.map((cell, i) => (
                   <td key={i} className={cell.number === null ? undefined : 'number'}>
                     {/* The number of the document leads to where the amount comes from. */}
-                    {row.orderId && cell.text && i === row.cells.findIndex((c) => c.text && /\d/.test(c.text) && !/^\d{4}-\d\d-\d\d$/.test(c.text)) ? <a href={`#/orders/${row.orderId}`}>{cell.text}</a> : cell.text && written.has(sheet.columns[i] ?? '') ? say(cell.text) : show(cell)}
+                    {row.orderId && cell.text && i === row.cells.findIndex((c) => c.text && /\d/.test(c.text) && !/^\d{4}-\d\d-\d\d$/.test(c.text)) ? <a href={`#/orders/${row.orderId}`}>{cell.text}</a> : cell.text && written.has(sheet.columns[i] ?? '') ? sayExactly(cell.text) : show(cell)}
                   </td>
                 ))}
               </tr>

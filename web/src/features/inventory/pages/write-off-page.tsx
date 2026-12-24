@@ -39,7 +39,7 @@ export function WriteOffPage() {
       <p className="muted">{t('Takes goods out of stock that can no longer be sold. The entry stays in the stock ledger.')}</p>
       <ErrorBox error={catalog.error ?? locations.error} />
       {writeOff.unanswered && (
-        <UnansweredNotice what="write-off" onRetry={() => void writeOff.retry(done)} onDiscard={writeOff.discard} />
+        <UnansweredNotice what={t('write-off')} onRetry={() => void writeOff.retry(done)} onDiscard={writeOff.discard} />
       )}
       <form
         className="card"

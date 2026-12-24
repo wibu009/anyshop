@@ -122,7 +122,7 @@ export function ProductPage({ slug }: { slug: string }) {
   const { data: product, error } = useLoad<Product>(`/web-shop/products/${encodeURIComponent(slug)}`)
   const [shown, setShown] = useState(0)
   useTitle(product?.name, product?.description.slice(0, 160))
-  if (error instanceof ApiError && error.status === 404) return <NotFound what="product" />
+  if (error instanceof ApiError && error.status === 404) return <NotFound what={t('product')} />
   if (error) return <p className="notice">{t('The product could not be loaded. Check your connection and try again.')}</p>
   const hint = knownProduct(slug)
   if (!product) {

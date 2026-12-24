@@ -7,7 +7,7 @@ public static class OrderSettings
 {
     private const string Selling = "Selling";
     private const string Returns = "Returns";
-    private const string Receipt = "Receipt";
+    private const string Receipt = "Receipts";
 
     public static readonly YesNoSetting PricesIncludeTax = new("prices-include-tax", Selling, "Prices include tax",
         "If not, the tax of each product type is added to the price at the counter.", true);

@@ -4,11 +4,14 @@ import { isDark } from '../color'
 import { useShop } from '../shop-context'
 import { changeLanguage, language, languages, type Language } from '../../shared/i18n/language'
 import { t } from '../../shared/i18n/t'
+import { isPreview } from '../preview'
+import { isSharedDraft } from '../shared-draft'
 
 /** Switches between light and dark, and remembers it for the next visit. */
 export function BrightnessButton() {
   const { theme } = useShop().front
-  if (theme.brightness === false) return null
+  // A design is looked at the way it is.
+  if (theme.brightness === false || isPreview || isSharedDraft) return null
   const next = isDark(String(theme.page)) ? 'light' : 'dark'
   const label = next === 'dark' ? t('Dark colors') : t('Light colors')
   return (

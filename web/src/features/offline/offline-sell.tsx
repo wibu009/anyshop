@@ -17,6 +17,7 @@ import { useAction } from '../../shared/hooks/use-action'
 import { formatMoney, formatTime } from '../../shared/lib/format'
 import { Field } from '../../shared/ui/field'
 import { t } from '../../shared/i18n/t'
+import { useUnsavedWarning } from '../../shared/hooks/use-unsaved-warning'
 
 const clean = (code: string) => code.trim().toUpperCase()
 const isLess = (a: string, b: string) => Number(a) < Number(b)
@@ -131,6 +132,7 @@ export function OfflineSell({ remembered, onLeave }: { remembered: Remembered; o
     return { lines, rules, priced: prices.price(lines, cart) }
   })
   const [confirmed, setConfirmed] = useConfirmations(sale?.rules, cart.lines.length === 0)
+  useUnsavedWarning(cart.lines.length > 0)
   const hasDiscount = Boolean(cart.discount || cart.lines.some((l) => l.discount))
   const needsReason = hasDiscount && list.discountReasonRequired && !cart.discountReason.trim()
   const received = cashReceived.trim()

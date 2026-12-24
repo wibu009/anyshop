@@ -72,7 +72,9 @@ test('whatever color somebody chooses, everything can be read', () => {
       }).join('')}`
       for (const mood of Object.keys(moods) as Mood[]) {
         const c = paletteFrom(color, mood) as Record<string, string>
-        for (const [text, background] of [['text', 'page'], ['text', 'surface'], ['muted', 'page'], ['muted', 'surface'], ['accent', 'page'], ['onAccent', 'accent'], ['highlight', 'surface'], ['headerText', 'headerBackground'], ['footerText', 'footerBackground']]) {
+        // The background of some blocks: a little of the accent on the page.
+        c.tint = `#${[1, 3, 5].map((i) => Math.round(parseInt(c.accent!.slice(i, i + 2), 16) * 0.12 + parseInt(c.page!.slice(i, i + 2), 16) * 0.88).toString(16).padStart(2, '0')).join('')}`
+        for (const [text, background] of [['text', 'page'], ['text', 'surface'], ['muted', 'page'], ['muted', 'surface'], ['accent', 'page'], ['onAccent', 'accent'], ['highlight', 'surface'], ['text', 'tint'], ['muted', 'tint'], ['accent', 'tint'], ['highlight', 'tint'], ['headerText', 'headerBackground'], ['footerText', 'footerBackground']]) {
           expect(contrast(c[text!]!, c[background!]!), `${color} ${mood}: ${text} on ${background}`).toBeGreaterThanOrEqual(4.5)
         }
       }

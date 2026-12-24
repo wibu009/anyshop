@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Sign } from '../sign'
 import { can, useUser } from '../../features/account/user-context'
 import { useTill } from '../../features/offline/use-till'
-import { nextStep } from '../../features/online/next-step'
+import { isToPack, nextStep } from '../../features/online/next-step'
 import type { OnlineOrderSummary } from '../../features/online/types'
 import { OrderTable } from '../../features/orders/order-table'
 import type { OrderSummary } from '../../features/orders/types'
@@ -71,7 +71,7 @@ function OnlineTasks({ show }: { show: (tasks: Task[]) => React.ReactNode }) {
   const { data } = useLoad<OnlineOrderSummary[]>('/online-orders?open=true')
   const steps = data?.map(nextStep) ?? []
   const urgent = steps.filter(([, tone]) => tone === 'bad').length
-  const waiting = steps.filter(([text, tone]) => tone === 'wait' && text.startsWith('Pack')).length
+  const waiting = data?.filter(isToPack).length ?? 0
   return show([
     { count: urgent, text: t('Online orders with a problem'), href: 'online-orders', isUrgent: true },
     { count: waiting, text: t('Orders to pack'), href: 'online-orders' },

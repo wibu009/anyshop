@@ -62,3 +62,4 @@ Add short, general lessons here when a mistake is likely to happen again. Remove
 - A concurrency test proves nothing unless the requests overlap. Use `TestDatabase.OverlapAsync`, then remove the lock under test once and check that the test fails.
 - Before comparing speed, check that the measured process is the new build: an old server that still holds the port answers instead.
 - Links between tables of different modules, and triggers for append-only tables, are plain SQL in a migration. Add them there when you add a table.
+- A translated text is only for the eye. Never use it as a key, in a comparison or in a request: `t()` gives another one in every language.

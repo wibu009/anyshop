@@ -116,7 +116,7 @@ export function OrderPage({ token }: { token: string }) {
   }, [token, turn])
 
   if (!order) {
-    if (error instanceof ApiError && error.status === 404) return <NotFound what="order" />
+    if (error instanceof ApiError && error.status === 404) return <NotFound what={t('order')} />
     return error ? <div className="inner simple"><ErrorBox error={error} /></div> : <div className="loading" aria-busy="true" />
   }
   const money = (value: string) => formatMoney(value, order.currency)

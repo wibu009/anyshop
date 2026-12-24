@@ -22,7 +22,7 @@ function EntryValues({ id }: { id: number }) {
 
 function LoadedValues({ id }: { id: number }) {
   const { data, error } = useLoad<{ before: unknown; after: unknown }>(`/audit-log/${id}/values`)
-  return error ? <ErrorBox error={error} /> : <pre>{data ? JSON.stringify(data, null, 2) : 'Loading…'}</pre>
+  return error ? <ErrorBox error={error} /> : <pre>{data ? JSON.stringify(data, null, 2) : t('Loading…')}</pre>
 }
 
 export function AuditLogPage() {

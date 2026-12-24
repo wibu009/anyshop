@@ -6,6 +6,7 @@ import { formatTime } from '../../shared/lib/format'
 import { ErrorBox } from '../../shared/ui/error-box'
 import { Field, fieldError } from '../../shared/ui/field'
 import { t } from '../../shared/i18n/t'
+import { say } from '../../shared/i18n/say'
 
 interface Provider {
   key: string
@@ -123,7 +124,7 @@ export function EmployeeForm({ team, employee, onSaved, onCancel }: { team: Team
               <optgroup label={t('Well known')}>
                 {provider.models.map((m) => (
                   <option key={m.id} value={m.id}>
-                    {m.name}: {m.fits.toLowerCase()}
+                    {m.name}: {say(m.fits).toLowerCase()}
                   </option>
                 ))}
               </optgroup>

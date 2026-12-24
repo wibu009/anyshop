@@ -90,7 +90,7 @@ function Part({ word, children }: { word: string; children: ReactNode }) {
   )
 }
 
-const facts = { amount: t('price together'), pieces: 'pieces', products: t('different products') }
+const facts = { amount: t('price together'), pieces: t('pieces'), products: t('different products') }
 const effects: Record<RuleEffect['do'], string> = {
   percent: t('a percentage off'), amount: t('an amount off'), cheapestFree: t('the cheapest piece is free'), freeDelivery: t('the delivery is free'), refuse: t('do not sell it'), confirm: t('ask to confirm something'), remind: t('show a reminder'),
 }
@@ -278,7 +278,7 @@ export function RuleBuilder({ ruleKey, start, taken, onCancel }: { ruleKey?: str
         {problems.length > 0 ? (
           <ul className="error">
             {problems.map(([field, message]) => (
-              <li key={field}>{message}</li>
+              <li key={field}>{say(message)}</li>
             ))}
           </ul>
         ) : (

@@ -10,12 +10,12 @@ import { ErrorBox } from '../../../shared/ui/error-box'
 import { t } from '../../../shared/i18n/t'
 import { say } from '../../../shared/i18n/say'
 
-const methods: Record<string, string> = { BankTransfer: t('Bank transfer'), CashOnDelivery: t('Cash to the carrier'), Gateway: t('Online') }
-const conditions: Record<string, string> = { Resellable: t('back in stock'), Damaged: 'damaged' }
+const methods: Record<string, string> = { Cash: t('Cash'), Exchange: t('Exchange'), BankTransfer: t('Bank transfer'), CashOnDelivery: t('Cash to the carrier'), Gateway: t('Online') }
+const conditions: Record<string, string> = { Resellable: t('back in stock'), Damaged: t('damaged') }
 
 function returnedText(line: OrderLine) {
   if (line.returnedQuantity === '0') return '—'
-  return line.returnableQuantity === '0' ? t('Returned') : `${formatNumber(line.returnedQuantity)} returned`
+  return line.returnableQuantity === '0' ? t('Returned') : t('{quantity} returned', { quantity: formatNumber(line.returnedQuantity) })
 }
 
 export function OrderPage({ id }: { id: string }) {

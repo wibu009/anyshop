@@ -36,7 +36,7 @@ export function DeliveryCashPage() {
       <h1>{t('Money from carriers')}</h1>
       <p className="muted">{t('Customers paid these orders to the carrier. Choose the ones that a payout covers, and enter what arrived.')}</p>
       <ErrorBox error={owed.error} />
-      {payout.unanswered && <UnansweredNotice what="payout" onRetry={() => void payout.retry(done)} onDiscard={payout.discard} />}
+      {payout.unanswered && <UnansweredNotice what={t('payout')} onRetry={() => void payout.retry(done)} onDiscard={payout.discard} />}
       {isSaved && (
         <div className="success" role="status">
           {t('The payout is recorded.')}

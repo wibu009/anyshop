@@ -259,6 +259,7 @@ function OfflineApp({ onLeave }: { onLeave: () => void }) {
       <UserContext value={remembered.user}>
         <ErrorBoundary>
           <TillPage onLeave={onLeave} />
+          <Comfort />
         </ErrorBoundary>
       </UserContext>
     </main>

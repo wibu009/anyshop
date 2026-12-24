@@ -21,7 +21,7 @@ import { setShopFormat } from '../shared/lib/format'
 import { ErrorBoundary } from '../shared/ui/error-boundary'
 import { t } from '../shared/i18n/t'
 import { language } from '../shared/i18n/language'
-import { useBrightness, withBrightness } from './brightness'
+import { paintPage, useBrightness, withBrightness } from './brightness'
 
 /** Somebody who tries out a draft must not order anything by accident. */
 function NoOrders() {
@@ -119,7 +119,9 @@ export function App() {
   const state = useMemo(() => (!seen || isPreview || isSharedDraft || seen.front.theme.brightness === false ? seen : { ...seen, front: { ...seen.front, theme: withBrightness(seen.front.theme, brightness) } }), [seen, brightness])
   const theme = state?.front.theme
   useEffect(() => {
-    if (theme) loadFonts(theme)
+    if (!theme) return
+    loadFonts(theme)
+    if (!isPreview && !isSharedDraft) paintPage(String(theme.page))
   }, [theme])
 
   if (error) {

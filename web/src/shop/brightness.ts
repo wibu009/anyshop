@@ -17,6 +17,15 @@ export function chooseBrightness(next: Brightness) {
   listeners.forEach((listener) => listener())
 }
 
+const pageKey = 'anyshop.page'
+
+/** The color of the page at the last visit, so a dark shop does not begin with a white flash. */
+export function paintPage(color = readStored<string>(local, pageKey)) {
+  if (!color) return
+  document.documentElement.style.background = color
+  store(local, pageKey, color)
+}
+
 export const useBrightness = () =>
   useSyncExternalStore(
     (listener) => {

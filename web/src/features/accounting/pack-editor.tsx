@@ -7,7 +7,7 @@ import { Field } from '../../shared/ui/field'
 import { t } from '../../shared/i18n/t'
 
 const values: Record<string, string> = {
-  number: t('Row number'), date: t('Day'), month: t('Month'), document: t('Document'), kind: 'Kind', text: t('Description'), partner: t('Partner'), account: t('Account'), product: t('Product'), sku: 'SKU', net: t('Without tax'), cost: t('Cost of the goods'),
+  number: t('Row number'), date: t('Day'), month: t('Month'), document: t('Document'), kind: t('Kind'), text: t('Description'), partner: t('Partner'), account: t('Account'), product: t('Product'), sku: 'SKU', net: t('Without tax'), cost: t('Cost of the goods'),
   taxRate: t('Tax rate'), tax: t('Tax'), gross: t('With tax'), in: t('In'), out: t('Out'), balance: t('Balance'), quantityIn: t('Pieces in'), quantityOut: t('Pieces out'), quantityBalance: t('Pieces left'),
 }
 const books = { sales: t('Sales'), purchases: t('Purchases'), expenses: t('Expenses'), money: t('Money'), goods: t('Goods') }

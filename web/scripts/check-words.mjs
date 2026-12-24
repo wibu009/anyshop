@@ -1,43 +1,115 @@
-// Every text that people see has a translation, and every translation still belongs to a text. Part of "npm run lint".
+// Every text that people see goes through t(), has a translation, and every translation still belongs to a text.
+// Part of "npm run lint".
 import { globSync, readFileSync } from 'node:fs'
+import { parseAst } from 'rolldown/parseAst'
 
 const here = new URL('../', import.meta.url)
 const read = (path) => readFileSync(new URL(path, here), 'utf8')
-const holes = (text) => [...text.matchAll(/\{\w+\}/g)].map(([hole]) => hole).toSorted().join()
+const holes = (text) => [...new Set([...text.matchAll(/\{=?(\w+)\}/g)].map(([, name]) => name))].toSorted().join()
 const problems = []
 
-function check(file, texts, isWhole) {
-  const words = JSON.parse(read(file))
-  for (const [text, place] of texts) if (!(text in words)) problems.push(`${file}: ${JSON.stringify(text)} is missing (${place})`)
-  for (const [text, translation] of Object.entries(words)) {
-    if (holes(text) !== holes(translation)) problems.push(`${file}: ${JSON.stringify(text)} has other places in its translation`)
-    if (isWhole && !texts.has(text)) problems.push(`${file}: ${JSON.stringify(text)} is not used any more`)
-  }
-}
+/** Names that are the same in every language, and signs. */
+const isName = (text) => !/\p{L}{2,}/u.test(text) || /^(AnyShop|SKU|VND|Codex|Cursor|Claude Code|VS Code|LM Studio|Ctrl|px)$|^https?:/.test(text.trim())
+const shownAttributes = new Set(['label', 'placeholder', 'title', 'aria-label', 'alt', 'hint', 'note', 'what'])
 
-// The web app writes t('English text') with a plain text, never with a variable.
 const own = new Map()
 for (const path of globSync('src/**/*.{ts,tsx}', { cwd: here })) {
-  for (const [, text] of read(path).matchAll(/(?<![\w.])t\('((?:[^'\\]|\\.)*)'/g)) own.set(text.replace(/\\n/g, '\n').replace(/\\(.)/g, '$1'), path)
+  const code = read(path)
+  const lineOf = (node) => `${path}:${code.slice(0, node.start).split('\n').length}`
+  const complain = (node, why) => problems.push(`${lineOf(node)} ${why}: ${code.slice(node.start, node.end).trim().slice(0, 80)}`)
+  const isShown = (node) => (node?.type === 'Literal' && typeof node.value === 'string' && !isName(node.value)) || (node?.type === 'TemplateLiteral' && node.quasis.some((q) => /\p{L}{3,}/u.test(q.value.cooked)))
+  // What an expression in a page can show: both sides of a condition, but not the condition.
+  const shown = (node) =>
+    node?.type === 'ConditionalExpression' ? [...shown(node.consequent), ...shown(node.alternate)]
+    : node?.type === 'LogicalExpression' ? shown(node.right)
+    : node?.type === 'ParenthesizedExpression' ? shown(node.expression)
+    : isShown(node) ? [node] : []
+  const visit = (node) => {
+    if (!node || typeof node !== 'object') return
+    if (Array.isArray(node)) return node.forEach(visit)
+    if (node.type === 'JSXElement' && ['code', 'pre'].includes(node.openingElement.name.name)) return
+    if (node.type === 'JSXText' && !isName(node.value)) complain(node, 'is not in t()')
+    if (node.type === 'JSXElement' || node.type === 'JSXFragment') node.children.filter((c) => c.type === 'JSXExpressionContainer').flatMap((c) => shown(c.expression)).forEach((e) => complain(e, 'is not in t()'))
+    if (node.type === 'JSXAttribute' && shownAttributes.has(node.name.name)) (node.value?.type === 'JSXExpressionContainer' ? shown(node.value.expression) : isShown(node.value) ? [node.value] : []).forEach((e) => complain(e, 'is not in t()'))
+    if (node.type === 'CallExpression' && node.callee.name === 't' && !path.includes('i18n/say')) {
+      const [text] = node.arguments
+      if (text?.type === 'Literal' && typeof text.value === 'string') own.set(text.value, lineOf(node))
+      else complain(node, 't() needs a plain text')
+    }
+    if (node.type === 'CallExpression' && node.callee.name === 'useSafeSubmit' && /(?<!\w)(t|say)\(/.test(code.slice(node.arguments[0].start, node.arguments[0].end))) complain(node, 'The name of a request must not depend on the language')
+    for (const [key, value] of Object.entries(node)) if (key !== 'start' && key !== 'end') visit(value)
+  }
+  visit(parseAst(code, { lang: path.endsWith('x') ? 'tsx' : 'ts' }, path).body)
+}
+own.set('and', 'src/shared/i18n/say.ts')
+
+/** The texts in a piece of C#, with {0} for every hole. The texts inside of holes come first. */
+function textsOf(code) {
+  const texts = []
+  const readText = (at, isOpen) => {
+    let text = ''
+    let n = 0
+    for (let i = at; i < code.length; i++) {
+      if (code[i] === '\\') text += code[++i]
+      else if (code[i] === '"') return { end: i + 1, text }
+      else if (isOpen && code[i] === '{' && code[i + 1] !== '{') {
+        i = readHole(i + 1) - 1
+        text += `{${n++}}`
+      } else text += code[i]
+    }
+    return { end: code.length, text }
+  }
+  const readHole = (at) => {
+    let depth = 0
+    for (let i = at; i < code.length; i++) {
+      if (code[i] === '"') i = (readText(i + 1, code[i - 1] === '$').end) - 1
+      else if ('([{'.includes(code[i])) depth++
+      else if (code[i] === '}' && depth === 0) return i + 1
+      else if (')]}'.includes(code[i])) depth--
+    }
+    return code.length
+  }
+  for (let i = 0; i < code.length; i++) {
+    if (code[i] === "'") i += code[i + 1] === '\\' ? 3 : 2
+    else if (code[i] === '"') {
+      const { end, text } = readText(i + 1, code[i - 1] === '$')
+      const joins = /^\s*\+\s*\$?"/.exec(code.slice(end))
+      texts.push({ text, joins: Boolean(joins) })
+      i = end - 1
+    }
+  }
+  // "a" + "b" is one text.
+  const whole = []
+  for (let i = 0; i < texts.length; i++) {
+    let { text } = texts[i]
+    while (texts[i].joins && texts[i + 1]) text += texts[++i].text
+    let n = 0
+    whole.push(text.replace(/\{\d+\}/g, () => `{${n++}}`))
+  }
+  return whole
 }
 
-/** Refusals of the server. A person has to understand them, so none may be forgotten. */
+/** Refusals of the server. A person has to understand them, so none may be forgotten. What only an AI gets is not one of them. */
 const refusals = new Map()
 for (const path of globSync('../src/**/*.cs', { cwd: here })) {
   if (/[\\/](obj|bin|Migrations)[\\/]|AiWorker|DesignWork|DraftEditor|ItemPath|SuggestReorder/.test(path)) continue
   const code = read(path)
   for (const { index } of code.matchAll(/\b(?:Error\.(?:Conflict|Invalid|NotFound|Forbidden|InvalidField)|\w*[cC]hecks\.(?:That|Fail))\(/g)) {
-    const call = code.slice(index, code.indexOf(';', index))
-    // The message is the last text of the call.
-    const text = [...call.matchAll(/(\$?)"((?:[^"\\]|\\.)*)"/g)].at(-1)
-    if (!text || !/^[A-Z].* .*\.$/.test(text[2]) || /\{[^}]*["(]/.test(text[2])) continue
-    let n = 0
-    const message = text[1] ? text[2].replace(/\{[^{}]+\}/g, () => `{${n++}}`) : text[2]
-    refusals.set(message.replace(/\\"/g, '"'), path)
+    const message = textsOf(code.slice(index, code.indexOf(';\n', index))).at(-1)
+    if (message && / /.test(message) && /[.!?]$/.test(message)) refusals.set(message, path)
   }
 }
 
-for (const path of globSync('src/shared/i18n/*.json', { cwd: here })) check(path, path.endsWith('.server.json') ? refusals : own, !path.endsWith('.server.json'))
+for (const file of globSync('src/shared/i18n/*.json', { cwd: here })) {
+  const words = JSON.parse(read(file))
+  const isServer = file.endsWith('.server.json')
+  for (const [text, place] of isServer ? refusals : own) if (!(text in words)) problems.push(`${file}: ${JSON.stringify(text)} is missing (${place})`)
+  for (const [text, translation] of Object.entries(words)) {
+    if (holes(text) !== holes(translation)) problems.push(`${file}: ${JSON.stringify(text)} has other places in its translation`)
+    if (!isServer && !own.has(text)) problems.push(`${file}: ${JSON.stringify(text)} is not used any more`)
+  }
+}
+
 if (problems.length > 0) {
   console.error(problems.join('\n'))
   process.exit(1)

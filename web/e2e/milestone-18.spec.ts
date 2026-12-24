@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { openShift, sandbox, signIn } from './helpers'
 import { owner } from '../playwright.config'
 
 // The milestone 18 acceptance check in docs/ROADMAP.md: the whole application in two languages, light and dark.
@@ -49,4 +50,31 @@ test('a visitor of the web shop chooses the language and the brightness, and can
   await expect.poll(() => shop.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(after)
   await page.goto('/cart')
   await expect(page.getByText('Giỏ hàng của bạn đang trống')).toBeVisible()
+})
+
+test('money whose answer got lost is not recorded twice when somebody changes the language', async ({ page }) => {
+  await signIn(page)
+  await openShift(page)
+  const shifts = async () => (await (await page.request.get('/api/cash-shifts?open=true')).json()) as { id: string; locationId: string }[]
+  const locations = (await (await page.request.get('/api/locations')).json()) as { id: string; name: string }[]
+  const shift = (await shifts()).find((s) => s.locationId === locations.find((l) => l.name === sandbox)!.id)!
+  const reason = `AI - Change ${Date.now().toString(36)}`
+  await page.goto(`/admin/#/cash/${shift.id}`)
+  await page.getByLabel('Amount').fill('1000')
+  await page.getByLabel('Reason').fill(reason)
+  // The server saves it, but the answer never arrives.
+  await page.route('**/api/cash-movements', async (route) => {
+    await route.fetch()
+    await route.abort()
+  })
+  await page.getByRole('button', { name: 'Save movement' }).click()
+  await expect(page.getByRole('button', { name: 'Send again' })).toBeVisible()
+  await page.unroute('**/api/cash-movements')
+
+  await page.locator('.top').getByLabel('Language').first().selectOption({ label: 'Tiếng Việt' })
+  await expect(page.getByText('Máy chủ chưa xác nhận lần thêm hoặc rút tiền vừa rồi')).toBeVisible()
+  await page.getByRole('button', { name: 'Gửi lại' }).click()
+  await expect(page.getByRole('button', { name: 'Gửi lại' })).toHaveCount(0)
+  const { movements } = (await (await page.request.get(`/api/cash-shifts/${shift.id}`)).json()) as { movements: { reason: string }[] }
+  expect(movements.filter((m) => m.reason === reason)).toHaveLength(1)
 })

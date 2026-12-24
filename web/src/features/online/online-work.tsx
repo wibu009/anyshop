@@ -24,13 +24,15 @@ interface Props {
 
 const shipmentStates = { OnTheWay: t('On the way'), Delivered: t('Delivered'), Failed: t('Delivery failed, on the way back'), CameBack: t('Back in the shop') }
 
+const requestNames = { transfer: t('transfer'), shipment: t('shipment'), return: t('return'), 'online refund': t('online refund'), refund: t('refund') }
+
 /** Keeps a request with money or goods until the server gives a clear answer, also over a reload. */
-function useOrderRequest<TBody extends object>(name: string, path: string, { order, onChanged }: Props) {
-  const request = useSafeSubmit<TBody, Order>(t('{name} of order {id}', { name, id: order.id }), path)
+function useOrderRequest<TBody extends object>(name: keyof typeof requestNames, path: string, { order, onChanged }: Props) {
+  const request = useSafeSubmit<TBody, Order>(`${name} of order ${order.id}`, path)
   return {
     ...request,
     send: (body: TBody) => void request.submit(body, onChanged),
-    notice: request.unanswered && <UnansweredNotice what={name} onRetry={() => void request.retry(onChanged)} onDiscard={request.discard} />,
+    notice: request.unanswered && <UnansweredNotice what={requestNames[name]} onRetry={() => void request.retry(onChanged)} onDiscard={request.discard} />,
   }
 }
 
@@ -427,7 +429,7 @@ export function OnlineWork(props: Props) {
         )}
         <dt>{t('Wants')}</dt>
         <dd>
-          {online.delivery === 'Pickup' ? t('To pick it up') : `Delivery${online.deliveryFee === '0' ? '' : `, ${formatMoney(online.deliveryFee, order.currency)}`}`};{' '}
+          {online.delivery === 'Pickup' ? t('To pick it up') : `${t('Delivery')}${online.deliveryFee === '0' ? '' : `, ${formatMoney(online.deliveryFee, order.currency)}`}`};{' '}
           {{ BankTransfer: t('pays by bank transfer'), Online: t('pays online'), OnReceipt: t('pays on receipt') }[online.payment]}
         </dd>
         {isOpen && online.due !== '0' && (
@@ -435,7 +437,7 @@ export function OnlineWork(props: Props) {
             <dt>{t('Still to pay')}</dt>
             <dd>
               {formatMoney(online.due, order.currency)}
-              {online.payBefore && ` until ${formatTime(online.payBefore)}`}
+              {online.payBefore && ' ' + t('until {payBefore}', { payBefore: formatTime(online.payBefore) })}
             </dd>
           </>
         )}

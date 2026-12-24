@@ -45,24 +45,35 @@ export function paletteFrom(color: string, mood: Mood): Item {
   const isDark = mood === 'dark'
   const by = isDark ? 0.01 : -0.01
   const text = readable(isDark ? 0.95 : 0.24, Math.min(0.045, strong), h, [page, surface], by)
-  const accent = readable(isDark ? Math.max(l, 0.72) : Math.min(l, 0.62), strong, h, [page, surface], by)
+  const accentOn = (backgrounds: string[]) => readable(isDark ? Math.max(l, 0.72) : Math.min(l, 0.62), strong, h, backgrounds, by)
+  // Some blocks have a little of the accent in their background, and everything has to be readable there, too.
+  let accent = accentOn([page, surface])
+  // Another accent makes another background, so it takes a few rounds until both fit.
+  for (let round = 0; round < 4; round++) accent = accentOn([page, surface, mix(accent, page, 0.12)])
+  const tint = mix(accent, page, 0.12)
   const footer = isDark ? hex(0.13, pageC, h) : hex(0.26, Math.min(0.07, strong), h)
   const header = mood === 'colorful' ? accent : page
   return {
     page,
     surface,
     text,
-    muted: readable(isDark ? 0.75 : 0.48, Math.min(0.04, strong), h, [page, surface], by),
+    muted: readable(isDark ? 0.75 : 0.48, Math.min(0.04, strong), h, [page, surface, tint], by),
     line: hex(isDark ? 0.36 : pageL - 0.09, pageC * 1.4, h),
     accent,
     onAccent: lettersOn(accent),
     // A second color from the other side of the wheel, for small marks.
-    highlight: readable(isDark ? 0.76 : 0.56, Math.max(0.13, strong * 0.9), (h + 150) % 360, [page, surface], by),
+    highlight: readable(isDark ? 0.76 : 0.56, Math.max(0.13, strong * 0.9), (h + 150) % 360, [page, surface, tint], by),
     headerBackground: header,
     headerText: header === page ? text : lettersOn(header),
     footerBackground: footer,
     footerText: lettersOn(footer),
   }
+}
+
+/** The same as color-mix() in the style sheet. */
+function mix(a: string, b: string, part: number) {
+  const at = (color: string, i: number) => parseInt(color.slice(i, i + 2), 16)
+  return `#${[1, 3, 5].map((i) => Math.round(at(a, i) * part + at(b, i) * (1 - part)).toString(16).padStart(2, '0')).join('')}`
 }
 
 const pick = <T>(all: T[]) => all[Math.floor(Math.random() * all.length)]!

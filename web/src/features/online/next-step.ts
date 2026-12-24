@@ -3,6 +3,10 @@ import { t } from '../../shared/i18n/t'
 
 type Tone = 'wait' | 'good' | 'bad' | undefined
 
+/** Whether somebody has to pack the order now. */
+export const isToPack = (order: OnlineOrderSummary) =>
+  order.status === 'Confirmed' && !order.isMoneyHeld && !order.missesGoods && !order.isRefundWaiting && order.shipment !== 'Failed' && !order.isOnTheWay && !(order.payment !== 'OnReceipt' && (order.payBefore || order.paymentStatus === 'PartiallyPaid'))
+
 /** What someone in the shop has to do next, in a few words. */
 export function nextStep(order: OnlineOrderSummary): [text: string, tone: Tone] {
   if (order.isMoneyHeld) return [t('Money held by the gateway'), 'bad']

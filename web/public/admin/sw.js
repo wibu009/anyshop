@@ -20,7 +20,7 @@ async function load(cache, asset) {
 
 const named = (text, pattern) => [...text.matchAll(pattern)].map((match) => `/assets/${match[1]}`)
 
-/** Saves scripts and styles, and those that a script loads later, such as a language. */
+/** Saves scripts and styles, and the scripts that another one loads later, such as a language. */
 async function loadAll(cache, assets, known = new Set()) {
   const fresh = assets.filter((asset) => !known.has(asset))
   fresh.forEach((asset) => known.add(asset))
@@ -29,7 +29,8 @@ async function loadAll(cache, assets, known = new Set()) {
       await load(cache, asset)
       if (!asset.endsWith('.js')) return
       const script = await (await cache.match(asset, anyVersion)).text()
-      await loadAll(cache, named(script, /["'`](?:\.\/|\/?assets\/)([^"'`/]+\.(?:js|css))["'`]/g), known)
+      // Styles that come later are fonts for the designer. A till does not need them.
+      await loadAll(cache, named(script, /["'`](?:\.\/|\/?assets\/)([^"'`/]+\.js)["'`]/g), known)
     }),
   )
   return [...known]
