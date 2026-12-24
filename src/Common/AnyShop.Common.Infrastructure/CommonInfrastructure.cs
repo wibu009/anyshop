@@ -22,7 +22,10 @@ public static class CommonInfrastructure
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<IReadDb, ReadDb>();
         services.AddSingleton(TimeProvider.System);
-        services.AddSingleton<ISecretBox>(new SecretBox(secretKey));
+        var secrets = new SecretBox(secretKey);
+        services.AddSingleton<ISecretBox>(secrets);
+        services.AddServerKeys(secrets);
+        services.AddSingleton<ITemporaryNotes, TemporaryNotes>();
         services.AddScoped<IOutbox, Outbox.Outbox>();
         services.AddScoped<IOutboxProcessor, OutboxProcessor>();
         services.AddHostedService<OutboxWorker>();

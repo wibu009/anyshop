@@ -145,6 +145,8 @@ public sealed class AccountTests : IAsyncLifetime
         await using var factory = Development([]);
         var client = factory.CreateBrowser();
         var routes = factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+            // A load balancer asks it, and it only says that the server works.
+            .Where(e => e.RoutePattern.RawText != "/api/health")
             .Where(e => !e.RoutePattern.RawText!.Contains("/auth/sign-") && !e.RoutePattern.RawText.EndsWith("/cancel-by-link")
                 && !e.RoutePattern.RawText.Contains("/web-shop/")
                 // Its signature decides, not an account.

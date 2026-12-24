@@ -21,7 +21,7 @@ internal sealed class FindTrackingCommandHandler(IReadDb db, IOrderRepository or
             return error;
         }
 
-        if (!guesses.MayTry(phone))
+        if (!await guesses.MayTryAsync(phone, ct))
         {
             return WebShopErrors.TooManyGuesses;
         }

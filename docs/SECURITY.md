@@ -8,6 +8,7 @@ These controls protect against stolen accounts. They do not protect a shop whose
 
 - A **passkey** is the normal way in. It proves the person and the device, and does not work on a fake page. Once an account has one, its password alone is not enough.
 - After 10 wrong passwords in a row, the password of that account stops working for 15 minutes, and the owner gets a message. Passkeys and open sessions go on working. An owner with only a password can be kept from signing in this way, which is one more reason to add a passkey.
+- The keys that protect the session cookies are in the database, encrypted with `Secrets:Key`. With another `Secrets:Key`, everybody signs in again.
 - Access is loaded again for every request. Closing an account, changing a role or ending the sessions counts from the next click.
 - A **confirmation** is a new passkey check, or the password while an account has no passkey. It lasts 5 minutes. Without it, an open session cannot change staff, roles, sign-in, keys of AI assistants and AI workers, or security settings. Closing an account is the one exception, because it has to be quick.
 

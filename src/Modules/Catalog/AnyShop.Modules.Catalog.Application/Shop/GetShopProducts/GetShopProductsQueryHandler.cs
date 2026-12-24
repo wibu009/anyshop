@@ -47,17 +47,19 @@ internal sealed class GetShopProductsQueryHandler(IReadDb db, IWebShop shop, IAv
             products = products.Where(p => p.Facets.Any(f => values.Contains(f)));
         }
 
-        var inStock = (await availability.GetAsync(variantIds: null, ct)).Keys.ToList();
-        if (query.InStockOnly)
-        {
-            products = products.Where(p => p.Variants.Any(v => !v.IsArchived && inStock.Contains(v.Id)));
-        }
-
         var sale = await sales.LoadAsync(ct);
         if (query.OnSaleOnly && !sale.Online.Any(o => o.ProductId is null && o.Kind is null))
         {
             var (ids, kinds) = (sale.Online.Select(o => o.ProductId).OfType<Guid>().ToList(), sale.Online.Where(o => o.ProductId is null).Select(o => o.Kind).ToList());
             products = products.Where(p => ids.Contains(p.Id) || kinds.Contains(p.Type.Key));
+        }
+
+        if (query.InStockOnly)
+        {
+            // Last, so only the products that fit everything else are looked up.
+            var candidates = await products.SelectMany(p => p.Variants).Where(v => !v.IsArchived).Select(v => v.Id).ToListAsync(ct);
+            var inStock = (await availability.GetAsync(candidates, ct)).Keys.ToList();
+            products = products.Where(p => p.Variants.Any(v => !v.IsArchived && inStock.Contains(v.Id)));
         }
 
         var total = await products.CountAsync(ct);
@@ -95,11 +97,13 @@ internal sealed class GetShopProductsQueryHandler(IReadDb db, IWebShop shop, IAv
                 p.Id, p.Slug, p.Name, p.Type.Key, Kind = p.Type.Name, p.ImageIds,
                 Variants = p.Variants.Where(v => !v.IsArchived).Select(v => new { v.Id, v.Price }).ToList(),
             }).ToListAsync(ct);
+        // Only what is on this page, because a big shop has many thousands of products.
+        var available = await availability.GetAsync([.. page.SelectMany(p => p.Variants).Select(v => v.Id)], ct);
         return new ShopProductsResponse(total, (order is null ? page : [.. page.OrderBy(p => order.IndexOf(p.Id))]).ConvertAll(p =>
         {
             var (regular, prices) = (p.Variants.Min(v => v.Price), p.Variants.ConvertAll(v => sale.InWebShop(v.Price, p.Key, p.Id)));
             return new ShopProductSummary(p.Slug!, p.Name, p.Kind, prices.Min(), prices.Max(), regular > prices.Min() ? regular : null,
-                p.Variants.Any(v => inStock.Contains(v.Id)), p.Variants.Count == 1 ? p.Variants[0].Id : null, p.ImageIds);
+                p.Variants.Any(v => available.ContainsKey(v.Id)), p.Variants.Count == 1 ? p.Variants[0].Id : null, p.ImageIds);
         }));
     }
 }
