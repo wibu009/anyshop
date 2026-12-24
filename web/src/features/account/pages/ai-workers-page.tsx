@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { AiWays } from '../connect-guide'
 import type { AiJob, AiWorker, WorkLimits } from '../types'
 import { useSensitiveAction } from '../use-sensitive-action'
 import { api } from '../../../shared/api/client'
@@ -98,14 +99,14 @@ function WorkerCard({ worker, jobName, onKey, onChanged }: { worker: AiWorker; j
       </p>
       {worker.lockedAt && !worker.closedAt && (
         <p className="error">
-          It did {worker.lockReason}, {formatTime(worker.lockedAt)}. {worker.isBuiltIn ? 'Look at its last wishes before you save the page “AI designer” again.' : 'Find out why before you give it a new key: the old one may be stolen.'}
+          It did {worker.lockReason}, {formatTime(worker.lockedAt)}. {worker.isBuiltIn ? 'Look at its last wishes before you save the page “AI employees” again.' : 'Find out why before you give it a new key: the old one may be stolen.'}
         </p>
       )}
       <dl>
         <dt>Responsible</dt>
         <dd>{worker.responsible}</dd>
         <dt>{worker.isBuiltIn ? 'Runs' : 'Key expires'}</dt>
-        <dd>{worker.isBuiltIn ? <>In this server. See <a href="#/ai-designer">AI designer</a>.</> : formatTime(worker.keyExpiresAt)}</dd>
+        <dd>{worker.isBuiltIn ? <>In this server. See <a href="#/ai-employees">AI employees</a>.</> : formatTime(worker.keyExpiresAt)}</dd>
         <dt>Last work</dt>
         <dd>{worker.lastWorkedAt ? formatTime(worker.lastWorkedAt) : 'Never'}</dd>
         <dt>This hour</dt>
@@ -174,6 +175,7 @@ export function AiWorkersPage() {
         An AI worker does one job by itself, for example every night. You are responsible for it. It sees only what the job needs, and a person decides
         about everything it suggests.
       </p>
+      <AiWays here="ai-workers" />
       <ErrorBox error={loadError} />
       {created && (
         <div className="success" role="status">

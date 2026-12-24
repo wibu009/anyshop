@@ -4,6 +4,7 @@ import { Sign } from './sign'
 import { HomePage } from './pages/home-page'
 import { NewPasswordForm } from '../features/account/new-password-form'
 import { AccountPage } from '../features/account/pages/account-page'
+import { AiEmployeesPage } from '../features/account/pages/ai-employees-page'
 import { AiWorkersPage } from '../features/account/pages/ai-workers-page'
 import { AiAssistantsPage } from '../features/account/pages/ai-assistants-page'
 import { AuditLogPage } from '../features/account/pages/audit-log-page'
@@ -22,7 +23,6 @@ import { DraftPage } from '../features/configuration/pages/draft-page'
 import { QuickStartPage } from '../features/configuration/pages/quick-start-page'
 import { SettingsPage } from '../features/configuration/pages/settings-page'
 import { VersionPage } from '../features/configuration/pages/version-page'
-import { AiDesignerPage } from '../features/design/pages/ai-designer-page'
 import { DesignPage } from '../features/design/pages/design-page'
 import { PicturesPage } from '../features/design/pages/pictures-page'
 import { CountPage } from '../features/inventory/pages/count-page'
@@ -91,8 +91,8 @@ function Page({ path, onAccountChanged }: { path: string[]; onAccountChanged: ()
       return <ReportsPage />
     case 'reorder':
       return <ReorderPage />
-    case 'ai-designer':
-      return <AiDesignerPage />
+    case 'ai-employees':
+      return <AiEmployeesPage />
     case 'ai-workers':
       return <AiWorkersPage />
     case 'gateways':

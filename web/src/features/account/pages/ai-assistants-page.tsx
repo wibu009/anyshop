@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { AiWays, ConnectGuide } from '../connect-guide'
 import type { AiAssistant } from '../types'
 import { useSensitiveAction } from '../use-sensitive-action'
 import type { Configuration } from '../../configuration/types'
@@ -27,6 +28,7 @@ export function AiAssistantsPage() {
         An AI assistant connects through MCP with its own key. It can read the configuration and prepare drafts. It cannot
         approve or publish them, and it sees no orders, payments or customers.
       </p>
+      <AiWays here="ai-assistants" />
       <ErrorBox error={assistants.error ?? configuration.error} />
       {feature?.isEnabled === false && (
         <div className="warning" role="status">
@@ -59,7 +61,7 @@ export function AiAssistantsPage() {
         <div className="success" role="status">
           <p>
             Copy the key of “{created.name}” now. It is shown only once. Give it only to the AI assistant that you want to
-            connect.
+            connect. “How to connect” below shows where it goes.
           </p>
           <p>
             Server address: <code>{window.location.origin}/api/mcp</code>
@@ -116,6 +118,7 @@ export function AiAssistantsPage() {
           </tbody>
         </table>
       </div>
+      <ConnectGuide newKey={created?.key} />
     </>
   )
 }

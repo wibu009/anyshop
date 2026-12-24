@@ -2,7 +2,7 @@
 
 A configurable shop template built on .NET. Deploy it once, then set up any kind of shop from the UI: books, clothes, phones and more, sold online and at the counter from the same core.
 
-> **Status:** milestones 1 to 13 of the [roadmap](docs/ROADMAP.md) work: set up a book, clothing or phone shop from a preset, receive goods, sell them with discounts and tax, print a receipt, take goods back or exchange them, count the stock and close the cash register. Every change of the configuration goes through a draft, an approval and a version that can be rolled back, with help from an AI assistant if you want. Staff have roles, locations and limits, people sign in with passkeys, and sensitive changes wait 24 hours. Customers can order in a web shop that you design yourself, and it shares its stock with the counter. It changes its look and prices for events by itself, and an AI can design it with you. Customers pay on delivery, by bank transfer or through VNPAY. Nobody has reviewed the security from outside, and the connection to VNPAY was only tested against a simulator, so do not run a real shop with it.
+> **Status:** milestones 1 to 14 of the [roadmap](docs/ROADMAP.md) work: set up a book, clothing or phone shop from a preset, receive goods, sell them with discounts and tax, print a receipt, take goods back or exchange them, count the stock and close the cash register. Every change of the configuration goes through a draft, an approval and a version that can be rolled back, with help from an AI assistant if you want. Staff have roles, locations and limits, people sign in with passkeys, and sensitive changes wait 24 hours. Customers can order in a web shop that you design yourself, and it shares its stock with the counter. It changes its look and prices for events by itself, and an AI can design it with you. Customers pay on delivery, by bank transfer or through VNPAY. Nobody has reviewed the security from outside, and the connection to VNPAY was only tested against a simulator, so do not run a real shop with it.
 
 ## The idea
 
@@ -106,7 +106,7 @@ An assistant can read the configuration and write drafts. Only you can approve a
 
 1. On the page "Configuration", turn on "AI assistant". Approve and publish the draft.
 2. On the page "AI assistants", create a key. It is shown once.
-3. Connect your assistant to the MCP server `http://localhost:5080/api/mcp` with the header `Authorization: Bearer <key>`. For Claude Code:
+3. The same page shows how to connect Claude Code, Cursor, VS Code, Codex or another AI, with a text to copy, and lists everything that an AI can do. In short: connect your assistant to the MCP server `http://localhost:5080/api/mcp` with the header `Authorization: Bearer <key>`. For Claude Code:
 
    ```bash
    claude mcp add --transport http anyshop http://localhost:5080/api/mcp --header "Authorization: Bearer <key>"
@@ -141,7 +141,7 @@ The worker sees products, stock and sold quantities. It sees no customers, order
 
 People write what they want in the designer, on the tab "Ask AI". An AI worker changes the draft, and the preview changes in front of them. Only a person publishes.
 
-The simple way: on the page "AI designer", the owner chooses a provider and enters a key. The server needs `Secrets:Key` for that. The provider sends the bill.
+The simple way: on the page "AI employees", the owner gives an AI a name, chooses a provider and a model, and enters a key. There can be up to ten of them. The server needs `Secrets:Key` for that. The provider sends the bill.
 
 The other way is a worker on a computer of your own. It can also look at pictures of the page:
 

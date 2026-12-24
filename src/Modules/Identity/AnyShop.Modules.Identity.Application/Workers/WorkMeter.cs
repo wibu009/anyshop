@@ -58,7 +58,7 @@ internal sealed class WorkMeter(
                 });
                 await messages.TellOwnerAsync("An AI worker was locked",
                     $"The AI worker \"{worker.Name}\" is locked, because it went over a limit: {worker.LockReason}. " + (worker.IsBuiltIn
-                        ? "It lives in your server, so nobody stole its key, but it did more than it should. Look at its last wishes before you save the page \"AI designer\" again."
+                        ? "It lives in your server, so nobody stole its key, but it did more than it should. Look at its last wishes before you save the page \"AI employees\" again."
                         : "Either its key was stolen, or it did something it should not. Find out what happened before you give it a new key on the page \"AI workers\"."), ct);
             }
 

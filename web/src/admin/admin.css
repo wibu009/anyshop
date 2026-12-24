@@ -433,3 +433,22 @@ td .state { vertical-align: top; }
 .wishes blockquote { margin: .5rem 0 0; padding: .625rem .75rem; background: var(--sunk); border-radius: var(--small); overflow-wrap: anywhere; }
 
 form.narrow { max-width: 32rem; }
+
+/* Guides for connecting an AI */
+.copy-text { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: 1rem 0; }
+.copy-text pre { flex: 1 0 100%; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tool-list { display: grid; border: 1px solid var(--line); border-radius: var(--round); }
+.tool-list details { padding: .625rem .875rem; margin: 0; }
+.tool-list details + details { border-top: 1px solid var(--line); }
+.tool-list summary > .muted { font-size: .8125rem; }
+.ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1rem; margin: .75rem 0 1rem; }
+.ways dt { font-weight: 600; }
+.ways dd { margin: .25rem 0 0; }
+
+/* AI employees: two side by side, so four never become three and one */
+.team { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: 1rem; margin: 1.25rem 0 2rem; }
+.team > .card, .team > .card + .card { margin: 0; display: flex; flex-direction: column; gap: .625rem; }
+.team > .card > * { margin-block: 0; }
+.team > .card > .tools { margin-top: auto; padding-top: .5rem; gap: .5rem; }
+form.narrow .tools { gap: .5rem; }
+#connect { scroll-margin-top: 5rem; }

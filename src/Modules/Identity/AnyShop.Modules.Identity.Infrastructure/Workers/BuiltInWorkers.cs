@@ -15,13 +15,12 @@ namespace AnyShop.Modules.Identity.Infrastructure.Workers;
 
 internal sealed class BuiltInWorkers(AnyShopDbContext db, ICurrentActor currentActor, IHttpContextAccessor accessor, TimeProvider clock) : IBuiltInWorkers
 {
-    public async Task<Guid> HireAsync(AiJob job, string name, int timesPerDay, CancellationToken ct)
+    public Task<Guid> HireAsync(AiJob job, string name, int timesPerDay, CancellationToken ct)
     {
-        await CloseAsync(job, ct);
         // The key is forgotten at once, so nobody can come in with it.
         var worker = AiWorker.CreateBuiltIn(name, job, LimitsFor(AiJobs.All.Single(j => j.Job == job).Limits, timesPerDay), currentActor.Get(), AssistantKeys.Hash(AssistantKeys.Generate()), clock.GetUtcNow());
         db.Add(worker);
-        return worker.Id;
+        return Task.FromResult(worker.Id);
     }
 
     /// <summary>More than the longest work needs, all of it in one hour.</summary>
@@ -35,13 +34,8 @@ internal sealed class BuiltInWorkers(AnyShopDbContext db, ICurrentActor currentA
             : worker.LockReason is { } reason ? $"It is locked, because it went over a limit: {reason}." : null;
     }
 
-    public async Task CloseAsync(AiJob job, CancellationToken ct)
-    {
-        foreach (var worker in await db.Set<AiWorker>().Where(w => w.Job == job && w.IsBuiltIn && w.ClosedAt == null).ToListAsync(ct))
-        {
-            worker.Close(clock.GetUtcNow());
-        }
-    }
+    public async Task CloseAsync(Guid workerId, CancellationToken ct) =>
+        (await db.Set<AiWorker>().SingleOrDefaultAsync(w => w.Id == workerId && w.IsBuiltIn, ct))?.Close(clock.GetUtcNow());
 
     public async Task<bool> RunAsync(Guid workerId, IServiceProvider scope, Func<Task> work, CancellationToken ct)
     {

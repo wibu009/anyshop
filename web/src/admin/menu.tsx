@@ -56,7 +56,6 @@ const sections: Section[] = [
     entries: [
       ['design', 'Design', (u) => can(u, 'PrepareConfiguration')],
       ['pictures', 'Pictures', (u) => can(u, 'ManageProducts', 'PrepareConfiguration')],
-      ['ai-designer', 'AI designer', isOwnerInPerson],
       ['web-shop', 'Web shop', (u) => can(u, 'PrepareConfiguration')],
     ],
   },
@@ -79,6 +78,7 @@ const sections: Section[] = [
       ['staff', 'Staff', isOwnerInPerson],
       ['roles', 'Roles', isOwnerInPerson],
       ['security', 'Security', isOwnerInPerson],
+      ['ai-employees', 'AI employees', isOwnerInPerson],
       ['ai-assistants', 'AI assistants', isOwnerInPerson],
       ['ai-workers', 'AI workers', isOwnerInPerson],
       ['audit-log', 'Audit log', (u) => can(u, 'ViewAuditLog')],

@@ -60,6 +60,14 @@ public sealed record EditDesignCommand(Guid WishId, int Revision, List<ItemEdit>
 
 public sealed record EditedDesign(int Revision, IReadOnlyList<string> Problems);
 
+/// <summary>Says no to a wish that is not about the design of the web shop, such as writing a program or homework.</summary>
+[Job(AiJob.Design)]
+public sealed record DeclineWishCommand(Guid WishId, string? Reason) : ICommand<Guid>, ITransactionalCommand, ICounted
+{
+    int ICounted.Records => 1;
+    string ITransactionalCommand.LockKey => IDraftEditor.LockKey;
+}
+
 /// <param name="Answer">One or two sentences for the person.</param>
 [Job(AiJob.Design)]
 public sealed record FinishWishCommand(Guid WishId, string? Answer) : ICommand<Guid>, ITransactionalCommand, ICounted

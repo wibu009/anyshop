@@ -81,7 +81,7 @@ The MCP server lets an owner's AI assistant configure the shop. It is a thin ada
 | Validate a draft and get a preview link | Change payout details, keys or security settings |
 | Suggest product types, pages and toggles | Create payments or refunds |
 
-Tools: `describe_shop`, `get_configuration_schema`, `create_draft`, `update_draft`, `edit_draft`, `validate_draft`, `preview_draft`, `look_at_draft`, `list_pictures`, `show_picture`, `add_picture`. There is no tool to approve, publish or roll back, and the commands behind those refuse an AI as well.
+The page "AI assistants" lists all tools, straight from the server, with a guide for connecting. An AI reads how to work here when it connects (`AssistantTools.Instructions`). There is no tool to approve, publish or roll back, and the commands behind those refuse an AI as well.
 
 The server is at `/api/mcp`. It is off until the owner turns on the feature "AI assistant". The owner creates a key for each assistant on the page "AI assistants". The key opens only the MCP server, expires after at most 90 days, and can be revoked at once. An assistant can have at most 20 open drafts.
 

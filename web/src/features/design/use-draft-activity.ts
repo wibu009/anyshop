@@ -4,8 +4,10 @@ import { api } from '../../shared/api/client'
 export interface Wish {
   id: string
   text: string
-  status: 'Waiting' | 'Working' | 'Done' | 'Cancelled'
+  status: 'Waiting' | 'Working' | 'Done' | 'Cancelled' | 'Declined'
   answer: string | null
+  /** The AI employee that does it, or was asked to. */
+  by: string | null
   createdAt: string
   movedAt: string
 }
@@ -15,8 +17,6 @@ export interface DraftActivity {
   isOpen: boolean
   /** The newest comes first. */
   wishes: Wish[]
-  /** Whether the server has an AI of its own. */
-  designer: 'None' | 'Ready' | 'Stopped' | 'DoneForToday'
 }
 
 const every = 3000

@@ -1,5 +1,6 @@
 using AnyShop.Common.Presentation.Endpoints;
 using AnyShop.Modules.Configuration.Application;
+using AnyShop.Modules.Configuration.Application.Assistants.GetAssistantTools;
 using AnyShop.Modules.Configuration.Domain.Drafts;
 using AnyShop.Modules.Configuration.Domain.Versions;
 using AnyShop.Modules.Configuration.Infrastructure.Drafts;
@@ -18,7 +19,7 @@ public static class ConfigurationModule
     /// <param name="webUrl">Where the web app runs, for links that an AI assistant gives to the owner.</param>
     public static IServiceCollection AddConfigurationModule(this IServiceCollection services, Uri webUrl)
     {
-        services.AddMcpServer()
+        services.AddMcpServer(options => options.ServerInstructions = AssistantTools.Instructions)
             .WithHttpTransport(options => options.SessionMode = HttpServerSessionMode.Stateless)
             .WithTools<ConfigurationTools>();
         services.AddAuthorizationBuilder().AddPolicy(McpAccess.Policy, policy => policy
@@ -29,6 +30,7 @@ public static class ConfigurationModule
             .AddConfigurationApplication()
             .AddEndpoints(Presentation.AssemblyReference.Assembly)
             .AddSingleton(new WebLinks(webUrl))
+            .AddSingleton<IAssistantTools, AssistantTools>()
             .AddScoped<IAuthorizationHandler, AiAssistantRequirementHandler>()
             .AddScoped<IDraftRepository, DraftRepository>()
             .AddScoped<IVersionRepository, VersionRepository>();

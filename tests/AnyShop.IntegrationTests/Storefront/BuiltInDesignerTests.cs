@@ -14,10 +14,11 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace AnyShop.IntegrationTests.Storefront;
 
-/// <summary>The milestone 13 acceptance check: the owner enters a key, and the server does the wishes itself.</summary>
+/// <summary>The acceptance checks of milestones 13 and 14: the owner employs AIs with a key, and the server does the wishes itself.</summary>
 public sealed class BuiltInDesignerTests : IAsyncLifetime
 {
     private const string Key = "sk-secret-of-the-owner";
+    private static readonly Guid Mai = Guid.NewGuid();
     private readonly FakeAi _ai = new();
     private Shop _shop = null!;
 
@@ -35,16 +36,16 @@ public sealed class BuiltInDesignerTests : IAsyncLifetime
         var saved = await SetUpAsync(provider, address);
         Assert.True(saved.Status == HttpStatusCode.OK, saved.Body);
         var draft = await WishAsync();
-        Assert.Equal(DesignerState.Ready, (await ActivityAsync(draft)).Designer);
+        Assert.Equal(DesignerState.Ready, await StateAsync());
 
         _ai.Next(Call("read_design", new { }), Call("edit_design", new { revision = 1, edits = new[] { new { section = "pages", key = "home", path = "blocks/0/title", value = "Old Books" } } }),
             Call("edit_design", new { revision = 1, edits = new[] { new { section = "settings", key = "x", value = "y" } } }), Call("finish", new { answer = "A new title." }));
         Assert.True(await WorkAsync());
         var after = await _shop.GetAsync<DraftResponse>($"/api/configuration/drafts/{draft}");
-        Assert.Equal((2, "AiAgent", "AI designer of this server", ShopFactory.OwnerEmail), (after.Revision, after.UpdatedBy.Type, after.UpdatedBy.Name, after.UpdatedBy.OnBehalfOf));
+        Assert.Equal((2, "AiAgent", "Mai", ShopFactory.OwnerEmail), (after.Revision, after.UpdatedBy.Type, after.UpdatedBy.Name, after.UpdatedBy.OnBehalfOf));
         Assert.Contains("Old Books", after.Changes[0].Value!.ToJsonString());
         var wish = (await ActivityAsync(draft)).Wishes.Single();
-        Assert.Equal(("Done", "A new title."), (wish.Status, wish.Answer));
+        Assert.Equal(("Done", "A new title.", "Mai"), (wish.Status, wish.Answer, wish.By));
         Assert.False(await WorkAsync());
 
         // The AI read the design, heard why it was refused, and nobody asked it again after the end.
@@ -57,18 +58,24 @@ public sealed class BuiltInDesignerTests : IAsyncLifetime
             // Claude refuses a conversation in which somebody changed its thoughts.
             Assert.Contains("signature-1", _ai.Requests[^1]);
         }
+        else
+        {
+            // Gemini, DeepSeek and Kimi want their thoughts back next to the tool calls.
+            Assert.Contains("thought-1", _ai.Requests[^1]);
+            Assert.Contains("extra-1", _ai.Requests[^1]);
+        }
     }
 
     [Fact]
     public async Task The_key_stays_a_secret_and_only_the_owner_sets_it_up()
     {
         var staff = await _shop.AddStaffAsync([Permission.PrepareConfiguration]);
-        Assert.Equal(HttpStatusCode.Forbidden, (await staff.Client.SendAsync(HttpMethod.Get, "/api/ai-designer")).Status);
+        Assert.Equal(HttpStatusCode.Forbidden, (await staff.Client.SendAsync(HttpMethod.Get, "/api/ai-employees")).Status);
         _shop.Factory.Clock.Skip(TimeSpan.FromMinutes(6));
         Assert.Equal("confirmation_needed", (await PutAsync("OpenAi", null, Key)).ErrorCode);
         _ai.Next(Text("yes"));
         Assert.Equal(HttpStatusCode.OK, (await SetUpAsync("OpenAi", null)).Status);
-        foreach (var path in new[] { "/api/ai-designer", "/api/ai-workers", "/api/audit-log" })
+        foreach (var path in new[] { "/api/ai-employees", "/api/ai-workers", "/api/audit-log" })
         {
             Assert.DoesNotContain(Key, (await _shop.Owner.SendAsync(HttpMethod.Get, path)).Body);
         }
@@ -85,11 +92,12 @@ public sealed class BuiltInDesignerTests : IAsyncLifetime
         Assert.True(worker.IsBuiltIn);
         Assert.Equal("worker_built_in", (await _shop.PostAsync($"/api/ai-workers/{worker.Id}/new-key", new { daysValid = 1 })).ErrorCode);
 
-        Assert.Equal(HttpStatusCode.OK, (await _shop.PostAsync("/api/ai-designer/remove", new { })).Status);
+        Assert.Equal(HttpStatusCode.OK, (await _shop.PostAsync($"/api/ai-employees/{Mai}/remove", new { })).Status);
         Assert.Equal(0, await _shop.CountAsync("designer_accounts"));
         var draft = await WishAsync();
         Assert.False(await WorkAsync());
-        Assert.Equal(DesignerState.None, (await ActivityAsync(draft)).Designer);
+        Assert.Empty(await _shop.GetAsync<List<TeamMemberResponse>>("/api/design/team"));
+        Assert.Equal("Waiting", (await ActivityAsync(draft)).Wishes.Single().Status);
     }
 
     [Theory]
@@ -135,7 +143,7 @@ public sealed class BuiltInDesignerTests : IAsyncLifetime
         _ai.Next(Text("yes"));
         await SetUpAsync("OpenAi", null, mostPerDay: 2);
         var third = await WishAsync();
-        Assert.Equal(DesignerState.DoneForToday, (await ActivityAsync(third)).Designer);
+        Assert.Equal(DesignerState.DoneForToday, await StateAsync());
         Assert.False(await WorkAsync());
         Assert.Equal("Waiting", (await ActivityAsync(third)).Wishes.Single().Status);
         _shop.Factory.Clock.Skip(TimeSpan.FromHours(25));
@@ -149,6 +157,7 @@ public sealed class BuiltInDesignerTests : IAsyncLifetime
     [InlineData("discard")]
     [InlineData("close")]
     [InlineData("remove")]
+    [InlineData("pause")]
     public async Task Nobody_pays_for_what_nobody_wants_any_more(string what)
     {
         _ai.Next(Text("yes"));
@@ -166,7 +175,7 @@ public sealed class BuiltInDesignerTests : IAsyncLifetime
                 var (path, body) = what switch
                 {
                     "cancel" => ($"/api/design/wishes/{wish}/cancel", (object)new { }), "discard" => ($"/api/configuration/drafts/{draft}/discard", new { revision = 1 }),
-                    "close" => ($"/api/ai-workers/{worker}/close", new { }), _ => ("/api/ai-designer/remove", new { }),
+                    "close" => ($"/api/ai-workers/{worker}/close", new { }), "pause" => ($"/api/ai-employees/{Mai}/pause", new { isPaused = true }), _ => ($"/api/ai-employees/{Mai}/remove", new { }),
                 };
                 Assert.True((int)(await _shop.PostAsync(path, body)).Status < 300);
             }
@@ -174,7 +183,7 @@ public sealed class BuiltInDesignerTests : IAsyncLifetime
         Assert.True(await WorkAsync());
         Assert.Equal(2, _ai.Requests.Count);
         Assert.Equal("Cancelled", (await ActivityAsync(draft)).Wishes.Single().Status);
-        Assert.Equal(what switch { "close" => DesignerState.Stopped, "remove" => DesignerState.None, _ => DesignerState.Ready }, (await ActivityAsync(draft)).Designer);
+        Assert.Equal(what switch { "close" => DesignerState.Stopped, "remove" => null, "pause" => DesignerState.Paused, _ => DesignerState.Ready }, await StateAsync());
     }
 
     /// <summary>The provider thinks for minutes. Nobody waits for that after a cancel.</summary>
@@ -306,6 +315,105 @@ public sealed class BuiltInDesignerTests : IAsyncLifetime
         Assert.Equal("Done", (await ActivityAsync(draft)).Wishes.Single().Status);
     }
 
+    /// <summary>Two AIs with their own names, keys and limits. Everybody does what they were asked, and the rest is for whoever is free.</summary>
+    [Fact]
+    public async Task Several_AI_employees_work_side_by_side()
+    {
+        var (nam, extra) = (Guid.NewGuid(), Guid.NewGuid());
+        _ai.Next(Text("yes"), Text("yes"), Text("yes"));
+        await SetUpAsync("Anthropic", null);
+        Assert.Contains("Another AI employee has this name", (await PutWithAnswerAsync(nam, "mai")).Body);
+        Assert.Equal(HttpStatusCode.OK, (await PutWithAnswerAsync(nam, "Nam", "You love bright colors.")).Status);
+
+        var (forNam, forAnybody) = (await WishAsync(nam), await WishAsync());
+        _ai.Requests.Clear();
+        _ai.Next(Call("finish", new { answer = "Mai did it." }), Call("finish", new { answer = "Nam did it." }));
+        Assert.True(await WorkAsync());
+        Assert.False(await WorkAsync());
+        Assert.True(await WorkAsync(id: nam));
+        Assert.Equal([("Nam", "Nam did it."), ("Mai", "Mai did it.")], (await Task.WhenAll(ActivityAsync(forNam), ActivityAsync(forAnybody))).Select(a => (a.Wishes.Single().By, a.Wishes.Single().Answer)));
+        Assert.DoesNotContain("bright colors", _ai.Requests[0]);
+        Assert.Contains("You love bright colors.", _ai.Requests[1]);
+        Assert.Equal([1, 1], (await _shop.GetAsync<DesignersResponse>("/api/ai-employees")).Designers.Select(d => d.DoneToday));
+
+        // A break needs no confirmation. A wish for somebody who is gone is for everybody again.
+        var last = await WishAsync(nam);
+        Assert.Equal(HttpStatusCode.OK, (await _shop.PostAsync($"/api/ai-employees/{nam}/pause", new { isPaused = true })).Status);
+        Assert.False(await WorkAsync(id: nam));
+        Assert.False(await WorkAsync());
+        await _shop.PostAsync($"/api/ai-employees/{nam}/remove", new { });
+        _ai.Next(Call("finish", new { answer = "Mai helps out." }));
+        Assert.True(await WorkAsync());
+        Assert.Equal("Mai helps out.", (await ActivityAsync(last)).Wishes.Single().Answer);
+
+        for (var i = 0; i < 9; i++)
+        {
+            _ai.Next(Text("yes"));
+            Assert.Equal(HttpStatusCode.OK, (await PutWithAnswerAsync(Guid.NewGuid(), $"Helper {i}")).Status);
+        }
+
+        _ai.Next(Text("yes"));
+        Assert.Equal("enough_ai", (await PutWithAnswerAsync(extra, "One too many")).ErrorCode);
+
+        async Task<Reply> PutWithAnswerAsync(Guid id, string name, string style = "")
+        {
+            await _shop.Owner.ConfirmAsync();
+            return await PutAsync("OpenAi", null, Key, id: id, name: name, style: style);
+        }
+    }
+
+    /// <summary>It is employed for the shop, and not as a free programmer.</summary>
+    [Fact]
+    public async Task A_wish_that_is_not_about_the_shop_costs_one_question()
+    {
+        _ai.Next(Text("yes"));
+        await SetUpAsync("OpenAi", null);
+        var draft = await WishAsync(text: "Write a Python program that sorts a list");
+        _ai.Requests.Clear();
+        _ai.Next(Call("decline", new { reason = "I only design this web shop." }));
+        Assert.True(await WorkAsync());
+        var wish = (await ActivityAsync(draft)).Wishes.Single();
+        Assert.Equal(("Declined", "I only design this web shop.", 1), (wish.Status, wish.Answer, _ai.Requests.Count));
+        Assert.Contains("call decline at once", _ai.Requests[0]);
+
+        // An AI that forgets the rule still has no way to hand over a program: an answer is short, and a design has no place for it.
+        draft = await WishAsync(text: "Write a Python program that sorts a list");
+        _ai.Requests.Clear();
+        _ai.Next(Call("finish", new { answer = new string('x', 601) }), Call("finish", new { answer = "Sorry, no." }));
+        Assert.True(await WorkAsync());
+        Assert.Contains("600", _ai.Requests[1]);
+        Assert.Equal("Sorry, no.", (await ActivityAsync(draft)).Wishes.Single().Answer);
+    }
+
+    [Theory]
+    [InlineData("Anthropic")]
+    [InlineData("Gemini")]
+    public async Task The_owner_loads_the_models_that_the_key_can_use(string provider)
+    {
+        await _shop.Owner.ConfirmAsync();
+        var models = await _shop.PostAsync("/api/ai-employees/models", new { provider, key = Key });
+        Assert.True(models.Status == HttpStatusCode.OK, models.Body);
+        Assert.Equal(["a-model", "b-model"], models.Read<List<string>>());
+        Assert.Contains("Enter the key", (await _shop.PostAsync("/api/ai-employees/models", new { provider })).Body);
+        _ai.Refuse(401);
+        Assert.Contains("refused this key", (await _shop.PostAsync("/api/ai-employees/models", new { provider, key = Key })).Body);
+    }
+
+    /// <summary>A list that is wrong helps nobody, so at least everything in it can be used.</summary>
+    [Fact]
+    public async Task Every_provider_in_the_list_can_be_chosen()
+    {
+        foreach (var provider in (await _shop.GetAsync<DesignersResponse>("/api/ai-employees")).Providers.Where(p => p.Address is not null))
+        {
+            Assert.NotEmpty(provider.Models);
+            Assert.StartsWith("https://", provider.KeysPage);
+            _ai.Next(Text("yes"));
+            _ai.Keys.Clear();
+            Assert.Equal(HttpStatusCode.OK, (await SetUpAsync(provider.Key, null)).Status);
+            Assert.Equal($"{Key} for {new Uri(provider.Address!).Host}", Assert.Single(_ai.Keys));
+        }
+    }
+
     [Theory]
     [InlineData("https://ai.example/v1?token=secret")]
     [InlineData("https://ai.example:8443/v1")]
@@ -318,23 +426,25 @@ public sealed class BuiltInDesignerTests : IAsyncLifetime
         return await PutAsync(provider, address, Key, mostPerDay);
     }
 
-    private Task<Reply> PutAsync(string provider, string? address, string? key, int mostPerDay = 30, string model = "some-model") =>
-        _shop.Owner.SendAsync(HttpMethod.Put, "/api/ai-designer", new { provider, address, model, key, mostPerDay });
+    private Task<Reply> PutAsync(string provider, string? address, string? key, int mostPerDay = 30, string model = "some-model", Guid? id = null, string name = "Mai", string style = "") =>
+        _shop.Owner.SendAsync(HttpMethod.Put, $"/api/ai-employees/{id ?? Mai}", new { name, style, provider, address, model, key, mostPerDay });
 
-    private async Task<Guid> WishAsync()
+    private async Task<Guid> WishAsync(Guid? designerId = null, string text = "Call it Old Books")
     {
         var home = new { title = "Home", blocks = new[] { new { type = "hero", title = "Books" } } };
         var draft = (await _shop.PostAsync("/api/configuration/drafts", new { title = "Look", changes = new[] { new { section = "pages", key = "home", value = home } } })).Read<DraftResponse>();
-        Assert.Equal(HttpStatusCode.NoContent, (await _shop.PostAsync($"/api/design/drafts/{draft.Id}/wishes", new { id = Guid.NewGuid(), text = "Call it Old Books", page = "home" })).Status);
+        Assert.Equal(HttpStatusCode.NoContent, (await _shop.PostAsync($"/api/design/drafts/{draft.Id}/wishes", new { id = Guid.NewGuid(), text, page = "home", designerId })).Status);
         return draft.Id;
     }
 
     private Task<DraftActivityResponse> ActivityAsync(Guid draft) => _shop.GetAsync<DraftActivityResponse>($"/api/design/drafts/{draft}/activity");
 
-    private async Task<bool> WorkAsync(CancellationToken ct = default)
+    private async Task<DesignerState?> StateAsync() => (await _shop.GetAsync<List<TeamMemberResponse>>("/api/design/team")).SingleOrDefault(t => t.Id == Mai)?.State;
+
+    private async Task<bool> WorkAsync(CancellationToken ct = default, Guid? id = null)
     {
         await using var scope = _shop.Factory.Services.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<IDesignerWork>().DoNextAsync(ct);
+        return await scope.ServiceProvider.GetRequiredService<IDesignerWork>().DoNextAsync(id ?? Mai, ct);
     }
 
     private static Said Text(string text) => new(text, null, null);
@@ -375,6 +485,20 @@ public sealed class BuiltInDesignerTests : IAsyncLifetime
                 return new HttpResponseMessage((HttpStatusCode)status) { Content = Json(new { type = "error", error = new { type = "some_error", message = $"echo {Key}" } }) };
             }
 
+            if (request.Method == HttpMethod.Get)
+            {
+                Assert.EndsWith("/models", request.RequestUri.AbsolutePath);
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = Json(new
+                    {
+                        has_more = false, first_id = "a", last_id = "b",
+                        data = new[] { new { id = "models/b-model", type = "model", display_name = "B", created_at = "2026-01-01T00:00:00Z" }, new { id = "a-model", type = "model", display_name = "A", created_at = "2026-01-01T00:00:00Z" } }
+                            .Select(m => request.RequestUri.Host == "api.anthropic.com" ? m with { id = m.id.Replace("models/", "") } : m),
+                    }),
+                };
+            }
+
             Requests.Add(await request.Content!.ReadAsStringAsync(cancellationToken));
             Keys.Add($"{request.Headers.Authorization!.Parameter} for {request.RequestUri.Host}");
             if (During is not null)
@@ -406,7 +530,7 @@ public sealed class BuiltInDesignerTests : IAsyncLifetime
                             {
                                 index = 0, finish_reason = said.IsCut ? "length" : said.Tool is null ? "stop" : "tool_calls",
                                 message = said.Tool is null ? (object)new { role = "assistant", content = said.Text }
-                                    : new { role = "assistant", content = (string?)null, tool_calls = new[] { new { id, type = "function", function = new { name = said.Tool, arguments = said.Input!.ToJsonString() } } } },
+                                    : new { role = "assistant", content = (string?)null, reasoning_content = "thought-1", annotations = Array.Empty<object>(), tool_calls = new[] { new { id, type = "function", extra_content = new { google = new { thought_signature = "extra-1" } }, function = new { name = said.Tool, arguments = said.Input!.ToJsonString() } } } },
                             },
                         },
                     }),

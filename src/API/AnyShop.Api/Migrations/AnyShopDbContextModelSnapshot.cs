@@ -3038,6 +3038,14 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("changed_at");
 
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("IsPaused")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_paused");
+
                     b.Property<string>("KeyBox")
                         .IsRequired()
                         .HasMaxLength(2000)
@@ -3054,11 +3062,23 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("most_per_day");
 
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("name");
+
                     b.Property<string>("Provider")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("provider");
+
+                    b.Property<string>("Style")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("style");
 
                     b.Property<Guid>("WorkerId")
                         .HasColumnType("uuid")
@@ -3182,6 +3202,10 @@ namespace AnyShop.Api.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
+
+                    b.Property<Guid?>("DesignerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("designer_id");
 
                     b.Property<Guid>("DraftId")
                         .HasColumnType("uuid")

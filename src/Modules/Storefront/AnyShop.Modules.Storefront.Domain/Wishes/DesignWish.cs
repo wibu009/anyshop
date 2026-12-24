@@ -12,6 +12,9 @@ public sealed class DesignWish
     /// <summary>A person who sets up an AI because of a wish still gets it.</summary>
     public static readonly TimeSpan Freshness = TimeSpan.FromHours(1);
 
+    /// <summary>Enough to say what changed, and too short to deliver a program or an essay.</summary>
+    public const int LongestAnswer = 600;
+
     private const int MostTakes = 6;
     private const int MostRuns = 3;
     private const string NeverFinished = "The AI began several times and never finished. Try a smaller wish.";
@@ -35,6 +38,8 @@ public sealed class DesignWish
 
     /// <summary>What the AI says at the end.</summary>
     public string? Answer { get; private set; }
+    /// <summary>The AI employee that the person chose, or that took it. Null while anybody may take it.</summary>
+    public Guid? DesignerId { get; private set; }
     public Guid? WorkerId { get; private set; }
 
     /// <summary>How often a worker asked for it. A script and the AI that it starts both ask.</summary>
@@ -53,8 +58,8 @@ public sealed class DesignWish
 
     public bool IsOpen => Status is WishStatus.Waiting or WishStatus.Working;
 
-    public static DesignWish Create(Guid id, Guid draftId, string text, string page, Actor actor, DateTimeOffset now) =>
-        new() { Id = id, DraftId = draftId, Text = text, Page = page, Status = WishStatus.Waiting, Actor = actor, CreatedAt = now, MovedAt = now };
+    public static DesignWish Create(Guid id, Guid draftId, string text, string page, Guid? designerId, Actor actor, DateTimeOffset now) =>
+        new() { DesignerId = designerId, Id = id, DraftId = draftId, Text = text, Page = page, Status = WishStatus.Waiting, Actor = actor, CreatedAt = now, MovedAt = now };
 
     /// <returns>False if workers began with it again and again and never finished. Every try costs somebody money.</returns>
     public bool TryTake(Guid workerId, DateTimeOffset now)
@@ -65,7 +70,7 @@ public sealed class DesignWish
             return false;
         }
 
-        (Status, WorkerId, RunId, Takes, MovedAt) = (WishStatus.Working, workerId, null, Takes + 1, now);
+        (Status, DesignerId, WorkerId, RunId, Takes, MovedAt) = (WishStatus.Working, null, workerId, null, Takes + 1, now);
         return true;
     }
 
@@ -92,9 +97,21 @@ public sealed class DesignWish
         return allowed;
     }
 
+    /// <summary>The wish is not about the web shop, so the AI says no before it costs more.</summary>
+    public Result Decline(Guid workerId, string reason, DateTimeOffset now)
+    {
+        var allowed = Continue(workerId, now);
+        if (allowed.IsSuccess)
+        {
+            (Status, Answer) = (WishStatus.Declined, reason);
+        }
+
+        return allowed;
+    }
+
     /// <summary>The designer in the server begins. Every run has an ID of its own, because all servers of a shop are the same worker.</summary>
     /// <returns>False if somebody works on it, or if it was tried often enough.</returns>
-    public bool TryRun(Guid workerId, Guid runId, DateTimeOffset now)
+    public bool TryRun(Guid designerId, Guid workerId, Guid runId, DateTimeOffset now)
     {
         if (Status == WishStatus.Working && now - MovedAt <= Patience)
         {
@@ -108,7 +125,7 @@ public sealed class DesignWish
         }
 
         // It counts for the day on which it began, so a wish that was interrupted can go on.
-        (Status, WorkerId, RunId, Runs, BuiltInAt, MovedAt) = (WishStatus.Working, workerId, runId, Runs + 1, BuiltInAt ?? now, now);
+        (Status, DesignerId, WorkerId, RunId, Runs, BuiltInAt, MovedAt) = (WishStatus.Working, designerId, workerId, runId, Runs + 1, BuiltInAt ?? now, now);
         return true;
     }
 
@@ -155,4 +172,7 @@ public enum WishStatus
     Working,
     Done,
     Cancelled,
+
+    /// <summary>It had nothing to do with the web shop.</summary>
+    Declined,
 }

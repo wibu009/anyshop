@@ -54,7 +54,8 @@ internal sealed class TakeWishCommandHandler(IWishRepository wishes, IDraftEdito
             }
 
             // A worker that starts again goes on with its own wish.
-            if ((wish.Status == WishStatus.Waiting || wish.WorkerId == worker || now - wish.MovedAt > DesignWish.Patience) && wish.TryTake(worker, now))
+            // Somebody asked a certain AI employee, so workers outside leave it alone, unless that one began and died.
+            if (((wish.Status == WishStatus.Waiting && wish.DesignerId is null) || wish.WorkerId == worker || (wish.Status == WishStatus.Working && now - wish.MovedAt > DesignWish.Patience)) && wish.TryTake(worker, now))
             {
                 var earlier = await db.Query<DesignWish>().Where(w => w.DraftId == wish.DraftId && w.Status == WishStatus.Done).OrderByDescending(w => w.CreatedAt).Take(5)
                     .Select(w => new EarlierWish(w.Text, w.Answer)).ToListAsync(ct);
@@ -132,7 +133,7 @@ internal sealed class FinishWishCommandHandler(IWishRepository wishes, ICurrentA
     public async Task<Result<Guid>> HandleAsync(FinishWishCommand command, CancellationToken ct)
     {
         var checks = new InputChecks();
-        var answer = checks.Text(command.Answer, "answer", "The answer", 2000);
+        var answer = checks.Text(command.Answer, "answer", "The answer", DesignWish.LongestAnswer);
         if (checks.Error is { } error)
         {
             return error;
@@ -145,6 +146,27 @@ internal sealed class FinishWishCommandHandler(IWishRepository wishes, ICurrentA
 
         var finished = wish.Finish(currentActor.Get().Id, answer, clock.GetUtcNow());
         return finished.IsSuccess ? wish.Id : finished.Error;
+    }
+}
+
+internal sealed class DeclineWishCommandHandler(IWishRepository wishes, ICurrentActor currentActor, TimeProvider clock) : ICommandHandler<DeclineWishCommand, Guid>
+{
+    public async Task<Result<Guid>> HandleAsync(DeclineWishCommand command, CancellationToken ct)
+    {
+        var checks = new InputChecks();
+        var reason = checks.Text(command.Reason, "reason", "The reason", DesignWish.LongestAnswer);
+        if (checks.Error is { } error)
+        {
+            return error;
+        }
+
+        if (await wishes.FindAsync(command.WishId, ct) is not { } wish)
+        {
+            return WishErrors.NotFound;
+        }
+
+        var declined = wish.Decline(currentActor.Get().Id, reason, clock.GetUtcNow());
+        return declined.IsSuccess ? wish.Id : declined.Error;
     }
 }
 

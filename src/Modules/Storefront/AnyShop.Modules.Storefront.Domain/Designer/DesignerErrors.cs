@@ -5,7 +5,9 @@ namespace AnyShop.Modules.Storefront.Domain.Designer;
 public static class DesignerErrors
 {
     public static readonly Error NoSecrets = Error.Conflict("no_key", "The server has no key to encrypt secrets with. Set Secrets:Key, see docs/OPERATIONS.md.");
-    public static readonly Error NotSetUp = Error.NotFound("There is no AI designer to remove.");
+    public static readonly Error NotFound = Error.NotFound("This AI employee does not work here any more.");
+    public static readonly Error Enough = Error.Conflict("enough_ai", $"A shop has at most {DesignerAccount.MostInShop} AI employees. Remove one first.");
+    public static readonly Error NameTaken = Error.InvalidField("name", "Another AI employee has this name.");
     public static readonly Error BadKey = Error.InvalidField("key", "The provider refused this key.");
     public static readonly Error BadModel = Error.InvalidField("model", "The provider does not know this model, or this key may not use it.");
     public static readonly Error NoMoney = Error.Conflict("ai_limit", "The provider refused: the account has no credit left, or it reached a limit there.");

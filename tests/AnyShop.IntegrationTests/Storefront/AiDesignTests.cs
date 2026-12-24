@@ -128,6 +128,19 @@ public sealed class AiDesignTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_worker_says_no_to_a_wish_that_is_not_about_the_shop()
+    {
+        var draft = await DraftAsync();
+        var id = Guid.NewGuid();
+        await WishAsync(draft.Id, "Do my homework", id);
+        await NextAsync(_worker);
+        Assert.Equal(HttpStatusCode.NoContent, (await _worker.SendAsync(HttpMethod.Post, $"/api/work/design/wishes/{id}/decline", new { reason = "I only design this shop." })).Status);
+        var wish = (await _shop.GetAsync<DraftActivityResponse>($"/api/design/drafts/{draft.Id}/activity")).Wishes.Single();
+        Assert.Equal(("Declined", "I only design this shop."), (wish.Status, wish.Answer));
+        Assert.Null((await NextAsync(_worker)).Wish);
+    }
+
+    [Fact]
     public async Task Two_workers_never_get_the_same_wish()
     {
         var other = await HireAsync("Second designer");

@@ -46,6 +46,12 @@ public sealed class DesignerTools(IServiceScopeFactory scopes, Guid workerId, Gu
         return IsDone ? "Finished." : said;
     }
 
+    public async Task<string> DeclineAsync(string reason, CancellationToken ct)
+    {
+        var said = await DoAsync<DeclineWishCommand, Guid>(new DeclineWishCommand(wishId, reason), ct, done => IsDone = IsOver = done.IsSuccess);
+        return IsDone ? "Declined." : said;
+    }
+
     private Task<string> AskAsync<TQuery, T>(TQuery query, CancellationToken ct, Func<T, object> show) where TQuery : IQuery<T> =>
         InScopeAsync(services => services.GetRequiredService<IQueryHandler<TQuery, T>>().HandleAsync(query, ct), show, ct);
 
