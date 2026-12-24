@@ -12,7 +12,7 @@ public static class PageDefinition
     public const int MaxBlocks = 40;
 
     /// <summary>Addresses that the web shop uses itself.</summary>
-    public static readonly IReadOnlyList<string> ReservedKeys = ["products", "product", "cart", "checkout", "track", "order", "search", "admin", "api"];
+    public static readonly IReadOnlyList<string> ReservedKeys = ["products", "product", "cart", "checkout", "track", "order", "paid", "search", "admin", "api"];
 
     public static readonly IReadOnlyList<Field> Fields =
     [

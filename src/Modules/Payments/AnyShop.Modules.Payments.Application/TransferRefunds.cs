@@ -6,6 +6,7 @@ using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Payments.Contracts;
 using AnyShop.Modules.Payments.Domain;
+using AnyShop.Modules.Payments.Domain.Gateways;
 using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Payments.Application;
@@ -26,7 +27,8 @@ internal sealed class TransferRefunds(
                 : RequestFingerprint.Reused;
         }
 
-        var waiting = (await requests.GetByOrderAsync(orderId, ct)).Where(r => r.Status == RefundRequestStatus.Waiting).Sum(r => r.Amount);
+        var waiting = (await requests.GetByOrderAsync(orderId, ct)).Where(r => r.Status == RefundRequestStatus.Waiting).Sum(r => r.Amount)
+            + await db.Query<GatewayRefund>().Where(r => r.OrderId == orderId && r.Status == GatewayRefundStatus.Waiting).SumAsync(r => r.Amount, ct);
         if (amount > owed - waiting)
         {
             return PaymentErrors.RefundOverOwed(Math.Max(0, owed - waiting));

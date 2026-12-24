@@ -1,5 +1,6 @@
 using AnyShop.Common.Presentation.Endpoints;
 using AnyShop.Modules.Orders.Application;
+using AnyShop.Modules.Orders.Application.Online;
 using AnyShop.Modules.Orders.Domain.Online;
 using AnyShop.Modules.Orders.Domain.Orders;
 using AnyShop.Modules.Orders.Domain.Returns;
@@ -13,8 +14,9 @@ namespace AnyShop.Modules.Orders.Infrastructure;
 
 public static class OrdersModule
 {
-    public static IServiceCollection AddOrdersModule(this IServiceCollection services) =>
+    public static IServiceCollection AddOrdersModule(this IServiceCollection services, Uri webUrl) =>
         services
+            .AddSingleton(new WebLinks(webUrl))
             .AddOrdersApplication()
             .AddEndpoints(Presentation.AssemblyReference.Assembly)
             .AddScoped<IOrderRepository, OrderRepository>()

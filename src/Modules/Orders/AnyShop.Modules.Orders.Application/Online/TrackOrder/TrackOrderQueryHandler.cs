@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Orders.Application.Online.TrackOrder;
 
-internal sealed class TrackOrderQueryHandler(IReadDb db, IPayments payments, IPayoutAccount payout) : IQueryHandler<TrackOrderQuery, TrackedOrderResponse>
+internal sealed class TrackOrderQueryHandler(IReadDb db, IPayments payments, IGatewayPayments gateway, IPayoutAccount payout) : IQueryHandler<TrackOrderQuery, TrackedOrderResponse>
 {
     public async Task<Result<TrackedOrderResponse>> HandleAsync(TrackOrderQuery query, CancellationToken ct)
     {
@@ -33,7 +33,14 @@ internal sealed class TrackOrderQueryHandler(IReadDb db, IPayments payments, IPa
             account is null ? null : new TransferInstructions(account.BankName, account.AccountNumber, account.Holder, due, Message(order),
                 VietQr.Create(account.BankCode, account.AccountNumber, due, order.Currency, Message(order))),
             shipment is null ? null : new TrackedShipment(shipment.Carrier, shipment.TrackingCode, shipment.SentAt),
-            [.. order.Lines.OrderBy(l => l.Position).Select(l => new TrackedLine(l.ProductName, l.Options, hasGoods ? l.Serial : null, l.Quantity, l.UnitPrice, l.LineTotal))]);
+            [.. order.Lines.OrderBy(l => l.Position).Select(l => new TrackedLine(l.ProductName, l.Options, hasGoods ? l.Serial : null, l.Quantity, l.UnitPrice, l.LineTotal))],
+            due > 0 && order.PaymentChoice == PaymentChoice.Online ? await GetOnlineStateAsync(order.Id, ct) : null);
+    }
+
+    private async Task<OnlinePaymentState> GetOnlineStateAsync(Guid orderId, CancellationToken ct)
+    {
+        var last = (await gateway.GetAsync(orderId, ct)).Payments.LastOrDefault();
+        return new OnlinePaymentState(await gateway.FindNameAsync(ct), last?.Status == "Open", last?.Status == "Failed" ? last.Detail ?? "The payment did not work." : null);
     }
 
     /// <summary>A customer can stop an order that nobody paid or packed yet. Everything else needs the shop.</summary>

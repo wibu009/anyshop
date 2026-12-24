@@ -12,6 +12,7 @@ using AnyShop.Modules.Inventory.Application.Locations;
 using AnyShop.Modules.Inventory.Infrastructure;
 using AnyShop.Modules.Orders.Infrastructure;
 using AnyShop.Modules.Payments.Infrastructure;
+using AnyShop.Modules.Payments.Infrastructure.Gateways;
 using AnyShop.Modules.Storefront.Infrastructure;
 using System.Text.Json.Serialization;
 
@@ -35,17 +36,24 @@ if (identity.AiAgentAccounts && !builder.Environment.IsDevelopment())
 
 var connectionString = builder.Configuration.GetConnectionString("AnyShop")
     ?? throw new InvalidOperationException("Set the connection string ConnectionStrings:AnyShop.");
-builder.Services.AddAnyShopDatabase(connectionString);
+builder.Services.AddAnyShopDatabase(connectionString,
+    builder.Configuration["Secrets:Key"] ?? (builder.Environment.IsDevelopment() ? DevelopmentSecrets.LoadOrCreateKey() : null));
 builder.Services.AddSingleton(Currency.FromCode(builder.Configuration["Shop:Currency"]));
 var webUrl = builder.Configuration.GetValue<Uri>("Shop:WebUrl")
     ?? throw new InvalidOperationException("Set Shop:WebUrl to the address of the web app.");
+var vnpay = builder.Configuration.GetSection("Gateways:Vnpay").Get<VnpayOptions>() ?? new VnpayOptions();
+if (vnpay.Simulator is not null && !builder.Environment.IsDevelopment() && !builder.Environment.IsEnvironment("Testing"))
+{
+    throw new InvalidOperationException("Gateways:Vnpay:Simulator plays a payment gateway. Anyone could pay with it for free, so it is allowed only in Development.");
+}
+
 builder.Services
     .AddConfigurationModule(webUrl)
     .AddStorefrontModule()
     .AddCatalogModule()
     .AddInventoryModule(new InventorySettings(identity.AiAgentAccounts ? ["Main shop", AiAgentAccounts.LocationName] : ["Main shop"]))
-    .AddPaymentsModule()
-    .AddOrdersModule()
+    .AddPaymentsModule(vnpay, webUrl)
+    .AddOrdersModule(webUrl)
     // After inventory, because the sample staff account needs a location.
     .AddIdentityModule(identity, builder.Configuration.GetSection("Mail").Get<MailSettings>() ?? new MailSettings(), webUrl,
         allowHttpCookies: builder.Environment.IsDevelopment());

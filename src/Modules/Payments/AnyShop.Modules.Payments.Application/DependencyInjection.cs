@@ -1,5 +1,7 @@
 using System.Reflection;
 using AnyShop.Common.Application;
+using AnyShop.Modules.Identity.Contracts;
+using AnyShop.Modules.Payments.Application.Gateways;
 using AnyShop.Modules.Payments.Contracts;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -13,5 +15,9 @@ public static class DependencyInjection
             .AddScoped<DailyRefunds>()
             .AddScoped<IPayments, PaymentService>()
             .AddScoped<ITransferRefunds, TransferRefunds>()
-            .AddScoped<IDeliveryCash, DeliveryCash>();
+            .AddScoped<IDeliveryCash, DeliveryCash>()
+            .AddScoped<GatewayAccounts>()
+            .AddScoped<GatewayPayments>()
+            .AddScoped<IGatewayPayments>(provider => provider.GetRequiredService<GatewayPayments>())
+            .AddScoped<ISensitiveSetting, GatewaySetupChange>();
 }

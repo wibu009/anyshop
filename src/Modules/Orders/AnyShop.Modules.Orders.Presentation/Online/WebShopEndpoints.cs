@@ -4,10 +4,12 @@ using AnyShop.Common.Presentation.Endpoints;
 using AnyShop.Common.Presentation.Results;
 using AnyShop.Modules.Orders.Application.Online.CancelByCustomer;
 using AnyShop.Modules.Orders.Application.Online.FindTracking;
+using AnyShop.Modules.Orders.Application.Online.PayOnline;
 using AnyShop.Modules.Orders.Application.Online.PlaceOrder;
 using AnyShop.Modules.Orders.Application.Online.QuoteCart;
 using AnyShop.Modules.Orders.Application.Online.TrackOrder;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 
 namespace AnyShop.Modules.Orders.Presentation.Online;
@@ -41,5 +43,13 @@ internal sealed class WebShopEndpoints : IEndpoint
             CancelByCustomerCommand command, ICommandHandler<CancelByCustomerCommand, string> handler, CancellationToken ct) =>
             (await handler.HandleAsync(command, ct)).ToNoContent())
             .RequireRateLimiting(RateLimits.Order);
+        shop.MapPost("/orders/pay", async (TokenBody body, HttpContext context, ICommandHandler<PayOnlineCommand, Uri> handler, CancellationToken ct) =>
+            (await handler.HandleAsync(new PayOnlineCommand(body.Token, context.Connection.RemoteIpAddress?.ToString() ?? "127.0.0.1"), ct)).ToOk())
+            .RequireRateLimiting(RateLimits.Order);
+        shop.MapPost("/orders/check-payment", async (CheckPaymentCommand command, ICommandHandler<CheckPaymentCommand, string> handler, CancellationToken ct) =>
+            (await handler.HandleAsync(command, ct)).ToNoContent())
+            .RequireRateLimiting(RateLimits.Order);
     }
+
+    private sealed record TokenBody(string? Token);
 }

@@ -43,6 +43,13 @@ public sealed class Payment
             Id = Guid.CreateVersion7(), OrderId = orderId, Method = PaymentMethod.CashOnDelivery, Amount = amount, Actor = actor, CreatedAt = now,
         };
 
+    /// <param name="id">The ID of the try, so the same money is never recorded twice.</param>
+    public static Payment Gateway(Guid id, Guid orderId, decimal amount, DateTimeOffset now) =>
+        new()
+        {
+            Id = id, OrderId = orderId, Method = PaymentMethod.Gateway, Amount = amount, Actor = Actor.Customer, CreatedAt = now,
+        };
+
     public static Payment Exchange(Guid orderId, decimal amount, Actor actor, DateTimeOffset now) =>
         new()
         {

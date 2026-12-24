@@ -16,7 +16,13 @@ public sealed record TrackedOrderResponse(
     string Number, string Stage, string Delivery, string Payment, string Currency, decimal GoodsTotal, decimal DeliveryFee, decimal Total,
     decimal AmountPaid, decimal AmountRefunded, decimal AmountDue, DateTimeOffset CreatedAt, DateTimeOffset? PayBefore, DateTimeOffset? ReturnableUntil,
     string? CancelReason, bool CanCancel, string ContactName, string ContactPhone, TransferInstructions? Transfer, TrackedShipment? Shipment,
-    IReadOnlyList<TrackedLine> Lines);
+    IReadOnlyList<TrackedLine> Lines, OnlinePaymentState? Online);
+
+/// <summary>Only while the customer can still pay online.</summary>
+/// <param name="Gateway">Null if the shop turned it off in the meantime.</param>
+/// <param name="IsBeingChecked">A try has no result yet.</param>
+/// <param name="Problem">Why the last try did not work.</param>
+public sealed record OnlinePaymentState(string? Gateway, bool IsBeingChecked, string? Problem);
 
 public sealed record TrackedLine(string ProductName, string Options, string? Serial, decimal Quantity, decimal UnitPrice, decimal LineTotal);
 

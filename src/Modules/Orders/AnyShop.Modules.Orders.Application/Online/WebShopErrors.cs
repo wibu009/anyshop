@@ -22,6 +22,10 @@ internal static class WebShopErrors
     public static readonly Error CannotCancel = Error.Conflict(
         "cannot_cancel", "This order can no longer be cancelled here. Please contact the shop.");
 
+    public static readonly Error NothingToPay = Error.Conflict("nothing_to_pay", "There is nothing to pay for this order.");
+
+    public static readonly Error PayingTimeOver = Error.Conflict("paying_time_over", "The time to pay for this order is over. Please order again.");
+
     public static Error NotForSale(string product) => Error.Conflict("not_for_sale", $"\"{product}\" is not for sale any more. Remove it from the cart.");
 
     public static Error TooManyPieces(string product, decimal most) =>

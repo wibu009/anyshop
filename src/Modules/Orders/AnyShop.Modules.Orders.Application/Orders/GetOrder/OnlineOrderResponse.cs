@@ -1,5 +1,6 @@
 using AnyShop.Common.Domain;
 using AnyShop.Modules.Identity.Contracts;
+using AnyShop.Modules.Payments.Contracts;
 
 namespace AnyShop.Modules.Orders.Application.Orders.GetOrder;
 
@@ -9,7 +10,11 @@ namespace AnyShop.Modules.Orders.Application.Orders.GetOrder;
 public sealed record OnlineOrderResponse(
     string Delivery, string Payment, decimal DeliveryFee, DateTimeOffset? PayBefore, DateTimeOffset? ConfirmBefore, bool IsOnTheWay, decimal Due, decimal Owed,
     DateTimeOffset? CancelledAt, string? CancelReason, ContactResponse Contact, IReadOnlyList<ShipmentResponse> Shipments,
-    IReadOnlyList<RefundRequestResponse> RefundRequests);
+    IReadOnlyList<RefundRequestResponse> RefundRequests, IReadOnlyList<GatewayPaymentInfo> GatewayPayments, IReadOnlyList<GatewayRefundResponse> GatewayRefunds);
+
+/// <param name="NeedsPerson">The gateway gives no clear answer, so somebody has to look into its portal.</param>
+public sealed record GatewayRefundResponse(
+    Guid Id, Guid PaymentId, decimal Amount, string Status, bool NeedsPerson, string? Detail, DateTimeOffset RequestedAt, ActorResponse RequestedBy);
 
 /// <param name="IsMasked">The role of the reader does not allow full contact details.</param>
 public sealed record ContactResponse(

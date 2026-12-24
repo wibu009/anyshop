@@ -27,6 +27,7 @@ public sealed record StaffMember(StaffResponse Account, string Password, HttpCli
 public sealed class Shop : IAsyncLifetime
 {
     private ProductTypeResponse _bookType = null!;
+    private Dictionary<string, string> _settings = [];
 
     public TestDatabase Database { get; private set; } = null!;
     public ShopFactory Factory { get; private set; } = null!;
@@ -37,9 +38,10 @@ public sealed class Shop : IAsyncLifetime
     public Guid ShiftId { get; private set; }
 
     /// <summary>For tests that change settings or shifts, which the tests of one class would otherwise share.</summary>
-    public static async Task<Shop> StartAsync()
+    /// <param name="settings">Settings of the server, such as the address of a payment gateway.</param>
+    public static async Task<Shop> StartAsync(Dictionary<string, string>? settings = null)
     {
-        var shop = new Shop();
+        var shop = new Shop { _settings = settings ?? [] };
         await shop.InitializeAsync();
         return shop;
     }
@@ -47,7 +49,7 @@ public sealed class Shop : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         Database = await TestDatabase.CreateAsync();
-        Factory = new ShopFactory(Database.ConnectionString);
+        Factory = new ShopFactory(Database.ConnectionString) { Settings = _settings };
         Owner = await Factory.SignInAsync();
         LocationId = (await GetAsync<List<LocationResponse>>("/api/locations")).Single().Id;
         ShiftId = await OpenShiftAsync("Main", 1_000_000);

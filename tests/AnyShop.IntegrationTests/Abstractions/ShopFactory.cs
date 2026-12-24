@@ -2,6 +2,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using AnyShop.Common.Application.Serialization;
+using AnyShop.Common.Infrastructure.Outbox;
 using AnyShop.Modules.Identity.Application.Abstractions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -58,6 +59,8 @@ public sealed class ShopFactory(string connectionString) : WebApplicationFactory
         builder.ConfigureTestServices(services =>
         {
             services.AddSingleton<TimeProvider>(Clock);
+            // The tests do this work themselves, so they decide when it happens.
+            services.Remove(services.Single(s => s.ImplementationType == typeof(OutboxWorker)));
             if (!UsesRealMail)
             {
                 services.AddSingleton<IMessageChannel>(Mailbox);

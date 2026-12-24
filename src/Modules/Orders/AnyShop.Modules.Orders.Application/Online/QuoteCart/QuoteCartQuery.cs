@@ -10,11 +10,12 @@ namespace AnyShop.Modules.Orders.Application.Online.QuoteCart;
 public sealed record QuoteCartQuery(List<CartLine>? Lines, DeliveryMethod? Delivery) : IQuery<CartResponse>;
 
 /// <param name="Problems">What the customer has to change before ordering.</param>
+/// <param name="GatewayName">Who takes the payment if the customer pays online.</param>
 /// <param name="FreeDeliveryFrom">Empty if the shop does not offer that.</param>
 public sealed record CartResponse(
     string Currency, IReadOnlyList<CartLineResponse> Lines, decimal GoodsTotal, decimal Tax, bool PricesIncludeTax, decimal DeliveryFee, decimal Total,
     decimal? FreeDeliveryFrom, IReadOnlyList<DeliveryMethod> DeliveryMethods, IReadOnlyList<PaymentChoice> PaymentChoices, decimal HoursToPay,
-    IReadOnlyList<string> Problems);
+    IReadOnlyList<string> Problems, string? GatewayName);
 
 /// <param name="Available">How many the customer can order at most.</param>
 public sealed record CartLineResponse(
