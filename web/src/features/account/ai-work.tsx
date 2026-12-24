@@ -31,8 +31,18 @@ const states: Record<Wish['status'], [string, string | undefined]> = {
 export function useAiWork() {
   const { data, error, reload } = useLoad<AiWork[]>('/ai-employees/work')
   useEffect(() => {
-    const timer = setInterval(() => !document.hidden && void reload(), 3000)
-    return () => clearInterval(timer)
+    let timer: ReturnType<typeof setTimeout>
+    let isGone = false
+    // The next question waits for the answer, so a slow connection still shows something.
+    const next = async () => {
+      if (!document.hidden) await reload()
+      if (!isGone) timer = setTimeout(() => void next(), 3000)
+    }
+    timer = setTimeout(() => void next(), 3000)
+    return () => {
+      isGone = true
+      clearTimeout(timer)
+    }
   }, [reload])
   return { work: data, error }
 }
@@ -43,7 +53,7 @@ export function AiWorkList({ work }: { work: AiWork[] }) {
     <section className="job" aria-labelledby="work">
       <h2 id="work">What they do and did</h2>
       <p className="muted">
-        Open one to see every step. This list is about the design. Suggestions are under <a href="#/reorder">What to reorder</a>, and what was set up in a chat is in the <a href="#/audit-log">audit log</a>.
+        Open one to see its steps. An AI on your computer only shows what it changed. This list is about the design. Suggestions are under <a href="#/reorder">What to reorder</a>, and what was set up in a chat is in the <a href="#/audit-log">audit log</a>.
       </p>
       {work.length === 0 && <p>Nobody asked for anything yet.</p>}
       <div className="work-list">
@@ -60,7 +70,7 @@ export function AiWorkList({ work }: { work: AiWork[] }) {
               </small>
             </summary>
             <p>{item.text}</p>
-            <WishSteps steps={item.steps} status={item.status} movedAt={item.movedAt} />
+            <WishSteps steps={item.steps} status={item.status} movedAt={item.movedAt} isInShop={item.workerId !== null} />
             {item.answer && <blockquote>{item.answer}</blockquote>}
             <p className="muted">
               {item.askedBy} asked.{item.tokens > 0 && ` It used about ${new Intl.NumberFormat('en').format(item.tokens)} tokens.`} <a href={`#/design/${item.draftId}`}>Open the draft</a>

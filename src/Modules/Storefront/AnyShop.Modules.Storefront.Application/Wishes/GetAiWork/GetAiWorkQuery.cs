@@ -29,6 +29,6 @@ internal sealed class GetAiWorkQueryHandler(IReadDb db, IActorNames actorNames) 
         var steps = (await db.Query<WishStep>().Where(s => ids.Contains(s.WishId)).OrderBy(s => s.At).ThenBy(s => s.Id).ToListAsync(ct)).ToLookup(s => s.WishId);
         var names = await actorNames.LoadAsync([.. wishes.Select(w => w.Actor)], ct);
         return wishes.ConvertAll(w => new AiWorkResponse(w.Id, w.DraftId, w.Text, w.Status.ToString(), w.Answer, w.DoneBy, w is { Status: WishStatus.Working, RunId: not null } ? w.DesignerId : null,
-            names[w.Actor].Name, w.Tokens, w.CreatedAt, w.MovedAt, [.. steps[w.Id].Select(s => new StepResponse(s.At, s.Text))]));
+            names[w.Actor].Name, w.Tokens, w.CreatedAt, w.MovedAt, [.. steps[w.Id].TakeLast(StepResponse.Most).Select(s => new StepResponse(s.At, s.Text))]));
     }
 }

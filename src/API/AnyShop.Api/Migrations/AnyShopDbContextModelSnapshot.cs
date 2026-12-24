@@ -3195,10 +3195,6 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("character varying(2000)")
                         .HasColumnName("answer");
 
-                    b.Property<DateTimeOffset?>("BuiltInAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("built_in_at");
-
                     b.Property<Guid?>("ChosenId")
                         .HasColumnType("uuid")
                         .HasColumnName("chosen_id");
@@ -3304,6 +3300,10 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("at");
 
+                    b.Property<Guid?>("BegunBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("begun_by");
+
                     b.Property<string>("Text")
                         .IsRequired()
                         .HasMaxLength(300)
@@ -3316,6 +3316,10 @@ namespace AnyShop.Api.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_design_wish_steps");
+
+                    b.HasIndex("BegunBy", "At")
+                        .HasDatabaseName("ix_design_wish_steps_begun_by_at")
+                        .HasFilter("begun_by IS NOT NULL");
 
                     b.HasIndex("WishId", "At")
                         .HasDatabaseName("ix_design_wish_steps_wish_id_at");

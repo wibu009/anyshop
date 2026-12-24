@@ -591,10 +591,66 @@ public sealed class BuiltInDesignerTests : IAsyncLifetime
         await shop.Owner.ConfirmAsync();
         Assert.Equal(["a-model", "b-model"], (await shop.PostAsync("/api/ai-employees/models", new { provider = "Local" })).Read<List<string>>());
         _ai.Next(Text("yes"));
-        var saved = await shop.Owner.SendAsync(HttpMethod.Put, $"/api/ai-employees/{Mai}", new { name = "Mai", provider = "Local", address = "http://10.0.0.1/v1", model = "some-model", mostPerDay = 30 });
+        var saved = await shop.Owner.SendAsync(HttpMethod.Put, $"/api/ai-employees/{Mai}", new { name = "Mai", provider = "Local", address = "http://10.0.0.1/v1", model = "some-model", mostPerDay = 30, key = "typed-for-another-provider" });
         Assert.True(saved.Status == HttpStatusCode.OK, saved.Body);
         Assert.Equal("none for localhost", Assert.Single(_ai.Keys));
         Assert.Null(saved.Read<DesignersResponse>().Designers.Single().Problem);
+    }
+
+    /// <summary>Whoever begins, pays. So a wish that changes hands counts for both.</summary>
+    [Fact]
+    public async Task A_wish_that_changes_hands_counts_for_everybody_who_began_it()
+    {
+        var nam = Guid.NewGuid();
+        _ai.Next(Text("yes"), Text("yes"));
+        await SetUpAsync("OpenAi", null, mostPerDay: 1);
+        await PutAsync("OpenAi", null, Key, id: nam, name: "Nam");
+        await WishAsync();
+        using var stop = new CancellationTokenSource();
+        _ai.Next(Call("read_design", new { }), Call("finish", new { answer = "Nam did it." }));
+        var round = _ai.Requests.Count + 1;
+        _ai.During = now => now == round ? stop.CancelAsync() : Task.CompletedTask;
+        await WorkAsync(stop.Token);
+        Assert.True(await WorkAsync(id: nam));
+        Assert.Equal([1, 1], (await _shop.GetAsync<DesignersResponse>("/api/ai-employees")).Designers.Select(d => d.DoneToday));
+        await WishAsync();
+        Assert.False(await WorkAsync());
+    }
+
+    /// <summary>One of its limits was too much. The next AI would only do the same.</summary>
+    [Fact]
+    public async Task A_wish_that_locks_an_AI_ends()
+    {
+        var nam = Guid.NewGuid();
+        _ai.Next(Text("yes"), Text("yes"));
+        await SetUpAsync("OpenAi", null, mostPerDay: 1);
+        await PutAsync("OpenAi", null, Key, id: nam, name: "Nam");
+        var draft = await WishAsync();
+        var edits = Enumerable.Repeat(new { section = "pages", key = "home", path = "blocks/0/title", value = "x" }, 200);
+        _ai.Next([.. Enumerable.Range(1, 29).Select(i => Call("edit_design", new { revision = i, edits }))]);
+        Assert.True(await WorkAsync());
+        Assert.Contains("so it was locked", (await ActivityAsync(draft)).Wishes.Single().Answer);
+        Assert.False(await WorkAsync(id: nam));
+    }
+
+    /// <summary>Some providers know the old name of a field, some the new one, and some none.</summary>
+    [Fact]
+    public async Task A_typed_provider_may_not_know_how_to_limit_an_answer()
+    {
+        _ai.RefusedFields = ["max_completion_tokens", "max_tokens"];
+        _ai.Next(Text("yes"));
+        Assert.Equal(HttpStatusCode.OK, (await SetUpAsync("Compatible", "https://ai.example/v1")).Status);
+        Assert.Equal(3, _ai.Requests.Count);
+    }
+
+    [Theory]
+    [InlineData("192.168.1.5:11434/v1")]
+    [InlineData("localhost:11434/v1")]
+    [InlineData("file:///tmp")]
+    public async Task A_wrong_address_of_a_local_AI_shows_up_at_the_start(string address)
+    {
+        var error = await Assert.ThrowsAnyAsync<Exception>(() => Shop.StartAsync(new() { ["Ai:LocalAddress"] = address }));
+        Assert.Contains("Ai:LocalAddress", error.ToString());
     }
 
     /// <summary>A list that is wrong helps nobody, so at least everything in it can be used.</summary>
@@ -674,6 +730,7 @@ public sealed class BuiltInDesignerTests : IAsyncLifetime
         /// <summary>What a provider like OpenAI says about the costs, as JSON.</summary>
         public string Usage { get; set; } = """{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2}""";
         public int RefusedOnly { get; set; } = int.MaxValue;
+        public string[] RefusedFields { get; set; } = [];
         public List<string> Requests { get; } = [];
         public List<string> Keys { get; } = [];
 
@@ -706,6 +763,11 @@ public sealed class BuiltInDesignerTests : IAsyncLifetime
             }
 
             Requests.Add(await request.Content!.ReadAsStringAsync(cancellationToken));
+            if (RefusedFields.Any(f => Requests[^1].Contains($"\"{f}\"")))
+            {
+                return new HttpResponseMessage(HttpStatusCode.BadRequest) { Content = Json(new { error = "unknown field" }) };
+            }
+
             Keys.Add($"{request.Headers.Authorization!.Parameter} for {request.RequestUri.Host}");
             if (During is not null)
             {

@@ -16,6 +16,7 @@ public interface IDesignerAi
     Task<Result> WorkAsync(DesignerSetup setup, string instructions, string task, DesignerTools tools, CancellationToken ct);
 }
 
+/// <param name="LimitField">How the provider calls the length of an answer.</param>
 /// <param name="IsTyped">The owner typed the address, so it must never lead into the network of the server.</param>
 public sealed record DesignerSetup(AiDialect Dialect, string LimitField, Uri Address, bool IsTyped, string Model, string Key)
 {

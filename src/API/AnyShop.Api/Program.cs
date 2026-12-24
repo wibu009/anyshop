@@ -47,6 +47,10 @@ builder.Services.AddAnyShopDatabase(connectionString,
 builder.Services.AddSingleton(Currency.FromCode(builder.Configuration["Shop:Currency"]));
 var webUrl = builder.Configuration.GetValue<Uri>("Shop:WebUrl")
     ?? throw new InvalidOperationException("Set Shop:WebUrl to the address of the web app.");
+var localAi = builder.Configuration["Ai:LocalAddress"] is { Length: > 0 } local
+    ? Uri.TryCreate(local, UriKind.Absolute, out var address) && (address.Scheme == Uri.UriSchemeHttp || address.Scheme == Uri.UriSchemeHttps) ? address
+        : throw new InvalidOperationException("Ai:LocalAddress has to be a whole address, such as http://localhost:11434/v1.")
+    : null;
 var vnpay = builder.Configuration.GetSection("Gateways:Vnpay").Get<VnpayOptions>() ?? new VnpayOptions();
 if (vnpay.Simulator is not null && !builder.Environment.IsDevelopment() && !builder.Environment.IsEnvironment("Testing"))
 {
@@ -55,7 +59,7 @@ if (vnpay.Simulator is not null && !builder.Environment.IsDevelopment() && !buil
 
 builder.Services
     .AddConfigurationModule(webUrl)
-    .AddStorefrontModule(webUrl, builder.Configuration.GetValue<Uri>("Ai:LocalAddress"))
+    .AddStorefrontModule(webUrl, localAi)
     .AddCatalogModule()
     .AddInventoryModule(new InventorySettings(identity.AiAgentAccounts ? ["Main shop", AiAgentAccounts.LocationName] : ["Main shop"]))
     .AddPaymentsModule(vnpay, webUrl)

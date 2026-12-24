@@ -9,6 +9,8 @@ export interface Wish {
   answer: string | null
   /** What it did so far. Only for the newest wish. */
   steps: Step[]
+  /** An AI in the shop works on it, and not one on another computer. */
+  isInShop: boolean
   /** The AI that does it, or was asked to. */
   by: string | null
   createdAt: string

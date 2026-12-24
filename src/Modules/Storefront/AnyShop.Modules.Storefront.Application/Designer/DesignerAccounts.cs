@@ -31,11 +31,11 @@ internal sealed class DesignerAccounts(ISecretBox secrets, LocalAi local, IBuilt
         ? local.Find(account.Provider) is null ? "The server has no Ai:LocalAddress any more, so it does not know where this AI is."
             : "The server has another Secrets:Key than before, so it cannot open the saved key. Enter it again." : await workers.FindProblemAsync(account.WorkerId, ct);
 
-    /// <summary>A new key does not start the day anew: the wishes remember the employee, not the worker.</summary>
+    /// <summary>The wishes that it began, also if somebody else finished them. A new key does not start the day anew.</summary>
     public Task<int> CountTodayAsync(Guid designerId, CancellationToken ct)
     {
         var since = clock.GetUtcNow().AddDays(-1);
-        return db.Query<DesignWish>().CountAsync(w => w.DesignerId == designerId && w.BuiltInAt >= since, ct);
+        return db.Query<WishStep>().Where(s => s.BegunBy == designerId && s.At >= since).Select(s => s.WishId).Distinct().CountAsync(ct);
     }
 
     /// <summary>Whether it could take a wish. It may be busy with another one.</summary>
@@ -68,7 +68,8 @@ internal sealed class DesignerAccounts(ISecretBox secrets, LocalAi local, IBuilt
         checks.That(provider is null || (isTyped ? typed?.Length <= 200 && Uri.TryCreate(typed, UriKind.Absolute, out address) && address.Scheme == Uri.UriSchemeHttps
             && address.UserInfo.Length == 0 && address.IsDefaultPort && address.Query.Length == 0 && address.Fragment.Length == 0 : Uri.TryCreate(provider.Address, UriKind.Absolute, out address)),
             "address", "Enter the https address of the provider, such as https://openrouter.ai/api/v1, without a port and without anything after a question mark.");
-        var key = checks.OptionalText(newKey, "key", "The key", 500);
+        // A key that somebody typed before choosing a local AI belongs to another provider.
+        var key = provider is { NeedsKey: false } ? null : checks.OptionalText(newKey, "key", "The key", 500);
         if (key is null && old is not null && old.Provider == providerKey && old.Address == (isTyped ? address?.ToString() : null))
         {
             // Never to another address: somebody could collect the saved key there.

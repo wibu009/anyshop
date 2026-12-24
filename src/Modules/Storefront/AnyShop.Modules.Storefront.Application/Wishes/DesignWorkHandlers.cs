@@ -57,6 +57,11 @@ internal sealed class TakeWishCommandHandler(IWishRepository wishes, DesignerAcc
                 continue;
             }
 
+            if (wish.EndIfOld(now))
+            {
+                continue;
+            }
+
             // A worker that starts again goes on with its own wish.
             var isFree = wish.WorkerId == actor.Id || (wish.Status == WishStatus.Working ? now - wish.MovedAt > DesignWish.Patience : !await accounts.IsReservedAsync(wish, ct));
             if (isFree && wish.TryTake(actor.Id, name, now))

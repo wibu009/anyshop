@@ -64,9 +64,6 @@ public sealed class DesignWish
     public Guid? RunId { get; private set; }
     public int Runs { get; private set; }
 
-    /// <summary>When the designer in the server first began with it. This is what its limit for a day counts.</summary>
-    public DateTimeOffset? BuiltInAt { get; private set; }
-
     /// <summary>When it last changed or was worked on.</summary>
     public DateTimeOffset MovedAt { get; private set; }
     public Actor Actor { get; private set; } = null!;
@@ -152,9 +149,7 @@ public sealed class DesignWish
             return false;
         }
 
-        // It counts for the day on which this AI began, so a wish that was interrupted can go on.
-        (BuiltInAt, DesignerId) = (DesignerId == designerId ? BuiltInAt ?? now : now, designerId);
-        (Status, DoneBy, WorkerId, RunId, Runs, MovedAt) = (WishStatus.Working, name, workerId, runId, Runs + 1, now);
+        (Status, DesignerId, DoneBy, WorkerId, RunId, Runs, MovedAt) = (WishStatus.Working, designerId, name, workerId, runId, Runs + 1, now);
         return true;
     }
 
@@ -175,6 +170,18 @@ public sealed class DesignWish
         {
             GiveUp(why, now);
         }
+    }
+
+    /// <returns>True if it waited for so long that nobody expects it any more.</returns>
+    public bool EndIfOld(DateTimeOffset now)
+    {
+        if (Status != WishStatus.Waiting || now - MovedAt <= Freshness)
+        {
+            return false;
+        }
+
+        GiveUp("No AI was free for too long. Ask again if you still want it.", now);
+        return true;
     }
 
     /// <param name="why">For the person who wished.</param>

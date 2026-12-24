@@ -34,7 +34,7 @@ public sealed class DesignerTools(IServiceScopeFactory scopes, Guid workerId, Gu
         d => new { d.Revision, d.Design, d.ProductTypes, d.Problems });
 
     public Task<string> ReadSchemaAsync(string section, IReadOnlyList<string>? blocks, CancellationToken ct) =>
-        AskAsync<GetDesignSchemaQuery, DesignSchemas>(new GetDesignSchemaQuery(section, blocks ?? []), $"Looked up what is possible for {section}", ct, s => s.Sections);
+        AskAsync<GetDesignSchemaQuery, DesignSchemas>(new GetDesignSchemaQuery(section, blocks ?? []), DesignSections.All.Contains(section) ? $"Looked up what is possible for {section}" : "Looked up what is possible", ct, s => s.Sections);
 
     public Task<string> ListPicturesAsync(CancellationToken ct) =>
         AskAsync<GetPicturesForDesignQuery, PicturesForDesign>(new GetPicturesForDesignQuery(null), "Looked through the pictures", ct, p => p.Pictures);

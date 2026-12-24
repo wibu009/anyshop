@@ -60,6 +60,8 @@ export function EmployeeForm({ team, employee, onSaved, onCancel }: { team: Team
   const access = { provider: provider.key, address: isTyped ? address.trim() : null, key: key || null }
   const choose = (next: Provider) => {
     setProvider(next)
+    // It belongs to the other provider.
+    setKey('')
     setLoaded(undefined)
     setModel(next.models[0]?.id ?? '')
     setIsTyping(next.models.length === 0)

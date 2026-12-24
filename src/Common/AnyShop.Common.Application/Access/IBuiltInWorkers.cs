@@ -12,6 +12,9 @@ public interface IBuiltInWorkers
     /// <returns>Why it cannot work, for the owner. Null if it can.</returns>
     Task<string?> FindProblemAsync(Guid workerId, CancellationToken ct);
 
+    /// <summary>Whether it went over a limit. Then its work is suspicious, and nobody else should go on with it.</summary>
+    Task<bool> IsLockedAsync(Guid workerId, CancellationToken ct);
+
     /// <summary>The caller saves the change.</summary>
     Task CloseAsync(Guid workerId, CancellationToken ct);
 

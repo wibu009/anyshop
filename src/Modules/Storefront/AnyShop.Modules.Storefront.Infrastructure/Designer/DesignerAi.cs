@@ -35,7 +35,7 @@ internal sealed partial class DesignerAi(IHttpClientFactory http, ILogger<Design
     public Task<Result> TryAsync(DesignerSetup setup, CancellationToken ct) => GuardAsync(setup, async () =>
     {
         using var chat = new CarefulChatClient(Connect(setup), MostTokensPerWish, []);
-        await chat.GetResponseAsync("Answer with the word yes.", new ChatOptions { MaxOutputTokens = 2_000 }, ct);
+        await chat.GetResponseAsync("Answer with the word yes.", new ChatOptions { MaxOutputTokens = MostTokens }, ct);
     }, ct);
 
     public Task<Result> WorkAsync(DesignerSetup setup, string instructions, string task, DesignerTools tools, CancellationToken ct) => GuardAsync(setup, async () =>
@@ -106,7 +106,8 @@ internal sealed partial class DesignerAi(IHttpClientFactory http, ILogger<Design
         ApiKey = setup.Key, AuthToken = null, BaseUrl = setup.Address.ToString().TrimEnd('/'), HttpClient = http.CreateClient(Known), MaxRetries = 0, Timeout = MostTimePerAnswer,
     };
 
-    private ChatCompletionsClient OpenAi(DesignerSetup setup) => new(http.CreateClient(setup.IsLocal ? Local : setup.IsTyped ? PublicOnly : Known), setup.Address, setup.Key, setup.Model, setup.LimitField);
+    private ChatCompletionsClient OpenAi(DesignerSetup setup) => new(http.CreateClient(setup.IsLocal ? Local : setup.IsTyped ? PublicOnly : Known), setup.Address, setup.Key, setup.Model,
+        setup.IsTyped ? [setup.LimitField, "max_tokens", ""] : [setup.LimitField]);
 
     public async Task<Result<IReadOnlyList<string>>> GetModelsAsync(DesignerSetup setup, CancellationToken ct)
     {

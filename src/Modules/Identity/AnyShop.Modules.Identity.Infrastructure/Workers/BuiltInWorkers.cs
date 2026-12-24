@@ -34,6 +34,8 @@ internal sealed class BuiltInWorkers(AnyShopDbContext db, ICurrentActor currentA
             : worker.LockReason is { } reason ? $"It is locked, because it went over a limit: {reason}." : null;
     }
 
+    public Task<bool> IsLockedAsync(Guid workerId, CancellationToken ct) => db.Set<AiWorker>().AnyAsync(w => w.Id == workerId && w.LockReason != null && w.ClosedAt == null, ct);
+
     public async Task CloseAsync(Guid workerId, CancellationToken ct) =>
         (await db.Set<AiWorker>().SingleOrDefaultAsync(w => w.Id == workerId && w.IsBuiltIn, ct))?.Close(clock.GetUtcNow());
 

@@ -11,9 +11,14 @@ namespace AnyShop.Modules.Storefront.Infrastructure.Designer;
 /// Speaks the language of OpenAI, which most providers understand. An answer goes back exactly as it came: Gemini, DeepSeek
 /// and Kimi put their thoughts next to a tool call and refuse the conversation if somebody drops them.
 /// </summary>
-/// <param name="limitField">How this provider calls the longest answer.</param>
-internal sealed class ChatCompletionsClient(HttpClient http, Uri address, string key, string model, string limitField) : IChatClient
+/// <param name="limitFields">
+/// How this provider calls the longest answer. If it is unknown, all names to try: a provider that refuses a request did
+/// nothing yet. An empty name sends no limit.
+/// </param>
+internal sealed class ChatCompletionsClient(HttpClient http, Uri address, string key, string model, params string[] limitFields) : IChatClient
 {
+    private int _limitField;
+
     /// <summary>A careful guess. English has about four, other languages fewer.</summary>
     private const int CharactersPerToken = 2;
 
@@ -29,12 +34,25 @@ internal sealed class ChatCompletionsClient(HttpClient http, Uri address, string
             })]);
         }
 
-        if (options?.MaxOutputTokens is { } most)
+        JsonNode answer;
+        while (true)
         {
-            body[limitField] = most;
+            if (options?.MaxOutputTokens is { } most && limitFields[_limitField].Length > 0)
+            {
+                body[limitFields[_limitField]] = most;
+            }
+
+            try
+            {
+                answer = await SendAsync(HttpMethod.Post, "chat/completions", body, cancellationToken);
+                break;
+            }
+            catch (ProviderException e) when (e.Status == HttpStatusCode.BadRequest && _limitField < limitFields.Length - 1)
+            {
+                body.Remove(limitFields[_limitField++]);
+            }
         }
 
-        var answer = await SendAsync(HttpMethod.Post, "chat/completions", body, cancellationToken);
         if (answer["choices"] is not JsonArray { Count: > 0 } choices || choices[0]?["message"] is not JsonObject said)
         {
             throw new ProviderException(HttpStatusCode.BadGateway);

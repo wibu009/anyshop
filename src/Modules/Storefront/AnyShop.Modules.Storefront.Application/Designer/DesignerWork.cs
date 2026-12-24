@@ -70,21 +70,28 @@ internal sealed class DesignerWork(IServiceScopeFactory scopes, IDesignerAi ai, 
         using var late = new CancellationTokenSource(run.Setup.IsLocal ? MostTimeForLocal : MostTime);
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct, late.Token);
         var tools = new DesignerTools(scopes, run.WorkerId, run.Wish.Id, run.Wish.Text, token => IsStillMineAsync(run, token), clock);
-        var watch = WatchAsync(run, stop);
+        var watch = WatchAsync(run, tools, stop);
         var worked = await ai.WorkAsync(run.Setup, run.Instructions, run.Task, tools, stop.Token);
         var isLate = late.IsCancellationRequested;
         await stop.CancelAsync();
         await watch;
-        await CountAsync(run, tools.Tokens);
         if (!tools.IsDone)
         {
             // If the server stops, or the owner gives the AI a break, somebody else can go on. A cancelled wish stays cancelled.
-            await EndAsync(run, ct.IsCancellationRequested || run.IsTakenAway ? null
+            await EndAsync(run, ct.IsCancellationRequested ? null
+                : run.IsTakenAway ? await IsLockedAsync(run) ? "The AI did more than one wish may need, so it was locked. The owner sees why on the page “AI”." : null
                 : isLate ? "The AI needed too long. Look at what it changed, or try a smaller wish."
                 : worked.IsSuccess ? "The AI stopped without an answer. Look at what it changed, or try a smaller wish." : worked.Error.Message);
         }
 
+        await CountAsync(run, tools);
         return true;
+    }
+
+    private async Task<bool> IsLockedAsync(Run run)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<IBuiltInWorkers>().IsLockedAsync(run.WorkerId, CancellationToken.None);
     }
 
     private async Task<Run?> BeginAsync(Guid designerId, CancellationToken ct)
@@ -109,9 +116,9 @@ internal sealed class DesignerWork(IServiceScopeFactory scopes, IDesignerAi ai, 
                 {
                     wish.Cancel(now);
                 }
-                else if (wish.Status == WishStatus.Waiting && now - wish.MovedAt > DesignWish.Freshness)
+                else if (wish.EndIfOld(now))
                 {
-                    wish.GiveUp("No AI was free for too long. Ask again if you still want it.", now);
+                    // Whoever wished reads why.
                 }
                 else if (wish.ChosenId != account.Id && await accounts.IsReservedAsync(wish, ct))
                 {
@@ -119,7 +126,7 @@ internal sealed class DesignerWork(IServiceScopeFactory scopes, IDesignerAi ai, 
                 }
                 else if ((!isDayOver || wish.DesignerId == account.Id) && wish.TryRun(account.Id, account.Name, account.WorkerId, runId, now))
                 {
-                    wishes.Add(WishStep.Create(wish.Id, $"{account.Name} began", now));
+                    wishes.Add(WishStep.Create(wish.Id, $"{account.Name} began", now, account.Id));
                     taken = wish;
                     break;
                 }
@@ -155,11 +162,12 @@ internal sealed class DesignerWork(IServiceScopeFactory scopes, IDesignerAi ai, 
     }
 
     /// <summary>Also ends a request that the provider is still answering.</summary>
-    private async Task WatchAsync(Run run, CancellationTokenSource stop)
+    private async Task WatchAsync(Run run, DesignerTools tools, CancellationTokenSource stop)
     {
         while (!stop.IsCancellationRequested)
         {
             await Task.Delay(Pause, stop.Token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            await CountAsync(run, tools);
             try
             {
                 if (!stop.IsCancellationRequested && !await IsStillMineAsync(run, stop.Token))
@@ -174,10 +182,25 @@ internal sealed class DesignerWork(IServiceScopeFactory scopes, IDesignerAi ai, 
         }
     }
 
-    private async Task CountAsync(Run run, long tokens)
+    /// <summary>Saves what the provider counted since the last time, so a server that dies loses little of it.</summary>
+    private async Task CountAsync(Run run, DesignerTools tools)
     {
-        await using var scope = scopes.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<IWishRepository>().AddTokensAsync(run.Wish.Id, tokens, CancellationToken.None);
+        var news = tools.Tokens - run.Counted;
+        if (news == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<IWishRepository>().AddTokensAsync(run.Wish.Id, news, CancellationToken.None);
+            run.Counted += news;
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            // A number for people is no reason to stop. The next time counts it.
+        }
     }
 
     private async Task EndAsync(Run run, string? why)
@@ -197,5 +220,8 @@ internal sealed class DesignerWork(IServiceScopeFactory scopes, IDesignerAi ai, 
     {
         /// <summary>The AI may not go on: because of the owner, or because nobody wants the wish any more.</summary>
         public bool IsTakenAway { get; set; }
+
+        /// <summary>How many tokens are saved already.</summary>
+        public long Counted { get; set; }
     }
 }

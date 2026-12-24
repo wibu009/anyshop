@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { AiWorkList, useAiWork } from '../ai-work'
 import { ChatCard, ChatForm, type ChatKey } from '../chat-ai'
 import { ConnectGuide } from '../connect-guide'
@@ -70,6 +70,14 @@ export function AiPage() {
     setView(next)
     window.scrollTo(0, 0)
   }
+  // Limits and problems change while they work.
+  const progress = work?.map((item) => item.id + item.status).join()
+  const { reload: reloadShop } = shop
+  useEffect(() => {
+    if (progress === undefined) return
+    setChanged(undefined)
+    void reloadShop()
+  }, [progress, reloadShop])
   const back = () => show('jobs')
   const saved = (next: Team) => {
     setChanged(next)

@@ -128,6 +128,12 @@ internal sealed class DesignerBreaks(IDesignerRepository designers, DesignerAcco
                 return DesignerErrors.NotFound;
             }
 
+            if (account.IsPaused == isPaused)
+            {
+                // Somebody else did it already. Its work goes on.
+                return await accounts.ShowAsync(await designers.GetAllAsync(ct), ct);
+            }
+
             account.Pause(isPaused, clock.GetUtcNow());
             audit.Record(new AuditEvent("ai-employee.changed", "AI employee", account.Id.ToString(), $"{(isPaused ? "Gave a break to" : "Called back")} the AI \"{account.Name}\""));
             await unitOfWork.SaveChangesAsync(ct);

@@ -15,9 +15,16 @@ public sealed record DraftActivityResponse(int Revision, bool IsOpen, IReadOnlyL
 public sealed record WishResponse(Guid Id, string Text, string Status, string? Answer, string? By, DateTimeOffset CreatedAt, DateTimeOffset MovedAt)
 {
     public IReadOnlyList<StepResponse> Steps { get; init; } = [];
+
+    /// <summary>An AI in the server works on it, which says every few seconds that it is alive.</summary>
+    public bool IsInShop { get; init; }
 }
 
-public sealed record StepResponse(DateTimeOffset At, string Text);
+public sealed record StepResponse(DateTimeOffset At, string Text)
+{
+    /// <summary>Of one wish. An AI on another computer could write thousands.</summary>
+    internal const int Most = 100;
+}
 
 /// <summary>Whom one can ask. People who design see names and nothing about keys.</summary>
 [Requires(Permission.PrepareConfiguration)]

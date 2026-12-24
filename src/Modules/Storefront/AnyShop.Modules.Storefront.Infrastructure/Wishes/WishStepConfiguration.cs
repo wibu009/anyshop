@@ -13,5 +13,6 @@ internal sealed class WishStepConfiguration : IEntityTypeConfiguration<WishStep>
         builder.Property(s => s.Text).HasMaxLength(WishStep.MostText);
         builder.HasOne<DesignWish>().WithMany().HasForeignKey(s => s.WishId).OnDelete(DeleteBehavior.Cascade);
         builder.HasIndex(s => new { s.WishId, s.At });
+        builder.HasIndex(s => new { s.BegunBy, s.At }).HasFilter("begun_by IS NOT NULL");
     }
 }

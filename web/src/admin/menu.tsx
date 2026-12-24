@@ -86,7 +86,7 @@ const sections: Section[] = [
 ]
 
 /** Pages that have no entry of their own belong to the page they are opened from. */
-const parents: Record<string, string> = { products: 'stock', receipt: 'orders' }
+const parents: Record<string, string> = { products: 'stock', receipt: 'orders', 'ai-workers': 'ai', 'ai-assistants': 'ai', 'ai-employees': 'ai' }
 
 const shownTo = (user: User) =>
   sections.map((s) => ({ ...s, entries: s.entries.filter(([, , isShown]) => isShown(user)) })).filter((s) => s.entries.length > 0)

@@ -107,7 +107,7 @@ export function AskAi({ draftId, page, pageName, wishes, onSave, onAsked }: Prop
       )}
       {team && team.length > 0 && !canWork && (
         <p className="warning">
-          {team.map((t) => `${t.name}${memberStates[t.state]}`).join(', ')}: nobody can take a wish now. {user.isOwner ? <a href="#/ai">Look at your AIs</a> : 'Ask the owner.'}
+          {team.map((t) => `${t.name}${memberStates[t.state]}`).join(', ')}: no AI in this shop can take a wish now. {user.isOwner ? <a href="#/ai">Look at your AIs</a> : 'Ask the owner.'}
         </p>
       )}
       {canWork && isLonely && <p className="warning">Everybody is busy with other wishes. Yours comes next, or cancel it.</p>}

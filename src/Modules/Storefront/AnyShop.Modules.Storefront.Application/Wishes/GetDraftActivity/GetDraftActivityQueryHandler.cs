@@ -23,10 +23,13 @@ internal sealed class GetDraftActivityQueryHandler(IDraftEditor drafts, IReadDb 
 
         var wishes = await db.Query<DesignWish>().Where(w => w.DraftId == query.DraftId).OrderByDescending(w => w.CreatedAt).Take(MostShown)
             .Select(w => new WishResponse(w.Id, w.Text, w.Status.ToString(), w.Answer,
-                w.DoneBy ?? db.Query<DesignerAccount>().Where(d => d.Id == w.ChosenId).Select(d => d.Name).FirstOrDefault(), w.CreatedAt, w.MovedAt)).ToListAsync(ct);
+                w.DoneBy ?? db.Query<DesignerAccount>().Where(d => d.Id == w.ChosenId).Select(d => d.Name).FirstOrDefault(), w.CreatedAt, w.MovedAt) { IsInShop = w.RunId != null }).ToListAsync(ct);
         if (wishes is [var newest, ..])
         {
-            wishes[0] = newest with { Steps = await db.Query<WishStep>().Where(s => s.WishId == newest.Id).OrderBy(s => s.At).ThenBy(s => s.Id).Select(s => new StepResponse(s.At, s.Text)).ToListAsync(ct) };
+            var steps = await db.Query<WishStep>().Where(s => s.WishId == newest.Id).OrderByDescending(s => s.At).ThenByDescending(s => s.Id).Take(StepResponse.Most)
+                .Select(s => new StepResponse(s.At, s.Text)).ToListAsync(ct);
+            steps.Reverse();
+            wishes[0] = newest with { Steps = steps };
         }
 
         return new DraftActivityResponse(draft.Revision, draft.IsOpen, wishes);
