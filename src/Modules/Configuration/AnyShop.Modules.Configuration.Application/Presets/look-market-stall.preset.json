@@ -28,14 +28,15 @@
         "borderWidth": 2,
         "shadow": "hard",
         "buttonShape": "pill",
-        "buttonStyle": "raised",
+        "buttonStyle": "sticker",
         "header": "left",
         "columns": 4,
         "imageShape": "4/3",
         "card": "framed",
         "cardAlign": "center",
         "hover": "lift",
-        "motion": "lively"
+        "motion": "lively",
+        "crooked": true
       }
     }
   ]

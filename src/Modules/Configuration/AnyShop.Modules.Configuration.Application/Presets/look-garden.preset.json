@@ -32,7 +32,9 @@
         "card": "panel",
         "productList": "editorial",
         "hover": "zoom",
-        "pattern": "grain"
+        "pattern": "grain",
+        "frame": "arch",
+        "backdrop": "fade"
       }
     }
   ]

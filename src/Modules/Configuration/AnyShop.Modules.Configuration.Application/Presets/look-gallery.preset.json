@@ -37,7 +37,9 @@
         "productPage": "stage",
         "hover": "zoom",
         "showType": false,
-        "pageWidth": 1360
+        "pageWidth": 1360,
+        "frame": "none",
+        "quickAdd": false
       }
     }
   ]

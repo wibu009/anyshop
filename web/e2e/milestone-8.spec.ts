@@ -89,7 +89,7 @@ test('a till sells without a connection, also after a restart, and everything ar
   // The line is dead, but the network looks fine: nothing answers any more.
   await open(page, 'Orders')
   await context.route('**/api/**', () => undefined)
-  await page.getByRole('navigation').getByRole('link', { name: 'Stock', exact: true }).click()
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Goods' }).click()
   await expect(page.getByRole('link', { name: 'Go on selling without it' })).toBeVisible({ timeout: 15_000 })
   await context.unroute('**/api/**')
   await expect(page.getByRole('link', { name: 'Go on selling without it' })).toHaveCount(0, { timeout: 20_000 })

@@ -104,6 +104,31 @@ The goal is one thin, working path. It may look plain.
 
 **Acceptance check:** the total, the days and the products of a report add up to the same amounts, also after returns and with a damaged piece. A sale after midnight counts on the day that the shop has chosen, and people without the permission see no costs.
 
+## Milestone 10: An interface that nobody mistakes for a template
+
+- [x] The admin area: sections with tabs instead of a long menu, a page "Today" with the sales and what there is to do, and a till with tiles, a cart and usual amounts of cash
+- [x] The web shop: drawn covers for products without a picture, more openings, frames, patterns, edges and motion
+- [x] New blocks: free canvas, picture with products, before and after, countdown, price list, steps and giant word
+- [x] 20 looks and 8 start pages for very different customers and goods, a palette from one color, and "Surprise me"
+
+**Acceptance check:** somebody in a hurry gets a finished start page with two clicks. Somebody who likes to play drags a sticker in the preview and finds it there after publishing. Every ready look, and every palette from one color, can be read.
+
+## Milestone 11: The shop changes its clothes by itself
+
+- [ ] Events such as the Lunar New Year or 11.11: a look, a start page and an announcement with a first and a last moment. A person approves them once, and the shop changes and goes back by itself. The designer shows the shop on any day
+- [ ] Sale prices for an event, by product or by kind of product. The server decides them, and they end with the event
+- [ ] What goes well together, on the page of a product and in the cart, and how much is missing until the delivery is free
+
+**Acceptance check:** an event that was approved a week before starts and ends without anybody. An order one second after the end has the normal price. Rolling back the configuration also ends the event.
+
+## Milestone 12: An AI that sees what it designs
+
+- [ ] The AI assistant finds and adds pictures, and gets a link that shows its draft for a short time without an account, so it can look at it
+- [ ] A draft that is open in the designer changes at once when the AI changes it
+- [ ] "Ask the AI" in the designer: a person writes a wish, and an AI worker prepares the draft
+
+**Acceptance check:** a person asks for another look in their own words, watches the preview change, and publishes it. The AI cannot publish, and its link shows nothing else.
+
 ## Later
 
 - Remaining core features, then toggles and plugins from `FEATURES.md`

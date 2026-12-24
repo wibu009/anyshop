@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { ColumnChart, type Column } from '../column-chart'
+import { ColumnChart } from '../column-chart'
+import { toColumns } from '../columns'
 import { formatDay, periods, type Period } from '../period'
 import type { LastSales, MoneyReport, SalesReport, StockReport } from '../types'
 import type { Location } from '../../inventory/types'
 import { useLoad } from '../../../shared/hooks/use-load'
-import { addAmounts } from '../../../shared/lib/amounts'
 import { downloadCsv } from '../../../shared/lib/csv'
 import { formatMoney, formatNumber, formatSheetTime, formatTime, shopCurrency } from '../../../shared/lib/format'
 import { ErrorBox } from '../../../shared/ui/error-box'
@@ -23,33 +23,6 @@ function Figure({ name, value, note }: { name: string; value: string; note?: str
       {note && <small className="muted">{note}</small>}
     </div>
   )
-}
-
-/** One column for each day, or for each month if there are many days. */
-function toColumns(days: SalesReport['days']): Column[] {
-  if (days.length <= 62) {
-    return days.map(({ day, figures }) => ({
-      key: day, label: formatDay(day, { day: 'numeric', month: 'short' }), title: formatDay(day), value: Number(figures.net), text: formatMoney(figures.net, shopCurrency()),
-    }))
-  }
-  const months = [...new Set(days.map((d) => d.day.slice(0, 7)))]
-  return months.map((month) => {
-    const net = addSigned(days.filter((d) => d.day.startsWith(month)).map((d) => d.figures.net))
-    return {
-      key: month, label: formatDay(`${month}-01`, { month: 'short' }), title: formatDay(`${month}-01`, { month: 'long', year: 'numeric' }), value: Number(net),
-      text: formatMoney(net, shopCurrency()),
-    }
-  })
-}
-
-/** A day can be negative if more came back than was sold. */
-function addSigned(amounts: string[]) {
-  const [plus, minus] = [addAmounts(amounts.filter((a) => !a.startsWith('-'))), addAmounts(amounts.filter((a) => a.startsWith('-')).map((a) => a.slice(1)))]
-  const digits = Math.max(plus.split('.')[1]?.length ?? 0, minus.split('.')[1]?.length ?? 0)
-  const units = (text: string) => BigInt((text.split('.')[0] ?? '0') + (text.split('.')[1] ?? '').padEnd(digits, '0'))
-  const difference = units(plus) - units(minus)
-  const text = String(difference < 0n ? -difference : difference).padStart(digits + 1, '0')
-  return (difference < 0n ? '-' : '') + (digits === 0 ? text : `${text.slice(0, -digits)}.${text.slice(-digits)}`)
 }
 
 function Sales({ query }: { query: string }) {
@@ -175,35 +148,35 @@ function Money({ query, name, locations }: { query: string; name: string; locati
       {data.methods?.length === 0 && <p>No money moved in this time.</p>}
       {data.methods && data.methods.length > 0 && (
         <>
-        <div className="table">
-          <table>
-            <thead>
-              <tr>
-                <th>How</th>
-                <th className="number">Received</th>
-                <th className="number">Paid back</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.methods.map((m) => (
-                <tr key={m.method}>
-                  <td>{methods[m.method] ?? m.method}</td>
-                  <td className="number">{formatMoney(m.received)}</td>
-                  <td className="number">{formatMoney(m.paidBack)}</td>
+          <div className="table">
+            <table>
+              <thead>
+                <tr>
+                  <th>How</th>
+                  <th className="number">Received</th>
+                  <th className="number">Paid back</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <button
-          type="button"
-          className="secondary"
-          onClick={() =>
-            downloadCsv(`Money ${name}`, [['How', 'Received', 'Paid back'], ...data.methods!.map((m) => [methods[m.method] ?? m.method, m.received, m.paidBack])])
-          }
-        >
-          Download money
-        </button>
+              </thead>
+              <tbody>
+                {data.methods.map((m) => (
+                  <tr key={m.method}>
+                    <td>{methods[m.method] ?? m.method}</td>
+                    <td className="number">{formatMoney(m.received)}</td>
+                    <td className="number">{formatMoney(m.paidBack)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() =>
+              downloadCsv(`Money ${name}`, [['How', 'Received', 'Paid back'], ...data.methods!.map((m) => [methods[m.method] ?? m.method, m.received, m.paidBack])])
+            }
+          >
+            Download money
+          </button>
         </>
       )}
       <h2>Closed cash shifts</h2>

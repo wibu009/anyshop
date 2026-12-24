@@ -1,0 +1,45 @@
+{
+  "key": "look-clear",
+  "kind": "Look",
+  "name": "Clear and large",
+  "description": "Large letters, strong contrast, no tricks. For older customers, a pharmacy or anybody in a hurry.",
+  "changes": [
+    {
+      "section": "theme",
+      "key": "theme",
+      "value": {
+        "page": "#ffffff",
+        "surface": "#f3f6fa",
+        "text": "#10161f",
+        "muted": "#3c4654",
+        "line": "#7f8b9b",
+        "accent": "#0b4a9e",
+        "onAccent": "#ffffff",
+        "highlight": "#9c1f1f",
+        "headerBackground": "#0b4a9e",
+        "headerText": "#ffffff",
+        "footerBackground": "#10161f",
+        "footerText": "#ffffff",
+        "headingFont": "lexend",
+        "bodyFont": "lexend",
+        "textSize": 20,
+        "headingScale": 1.22,
+        "headingWeight": 700,
+        "letterSpacing": 0,
+        "lineHeight": 1.7,
+        "textTools": true,
+        "radius": 10,
+        "borderWidth": 2,
+        "buttonShape": "same",
+        "header": "left",
+        "columns": 3,
+        "imageShape": "1/1",
+        "imageFit": "contain",
+        "card": "framed",
+        "motion": "none",
+        "hover": "none",
+        "spacing": 1.2
+      }
+    }
+  ]
+}

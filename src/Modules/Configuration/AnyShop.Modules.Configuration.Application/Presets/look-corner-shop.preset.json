@@ -34,7 +34,8 @@
         "imageFit": "contain",
         "card": "framed",
         "hover": "none",
-        "motion": "none"
+        "motion": "none",
+        "headingStyle": "marker"
       }
     }
   ]

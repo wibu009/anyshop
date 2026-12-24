@@ -1,0 +1,70 @@
+import { useRef, type ReactNode } from 'react'
+import { CartLines, type CartProps } from './cart-editor'
+import { CashAmounts } from './cash-amounts'
+import type { Quote } from './types'
+import { Sign } from '../../admin/sign'
+import { formatMoney } from '../../shared/lib/format'
+import { ErrorBox } from '../../shared/ui/error-box'
+import { Field } from '../../shared/ui/field'
+import { MoneyInput } from '../../shared/ui/money-input'
+
+interface Props extends CartProps {
+  quote?: Quote
+  error: unknown
+  cashReceived: string
+  onCash: (amount: string) => void
+  cashError?: string
+  isReady: boolean
+  /** What happened to the last sale. It stays where the eyes are, until the next product comes. */
+  done?: ReactNode
+  /** Something to say above the button. */
+  children?: ReactNode
+}
+
+/** The right side of the counter: the cart, the total and the cash. The button always stays on the screen. */
+export function SaleSlip({ quote, error, cashReceived, onCash, cashError, isReady, done, children, ...cart }: Props) {
+  const slip = useRef<HTMLElement>(null)
+  const count = cart.cart.lines.length
+  return (
+    <>
+    <aside ref={slip} className="slip" aria-label="Current sale">
+      {done}
+      {!done && cart.cart.lines.length === 0 && (
+        <div className="slip-empty">
+          <Sign name="scan" />
+          <p>Scan or tap the first product.</p>
+        </div>
+      )}
+      <div className="slip-scroll">
+        <CartLines {...cart} quote={quote} />
+      </div>
+      <ErrorBox error={error} />
+      <div className="slip-pay">
+        <p className="total">Total: {quote ? formatMoney(quote.total, quote.currency) : '—'}</p>
+        {quote && (
+          <>
+            <Field label="Cash received (optional, shows the change)" error={cashError}>
+              <MoneyInput value={cashReceived} onChange={onCash} />
+            </Field>
+            <CashAmounts total={quote.total} value={cashReceived} onChoose={onCash} />
+          </>
+        )}
+        {children}
+        <button className="pay" disabled={!isReady}>
+          Take cash and complete sale
+        </button>
+      </div>
+    </aside>
+      {/* On a small screen, the cart is below the products. */}
+      {count > 0 && (
+        <button type="button" className="to-slip" onClick={() => slip.current?.scrollIntoView({ behavior: 'smooth' })}>
+          <span>
+            {count} {count === 1 ? 'product' : 'products'}
+          </span>
+          <strong>{quote ? formatMoney(quote.total, quote.currency) : '…'}</strong>
+          <span>To the cart</span>
+        </button>
+      )}
+    </>
+  )
+}

@@ -2,13 +2,14 @@ import { useState } from 'react'
 import { FieldInputs } from './field-input'
 import { blocksOf, type DesignFields } from './types'
 import type { ProductType } from '../catalog/types'
-import type { Item } from '../configuration/types'
+import type { Item, Preset } from '../configuration/types'
 
 interface Props {
   fields: DesignFields
   types: ProductType[]
   pages: Record<string, Item>
   pageKey: string
+  presets: Preset[]
   selected: number | undefined
   onOpen: (key: string) => void
   onSelect: (index: number | undefined) => void
@@ -51,7 +52,7 @@ function NewPage({ taken, onAdd }: { taken: string[]; onAdd: (key: string, title
 }
 
 /** Builds pages from blocks. */
-export function PagesPanel({ fields, types, pages, pageKey, selected, onOpen, onSelect, onChange }: Props) {
+export function PagesPanel({ fields, types, pages, pageKey, presets, selected, onOpen, onSelect, onChange }: Props) {
   const page = pages[pageKey]
   const blocks = page ? blocksOf(page) : []
   const block = selected === undefined ? undefined : blocks[selected]
@@ -148,6 +149,20 @@ export function PagesPanel({ fields, types, pages, pageKey, selected, onOpen, on
           </li>
         ))}
       </ol>
+      <details key={blocks.length === 0 ? 'empty' : 'full'} className="field-group" open={blocks.length === 0}>
+        <summary>Start from a ready page</summary>
+        <p className="muted">It replaces the blocks of this page. You can undo it.</p>
+        <div className="page-choices">
+          {presets
+            .filter((p) => p.kind === 'Page' && p.home)
+            .map((preset) => (
+              <button key={preset.key} type="button" className="secondary" onClick={() => setPage(`ready ${preset.key}`, (p) => ({ ...p, blocks: structuredClone(blocksOf(preset.home!)) }))}>
+                <strong>{preset.name}</strong>
+                <span className="muted">{preset.description}</span>
+              </button>
+            ))}
+        </div>
+      </details>
       <details className="field-group" open={blocks.length === 0}>
         <summary>Add a block</summary>
         <div className="block-choices">

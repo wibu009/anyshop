@@ -1,0 +1,45 @@
+{
+  "key": "look-scrapbook",
+  "kind": "Look",
+  "name": "Scrapbook",
+  "description": "Photos with tape on paper, written by hand. For handmade things and small makers.",
+  "changes": [
+    {
+      "section": "theme",
+      "key": "theme",
+      "value": {
+        "page": "#f3e8d3",
+        "surface": "#fffaf0",
+        "text": "#2f2a26",
+        "muted": "#665c50",
+        "line": "#d9c8a8",
+        "accent": "#20606b",
+        "onAccent": "#ffffff",
+        "highlight": "#b8441f",
+        "headerBackground": "#f3e8d3",
+        "headerText": "#2f2a26",
+        "footerBackground": "#20606b",
+        "footerText": "#fdf6e6",
+        "headingFont": "patrick-hand",
+        "bodyFont": "lora",
+        "headingScale": 1.44,
+        "headingWeight": 400,
+        "letterSpacing": 0,
+        "headingStyle": "marker",
+        "radius": 4,
+        "buttonStyle": "sticker",
+        "pattern": "grain",
+        "header": "center",
+        "columns": 4,
+        "imageShape": "1/1",
+        "card": "plain",
+        "frame": "photo",
+        "crooked": true,
+        "motion": "calm",
+        "hover": "none",
+        "spacing": 1.3,
+        "textSize": 17
+      }
+    }
+  ]
+}

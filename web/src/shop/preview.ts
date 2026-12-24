@@ -29,12 +29,52 @@ export function usePreview() {
       const block = (e.target as Element).closest<HTMLElement>('.block')
       if (block) window.parent.postMessage({ type: 'select-block', block: Number(block.dataset.index), path: window.location.pathname }, window.location.origin)
     }
+    // Pieces of a canvas can be dragged. Only the designer decides what that means for the draft.
+    const grab = (e: PointerEvent) => {
+      const target = e.target as Element
+      const piece = target.closest<HTMLElement>('[data-item]')
+      const canvas = piece?.closest<HTMLElement>('[data-canvas]')
+      const block = canvas?.closest<HTMLElement>('.block')
+      if (!piece || !canvas || !block || e.button !== 0) return
+      e.preventDefault()
+      const isWidth = target.closest('[data-handle]') !== null
+      const box = canvas.getBoundingClientRect()
+      const [left, top, width] = [piece.style.left, piece.style.top, piece.style.width].map(parseFloat) as [number, number, number]
+      const half = (value: number, min: number, max: number) => Math.min(max, Math.max(min, Math.round(value * 2) / 2))
+      // A part of every piece stays on the canvas, so nobody loses one. The points on a picture have no width and stay on it.
+      const isPoint = !piece.style.width
+      const [least, most] = isPoint ? [0, 100] : [Math.max(-20, 6 - width), 94]
+      let moved: Record<string, number> | undefined
+      const move = (m: PointerEvent) => {
+        const [x, y] = [((m.clientX - e.clientX) / box.width) * 100, ((m.clientY - e.clientY) / box.height) * 100]
+        if (!moved && Math.hypot(m.clientX - e.clientX, m.clientY - e.clientY) < 4) return
+        moved = isWidth ? { width: half(width + x, 4, 120) } : { x: half(left + x, least, most), y: half(top + y, isPoint ? 0 : -10, most) }
+        if (moved.width !== undefined) piece.style.width = `${moved.width}%`
+        else Object.assign(piece.style, { left: `${moved.x}%`, top: `${moved.y}%` })
+      }
+      const drop = () => {
+        window.removeEventListener('pointermove', move)
+        window.removeEventListener('pointerup', drop)
+        window.removeEventListener('pointercancel', drop)
+        if (!moved) return
+        // The click that ends the drag must not follow a link.
+        const stop = (c: MouseEvent) => (c.preventDefault(), c.stopPropagation())
+        window.addEventListener('click', stop, { capture: true, once: true })
+        setTimeout(() => window.removeEventListener('click', stop, true))
+        window.parent.postMessage({ type: 'move-item', block: Number(block.dataset.index), item: Number(piece.dataset.item), change: moved, path: window.location.pathname }, window.location.origin)
+      }
+      window.addEventListener('pointermove', move)
+      window.addEventListener('pointerup', drop)
+      window.addEventListener('pointercancel', drop)
+    }
     window.addEventListener('message', receive)
+    document.addEventListener('pointerdown', grab)
     document.addEventListener('click', select, true)
     window.parent.postMessage({ type: 'ready' }, window.location.origin)
     return () => {
       window.removeEventListener('message', receive)
       document.removeEventListener('click', select, true)
+      document.removeEventListener('pointerdown', grab)
     }
   }, [])
   return draft

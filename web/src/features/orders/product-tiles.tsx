@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { SellItem } from './cart'
+import type { Cart, SellItem } from './cart'
 import { pictureUrl } from '../design/pictures'
 import { formatMoney } from '../../shared/lib/format'
 
@@ -7,19 +7,30 @@ const most = 24
 const plain = (text: string) => text.toLowerCase().replaceAll('đ', 'd').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 
 /** For products without a barcode: find them with a few letters, and tap. */
-export function ProductTiles({ items, onChoose }: { items: SellItem[]; onChoose: (item: SellItem) => void }) {
+export function ProductTiles({ items, cart, onChoose }: { items: SellItem[]; cart?: Cart; onChoose: (item: SellItem) => void }) {
   const [text, setText] = useState('')
   const words = plain(text).split(/\s+/).filter(Boolean)
   const found = items.filter((item) => !item.isArchived && words.every((word) => plain(`${item.name} ${item.sku}`).includes(word)))
   return (
     <section aria-label="Products to tap">
-      <input type="search" aria-label="Find a product to tap" placeholder="Find a product" value={text} onChange={(e) => setText(e.target.value)} />
+      <input type="search" aria-label="Find a product to tap" placeholder="Find a product" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => {
+          if (e.key !== 'Enter') return
+          e.preventDefault()
+          // Enter takes the only product that fits.
+          if (words.length > 0 && found.length === 1) {
+            onChoose(found[0]!)
+            setText('')
+          }
+        }} />
       <div className="tiles">
         {found.slice(0, most).map((item) => {
           const image = item.product.imageIds[0]
+          const lines = cart?.lines.filter((l) => l.variantId === item.id) ?? []
+          const chosen = item.hasSerials ? String(lines.length || '') : (lines[0]?.quantity ?? '')
           return (
             <button key={item.id} type="button" className="tile" onClick={() => onChoose(item)}>
               {image ? <img src={pictureUrl(image)} alt="" loading="lazy" /> : <span className="letters" aria-hidden="true">{item.product.name.slice(0, 2)}</span>}
+              {chosen && <span className="tile-count">{chosen}</span>}
               <span>{item.name}</span>
               <strong>{formatMoney(item.price)}</strong>
             </button>

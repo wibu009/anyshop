@@ -1,0 +1,79 @@
+{
+  "key": "page-market",
+  "kind": "Page",
+  "name": "Market hall",
+  "description": "As many products as possible at once. For a grocery, stationery, spare parts or a large assortment.",
+  "changes": [
+    {
+      "section": "pages",
+      "key": "home",
+      "value": {
+        "title": "Home",
+        "inMenu": false,
+        "blocks": [
+          {
+            "type": "ticker",
+            "size": "small",
+            "space": "none",
+            "width": "full",
+            "background": "accent",
+            "items": [
+              {
+                "text": "Fresh every morning"
+              },
+              {
+                "text": "Ask for a larger amount"
+              },
+              {
+                "text": "Free delivery nearby"
+              }
+            ]
+          },
+          {
+            "type": "kinds",
+            "layout": "chips",
+            "space": "small"
+          },
+          {
+            "type": "products",
+            "title": "New today",
+            "count": 12,
+            "layout": "theme",
+            "space": "small"
+          },
+          {
+            "type": "products",
+            "title": "The best prices",
+            "sort": "cheapest",
+            "count": 10,
+            "layout": "scroll",
+            "background": "tint",
+            "space": "small"
+          },
+          {
+            "type": "points",
+            "layout": "cards",
+            "space": "small",
+            "items": [
+              {
+                "icon": "clock",
+                "title": "Open every day",
+                "text": "Your hours."
+              },
+              {
+                "icon": "truck",
+                "title": "We deliver",
+                "text": "Your area."
+              },
+              {
+                "icon": "gift",
+                "title": "For regulars",
+                "text": "What they get."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

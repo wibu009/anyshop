@@ -5,14 +5,14 @@ import { saveSale } from './till-store'
 import type { OfflineLine } from './types'
 import { canSellOffline, hasUnansweredSale, useTill } from './use-till'
 import { addToCart, emptyCart, readCart, type Cart, type SellItem } from '../orders/cart'
-import { CartEditor } from '../orders/cart-editor'
+import { CartPicker } from '../orders/cart-editor'
 import { ProductTiles } from '../orders/product-tiles'
+import { SaleSlip } from '../orders/sale-slip'
+import { keepEnter } from '../orders/scanner'
 import { Receipt } from '../orders/receipt'
 import { useAction } from '../../shared/hooks/use-action'
-import { formatMoney, formatNumber, formatTime } from '../../shared/lib/format'
-import { ErrorBox } from '../../shared/ui/error-box'
+import { formatMoney, formatTime } from '../../shared/lib/format'
 import { Field } from '../../shared/ui/field'
-import { MoneyInput } from '../../shared/ui/money-input'
 
 const clean = (code: string) => code.trim().toUpperCase()
 const isLess = (a: string, b: string) => Number(a) < Number(b)
@@ -132,6 +132,11 @@ export function OfflineSell({ remembered, onLeave }: { remembered: Remembered; o
     })),
   }
 
+  const changeCart = (update: (cart: Cart) => Cart) => {
+    setSold(undefined)
+    setCart(update)
+  }
+
   const sell = () =>
     void run(async () => {
       if (!sale || !quote) return
@@ -201,6 +206,7 @@ export function OfflineSell({ remembered, onLeave }: { remembered: Remembered; o
         </>
       )}
       <form
+        onKeyDown={keepEnter}
         className="no-print"
         onSubmit={(e) => {
           e.preventDefault()
@@ -208,7 +214,7 @@ export function OfflineSell({ remembered, onLeave }: { remembered: Remembered; o
         }}
       >
         <fieldset className="counter" disabled={busy} style={{ border: 0, padding: 0, margin: 0 }}>
-          <div className="card wide">
+          <div className="shelf">
             {shifts.length > 1 ? (
               <Field label="Cash register">
                 <select value={shiftId} onChange={(e) => setShiftId(e.target.value)} required>
@@ -225,47 +231,24 @@ export function OfflineSell({ remembered, onLeave }: { remembered: Remembered; o
                 {shifts.length === 0 ? 'No cash shift was open when the connection was lost. You can sell, and somebody has to look at these sales later.' : `Cash register: ${shifts[0]!.register}`}
               </p>
             )}
-            <CartEditor
-              cart={cart}
-              onChange={(update) => {
-                setSold(undefined)
-                setCart(update)
-              }}
-              onScanning={setIsScanning}
-              catalog={prices}
-              locationId={list.locationId}
-              quote={quote}
-              offline={prices}
-            />
-            <ProductTiles
-              items={prices.items}
-              onChoose={(item) => {
-                setSold(undefined)
-                setCart((now) => addToCart(now, item))
-              }}
-            />
+            <CartPicker cart={cart} onChange={changeCart} onScanning={setIsScanning} catalog={prices} locationId={list.locationId} offline={prices} />
+            <ProductTiles items={prices.items} cart={cart} onChoose={(item) => changeCart((now) => addToCart(now, item))} />
           </div>
-          <aside className="slip">
-            <ul className="slip-lines">
-              {quote?.lines.map((line, i) => (
-                <li key={i}>
-                  <span>
-                    {formatNumber(line.quantity)} × {prices.find(line.variantId)?.name}
-                  </span>
-                  <span>{formatMoney(line.lineTotal)}</span>
-                </li>
-              ))}
-            </ul>
-            <ErrorBox error={problem ?? error} />
-            <p className="total">Total: {quote ? formatMoney(quote.total, quote.currency) : '—'}</p>
-            {quote && (
-              <Field label="Cash received (optional, shows the change)" error={cashProblem}>
-                <MoneyInput value={cashReceived} onChange={setCashReceived} />
-              </Field>
-            )}
+          <SaleSlip
+            cart={cart}
+            onChange={changeCart}
+            catalog={prices}
+            locationId={list.locationId}
+            offline={prices}
+            quote={quote}
+            error={problem ?? error}
+            cashReceived={cashReceived}
+            onCash={setCashReceived}
+            cashError={cashProblem}
+            isReady={Boolean(quote) && !isScanning && cashProblem === undefined && !needsReason && canSell}
+          >
             {needsReason && <p className="muted">Say why there is a discount.</p>}
-            <button disabled={!quote || isScanning || cashProblem !== undefined || needsReason || !canSell}>Take cash and complete sale</button>
-          </aside>
+          </SaleSlip>
         </fieldset>
       </form>
     </>

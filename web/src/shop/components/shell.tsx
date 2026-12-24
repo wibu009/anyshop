@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Icon } from './icon'
 import { Picture } from './picture'
 import { RichText } from './rich-text'
+import { TextTools } from './text-tools'
 import { useCart } from '../cart'
 import { Link, navigate, useLocation } from '../router'
 import { useShop } from '../shop-context'
@@ -111,6 +112,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <MenuLinks />
           <div className="tools">
             <SearchForm />
+            {theme.textTools === true && <TextTools />}
             <CartLink />
           </div>
         </div>

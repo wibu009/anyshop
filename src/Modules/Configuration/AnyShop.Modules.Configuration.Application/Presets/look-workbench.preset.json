@@ -35,7 +35,8 @@
         "imageFit": "contain",
         "card": "ticket",
         "hover": "lift",
-        "footer": "columns"
+        "footer": "columns",
+        "frame": "cut"
       }
     }
   ]

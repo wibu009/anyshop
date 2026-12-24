@@ -22,7 +22,7 @@ export async function signIn(page: Page, account = agent) {
   await page.getByLabel('Email').fill(account.email)
   await page.getByLabel('Password').fill(account.password)
   await page.getByRole('button', { name: 'Sign in' }).click()
-  await expect(page.getByText(account.email)).toBeVisible()
+  await expect(page.locator('.who')).toContainText(account.email)
 }
 
 export async function openAsOwner(browser: Browser) {
@@ -75,11 +75,14 @@ export async function confirmWithPassword(page: Page, password: string) {
   await dialog.getByRole('button', { name: 'Confirm' }).click()
 }
 
-/** Waits for the new page, so the next step cannot act on a field of the old one. */
+/** Like people do it: Ctrl+K and the name. Waits for the new page, so the next step cannot act on a field of the old one. */
 export async function open(page: Page, name: string) {
-  const link = page.getByRole('navigation').getByRole('link', { name, exact: true })
-  await link.click()
-  await expect(link).toHaveAttribute('aria-current', 'page')
+  await page.getByRole('button', { name: 'Go to a page' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Go to a page' })
+  await dialog.getByLabel('Name of the page').fill(name)
+  await dialog.getByRole('button', { name, exact: true }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page.locator('.page-tabs, .rail-links').getByRole('link', { name, exact: true }).and(page.locator('[aria-current]')).first()).toBeVisible()
 }
 
 /** The cell of the stock page with what a product has at the AI Sandbox. */

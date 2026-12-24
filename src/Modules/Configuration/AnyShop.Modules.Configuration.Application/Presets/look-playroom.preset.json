@@ -1,0 +1,47 @@
+{
+  "key": "look-playroom",
+  "kind": "Look",
+  "name": "Playroom",
+  "description": "Loud, round and a little crooked. For toys, children and everything that is fun.",
+  "changes": [
+    {
+      "section": "theme",
+      "key": "theme",
+      "value": {
+        "page": "#fff3c9",
+        "surface": "#ffffff",
+        "text": "#2a1a55",
+        "muted": "#5d4c86",
+        "line": "#2a1a55",
+        "accent": "#5a35e8",
+        "onAccent": "#ffffff",
+        "highlight": "#c92a5c",
+        "headerBackground": "#ffd23f",
+        "headerText": "#2a1a55",
+        "footerBackground": "#2a1a55",
+        "footerText": "#fff3c9",
+        "headingFont": "baloo",
+        "bodyFont": "nunito",
+        "headingScale": 1.4,
+        "headingWeight": 800,
+        "headingStyle": "print",
+        "radius": 26,
+        "borderWidth": 3,
+        "shadow": "hard",
+        "buttonShape": "pill",
+        "buttonStyle": "sticker",
+        "pattern": "confetti",
+        "header": "left",
+        "columns": 4,
+        "imageShape": "1/1",
+        "card": "framed",
+        "cardAlign": "center",
+        "frame": "none",
+        "crooked": true,
+        "motion": "lively",
+        "hover": "wiggle",
+        "textSize": 17
+      }
+    }
+  ]
+}

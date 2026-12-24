@@ -31,7 +31,9 @@
         "imageShape": "1/1",
         "card": "panel",
         "hover": "zoom",
-        "buttonShape": "pill"
+        "buttonShape": "pill",
+        "backdrop": "glow",
+        "buttonStyle": "glow"
       }
     }
   ]

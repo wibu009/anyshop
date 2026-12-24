@@ -7,5 +7,8 @@ internal sealed class GetPresetsQueryHandler(PresetLibrary library) : IQueryHand
 {
     public Task<Result<IReadOnlyList<PresetResponse>>> HandleAsync(GetPresetsQuery query, CancellationToken ct) =>
         Task.FromResult(Result.From<IReadOnlyList<PresetResponse>>(
-            [.. library.Presets.Select(p => new PresetResponse(p.Key, p.Kind, p.Name, p.Description, p.Changes.FirstOrDefault(c => c.Section == "theme")?.Value))]));
+            [
+                .. library.Presets.Select(p => new PresetResponse(p.Key, p.Kind, p.Name, p.Description,
+                    p.Changes.FirstOrDefault(c => c.Section == "theme")?.Value, p.Changes.FirstOrDefault(c => c is { Section: "pages", Key: "home" })?.Value)),
+            ]));
 }

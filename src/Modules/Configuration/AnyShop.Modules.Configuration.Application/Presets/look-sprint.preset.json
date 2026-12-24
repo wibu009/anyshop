@@ -1,0 +1,43 @@
+{
+  "key": "look-sprint",
+  "kind": "Look",
+  "name": "Sprint",
+  "description": "Huge narrow capitals that shout. For sports, shoes and streetwear.",
+  "changes": [
+    {
+      "section": "theme",
+      "key": "theme",
+      "value": {
+        "page": "#f1f2ee",
+        "surface": "#ffffff",
+        "text": "#0d100b",
+        "muted": "#50564a",
+        "line": "#0d100b",
+        "accent": "#c92c08",
+        "onAccent": "#ffffff",
+        "highlight": "#c92c08",
+        "headerBackground": "#0d100b",
+        "headerText": "#f1f2ee",
+        "footerBackground": "#c92c08",
+        "footerText": "#ffffff",
+        "headingFont": "anton",
+        "bodyFont": "archivo",
+        "headingScale": 1.6,
+        "headingWeight": 400,
+        "headingCase": "upper",
+        "letterSpacing": 0,
+        "radius": 0,
+        "borderWidth": 2,
+        "buttonShape": "square",
+        "header": "left",
+        "columns": 3,
+        "imageShape": "3/4",
+        "card": "overlay",
+        "motion": "lively",
+        "hover": "zoom",
+        "pageWidth": 1560,
+        "productList": "editorial"
+      }
+    }
+  ]
+}

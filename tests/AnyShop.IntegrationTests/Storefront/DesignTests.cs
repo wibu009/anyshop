@@ -116,7 +116,7 @@ public sealed class DesignTests(Shop shop) : IClassFixture<Shop>
     public async Task Every_ready_look_and_shop_is_valid_readable_and_different()
     {
         var presets = await shop.GetAsync<List<PresetResponse>>("/api/configuration/presets");
-        Assert.Equal((3, 10), (presets.Count(p => p.Kind == PresetKind.Shop), presets.Count(p => p.Kind == PresetKind.Look)));
+        Assert.Equal((3, 20, 8), (presets.Count(p => p.Kind == PresetKind.Shop), presets.Count(p => p.Kind == PresetKind.Look), presets.Count(p => p is { Kind: PresetKind.Page, Home: not null })));
         foreach (var preset in presets)
         {
             var draft = (await shop.PostAsync($"/api/configuration/presets/{preset.Key}/draft", new { })).Read<DraftResponse>();

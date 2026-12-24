@@ -1,4 +1,6 @@
 import { useSyncExternalStore, type ComponentProps } from 'react'
+import { flushSync } from 'react-dom'
+import { changePage } from './transition'
 
 const listeners = new Set<() => void>()
 const notify = () => listeners.forEach((listener) => listener())
@@ -6,10 +8,17 @@ window.addEventListener('popstate', notify)
 window.addEventListener('hashchange', notify)
 
 export function navigate(to: string, replace = false) {
-  if (replace) history.replaceState(null, '', to)
-  else history.pushState(null, '', to)
-  if (!replace) window.scrollTo(0, 0)
-  notify()
+  if (replace) {
+    history.replaceState(null, '', to)
+    notify()
+    return
+  }
+  changePage(() => {
+    history.pushState(null, '', to)
+    window.scrollTo(0, 0)
+    // The browser takes the picture of the new page right after this.
+    flushSync(notify)
+  })
 }
 
 export const useLocation = () =>

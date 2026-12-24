@@ -1,10 +1,18 @@
-import { useState, type ReactNode } from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
+import { Collage } from './collage'
+import { Compare } from './compare'
+import { Clock, useSecondsUntil } from './countdown'
+import { GiantWord } from './giant-word'
+import { Spots } from './spots'
 import { Icon } from '../components/icon'
-import { Picture, imageUrl } from '../components/picture'
-import { ProductGrid } from '../components/product-grid'
+import { Picture, ProductPicture, imageUrl } from '../components/picture'
+import { GridSkeleton, ProductGrid } from '../components/product-grid'
 import { RichText } from '../components/rich-text'
+import { lettersOn } from '../color'
+import { rememberProduct } from '../known-products'
 import { Link } from '../router'
 import { useShop } from '../shop-context'
+import { prepareTransition } from '../transition'
 import type { Block, BlockItem, PageImage, ProductList } from '../types'
 import { useLoad } from '../../shared/hooks/use-load'
 
@@ -21,7 +29,12 @@ const text = (block: Block, field: string) => String(block[field] ?? '')
 function Title({ block, isFirst }: { block: Block; isFirst: boolean }) {
   const title = text(block, 'title')
   if (!title) return null
-  return isFirst ? <h1>{title}</h1> : <h2>{title}</h2>
+  const Heading = isFirst ? 'h1' : 'h2'
+  return (
+    <Heading>
+      <span>{title}</span>
+    </Heading>
+  )
 }
 
 function ButtonLink({ label, href, second }: { label: string; href: string; second?: boolean }) {
@@ -33,13 +46,44 @@ function ButtonLink({ label, href, second }: { label: string; href: string; seco
   )
 }
 
+/** Real products instead of a picture, spread like cards in a hand. */
+function Fan({ kind }: { kind: string }) {
+  const { data } = useLoad<ProductList>(`/web-shop/products?sort=Newest&size=5&inStock=true${kind && `&kind=${encodeURIComponent(kind)}`}`)
+  const products = data?.products ?? []
+  // Three or five look right. Fewer would look like a mistake.
+  const shown = products.length >= 5 ? products : products.length >= 3 ? products.slice(0, 3) : []
+  if (data && shown.length === 0) return null
+  const middle = (shown.length - 1) / 2
+  return (
+    <ul className="fan" data-count={shown.length} aria-label="New in the shop">
+      {shown.map((product, i) => (
+        <li key={product.slug} style={{ '--place': i - middle, '--far': Math.abs(i - middle) } as React.CSSProperties}>
+          <Link
+            href={`/product/${product.slug}`}
+            aria-label={product.name}
+            onClick={(e) => {
+              rememberProduct(product)
+              prepareTransition(e.currentTarget.querySelector('.picture'))
+            }}
+          >
+            <ProductPicture id={product.imageIds[0]} name={product.name} isMain />
+          </Link>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 function Hero({ block, describe, isFirst }: Props) {
   const Heading = isFirst ? 'h1' : 'h2'
+  const showsProducts = !block.image && block.showProducts !== false && block.layout !== 'type'
   return (
-    <div className="hero" data-layout={text(block, 'layout')} data-height={text(block, 'height')} data-image={Boolean(block.image)}>
+    <div className="hero" data-layout={text(block, 'layout')} data-height={text(block, 'height')} data-image={Boolean(block.image)} data-products={showsProducts}>
       <div className="hero-text">
         {text(block, 'eyebrow') && <p className="eyebrow">{text(block, 'eyebrow')}</p>}
-        <Heading>{text(block, 'title')}</Heading>
+        <Heading>
+          <span>{text(block, 'title')}</span>
+        </Heading>
         {text(block, 'text') && <p className="lead">{text(block, 'text')}</p>}
         <div className="actions">
           <ButtonLink label={text(block, 'button')} href={text(block, 'link')} />
@@ -47,6 +91,7 @@ function Hero({ block, describe, isFirst }: Props) {
         </div>
       </div>
       {block.layout !== 'type' && <Picture id={block.image} text={describe(block.image)} />}
+      {showsProducts && <Fan kind={text(block, 'kind')} />}
     </div>
   )
 }
@@ -57,6 +102,7 @@ function Products({ block, isFirst }: Props) {
   const sort = { newest: 'Newest', cheapest: 'Cheapest', name: 'Name' }[text(block, 'sort')] ?? 'Newest'
   const query = new URLSearchParams({ sort, size: String(block.count), ...(kind && { kind }), ...(block.onlyInStock === true && { inStock: 'true' }) })
   const { data } = useLoad<ProductList>(`/web-shop/products?${query}`)
+  const layout = block.layout === 'theme' ? String(front.theme.productList) : text(block, 'layout')
   // A block without products would only show a title, so it stays away.
   if (data?.products.length === 0) return null
   return (
@@ -69,22 +115,33 @@ function Products({ block, isFirst }: Props) {
           </Link>
         )}
       </div>
-      <ProductGrid products={data?.products ?? []} layout={block.layout === 'theme' ? String(front.theme.productList) : text(block, 'layout')} />
+      {data ? <ProductGrid products={data.products} layout={layout} /> : <GridSkeleton count={Math.min(Number(block.count), 5)} layout={layout} />}
     </>
+  )
+}
+
+/** A look into the shelf behind a tile that has no picture of its own. */
+function Peek({ kind }: { kind?: string }) {
+  const { data } = useLoad<ProductList>(`/web-shop/products?size=3${kind ? `&kind=${encodeURIComponent(kind)}` : ''}`)
+  return (
+    <span className="peek" aria-hidden="true">
+      {data?.products.map((product) => <ProductPicture key={product.slug} id={product.imageIds[0]} name={product.name} />)}
+    </span>
   )
 }
 
 function Kinds({ block, describe, isFirst }: Props) {
   const { kinds } = useShop()
+  const items: BlockItem[] = block.items?.length ? block.items : kinds.map((k) => ({ kind: k.key }))
   return (
     <>
       <Title block={block} isFirst={isFirst} />
       <ul className="kinds" data-layout={text(block, 'layout')}>
-        {(block.items ?? []).map((item, i) => (
+        {items.map((item, i) => (
           <li key={i}>
             <Link href={item.kind ? `/products?kind=${item.kind}` : '/products'}>
-              <Picture id={item.image} text={describe(item.image)} />
-              <span>{item.label || kinds.find((k) => k.key === item.kind)?.name || 'All products'}</span>
+              {item.image || !['tiles', 'list'].includes(text(block, 'layout')) ? <Picture id={item.image} text={describe(item.image)} /> : <Peek kind={item.kind} />}
+              <span className="kind-name">{item.label || kinds.find((k) => k.key === item.kind)?.name || 'All products'}</span>
             </Link>
           </li>
         ))}
@@ -235,6 +292,68 @@ function Contact({ block, describe, isFirst }: Props) {
   )
 }
 
+function Countdown({ block, isFirst }: Props) {
+  const seconds = useSecondsUntil(text(block, 'until'))
+  if (seconds === undefined) return null
+  return (
+    <div className="countdown" data-layout={text(block, 'layout')}>
+      <div>
+        <Title block={block} isFirst={isFirst} />
+        {text(block, 'text') && <p>{text(block, 'text')}</p>}
+      </div>
+      <Clock block={block} seconds={seconds} />
+      <ButtonLink label={text(block, 'button')} href={text(block, 'link')} />
+    </div>
+  )
+}
+
+function Prices({ block, isFirst }: Props) {
+  return (
+    <div className="prices" data-layout={text(block, 'layout')} data-columns={text(block, 'columns')}>
+      <Title block={block} isFirst={isFirst} />
+      {text(block, 'text') && <p>{text(block, 'text')}</p>}
+      <ul>
+        {(block.items ?? []).map((item, i) =>
+          item.isGroup ? (
+            <li key={i} className="price-group">
+              <h3>{item.name}</h3>
+              {item.detail && <small>{item.detail}</small>}
+            </li>
+          ) : (
+            <li key={i}>
+              <span>{item.name}</span>
+              <span className="price">{item.price}</span>
+              {item.detail && <small>{item.detail}</small>}
+            </li>
+          ),
+        )}
+      </ul>
+    </div>
+  )
+}
+
+function Steps({ block, describe, isFirst }: Props) {
+  return (
+    <>
+      <Title block={block} isFirst={isFirst} />
+      <ol className="how" data-layout={text(block, 'layout')}>
+        {(block.items ?? []).map((item, i) => (
+          <li key={i}>
+            <span className="number" aria-hidden="true">
+              {i + 1}
+            </span>
+            <div>
+              <h3>{item.title}</h3>
+              {item.text && <p>{item.text}</p>}
+            </div>
+            <Picture id={item.image} text={describe(item.image)} />
+          </li>
+        ))}
+      </ol>
+    </>
+  )
+}
+
 const views: Record<string, (props: Props) => ReactNode> = {
   hero: Hero,
   products: Products,
@@ -245,6 +364,23 @@ const views: Record<string, (props: Props) => ReactNode> = {
   video: Video,
   ticker: Ticker,
   contact: Contact,
+  countdown: Countdown,
+  prices: Prices,
+  steps: Steps,
+  collage: Collage,
+  spots: ({ block, describe, isFirst }) => (
+    <>
+      <Title block={block} isFirst={isFirst} />
+      <Spots block={block} describe={describe} />
+    </>
+  ),
+  compare: ({ block, describe, isFirst }) => (
+    <>
+      <Title block={block} isFirst={isFirst} />
+      <Compare block={block} describe={describe} />
+    </>
+  ),
+  word: ({ block }) => (text(block, 'link') ? <Link href={text(block, 'link')}><GiantWord block={block} /></Link> : <GiantWord block={block} />),
   text: ({ block, isFirst }) => (
     <div className="text-block" data-align={text(block, 'align')} data-columns={text(block, 'columns')}>
       <Title block={block} isFirst={isFirst} />
@@ -302,13 +438,45 @@ const views: Record<string, (props: Props) => ReactNode> = {
   divider: ({ block }) => <div className="divider" data-shape={text(block, 'shape')} role="presentation" />,
 }
 
-export function BlockView({ block, images, index }: { block: Block; images: PageImage[]; index: number }) {
+/** A background of its own. The letters on it become dark or light, so they can always be read. */
+function backgroundOf(block: Block): CSSProperties | undefined {
+  const [first, second] = [text(block, 'color'), text(block, 'color2')]
+  switch (block.background) {
+    case 'own':
+      return { background: first, '--on-block': lettersOn(first) } as CSSProperties
+    case 'fade':
+      return { background: `linear-gradient(120deg, ${first}, ${second})`, '--on-block': lettersOn(first, second) } as CSSProperties
+    case 'picture':
+      return block.backdrop
+        ? ({ background: `linear-gradient(rgb(0 0 0 / .55), rgb(0 0 0 / .55)), url(${imageUrl(text(block, 'backdrop'))}) center / cover`, '--on-block': '#ffffff' } as CSSProperties)
+        : undefined
+  }
+}
+
+const titleSizes = ['huge', 'small']
+
+/** @param isFirst The first visible block has the main heading of the page. */
+export function BlockView({ block, images, index, isFirst }: { block: Block; images: PageImage[]; index: number; isFirst: boolean }) {
+  const { theme } = useShop().front
   const View = views[block.type]
   if (!View) return null
   return (
-    <section className="block" data-type={block.type} data-background={block.background} data-space={block.space} data-width={block.width} data-index={index}>
+    <section
+      className="block"
+      style={backgroundOf(block)}
+      data-type={block.type}
+      data-background={block.background === 'picture' && !block.backdrop ? 'none' : block.background}
+      data-space={block.space}
+      data-width={block.width}
+      data-edge={block.background === 'none' ? 'straight' : block.edge}
+      data-enter={block.enter}
+      data-device={block.device}
+      data-heading={block.titleStyle === 'theme' || titleSizes.includes(text(block, 'titleStyle')) ? theme.headingStyle : block.titleStyle}
+      data-title-size={titleSizes.includes(text(block, 'titleStyle')) ? block.titleStyle : undefined}
+      data-index={index}
+    >
       <div className="inner">
-        <View block={block} isFirst={index === 0} describe={(id) => images.find((i) => i.id === id)?.description ?? ''} />
+        <View block={block} isFirst={isFirst} describe={(id) => images.find((i) => i.id === id)?.description ?? ''} />
       </div>
     </section>
   )

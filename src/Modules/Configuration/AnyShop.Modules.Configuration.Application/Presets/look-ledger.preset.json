@@ -36,7 +36,8 @@
         "buttonStyle": "outline",
         "motion": "none",
         "hover": "none",
-        "pattern": "lines"
+        "pattern": "lines",
+        "frame": "stamp"
       }
     }
   ]

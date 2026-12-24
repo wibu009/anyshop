@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { GoTo, Menu } from './menu'
+import { useCallback, useEffect, useState } from 'react'
+import { GoTo, PageTabs, Rail } from './menu'
+import { Sign } from './sign'
+import { HomePage } from './pages/home-page'
 import { NewPasswordForm } from '../features/account/new-password-form'
 import { AccountPage } from '../features/account/pages/account-page'
 import { AiWorkersPage } from '../features/account/pages/ai-workers-page'
@@ -51,7 +53,7 @@ import { ErrorBoundary } from '../shared/ui/error-boundary'
 import { ErrorBox } from '../shared/ui/error-box'
 
 function usePath() {
-  const read = () => window.location.hash.replace(/^#\/?/, '') || 'stock'
+  const read = () => window.location.hash.replace(/^#\/?/, '') || 'home'
   const [path, setPath] = useState(read)
   useEffect(() => {
     const update = () => setPath(read())
@@ -82,6 +84,8 @@ function Page({ path, onAccountChanged }: { path: string[]; onAccountChanged: ()
       return <TillPage />
     case 'offline-sales':
       return <OfflineSalesPage />
+    case 'home':
+      return <HomePage />
     case 'reports':
       return <ReportsPage />
     case 'reorder':
@@ -254,7 +258,6 @@ export function App() {
   const { user, setUser, reload, error, isConnected } = useSession(path.join('/'))
   const till = useTillState(user, isConnected)
   const shop = useShop(Boolean(user), path.join('/'))
-  const menu = useRef<HTMLDialogElement>(null)
   // It stays until the person leaves it, so a cart does not disappear when the connection comes back.
   const [isOfflineApp, setIsOfflineApp] = useState(false)
   if (!isOfflineApp && !user && !isConnected && canSellOffline(till)) setIsOfflineApp(true)
@@ -306,45 +309,54 @@ export function App() {
 
   return (
     <div className="frame">
-      <header>
-        <a className="shop-name" href="#/stock">
-          {shopName()}
+      <header className="rail">
+        <a className="mark" href="#/home" aria-label={shopName()} title={shopName()}>
+          <span aria-hidden="true">{[...shopName()][0]?.toUpperCase()}</span>
+          <span>{shopName()}</span>
         </a>
-        <button type="button" className="secondary open-menu" aria-label="Menu" onClick={() => menu.current?.showModal()}>
-          Menu
-        </button>
-        <Menu user={user} current={path[0]} />
-        <div className="who">
-          <GoTo user={user} />
-          <span>{user.email}</span>
-          <button type="button" className="secondary" onClick={() => void signOut()}>
-            Sign out
-          </button>
-        </div>
+        <Rail user={user} current={path[0]} />
       </header>
-      <dialog ref={menu} className="menu-dialog" aria-label="Menu" onClick={(e) => (e.target as Element).closest('a, .close') && menu.current?.close()}>
-        <button type="button" className="secondary close">
-          Close
-        </button>
-        <Menu user={user} current={path[0]} />
-      </dialog>
-      <main data-page={path[0]}>
-        <UserContext value={user}>
-          <UserIdContext value={user.id}>
-            {user.isOwner && user.type === 'Human' && !user.hasPasskey && path[0] !== 'account' && (
-              <p className="warning">
-                Your account has only a password, so whoever learns it owns the shop. <a href="#/account">Add a passkey</a>.
-              </p>
-            )}
-            <TillContext value={till}>
-              <TillNotice page={path[0]} />
-              <ErrorBoundary key={path.join('/')}>
-                <Page key={user.id} path={path} onAccountChanged={reload} />
-              </ErrorBoundary>
-            </TillContext>
-          </UserIdContext>
-        </UserContext>
-      </main>
+      <div className="desk">
+        <div className="top">
+          <PageTabs user={user} current={path[0]} />
+          <GoTo user={user} />
+          <details
+            className="who"
+            key={path.join('/')}
+            onKeyDown={(e) => e.key === 'Escape' && e.currentTarget.removeAttribute('open')}
+            onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && e.relatedTarget && e.currentTarget.removeAttribute('open')}
+          >
+            <summary aria-label="Your account">
+              <span className="face" aria-hidden="true">{[...user.name][0]?.toUpperCase()}</span>
+            </summary>
+            <div>
+              <strong>{user.name}</strong>
+              <span>{user.email}</span>
+              <a href="#/account">My account and display</a>
+              <button type="button" className="plain" onClick={() => void signOut()}>
+                <Sign name="out" /> Sign out
+              </button>
+            </div>
+          </details>
+        </div>
+        <main data-page={path[0]}>
+          <UserContext value={user}>
+            <UserIdContext value={user.id}>
+              {user.isOwner && user.type === 'Human' && !user.hasPasskey && path[0] === 'home' && (
+                <p className="warning">
+                  Your account has only a password, so whoever learns it owns the shop. <a href="#/account">Add a passkey</a>.
+                </p>
+              )}
+              <TillContext value={till}>
+                <TillNotice page={path[0]} />
+                <ErrorBoundary key={path.join('/')}>
+                  <Page key={user.id} path={path} onAccountChanged={reload} />
+                </ErrorBoundary>
+              </TillContext>
+            </UserIdContext>
+          </UserContext>
+        </main>
+      </div>
     </div>
   )
 }

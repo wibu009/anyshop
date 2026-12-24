@@ -29,6 +29,19 @@ const fonts: Record<string, { family: string; load: () => Promise<unknown> }> = 
     family: `'Baloo 2', ${sans}`,
     load: () => Promise.all([import('@fontsource/baloo-2/400.css'), import('@fontsource/baloo-2/800.css')]),
   },
+  nunito: { family: `'Nunito Variable', ${sans}`, load: () => import('@fontsource-variable/nunito') },
+  lexend: { family: `'Lexend Variable', ${sans}`, load: () => import('@fontsource-variable/lexend') },
+  oswald: { family: `'Oswald Variable', 'Arial Narrow', ${sans}`, load: () => import('@fontsource-variable/oswald') },
+  anton: { family: `'Anton', Impact, ${sans}`, load: () => import('@fontsource/anton') },
+  unbounded: { family: `'Unbounded Variable', ${sans}`, load: () => import('@fontsource-variable/unbounded') },
+  'chakra-petch': {
+    family: `'Chakra Petch', ${sans}`,
+    load: () => Promise.all([import('@fontsource/chakra-petch/400.css'), import('@fontsource/chakra-petch/700.css')]),
+  },
+  bungee: { family: `'Bungee', ${sans}`, load: () => import('@fontsource/bungee') },
+  cormorant: { family: "'Cormorant Variable', Georgia, serif", load: () => import('@fontsource-variable/cormorant') },
+  'dancing-script': { family: "'Dancing Script Variable', cursive", load: () => import('@fontsource-variable/dancing-script') },
+  'patrick-hand': { family: "'Patrick Hand', cursive", load: () => import('@fontsource/patrick-hand') },
 }
 
 export function loadFonts(theme: Theme) {
@@ -61,6 +74,10 @@ export function themeStyle(theme: Theme): CSSProperties {
     '--muted': theme.muted,
     '--line': theme.line,
     '--accent': theme.accent,
+    // The same once more. A block with a dark background changes those above, but a light card on it needs these.
+    '--card-muted': theme.muted,
+    '--card-line': theme.line,
+    '--card-accent': theme.accent,
     '--on-accent': theme.onAccent,
     '--highlight': theme.highlight,
     '--header': theme.headerBackground,
@@ -69,7 +86,7 @@ export function themeStyle(theme: Theme): CSSProperties {
     '--on-footer': theme.footerText,
     '--heading-font': fontFamily(theme.headingFont),
     '--body-font': fontFamily(theme.bodyFont),
-    '--text-size': px('textSize'),
+    '--text-size': `${Number(theme.textSize) / 16}rem`,
     '--line-height': theme.lineHeight,
     '--heading-weight': theme.headingWeight,
     '--heading-case': theme.headingCase === 'upper' ? 'uppercase' : 'none',
@@ -101,4 +118,7 @@ export const themeAttributes = (theme: Theme) => ({
   'data-hover': theme.hover,
   'data-card': theme.card,
   'data-card-align': theme.cardAlign,
+  'data-frame': theme.frame,
+  'data-crooked': theme.crooked,
+  'data-backdrop': theme.backdrop,
 })

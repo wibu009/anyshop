@@ -1,0 +1,43 @@
+{
+  "key": "look-breakfast",
+  "kind": "Look",
+  "name": "Breakfast table",
+  "description": "A checked cloth, round plates and a felt pen. For a café, a bakery or a lunch place.",
+  "changes": [
+    {
+      "section": "theme",
+      "key": "theme",
+      "value": {
+        "page": "#fff8ea",
+        "surface": "#ffffff",
+        "text": "#3a2114",
+        "muted": "#765241",
+        "line": "#ecd6b8",
+        "accent": "#b5381d",
+        "onAccent": "#ffffff",
+        "highlight": "#2f6d4a",
+        "headerBackground": "#fff8ea",
+        "headerText": "#3a2114",
+        "footerBackground": "#3a2114",
+        "footerText": "#fff0d8",
+        "headingFont": "patrick-hand",
+        "bodyFont": "nunito",
+        "headingScale": 1.42,
+        "headingWeight": 400,
+        "letterSpacing": 0,
+        "radius": 18,
+        "buttonShape": "pill",
+        "pattern": "checks",
+        "header": "center",
+        "columns": 4,
+        "imageShape": "1/1",
+        "card": "plain",
+        "cardAlign": "center",
+        "frame": "circle",
+        "motion": "calm",
+        "hover": "wiggle",
+        "textSize": 17
+      }
+    }
+  ]
+}

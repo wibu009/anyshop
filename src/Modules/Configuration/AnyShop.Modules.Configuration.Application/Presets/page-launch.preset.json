@@ -1,0 +1,45 @@
+{
+  "key": "page-launch",
+  "kind": "Page",
+  "name": "Launch",
+  "description": "Counts down to one moment. For a sale, a new collection or an opening.",
+  "changes": [
+    {
+      "section": "pages",
+      "key": "home",
+      "value": {
+        "title": "Home",
+        "inMenu": false,
+        "blocks": [
+          {
+            "type": "countdown",
+            "title": "Something is coming",
+            "text": "Set the moment in this block. When the time is over, it disappears by itself.",
+            "layout": "numbers",
+            "background": "dark",
+            "space": "large",
+            "titleStyle": "huge",
+            "edge": "torn",
+            "button": "What we have now",
+            "link": "/products"
+          },
+          {
+            "type": "products",
+            "title": "Already here",
+            "count": 8,
+            "layout": "scroll"
+          },
+          {
+            "type": "call",
+            "title": "Come by on the first day",
+            "text": "Say here where, and what people get.",
+            "button": "Find us",
+            "link": "/products",
+            "layout": "center",
+            "background": "tint"
+          }
+        ]
+      }
+    }
+  ]
+}

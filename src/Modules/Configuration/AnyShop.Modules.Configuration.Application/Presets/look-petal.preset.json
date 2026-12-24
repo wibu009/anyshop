@@ -1,0 +1,42 @@
+{
+  "key": "look-petal",
+  "kind": "Look",
+  "name": "Petal",
+  "description": "Soft light and tall arches. For cosmetics, flowers and gifts.",
+  "changes": [
+    {
+      "section": "theme",
+      "key": "theme",
+      "value": {
+        "page": "#fcf2ef",
+        "surface": "#fffaf8",
+        "text": "#3b1f27",
+        "muted": "#7d5660",
+        "line": "#efd4d0",
+        "accent": "#93384f",
+        "onAccent": "#ffffff",
+        "highlight": "#a4562a",
+        "headerBackground": "#fcf2ef",
+        "headerText": "#3b1f27",
+        "footerBackground": "#f3d9d5",
+        "footerText": "#3b1f27",
+        "headingFont": "playfair",
+        "bodyFont": "manrope",
+        "headingScale": 1.4,
+        "headingWeight": 500,
+        "radius": 22,
+        "buttonShape": "pill",
+        "backdrop": "glow",
+        "header": "split",
+        "columns": 4,
+        "imageShape": "3/4",
+        "frame": "arch",
+        "cardAlign": "center",
+        "shadow": "soft",
+        "motion": "calm",
+        "hover": "swap",
+        "headingStyle": "fade"
+      }
+    }
+  ]
+}

@@ -1,6 +1,9 @@
 import { useRef, useState } from 'react'
+import { Sign } from '../../admin/sign'
 import { addToCart, type Cart, type CartLine, type SellItem } from './cart'
+import { useScanner } from './scanner'
 import type { Quote, Scan } from './types'
+import { pictureUrl } from '../design/pictures'
 import type { Piece, StockLevel } from '../inventory/types'
 import { api } from '../../shared/api/client'
 import { useLoad } from '../../shared/hooks/use-load'
@@ -43,28 +46,29 @@ function SerialInput({ line, name, pieces, onChange }: SerialProps & { pieces?: 
   )
 }
 
-/** Chooses products by scanning or from a list. A sale and an exchange both use it. */
-export function CartEditor(props: {
+export interface CartProps {
   cart: Cart
   /** Gets a function, so an answer that arrives late never undoes what was typed in the meantime. */
   onChange: (update: (cart: Cart) => Cart) => void
-  /** True while a scanned product is not in the cart yet. The sale has to wait for it. */
-  onScanning: (isScanning: boolean) => void
   catalog: { items: SellItem[]; find: (variantId: string) => SellItem | undefined }
-  levels?: StockLevel[]
   locationId: string
-  quote?: Quote
   /** Without a connection, the till finds products and pieces by itself. */
   offline?: { scan: (code: string) => Pick<Scan, 'variantId' | 'serial'>; piecesOf: (variantId: string) => OfferedPiece[] }
-}) {
-  const { cart, onChange, onScanning, catalog, levels, locationId, quote, offline } = props
+}
+
+interface PickerProps extends CartProps {
+  /** True while a scanned product is not in the cart yet. The sale has to wait for it. */
+  onScanning: (isScanning: boolean) => void
+  levels?: StockLevel[]
+}
+
+/** Puts products into the cart by scanning or from a list. */
+export function CartPicker({ cart, onChange, onScanning, catalog, levels, locationId, offline }: PickerProps) {
   const [code, setCode] = useState('')
   const [failed, setFailed] = useState<string[]>([])
   const scans = useRef({ last: Promise.resolve(), waiting: 0 })
   const onHand = (variantId: string) =>
     levels?.find((l) => l.variantId === variantId && l.locationId === locationId)?.onHand ?? '0'
-  const change = (id: number, patch: Partial<CartLine>) =>
-    onChange((now) => ({ ...now, lines: now.lines.map((l) => (l.id === id ? { ...l, ...patch } : l)) }))
 
   const look = async (scanned: string) => {
     try {
@@ -78,9 +82,8 @@ export function CartEditor(props: {
   }
 
   // The field is free again at once and scans wait for each other, because a scanner is faster than the network.
-  const scan = () => {
-    const scanned = code.trim()
-    setCode('')
+  const scan = (text: string) => {
+    const scanned = text.trim()
     if (!scanned) return
     const queue = scans.current
     queue.waiting++
@@ -92,9 +95,11 @@ export function CartEditor(props: {
     })
   }
 
+  useScanner(scan)
+
   return (
     <>
-      <div className="row">
+      <div className="scan">
         <Field label="Scan or type a barcode, SKU or serial number">
           <input
             value={code}
@@ -104,11 +109,12 @@ export function CartEditor(props: {
               // A scanner ends with Enter. That must add the product, not complete the sale.
               if (e.key !== 'Enter') return
               e.preventDefault()
-              scan()
+              scan(code)
+              setCode('')
             }}
           />
         </Field>
-        <button type="button" className="secondary" onClick={scan}>
+        <button type="button" className="secondary" onClick={() => (scan(code), setCode(''))}>
           Add
         </button>
         <Field label="Add a product">
@@ -143,95 +149,112 @@ export function CartEditor(props: {
           </button>
         </div>
       )}
-      {cart.lines.length > 0 && (
-        <>
-          <div className="table">
-            <table>
-              <thead>
-                <tr>
-                  <th>Product</th>
-                  <th>Quantity</th>
-                  <th className="number">Price</th>
-                  <th>Discount</th>
-                  <th className="number">Line total</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {cart.lines.map((line, index) => {
-                  const name = catalog.find(line.variantId)?.name
-                  // The quote has the lines in the same order.
-                  const quoted = quote?.lines[index]
-                  return (
-                    <tr key={line.id}>
-                      <td>{name}</td>
-                      <td>
-                        {line.hasSerials ? (
-                          offline ? (
-                            <SerialInput line={line} name={name} pieces={offline.piecesOf(line.variantId)} onChange={(serial) => change(line.id, { serial })} />
-                          ) : (
-                            <PiecesOfServer line={line} name={name} locationId={locationId} onChange={(serial) => change(line.id, { serial })} />
-                          )
-                        ) : (
-                          <input
-                            aria-label={`Quantity of ${name}`}
-                            value={line.quantity}
-                            inputMode="numeric"
-                            onChange={(e) => change(line.id, { quantity: e.target.value })}
-                          />
-                        )}
-                      </td>
-                      <td className="number">{quoted && formatMoney(quoted.unitPrice)}</td>
-                      <td>
-                        <input
-                          aria-label={`Discount on ${name}`}
-                          value={line.discount}
-                          placeholder="10% or 5000"
-                          onChange={(e) => change(line.id, { discount: e.target.value })}
-                        />
-                      </td>
-                      <td className="number">{quoted && formatMoney(quoted.lineTotal)}</td>
-                      <td>
-                        <button
-                          type="button"
-                          className="secondary"
-                          aria-label={`Remove ${name}`}
-                          onClick={() => onChange((now) => ({ ...now, lines: now.lines.filter((l) => l.id !== line.id) }))}
-                        >
-                          Remove
-                        </button>
-                      </td>
-                    </tr>
+    </>
+  )
+}
+
+const step = (quantity: string, by: number) => String(Math.max(1, Number(quantity) + by))
+
+/** What is in the cart, with everything that can be changed about it. */
+export function CartLines({ cart, onChange, catalog, locationId, quote, offline }: CartProps & { quote?: Quote }) {
+  const change = (id: number, patch: Partial<CartLine>) =>
+    onChange((now) => ({ ...now, lines: now.lines.map((l) => (l.id === id ? { ...l, ...patch } : l)) }))
+  if (cart.lines.length === 0) return null
+  return (
+    <>
+      <ul className="cart-lines" aria-label="Cart">
+        {cart.lines.map((line, index) => {
+          const item = catalog.find(line.variantId)
+          const name = item?.name
+          const image = item?.product.imageIds[0]
+          // The quote has the lines in the same order.
+          const quoted = quote?.lines[index]
+          // Half a kilogram is typed. The buttons only know whole pieces.
+          const isWhole = /^\d{1,6}$/.test(line.quantity)
+          return (
+            <li key={line.id}>
+              {image ? <img src={pictureUrl(image)} alt="" /> : <span className="letters" aria-hidden="true">{item?.product.name.slice(0, 2)}</span>}
+              <div className="cart-name">
+                <strong>{name}</strong>
+                {quoted && <small className="muted">{formatMoney(quoted.unitPrice)}</small>}
+              </div>
+              <span className="cart-amount">{quoted ? formatMoney(quoted.lineTotal) : '…'}</span>
+              <button
+                type="button"
+                className="plain cart-remove"
+                aria-label={`Remove ${name}`}
+                onClick={() => onChange((now) => ({ ...now, lines: now.lines.filter((l) => l.id !== line.id) }))}
+              >
+                <Sign name="close" />
+              </button>
+              <div className="cart-tools">
+                {line.hasSerials ? (
+                  offline ? (
+                    <SerialInput line={line} name={name} pieces={offline.piecesOf(line.variantId)} onChange={(serial) => change(line.id, { serial })} />
+                  ) : (
+                    <PiecesOfServer line={line} name={name} locationId={locationId} onChange={(serial) => change(line.id, { serial })} />
                   )
-                })}
-              </tbody>
-            </table>
-          </div>
-          <div className="row">
-            <Field label="Discount on everything">
-              <input
-                value={cart.discount}
-                placeholder="10% or 5000"
-                onChange={({ target }) => onChange((now) => ({ ...now, discount: target.value }))}
-              />
-            </Field>
-            {(cart.discount || cart.lines.some((l) => l.discount)) && (
-              <Field label="Reason for the discount">
+                ) : (
+                  <span className="stepper">
+                    <button type="button" className="plain" aria-label={`One less of ${name}`} disabled={!isWhole || Number(line.quantity) <= 1} onClick={() => change(line.id, { quantity: step(line.quantity, -1) })}>
+                      <Sign name="minus" />
+                    </button>
+                    <input
+                      aria-label={`Quantity of ${name}`}
+                      value={line.quantity}
+                      inputMode="decimal"
+                      onChange={(e) => change(line.id, { quantity: e.target.value })}
+                    />
+                    <button type="button" className="plain" aria-label={`One more of ${name}`} disabled={!isWhole} onClick={() => change(line.id, { quantity: step(line.quantity, 1) })}>
+                      <Sign name="plus" />
+                    </button>
+                  </span>
+                )}
                 <input
-                  value={cart.discountReason}
-                  maxLength={200}
-                  onChange={({ target }) => onChange((now) => ({ ...now, discountReason: target.value }))}
+                  className="cart-discount"
+                  aria-label={`Discount on ${name}`}
+                  value={line.discount}
+                  placeholder="Discount"
+                  onChange={(e) => change(line.id, { discount: e.target.value })}
                 />
-              </Field>
-            )}
-          </div>
-          {quote && (quote.discount !== '0' || quote.tax !== '0') && (
-            <p className="muted">
-              Before discounts {formatMoney(quote.subtotal)}, discounts {formatMoney(quote.discount)}, tax {formatMoney(quote.tax)}
-            </p>
-          )}
-        </>
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+      <div className="cart-all">
+        <Field label="Discount on everything">
+          <input
+            value={cart.discount}
+            placeholder="10% or 5000"
+            onChange={({ target }) => onChange((now) => ({ ...now, discount: target.value }))}
+          />
+        </Field>
+        {(cart.discount || cart.lines.some((l) => l.discount)) && (
+          <Field label="Reason for the discount">
+            <input
+              value={cart.discountReason}
+              maxLength={200}
+              onChange={({ target }) => onChange((now) => ({ ...now, discountReason: target.value }))}
+            />
+          </Field>
+        )}
+      </div>
+      {quote && (quote.discount !== '0' || quote.tax !== '0') && (
+        <p className="muted">
+          Before discounts {formatMoney(quote.subtotal)}, discounts {formatMoney(quote.discount)}, tax {formatMoney(quote.tax)}
+        </p>
       )}
+    </>
+  )
+}
+
+/** Both parts below each other, for an exchange. */
+export function CartEditor({ onScanning, levels, quote, ...cart }: PickerProps & { quote?: Quote }) {
+  return (
+    <>
+      <CartPicker {...cart} onScanning={onScanning} levels={levels} />
+      <CartLines {...cart} quote={quote} />
     </>
   )
 }

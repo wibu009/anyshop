@@ -22,12 +22,12 @@ A preset is a complete starting point for one kind of shop: product types with t
 
 There are presets for a book shop, a clothing shop and a phone shop, each with a theme, a start page and a help page. They leave the tax rate at 0, because it depends on the country. To add one, add a file `<name>.preset.json` next to the others in the configuration module. A test publishes every listed preset and receives, sells and returns its products.
 
-A preset with `"kind": "Look"` only sets the theme. The designer offers these ten as a starting point.
+A preset with `"kind": "Look"` only sets the theme, and one with `"kind": "Page"` only the start page. The designer offers 20 looks and 8 start pages, and every look goes with every page. They are made for very different customers and goods: toys, a pharmacy with older customers, jewellery, games, a café, cosmetics, furniture, handmade things, sports, the weeks before the Lunar New Year and more. Their texts are examples that the shop replaces. A test checks that all of them are valid and can be read.
 
 ## Three levels
 
 1. **Settings:** attributes, toggles, limits and theme values. No code.
-2. **Theme and pages:** about 50 theme values and pages of registered blocks, arranged in the designer and stored in the configuration.
+2. **Theme and pages:** about 55 theme values and pages of registered blocks, arranged in the designer and stored in the configuration.
 3. **Plugins:** code for payment gateways, carriers, invoices and other integrations. Plugins declare their settings and permissions, and run outside the core process.
 
 ## Look and feel
@@ -42,12 +42,15 @@ Both ways write the same configuration through drafts, so a quick start is a sta
 
 ### The designer
 
-- **Theme:** colors, type, shapes, spacing, motion, the header, the footer, and the form of product lists and product pages. The draft warns about texts that are hard to read on their background.
-- **Pages:** the start page and as many others as you like, from 15 blocks such as an opening, products, pictures, text, questions, a video or a price list. The page with the key `home` is the start page.
+- **For people in a hurry:** choose a look and a start page. "All colors from this one" makes a whole palette from one color, and everything on it can be read. "Surprise me" mixes a look with new colors until something fits.
+- **Theme:** colors, type, shapes, frames of pictures, patterns, spacing, motion, what falls from the sky in a season, the header, the footer, and the form of product lists and product pages. The draft warns about texts that are hard to read on their background.
+- **Pages:** the start page and as many others as you like, from 22 blocks such as an opening, products, a picture with points that lead to products, a countdown, a price list or a giant word. Every block can have its own background, lower edge, kind of title and way to appear, and can be only for phones or only for larger screens. The page with the key `home` is the start page.
+- **Free canvas:** for people who like to play. Pictures, words, stickers and shapes lie anywhere and can be dragged in the preview. All sizes follow the width, so it looks the same on a phone.
+- **For everybody who visits:** a look for older people has large letters and a button that makes them even larger. Motion never moves for people who asked their device for less. Letters on a color of your own become dark or light by themselves.
 - **Pictures:** JPEG, PNG, WebP and GIF. The browser makes them smaller before sending them, which also removes hidden data such as the place of a photo. SVG is refused, because it can contain code.
 - **Videos** stay at YouTube or Vimeo. Their player loads only after a click, so nobody follows a visitor before that.
 
-The admin area is not part of the configuration. Every person chooses its colors, spacing and size of text on their own device, on the page "My account".
+The admin area is not part of the configuration. It is neutral on purpose, because people look at it all day: stone, ink, and a small color for each section. Every person can choose louder colors, the spacing and the size of the text on their own device, on the page "My account". Ctrl+K opens any page.
 
 **Why not Puck:** the first plan was the page builder Puck. Its package brings a rich text editor, a simulated browser and a command line tool that is always the newest version. The forms already follow from the field definitions, so a small builder of our own needs none of that, and the server checks every value either way.
 

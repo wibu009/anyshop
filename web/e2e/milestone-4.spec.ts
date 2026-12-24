@@ -54,12 +54,15 @@ test('the owner creates a cashier, who gets in with a passkey and sees only thei
   await till.getByRole('button', { name: 'Change password' }).click()
   await till.getByLabel('Your password').fill('first-password')
   await till.getByRole('button', { name: 'Confirm' }).click()
-  await expect(till.getByRole('navigation').getByRole('link')).toHaveText(['Sell', 'Till without a connection', 'Orders', 'Stock', 'My account'])
+  await expect(till.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText(['Home', 'Counter', 'Goods', 'People'])
+  await till.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Counter' }).click()
+  await expect(till.getByRole('navigation', { name: 'Counter' }).getByRole('link')).toHaveText(['Sell', 'Orders', 'Till without a connection'])
 
   await open(till, 'My account')
   await till.getByLabel('Name of the device').fill('Till tablet')
   await till.getByRole('button', { name: 'Add a passkey' }).click()
   await expect(till.getByText('Till tablet', { exact: true })).toBeVisible()
+  await till.locator('summary[aria-label="Your account"]').click()
   await till.getByRole('button', { name: 'Sign out', exact: true }).click()
 
   // The password alone no longer opens the account.
@@ -68,7 +71,7 @@ test('the owner creates a cashier, who gets in with a passkey and sees only thei
   await till.getByRole('button', { name: 'Sign in', exact: true }).click()
   await expect(till.getByRole('alert')).toContainText('Sign in with the passkey')
   await till.getByRole('button', { name: 'Use a passkey' }).click()
-  await expect(till.getByRole('banner')).toContainText(email)
+  await expect(till.locator('.who')).toContainText(email)
 
   // Only their own location, and no costs.
   await open(till, 'Sell')
@@ -85,14 +88,15 @@ test('the owner creates a cashier, who gets in with a passkey and sees only thei
   await page.getByLabel('See the stock ledger').check()
   await page.getByRole('button', { name: 'Save role' }).click()
   await expect(page.getByRole('row', { name: role })).toContainText('ledger')
+  // The new page shows up with the next click, and so does its tab.
   await open(till, 'Orders')
-  await expect(till.getByRole('link', { name: 'Stock ledger', exact: true })).toBeVisible()
+  await open(till, 'Stock ledger')
   await open(page, 'Staff')
 
   // The owner closes the account, and the open session ends with the next click.
   await page.getByRole('button', { name: `Close the account of ${name}` }).click()
   await expect(page.getByRole('row', { name })).toContainText('Closed')
-  await till.getByRole('navigation').getByRole('link', { name: 'Stock', exact: true }).click()
+  await till.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Goods' }).click()
   await expect(till.getByRole('heading', { name: 'Sign in to AnyShop' })).toBeVisible()
 })
 
@@ -134,13 +138,14 @@ test('an AI agent signs in as staff with its fixed development authenticator', a
   await addFixedDevice(page, staffAgent)
   await page.goto('/admin/')
   await page.getByRole('button', { name: 'Use a passkey' }).click()
-  await expect(page.getByText(staffAgent.email)).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Staff', exact: true })).toHaveCount(0)
+  await expect(page.locator('.who')).toContainText(staffAgent.email)
+  await open(page, 'My account')
+  await expect(page.getByRole('navigation', { name: 'People' }).getByRole('link')).toHaveText(['My account'])
 })
 
 test('an AI with the access of an owner does not manage people or security', async ({ page }) => {
   await signIn(page)
-  await expect(page.getByRole('link', { name: 'Stock', exact: true })).toBeVisible()
-  for (const name of ['Staff', 'Roles', 'Security']) await expect(page.getByRole('link', { name, exact: true })).toHaveCount(0)
+  await open(page, 'My account')
+  await expect(page.getByRole('navigation', { name: 'People' }).getByRole('link')).toHaveText(['Audit log', 'My account'])
   expect((await page.request.get('/api/staff')).status()).toBe(403)
 })

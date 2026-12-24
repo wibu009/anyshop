@@ -87,6 +87,14 @@ internal sealed class PagesSection(IMediaLibrary media) : IConfigurationSection
         }
 
         var warnings = new List<string>();
+        foreach (var (index, block) in newBlocks.Index())
+        {
+            if (block[PageDefinition.TypeField]!.ToString() == "countdown" && block["until"]!.ToString().Length == 0)
+            {
+                warnings.Add($"The countdown in block {index + 1} has no moment, so visitors do not see it.");
+            }
+        }
+
         if (after is null)
         {
             warnings.Add($"The address /{key} no longer works. Links to it lead nowhere.");
