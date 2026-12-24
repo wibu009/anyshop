@@ -1,10 +1,12 @@
 using System.Reflection;
 using AnyShop.Common.Application;
+using AnyShop.Common.Application.Access;
 using AnyShop.Modules.Identity.Application.Accounts;
 using AnyShop.Modules.Identity.Application.Auditing;
 using AnyShop.Modules.Identity.Application.Security;
 using AnyShop.Modules.Identity.Application.Staff;
 using AnyShop.Modules.Identity.Application.Users;
+using AnyShop.Modules.Identity.Application.Workers;
 using AnyShop.Modules.Identity.Contracts;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -24,6 +26,9 @@ public static class DependencyInjection
             .AddScoped<OwnAccount>()
             .AddScoped<IOwnerRecovery, OwnerRecovery>()
             .AddScoped<SecurityMessages>()
+            .AddScoped<WorkMeter>()
+            .AddScoped<IWorkMeter>(provider => provider.GetRequiredService<WorkMeter>())
+            .AddScoped<IWorkerGate>(provider => provider.GetRequiredService<WorkMeter>())
             .AddScoped<SensitiveChanges>()
             .AddScoped<ISensitiveSettings>(provider => provider.GetRequiredService<SensitiveChanges>())
             .AddScoped<ISecurityWorker, SecurityWorker>()

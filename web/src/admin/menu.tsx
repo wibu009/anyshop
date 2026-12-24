@@ -32,6 +32,7 @@ const groups: [name: string, entries: Entry[]][] = [
     [
       ['stock', 'Stock', () => true],
       ['new-product', 'New product', (u) => can(u, 'ManageProducts')],
+      ['reorder', 'What to reorder', (u) => can(u, 'ReceiveGoods')],
       ['receive', 'Receive goods', (u) => can(u, 'ReceiveGoods')],
       ['count', 'Count stock', (u) => can(u, 'AdjustStock')],
       ['write-off', 'Damaged or lost', (u) => can(u, 'AdjustStock')],
@@ -56,6 +57,7 @@ const groups: [name: string, entries: Entry[]][] = [
       ['security', 'Security', isOwnerInPerson],
       ['gateways', 'Payment gateways', isOwnerInPerson],
       ['ai-assistants', 'AI assistants', isOwnerInPerson],
+      ['ai-workers', 'AI workers', isOwnerInPerson],
       ['audit-log', 'Audit log', (u) => can(u, 'ViewAuditLog')],
       ['account', 'My account', () => true],
     ],

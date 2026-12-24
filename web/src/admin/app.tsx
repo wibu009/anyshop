@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { GoTo, Menu } from './menu'
 import { NewPasswordForm } from '../features/account/new-password-form'
 import { AccountPage } from '../features/account/pages/account-page'
+import { AiWorkersPage } from '../features/account/pages/ai-workers-page'
 import { AiAssistantsPage } from '../features/account/pages/ai-assistants-page'
 import { AuditLogPage } from '../features/account/pages/audit-log-page'
 import { CancelChangePage } from '../features/account/pages/cancel-change-page'
@@ -31,6 +32,7 @@ import { WriteOffPage } from '../features/inventory/pages/write-off-page'
 import { DeliveryCashPage } from '../features/online/pages/delivery-cash-page'
 import { OnlineOrdersPage } from '../features/online/pages/online-orders-page'
 import { WebShopPage } from '../features/online/pages/web-shop-page'
+import { ReorderPage } from '../features/inventory/pages/reorder-page'
 import { GatewaysPage } from '../features/payments/pages/gateways-page'
 import { OrderPage } from '../features/orders/pages/order-page'
 import { OrdersPage } from '../features/orders/pages/orders-page'
@@ -72,6 +74,10 @@ function Page({ path, onAccountChanged }: { path: string[]; onAccountChanged: ()
       return <DesignPage key={id} draftId={id} />
     case 'pictures':
       return <PicturesPage />
+    case 'reorder':
+      return <ReorderPage />
+    case 'ai-workers':
+      return <AiWorkersPage />
     case 'gateways':
       return <GatewaysPage />
     case 'account':

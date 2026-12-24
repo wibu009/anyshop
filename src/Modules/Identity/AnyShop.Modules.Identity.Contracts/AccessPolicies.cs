@@ -7,4 +7,10 @@ public static class AccessPolicies
     /// key, and those endpoints accept nothing else.
     /// </summary>
     public const string AiAssistantScheme = "AiAssistantKey";
+
+    /// <summary>The same for the key of an AI worker. It opens only the endpoints of its job.</summary>
+    public const string AiWorkerScheme = "AiWorkerKey";
+
+    /// <summary>The policy of those endpoints.</summary>
+    public const string AiWorker = "ai-worker";
 }

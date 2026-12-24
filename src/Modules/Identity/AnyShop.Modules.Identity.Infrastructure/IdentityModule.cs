@@ -13,6 +13,7 @@ using AnyShop.Modules.Identity.Domain.Passkeys;
 using AnyShop.Modules.Identity.Domain.Roles;
 using AnyShop.Modules.Identity.Domain.Security;
 using AnyShop.Modules.Identity.Domain.Users;
+using AnyShop.Modules.Identity.Domain.Workers;
 using AnyShop.Modules.Identity.Infrastructure.Assistants;
 using AnyShop.Modules.Identity.Infrastructure.Auditing;
 using AnyShop.Modules.Identity.Infrastructure.Authentication;
@@ -20,6 +21,7 @@ using AnyShop.Modules.Identity.Infrastructure.Passkeys;
 using AnyShop.Modules.Identity.Infrastructure.Roles;
 using AnyShop.Modules.Identity.Infrastructure.Security;
 using AnyShop.Modules.Identity.Infrastructure.Users;
+using AnyShop.Modules.Identity.Infrastructure.Workers;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
@@ -40,7 +42,10 @@ public static class IdentityModule
         }
 
         services.AddCookieSessions(allowHttpCookies);
-        services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, AiAssistantKeyHandler>(AccessPolicies.AiAssistantScheme, configureOptions: null);
+        services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, AiAssistantKeyHandler>(AccessPolicies.AiAssistantScheme, configureOptions: null)
+            .AddScheme<AuthenticationSchemeOptions, AiWorkerKeyHandler>(AccessPolicies.AiWorkerScheme, configureOptions: null);
+        services.AddAuthorizationBuilder().AddPolicy(AccessPolicies.AiWorker, policy => policy
+            .AddAuthenticationSchemes(AccessPolicies.AiWorkerScheme).RequireAuthenticatedUser());
         services.AddIdentityCore<User>().AddUserStore<PasskeyStore>();
         services.Configure<IdentityPasskeyOptions>(options =>
         {
@@ -68,6 +73,7 @@ public static class IdentityModule
             .AddScoped<ISecurityRepository, SecurityRepository>()
             .AddScoped<INotificationQueue, SecurityRepository>()
             .AddScoped<IAiAssistantRepository, AiAssistantRepository>()
+            .AddScoped<IAiWorkerRepository, AiWorkerRepository>()
             .AddScoped<IAuditRepository, AuditRepository>()
             .AddScoped<AccessLoader>()
             .AddScoped<ICurrentAccess, CurrentAccess>()

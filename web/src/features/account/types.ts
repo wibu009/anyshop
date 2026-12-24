@@ -81,6 +81,36 @@ export interface PendingChange {
   closedAt: string | null
 }
 
+export interface WorkLimits {
+  requestsPerHour: number
+  readPerDay: number
+  changedPerDay: number
+}
+
+export interface AiJob {
+  job: string
+  name: string
+  description: string
+  limits: WorkLimits
+}
+
+export interface AiWorker {
+  id: string
+  name: string
+  job: string
+  responsible: string
+  keyExpiresAt: string
+  lastWorkedAt: string | null
+  lockedAt: string | null
+  /** Which limit it went over. */
+  lockReason: string | null
+  closedAt: string | null
+  limits: WorkLimits
+  requestsThisHour: number
+  readToday: number
+  changedToday: number
+}
+
 export interface PayoutAccount {
   bankName: string
   bankCode: string | null

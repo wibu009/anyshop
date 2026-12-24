@@ -2,7 +2,7 @@
 
 A configurable shop template built on .NET. Deploy it once, then set up any kind of shop from the UI: books, clothes, phones and more, sold online and at the counter from the same core.
 
-> **Status:** milestones 1 to 6 of the [roadmap](docs/ROADMAP.md) work: set up a book, clothing or phone shop from a preset, receive goods, sell them with discounts and tax, print a receipt, take goods back or exchange them, count the stock and close the cash register. Every change of the configuration goes through a draft, an approval and a version that can be rolled back, with help from an AI assistant if you want. Staff have roles, locations and limits, people sign in with passkeys, and sensitive changes wait 24 hours. Customers can order in a web shop that you design yourself, and it shares its stock with the counter. Customers pay on delivery, by bank transfer or through VNPAY. Nobody has reviewed the security from outside, and the connection to VNPAY was only tested against a simulator, so do not run a real shop with it.
+> **Status:** milestones 1 to 7 of the [roadmap](docs/ROADMAP.md) work: set up a book, clothing or phone shop from a preset, receive goods, sell them with discounts and tax, print a receipt, take goods back or exchange them, count the stock and close the cash register. Every change of the configuration goes through a draft, an approval and a version that can be rolled back, with help from an AI assistant if you want. Staff have roles, locations and limits, people sign in with passkeys, and sensitive changes wait 24 hours. Customers can order in a web shop that you design yourself, and it shares its stock with the counter. Customers pay on delivery, by bank transfer or through VNPAY. Nobody has reviewed the security from outside, and the connection to VNPAY was only tested against a simulator, so do not run a real shop with it.
 
 ## The idea
 
@@ -113,6 +113,21 @@ An assistant can read the configuration and write drafts. Only you can approve a
    ```
 
 4. Ask for something, such as "prepare a product type for comics". The assistant answers with a link to the draft.
+
+## Let an AI worker watch the stock
+
+An AI worker does one job by itself. The first one suggests what to order again.
+
+1. On the page "AI workers", create one. Its key is shown once and is valid for at most 14 days.
+2. Give any AI that can call web addresses the key and this task. For Claude Code, for example every night with cron:
+
+   ```bash
+   claude -p "Read http://localhost:5080/api/work/reorder with the header 'Authorization: Bearer $ANYSHOP_WORKER_KEY' and do the job it describes." --allowedTools "Bash(curl:*)"
+   ```
+
+3. Decide on the page "What to reorder". Accepted suggestions can be copied as a list for the supplier.
+
+The worker sees products, stock and sold quantities. It sees no customers, orders, prices or costs. If it does more than its limits allow, it is locked and you get a message.
 
 ## Test it
 

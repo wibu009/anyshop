@@ -57,9 +57,9 @@ There are no customer accounts yet. An order is opened by a link with a random s
 
 A valid key proves which account is calling, not that the caller is really an AI. A thief with the key looks the same, so identity is only the first of three layers.
 
-- **Identity:** each AI worker has its own account, one job, one responsible person and short-lived keys. It never uses a person's account.
-- **Access:** it can read and change only what its job needs. Refunds, price changes and cancellations are suggestions for a person to approve.
-- **Limits:** each job has limits on speed, records read and records changed. Exceeding them locks the worker and notifies the owner, even with a valid key.
+- **Identity:** each AI worker has its own account, one job, one responsible person and short-lived keys. It never uses a person's account. A key is valid for at most 14 days, and stops working when the account of the responsible person is closed.
+- **Access:** it can read and change only what its job needs. Its key opens the addresses of its job and nothing else, and no person or other AI can use them. Refunds, price changes and cancellations are suggestions for a person to approve.
+- **Limits:** each job has limits on speed, records read and records changed. Exceeding them locks the worker and notifies the owner, even with a valid key. The answer that would go over a limit is not given out. Time does not unlock a worker; the owner gives it a new key, and the old one stays worthless.
 
 Every request above 1 MB is refused before it is read, and a draft can have at most 100 changes and 200,000 characters.
 
