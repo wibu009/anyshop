@@ -1,0 +1,54 @@
+using AnyShop.Common.Domain.Results;
+
+namespace AnyShop.Modules.Configuration.Contracts;
+
+/// <summary>Which day a moment belongs to in this shop (rule 10.5).</summary>
+public sealed record BusinessCalendar(TimeZoneInfo Zone, int DayStartHour)
+{
+    /// <summary>All clocks change by whole quarters of an hour.</summary>
+    private static readonly TimeSpan Step = TimeSpan.FromMinutes(15);
+
+    public static async Task<BusinessCalendar> LoadAsync(ISettings settings, CancellationToken ct) => new(
+        TimeZoneInfo.FindSystemTimeZoneById(await settings.GetAsync(ShopFormat.TimeZone, ct)), (int)await settings.GetAsync(ShopFormat.DayStart, ct));
+
+    public DateOnly DayOf(DateTimeOffset moment) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(moment, Zone).DateTime.AddHours(-DayStartHour));
+
+    /// <summary>The first moment of a day. The end of a day is the start of the next one.</summary>
+    public DateTimeOffset StartOf(DateOnly day)
+    {
+        var local = day.ToDateTime(new TimeOnly(DayStartHour, 0));
+        var start = new DateTimeOffset(local, Zone.GetUtcOffset(local)).ToUniversalTime();
+        // When the clocks change, this hour can be missing or happen twice. The first moment that belongs to the day counts.
+        while (DayOf(start) < day)
+        {
+            start = start.Add(Step);
+        }
+
+        while (DayOf(start - Step) >= day)
+        {
+            start = start.Subtract(Step);
+        }
+
+        return start;
+    }
+}
+
+/// <summary>The days of a report, both included.</summary>
+public sealed record ReportPeriod(DateOnly From, DateOnly To, DateOnly Today, DateTimeOffset Start, DateTimeOffset End)
+{
+    private const int MostDays = 366;
+
+    /// <returns>Null if the days make no sense.</returns>
+    public static ReportPeriod? Create(BusinessCalendar calendar, DateOnly? from, DateOnly? to, DateTimeOffset now)
+    {
+        var today = calendar.DayOf(now);
+        var (first, last) = (from ?? today, to ?? from ?? today);
+        return first > last || last.DayNumber - first.DayNumber >= MostDays || first.Year < 2000 || last.Year > 2200 ? null
+            : new ReportPeriod(first, last, today, calendar.StartOf(first), calendar.StartOf(last.AddDays(1)));
+    }
+}
+
+public static class ReportErrors
+{
+    public static readonly Error WrongPeriod = Error.InvalidField("from", "Choose a first and a last day, at most 366 days apart.");
+}

@@ -13,5 +13,21 @@ public static class ShopFormat
     public static readonly ChoiceSetting CurrencyDisplay = new("currency-display", Group, "Currency",
         "Show the code of the currency, such as VND, or its symbol, such as ₫.", "Code", ["Code", "Symbol"]);
 
-    public static readonly IReadOnlyList<SettingDefinition> All = [Name, NumberFormat, CurrencyDisplay];
+    public static readonly ChoiceSetting TimeZone = new("time-zone", Group, "Time zone",
+        "Reports count a sale on the day that it is in the shop. All times are stored in a way that does not depend on it.", "Asia/Ho_Chi_Minh",
+        [
+            "Africa/Cairo", "Africa/Johannesburg", "Africa/Lagos", "Africa/Nairobi", "America/Argentina/Buenos_Aires", "America/Bogota", "America/Chicago",
+            "America/Denver", "America/Halifax", "America/Lima", "America/Los_Angeles", "America/Mexico_City", "America/New_York", "America/Phoenix",
+            "America/Santiago", "America/Sao_Paulo", "America/St_Johns", "America/Toronto", "America/Vancouver", "Asia/Bangkok", "Asia/Colombo", "Asia/Dhaka",
+            "Asia/Dubai", "Asia/Ho_Chi_Minh", "Asia/Hong_Kong", "Asia/Jakarta", "Asia/Jerusalem", "Asia/Karachi", "Asia/Kathmandu", "Asia/Kolkata",
+            "Asia/Kuala_Lumpur", "Asia/Manila", "Asia/Riyadh", "Asia/Seoul", "Asia/Shanghai", "Asia/Singapore", "Asia/Taipei", "Asia/Tashkent", "Asia/Tokyo",
+            "Asia/Yangon", "Atlantic/Azores", "Atlantic/Reykjavik", "Australia/Adelaide", "Australia/Brisbane", "Australia/Darwin", "Australia/Perth",
+            "Australia/Sydney", "Europe/Athens", "Europe/Berlin", "Europe/Helsinki", "Europe/Istanbul", "Europe/Kyiv", "Europe/Lisbon", "Europe/London",
+            "Europe/Madrid", "Europe/Moscow", "Europe/Paris", "Europe/Rome", "Europe/Warsaw", "Pacific/Auckland", "Pacific/Honolulu", "UTC",
+        ]);
+
+    public static readonly NumberSetting DayStart = new("day-start-hour", Group, "Hour at which a new day begins",
+        "A shop that is open after midnight can count those sales to the evening before. For example 4, if it closes at 3.", 0, 0, 12);
+
+    public static readonly IReadOnlyList<SettingDefinition> All = [Name, NumberFormat, CurrencyDisplay, TimeZone, DayStart];
 }

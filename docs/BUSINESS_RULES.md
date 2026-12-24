@@ -110,7 +110,7 @@ An order has three separate statuses because payment and delivery do not happen 
 - 10.2 When a customer's data must be deleted, remove or anonymize personal details and keep the transaction records the shop is required to keep.
 - 10.3 An issued electronic invoice is never edited or deleted. Corrections go through the invoice provider and refer to the original. Check the current local rules when building the connector.
 - 10.4 A failed invoice request does not undo a sale. It is retried and shown to the owner.
-- 10.5 Times are stored in UTC. The shop's time zone and closing hour decide the business day.
+- 10.5 Times are stored in UTC. The shop's time zone and closing hour decide the business day. In reports, a sale counts on the day the customer got the goods, and a return on the day it came back. Net sales are without tax. The cost of goods that came back broken or got lost stays with the shop.
 - 10.6 Every order, payment, refund, return, goods receipt, movement and audit entry records its actor: type (`Human`, `AiAgent`, `Integration` or `System`), ID, and the person it acted for, if any.
 - 10.7 The name, phone number and address of an online order are kept apart from the order. People without the permission to see them get a masked phone number and no address. Removing them (10.2) also removes the words of the bank next to a transfer, bank accounts, tracking codes and the reasons people typed. It has to wait while the shop owes the customer money.
 

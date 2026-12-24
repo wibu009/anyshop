@@ -15,6 +15,7 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Property(o => o.Number).HasMaxLength(20);
         builder.HasIndex(o => o.Number).IsUnique();
         builder.HasIndex(o => o.CreatedAt);
+        builder.HasIndex(o => o.HandedOverAt);
         builder.Property(o => o.Channel).HasConversion<string>().HasMaxLength(20);
         builder.Property(o => o.Status).HasConversion<string>().HasMaxLength(20);
         builder.Property(o => o.PaymentStatus).HasConversion<string>().HasMaxLength(20);

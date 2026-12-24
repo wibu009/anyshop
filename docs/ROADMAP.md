@@ -95,6 +95,15 @@ The goal is one thin, working path. It may look plain.
 
 **Acceptance check:** the internet is cut in a real browser, the till sells and is reopened, and every sale arrives once when the connection is back. Edge case 11 passes, and a sale of a blocked till stays out of the books until a person decides.
 
+## Milestone 9: Reports
+
+- [x] Sales by day and by product: net sales, gross profit, returns, discounts and tax
+- [x] Money by payment method, and closed cash shifts
+- [x] The stock with its value, and what was not sold for a long time
+- [x] The time zone and the start of the day are settings, and every table can be downloaded for a spreadsheet
+
+**Acceptance check:** the total, the days and the products of a report add up to the same amounts, also after returns and with a damaged piece. A sale after midnight counts on the day that the shop has chosen, and people without the permission see no costs.
+
 ## Later
 
 - Remaining core features, then toggles and plugins from `FEATURES.md`
