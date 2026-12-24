@@ -9,6 +9,7 @@ import { useLoad } from '../../../shared/hooks/use-load'
 import { formatMoney, formatNumber, shopCurrency } from '../../../shared/lib/format'
 import { ErrorBox } from '../../../shared/ui/error-box'
 import { MoneyInput } from '../../../shared/ui/money-input'
+import { t } from '../../../shared/i18n/t'
 
 function PriceCell({ variant, name, onSaved }: { variant: Variant; name: string; onSaved: () => Promise<void> }) {
   const [price, setPrice] = useState<string>()
@@ -20,10 +21,10 @@ function PriceCell({ variant, name, onSaved }: { variant: Variant; name: string;
         <button
           type="button"
           className="secondary"
-          aria-label={`Change price of ${name}`}
+          aria-label={t('Change price of {name}', { name })}
           onClick={() => setPrice(variant.price)}
         >
-          Change
+          {t('Change')}
         </button>
       </>
     )
@@ -39,10 +40,10 @@ function PriceCell({ variant, name, onSaved }: { variant: Variant; name: string;
         })
       }}
     >
-      <MoneyInput aria-label={`New price of ${name}`} value={price} onChange={setPrice} required />{' '}
-      <button disabled={busy}>Save price</button>{' '}
+      <MoneyInput aria-label={t('New price of {name}', { name })} value={price} onChange={setPrice} required />{' '}
+      <button disabled={busy}>{t('Save price')}</button>{' '}
       <button type="button" className="secondary" onClick={() => setPrice(undefined)}>
-        Cancel
+        {t('Cancel')}
       </button>
       <ErrorBox error={error} />
     </form>
@@ -61,29 +62,28 @@ export function StockPage() {
       ?.attributes.filter((a) => product.attributes[a.key] !== undefined)
       .map((a) => {
         const value = product.attributes[a.key]
-        return `${a.name}: ${value === true ? 'Yes' : value === false ? 'No' : value}`
+        return `${a.name}: ${value === true ? t('Yes') : value === false ? t('No') : value}`
       })
       .join(', ')
 
   return (
     <>
-      <h1>Stock</h1>
+      <h1>{t('Stock')}</h1>
       <ErrorBox error={catalog.error ?? locations.error ?? levels.error} />
-      {catalog.products?.length === 0 && !can(user, 'PrepareConfiguration') && <p>There are no products yet.</p>}
+      {catalog.products?.length === 0 && !can(user, 'PrepareConfiguration') && <p>{t('There are no products yet.')}</p>}
       {catalog.products?.length === 0 && can(user, 'PrepareConfiguration') && (
         <p>
-          There are no products yet. Set the shop up with a <a href="#/quick-start">quick start</a>, or start with a{' '}
-          <a href="#/product-types">product type</a> of your own.
+          {t('There are no products yet. Set the shop up with a {link}, or start with a {link2} of your own.', { link: <a href="#/quick-start">{t('quick start')}</a>, link2: <a href="#/product-types">{t('product type')}</a> })}
         </p>
       )}
       <div className="table">
         <table>
           <thead>
             <tr>
-              <th>Product</th>
-              <th>SKU</th>
-              <th className="number">Price ({shopCurrency()})</th>
-              <th className="number">Average cost</th>
+              <th>{t('Product')}</th>
+              <th>{t('SKU')}</th>
+              <th className="number">{t('Price ({shopCurrency})', { shopCurrency: shopCurrency() })}</th>
+              <th className="number">{t('Average cost')}</th>
               {locations.data?.map((l) => (
                 <th key={l.id} className="number">
                   {l.name}
@@ -98,7 +98,7 @@ export function StockPage() {
                   <a href={`#/products/${item.product.id}`}>{item.name}</a>
                   <div className="muted">
                     {describe(item.product)}
-                    {item.isArchived && ' Archived.'}
+                    {item.isArchived && ' ' + t('Archived.')}
                   </div>
                 </td>
                 <td>{item.sku}</td>
@@ -109,13 +109,13 @@ export function StockPage() {
                     formatMoney(item.price)
                   )}
                 </td>
-                <td className="number">{item.hasSerials ? 'Per piece' : item.averageCost ? formatMoney(item.averageCost) : '—'}</td>
+                <td className="number">{item.hasSerials ? t('Per piece') : item.averageCost ? formatMoney(item.averageCost) : '—'}</td>
                 {locations.data?.map((l) => {
                   const level = levels.data?.find((x) => x.variantId === item.id && x.locationId === l.id)
                   return (
                     <td key={l.id} className="number">
                       {formatNumber(level?.onHand ?? '0')}
-                      {level && level.reserved !== '0' && <div className="muted">{formatNumber(level.reserved)} reserved</div>}
+                      {level && level.reserved !== '0' && <div className="muted">{t('{reserved} reserved', { reserved: formatNumber(level.reserved) })}</div>}
                     </td>
                   )
                 })}

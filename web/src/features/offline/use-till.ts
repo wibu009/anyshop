@@ -6,6 +6,7 @@ import type { User } from '../account/types'
 import type { CashShiftSummary } from '../payments/types'
 import { api, ApiError, NoAnswerError } from '../../shared/api/client'
 import type { Shop } from '../../shared/lib/format'
+import { t } from '../../shared/i18n/t'
 
 const refreshEvery = 5 * 60_000
 
@@ -115,7 +116,7 @@ export const TillContext = createContext<TillState | null>(null)
 
 export function useTill() {
   const till = useContext(TillContext)
-  if (!till) throw new Error('The till is missing.')
+  if (!till) throw new Error(t('The till is missing.'))
   return till
 }
 

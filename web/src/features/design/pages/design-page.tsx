@@ -4,7 +4,7 @@ import { AskAi } from '../ask-ai'
 import { EventsPanel } from '../events-panel'
 import { FieldInputs } from '../field-input'
 import { LookChoices } from '../looks'
-import { surprise } from '../palette'
+import { surprise } from '../../../shop/palette'
 import { PaletteMaker } from '../palette-maker'
 import { PagesPanel } from '../pages-panel'
 import { blocksOf, complete, type Design, type DesignFields, type Media } from '../types'
@@ -17,6 +17,9 @@ import { useAction } from '../../../shared/hooks/use-action'
 import { useLoad } from '../../../shared/hooks/use-load'
 import { readStored, session, store } from '../../../shared/lib/storage'
 import { ErrorBox } from '../../../shared/ui/error-box'
+import { t } from '../../../shared/i18n/t'
+import { say } from '../../../shared/i18n/say'
+import { useUnsavedWarning } from '../../../shared/hooks/use-unsaved-warning'
 
 /** What belongs to the shop and not to a look. */
 const keepLogo = (now: Item, next: Item): Item => ({
@@ -25,6 +28,7 @@ const keepLogo = (now: Item, next: Item): Item => ({
 })
 
 const widths = { Phone: 390, Tablet: 820, Computer: 1280 }
+const deviceNames = { Phone: t('Phone'), Tablet: t('Tablet'), Computer: t('Computer') }
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
 function designOf(sections: Configuration['sections'], changes: Change[] = []): Design {
@@ -64,7 +68,7 @@ const askingKey = 'anyshop.design.asking'
 const eventPage = 'event:'
 
 function withEventPages({ pages, events }: Design): Record<string, Item> {
-  const homes = Object.entries(events).flatMap(([key, e]) => (e.home ? [[eventPage + key, { ...(e.home as Item), title: `Start page: ${String(e.name)}` }]] : []))
+  const homes = Object.entries(events).flatMap(([key, e]) => (e.home ? [[eventPage + key, { ...(e.home as Item), title: t('Start page: {name}', { name: String(e.name) }) }]] : []))
   return { ...pages, ...Object.fromEntries(homes) }
 }
 
@@ -118,7 +122,7 @@ function Preview(props: { draft: unknown; path: string; width: number; selected?
   const scale = Math.min(1, space / width)
   return (
     <div className="preview-box" ref={box}>
-      <iframe ref={frame} title="Preview of the web shop" src="/?preview=1" style={{ width, height: `${100 / scale}%`, transform: `scale(${scale})` }} />
+      <iframe ref={frame} title={t('Preview of the web shop')} src="/?preview=1" style={{ width, height: `${100 / scale}%`, transform: `scale(${scale})` }} />
     </div>
   )
 }
@@ -207,12 +211,7 @@ export function DesignPage({ draftId }: { draftId?: string }) {
   // Undoing "Add page" removes the page that is open.
   const isPageGone = design !== undefined && pageKey !== 'home' && !withEventPages(design)[pageKey]
   if (isPageGone) setPageKey('home')
-  useEffect(() => {
-    if (!isChanged) return
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
-    window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
-  }, [isChanged])
+  useUnsavedWarning(isChanged)
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z' || (e.target as Element).matches('input:not([type=range], [type=color]), textarea')) return
@@ -260,9 +259,9 @@ export function DesignPage({ draftId }: { draftId?: string }) {
   if (draft && draft.status !== 'Open') {
     return (
       <>
-        <h1>Design</h1>
+        <h1>{t('Design')}</h1>
         <p className="warning">
-          This draft is {draft.status.toLowerCase()}, so it cannot change any more. <a href="#/design">Start from the published design</a>.
+          {t('This draft is {status}, so it cannot change any more. {link}.', { status: say(draft.status).toLowerCase(), link: <a href="#/design">{t('Start from the published design')}</a> })}
         </p>
       </>
     )
@@ -275,7 +274,7 @@ export function DesignPage({ draftId }: { draftId?: string }) {
 
   const saveDraft = async (draft?: Draft) => {
     const others = draft?.changes.filter((c) => !['theme', 'pages', 'events'].includes(c.section)) ?? []
-    const body = { title: draft?.title ?? 'New design of the web shop', changes: [...others, ...changes] }
+    const body = { title: draft?.title ?? t('New design of the web shop'), changes: [...others, ...changes] }
     setIsSaving(true)
     try {
       const next = draft
@@ -297,70 +296,69 @@ export function DesignPage({ draftId }: { draftId?: string }) {
   return (
     <div className="designer">
       <div className="designer-bar">
-        <h1>Design</h1>
-        <div className="options" role="group" aria-label="Size of the preview">
+        <h1>{t('Design')}</h1>
+        <div className="options" role="group" aria-label={t('Size of the preview')}>
           {(Object.keys(widths) as (keyof typeof widths)[]).map((name) => (
             <button key={name} type="button" className="secondary" aria-pressed={device === name} onClick={() => setDevice(name)}>
-              {name}
+              {deviceNames[name]}
             </button>
           ))}
         </div>
         <button type="button" className="secondary" disabled={!canUndo} onClick={() => step(undo)}>
-          Undo
+          {t('Undo')}
         </button>
         <button type="button" className="secondary" disabled={!canRedo} onClick={() => step(redo)}>
-          Redo
+          {t('Redo')}
         </button>
         <button type="button" disabled={busy || (draft ? !isChanged : changes.length === 0)} onClick={() => void save(draft)}>
-          Save as draft
+          {t('Save as draft')}
         </button>
       </div>
       <div className="designer-notes">
         <ErrorBox error={error ?? loadError} />
         {draft && error instanceof ApiError && error.status === 409 && (
           <button type="button" className="secondary" disabled={busy} onClick={() => void save()}>
-            Save my work as a new draft
+            {t('Save my work as a new draft')}
           </button>
         )}
-        {draft?.isOutdated && <p className="warning">The shop published something else since this draft began. You can go on here, and move the draft to the current version later.</p>}
+        {draft?.isOutdated && <p className="warning">{t('The shop published something else since this draft began. You can go on here, and move the draft to the current version later.')}</p>}
         {newer && draft && newer.revision > draft.revision && isChanged && (
           <p className="warning">
-            {newer.updatedBy.name} changed this draft, and your own work is not saved.{' '}
+            {t('{name} changed this draft, and your own work is not saved.', { name: newer.updatedBy.name })}{' '}
             <button type="button" className="secondary" onClick={() => adopt(newer)}>
-              Show the new one
-            </button>{' '}
-            You can go back to yours with “Undo”.
+              {t('Show the new one')}
+            </button>{' '}{t('You can go back to yours with “Undo”.')}
           </p>
         )}
         {isRestored && isChanged && saved && (
           <p className="warning">
-            This is your work from before, which was not saved.{' '}
+            {t('This is your work from before, which was not saved.')}{' '}
             <button type="button" className="secondary" onClick={() => (setIsRestored(false), step(() => start(saved)))}>
-              Throw it away
+              {t('Throw it away')}
             </button>
           </p>
         )}
       </div>
       <aside className="designer-panel">
-        <div className="tabs" role="group" aria-label="What to design">
+        <div className="tabs" role="group" aria-label={t('What to design')}>
           <button type="button" className="secondary" aria-pressed={tab === 'look'} onClick={() => setTab('look')}>
-            Look
+            {t('Look')}
           </button>
           <button type="button" className="secondary" aria-pressed={tab === 'pages'} onClick={() => (setTab('pages'), setShowsProducts(false))}>
-            Pages
+            {t('Pages')}
           </button>
           <button type="button" className="secondary" aria-pressed={tab === 'events'} onClick={() => (setTab('events'), setShowsProducts(false))}>
-            Events
+            {t('Events')}
           </button>
           <button type="button" className="secondary" aria-pressed={tab === 'ask'} onClick={() => (setTab('ask'), setShowsProducts(false))}>
-            Ask AI
+            {t('Ask AI')}
           </button>
         </div>
         {tab === 'ask' && (
           <AskAi
             draftId={draft?.id}
             page={pageKey}
-            pageName={String(withEventPages(design)[pageKey]?.title ?? 'Start page')}
+            pageName={String(withEventPages(design)[pageKey]?.title ?? t('Start page'))}
             wishes={activity?.wishes ?? []}
             onSave={async () => (draft && !isChanged ? draft.id : (await saveDraft(draft)).id)}
             onAsked={(id) => {
@@ -391,24 +389,24 @@ export function DesignPage({ draftId }: { draftId?: string }) {
         {tab === 'look' && (
           <>
             <div className="panel-title">
-              <h2>Ready looks</h2>
+              <h2>{t('Ready looks')}</h2>
               <button
                 type="button"
                 className="secondary"
-                title="A ready look with new colors. Click until you like it, or undo."
+                title={t('A ready look with new colors. Click until you like it, or undo.')}
                 onClick={() => {
                   const looks = presets.data!.flatMap((p) => (p.kind === 'Look' && p.theme ? [p.theme] : []))
                   change(`surprise ${Date.now()}`, (d) => ({ ...d, theme: keepLogo(d.theme, surprise(looks)) }))
                 }}
               >
-                Surprise me
+                {t('Surprise me')}
               </button>
             </div>
             <LookChoices presets={presets.data} fields={fields.data.theme} onChoose={(theme) => change('look', (d) => ({ ...d, theme: keepLogo(d.theme, theme) }))} />
-            <h2>Your own</h2>
+            <h2>{t('Your own')}</h2>
             <PaletteMaker accent={String(design.theme.accent ?? '#1d4d4f')} onChoose={(colors) => change('palette', (d) => ({ ...d, theme: { ...d.theme, ...colors } }))} />
             <label className="inline-check">
-              <input type="checkbox" checked={showsProducts} onChange={(e) => setShowsProducts(e.target.checked)} /> Show the product list in the preview
+              <input type="checkbox" checked={showsProducts} onChange={(e) => setShowsProducts(e.target.checked)} />{' '}{t('Show the product list in the preview')}
             </label>
             <FieldInputs
               fields={fields.data.theme}

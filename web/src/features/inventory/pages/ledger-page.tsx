@@ -7,8 +7,10 @@ import { formatMoney, formatNumber, formatTime } from '../../../shared/lib/forma
 import { ActorName } from '../../../shared/ui/actor-name'
 import { ErrorBox } from '../../../shared/ui/error-box'
 import { OlderButton } from '../../../shared/ui/older-button'
+import { t } from '../../../shared/i18n/t'
+import { say } from '../../../shared/i18n/say'
 
-const reasons: Record<string, string> = { WriteOff: 'Damaged or lost' }
+const reasons: Record<string, string> = { WriteOff: t('Damaged or lost') }
 
 export function LedgerPage() {
   const user = useUser()
@@ -18,20 +20,20 @@ export function LedgerPage() {
 
   return (
     <>
-      <h1>Stock ledger</h1>
-      <p className="muted">Every change of stock, newest first. Entries are never edited or deleted.</p>
+      <h1>{t('Stock ledger')}</h1>
+      <p className="muted">{t('Every change of stock, newest first. Entries are never edited or deleted.')}</p>
       <ErrorBox error={movements.error ?? catalog.error ?? locations.error} />
       <div className="table">
         <table>
           <thead>
             <tr>
-              <th>Time</th>
-              <th>Product</th>
-              <th>Location</th>
-              <th>Reason</th>
-              <th className="number">Quantity</th>
-              <th className="number">Cost per piece</th>
-              <th>By</th>
+              <th>{t('Time')}</th>
+              <th>{t('Product')}</th>
+              <th>{t('Location')}</th>
+              <th>{t('Reason')}</th>
+              <th className="number">{t('Quantity')}</th>
+              <th className="number">{t('Cost per piece')}</th>
+              <th>{t('By')}</th>
             </tr>
           </thead>
           <tbody>
@@ -43,9 +45,9 @@ export function LedgerPage() {
                 <td>
                   {(m.reason === 'Sale' && can(user, 'Sell', 'TakeReturns', 'ViewOrders')) ||
                   (m.reason === 'Count' && can(user, 'AdjustStock')) ? (
-                    <a href={`#/${m.reason === 'Sale' ? 'orders' : 'count'}/${m.sourceId}`}>{m.reason}</a>
+                    <a href={`#/${m.reason === 'Sale' ? 'orders' : 'count'}/${m.sourceId}`}>{say(m.reason)}</a>
                   ) : (
-                    (reasons[m.reason] ?? m.reason)
+                    (reasons[m.reason] ?? say(m.reason))
                   )}
                 </td>
                 <td className="number">

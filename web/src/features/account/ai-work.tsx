@@ -3,6 +3,9 @@ import { WishSteps, type Step } from '../design/wish-steps'
 import type { Wish } from '../design/use-draft-activity'
 import { useLoad } from '../../shared/hooks/use-load'
 import { formatTime } from '../../shared/lib/format'
+import { t } from '../../shared/i18n/t'
+import { language } from '../../shared/i18n/language'
+import { sayExactly } from '../../shared/i18n/say'
 
 export interface AiWork {
   id: string
@@ -20,11 +23,11 @@ export interface AiWork {
 }
 
 const states: Record<Wish['status'], [string, string | undefined]> = {
-  Waiting: ['Waits', 'wait'],
-  Working: ['Works on it', 'wait'],
-  Done: ['Done', 'good'],
-  Cancelled: ['Ended', undefined],
-  Declined: ['Said no', undefined],
+  Waiting: [t('Waits'), 'wait'],
+  Working: [t('Works on it'), 'wait'],
+  Done: [t('Done'), 'good'],
+  Cancelled: [t('Ended'), undefined],
+  Declined: [t('Said no'), undefined],
 }
 
 /** Looks every few seconds as long as the page is open. */
@@ -51,11 +54,11 @@ export function useAiWork() {
 export function AiWorkList({ work }: { work: AiWork[] }) {
   return (
     <section className="job" aria-labelledby="work">
-      <h2 id="work">What they do and did</h2>
+      <h2 id="work">{t('What they do and did')}</h2>
       <p className="muted">
-        Open one to see its steps. An AI on your computer only shows what it changed. This list is about the design. Suggestions are under <a href="#/reorder">What to reorder</a>, and what was set up in a chat is in the <a href="#/audit-log">audit log</a>.
+        {t('Open one to see its steps. An AI on your computer only shows what it changed. This list is about the design. Suggestions are under {link}, and what was set up in a chat is in the {link2}.', { link: <a href="#/reorder">{t('What to reorder')}</a>, link2: <a href="#/audit-log">{t('audit log')}</a> })}
       </p>
-      {work.length === 0 && <p>Nobody asked for anything yet.</p>}
+      {work.length === 0 && <p>{t('Nobody asked for anything yet.')}</p>}
       <div className="work-list">
         {work.map((item) => (
           <details key={item.id} open={item.status === 'Working' || undefined}>
@@ -71,9 +74,9 @@ export function AiWorkList({ work }: { work: AiWork[] }) {
             </summary>
             <p>{item.text}</p>
             <WishSteps steps={item.steps} status={item.status} movedAt={item.movedAt} isInShop={item.workerId !== null} />
-            {item.answer && <blockquote>{item.answer}</blockquote>}
+            {item.answer && <blockquote>{sayExactly(item.answer)}</blockquote>}
             <p className="muted">
-              {item.askedBy} asked.{item.tokens > 0 && ` It used about ${new Intl.NumberFormat('en').format(item.tokens)} tokens.`} <a href={`#/design/${item.draftId}`}>Open the draft</a>
+              {t('{askedBy} asked.{tokens} {link}', { askedBy: item.askedBy, tokens: item.tokens > 0 && ' ' + t('It used about {part} tokens.', { part: new Intl.NumberFormat(language).format(item.tokens) }), link: <a href={`#/design/${item.draftId}`}>{t('Open the draft')}</a> })}
             </p>
           </details>
         ))}

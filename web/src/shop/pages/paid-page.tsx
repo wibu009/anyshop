@@ -3,6 +3,7 @@ import { knownOrders } from '../orders'
 import { Link, navigate } from '../router'
 import { useTitle } from '../use-title'
 import { api } from '../../shared/api/client'
+import { t } from '../../shared/i18n/t'
 
 /**
  * Where the payment gateway sends the customer back to. What the address says proves nothing, so the shop asks the
@@ -10,7 +11,7 @@ import { api } from '../../shared/api/client'
  */
 export function PaidPage({ number }: { number: string }) {
   const [isLost, setIsLost] = useState(false)
-  useTitle('Payment')
+  useTitle(t('Payment'))
   useEffect(() => {
     // The test payment of the owner.
     if (number === 'test') return window.location.replace('/admin/#/gateways')
@@ -22,10 +23,10 @@ export function PaidPage({ number }: { number: string }) {
   if (!isLost) return <div className="loading" aria-busy="true" />
   return (
     <div className="inner simple">
-      <h1>Thank you</h1>
-      <p>This browser does not know your order {number}. Open the link you got when you ordered, or look for it with your phone number.</p>
+      <h1>{t('Thank you')}</h1>
+      <p>{t('This browser does not know your order {number}. Open the link you got when you ordered, or look for it with your phone number.', { number })}</p>
       <Link className="button" href="/track">
-        Find my order
+        {t('Find my order')}
       </Link>
     </div>
   )

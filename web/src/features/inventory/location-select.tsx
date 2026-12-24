@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import type { Location } from './types'
 import { Field } from '../../shared/ui/field'
+import { t } from '../../shared/i18n/t'
 
 export function LocationSelect(props: {
   locations?: Location[]
@@ -15,9 +16,9 @@ export function LocationSelect(props: {
     if (only && !value) onChange(only)
   }, [only, value, onChange])
   return (
-    <Field label="Location" error={props.error}>
+    <Field label={t('Location')} error={props.error}>
       <select value={value} onChange={(e) => onChange(e.target.value)} required>
-        <option value="">Choose…</option>
+        <option value="">{t('Choose…')}</option>
         {locations?.map((l) => (
           <option key={l.id} value={l.id}>
             {l.name}

@@ -6,6 +6,7 @@ import { api } from '../../../shared/api/client'
 import { useLoad } from '../../../shared/hooks/use-load'
 import { ErrorBox } from '../../../shared/ui/error-box'
 import { Field, fieldError } from '../../../shared/ui/field'
+import { t } from '../../../shared/i18n/t'
 
 function StaffForm(props: { initial?: Staff; roles: Role[]; locations: Location[]; onSaved: () => Promise<void> }) {
   const { initial, roles, locations, onSaved } = props
@@ -31,15 +32,15 @@ function StaffForm(props: { initial?: Staff; roles: Role[]; locations: Location[
         }}
       >
         {!initial && (
-          <Field label="Email" error={fieldError(error, 'email')}>
+          <Field label={t('Email')} error={fieldError(error, 'email')}>
             <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required maxLength={254} autoComplete="off" />
           </Field>
         )}
-        <Field label="Name" error={fieldError(error, 'name')}>
+        <Field label={t('Name')} error={fieldError(error, 'name')}>
           <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} />
         </Field>
         {!initial && (
-          <Field label="First password. They choose their own at the first sign-in" error={fieldError(error, 'password')}>
+          <Field label={t('First password. They choose their own at the first sign-in')} error={fieldError(error, 'password')}>
             <input
               type="password"
               value={password}
@@ -50,9 +51,9 @@ function StaffForm(props: { initial?: Staff; roles: Role[]; locations: Location[
             />
           </Field>
         )}
-        <Field label="Role" error={fieldError(error, 'roleId')}>
+        <Field label={t('Role')} error={fieldError(error, 'roleId')}>
           <select value={roleId} onChange={(e) => setRoleId(e.target.value)} required>
-            <option value="">Choose…</option>
+            <option value="">{t('Choose…')}</option>
             {roles.map((r) => (
               <option key={r.id} value={r.id}>
                 {r.name}
@@ -61,10 +62,9 @@ function StaffForm(props: { initial?: Staff; roles: Role[]; locations: Location[
           </select>
         </Field>
         <fieldset>
-          <legend>Works at</legend>
+          <legend>{t('Works at')}</legend>
           <label>
-            <input type="checkbox" checked={allLocations} onChange={(e) => setAllLocations(e.target.checked)} /> All locations, also
-            new ones
+            <input type="checkbox" checked={allLocations} onChange={(e) => setAllLocations(e.target.checked)} />{' '}{t('All locations, also new ones')}
           </label>
           {!allLocations &&
             locations.map((l) => (
@@ -83,7 +83,7 @@ function StaffForm(props: { initial?: Staff; roles: Role[]; locations: Location[
             ))}
         </fieldset>
         <p>
-          <button disabled={busy}>{initial ? 'Save' : 'Create account'}</button>
+          <button disabled={busy}>{initial ? t('Save') : t('Create account')}</button>
         </p>
         <ErrorBox error={error} />
       </form>
@@ -107,8 +107,8 @@ function ResetForm({ staff, onDone }: { staff: Staff; onDone: () => Promise<void
           })
         }}
       >
-        <p>Removes the passkeys of {staff.name}, ends their sessions and gives them a new first password.</p>
-        <Field label="New first password" error={fieldError(error, 'password')}>
+        <p>{t('Removes the passkeys of {name}, ends their sessions and gives them a new first password.', { name: staff.name })}</p>
+        <Field label={t('New first password')} error={fieldError(error, 'password')}>
           <input
             type="password"
             value={password}
@@ -118,7 +118,7 @@ function ResetForm({ staff, onDone }: { staff: Staff; onDone: () => Promise<void
             autoComplete="new-password"
           />
         </Field>
-        <button disabled={busy}>Reset sign-in</button>
+        <button disabled={busy}>{t('Reset sign-in')}</button>
         <ErrorBox error={error} />
       </form>
       {dialog}
@@ -139,20 +139,20 @@ export function StaffPage() {
 
   return (
     <>
-      <h1>Staff</h1>
+      <h1>{t('Staff')}</h1>
       <p className="muted">
-        Everyone gets their own account, so the records show who did what. A <a href="#/roles">role</a> says what they may do.
+        {t('Everyone gets their own account, so the records show who did what. A {link} says what they may do.', { link: <a href="#/roles">{t('role')}</a> })}
       </p>
       <ErrorBox error={staff.error ?? roles.error ?? locations.error ?? error} />
       <div className="table">
         <table>
           <thead>
             <tr>
-              <th>Name</th>
-              <th>Email</th>
-              <th>Role</th>
-              <th>Works at</th>
-              <th>Sign-in</th>
+              <th>{t('Name')}</th>
+              <th>{t('Email')}</th>
+              <th>{t('Role')}</th>
+              <th>{t('Works at')}</th>
+              <th>{t('Sign-in')}</th>
               <th />
             </tr>
           </thead>
@@ -164,28 +164,28 @@ export function StaffPage() {
                 <td>{roles.data?.roles.find((r) => r.id === s.roleId)?.name}</td>
                 <td>
                   {s.allLocations
-                    ? 'All locations'
+                    ? t('All locations')
                     : s.locationIds.map((id) => locations.data?.find((l) => l.id === id)?.name).join(', ')}
                 </td>
                 <td>
-                  {s.isDisabled ? 'Closed' : s.mustChangePassword ? 'First password' : s.hasPasskey ? 'Passkey' : 'Password only'}
+                  {s.isDisabled ? t('Closed') : s.mustChangePassword ? t('First password') : s.hasPasskey ? t('Passkey') : t('Password only')}
                 </td>
                 <td>
-                  <button type="button" className="secondary" aria-label={`Edit ${s.name}`} onClick={() => setOpen({ staff: s, task: 'edit' })}>
-                    Edit
+                  <button type="button" className="secondary" aria-label={t('Edit {name}', { name: s.name })} onClick={() => setOpen({ staff: s, task: 'edit' })}>
+                    {t('Edit')}
                   </button>{' '}
                   <button
                     type="button"
                     className="secondary"
-                    aria-label={`Reset sign-in of ${s.name}`}
+                    aria-label={t('Reset sign-in of {name}', { name: s.name })}
                     onClick={() => setOpen({ staff: s, task: 'reset' })}
                   >
-                    Reset sign-in
+                    {t('Reset sign-in')}
                   </button>{' '}
                   <button
                     type="button"
                     className="secondary"
-                    aria-label={`${s.isDisabled ? 'Open' : 'Close'} the account of ${s.name}`}
+                    aria-label={t('{part} the account of {name}', { part: s.isDisabled ? t('Open') : t('Close'), name: s.name })}
                     disabled={busy}
                     onClick={() =>
                       void run(async () => {
@@ -194,7 +194,7 @@ export function StaffPage() {
                       })
                     }
                   >
-                    {s.isDisabled ? 'Open again' : 'Close account'}
+                    {s.isDisabled ? t('Open again') : t('Close account')}
                   </button>
                 </td>
               </tr>
@@ -203,7 +203,7 @@ export function StaffPage() {
         </table>
       </div>
       {dialog}
-      <h2>{!open ? 'New account' : open.task === 'edit' ? `Edit ${open.staff.name}` : `Reset the sign-in of ${open.staff.name}`}</h2>
+      <h2>{!open ? t('New account') : open.task === 'edit' ? t('Edit {name}', { name: open.staff.name }) : t('Reset the sign-in of {name}', { name: open.staff.name })}</h2>
       {open?.task === 'reset' ? (
         <ResetForm key={open.staff.id} staff={open.staff} onDone={done} />
       ) : (
@@ -223,7 +223,7 @@ export function StaffPage() {
       {open && (
         <p>
           <button type="button" className="secondary" onClick={() => setOpen(undefined)}>
-            Cancel
+            {t('Cancel')}
           </button>
         </p>
       )}

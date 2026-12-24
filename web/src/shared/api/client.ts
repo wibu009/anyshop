@@ -1,3 +1,6 @@
+import { t } from '../i18n/t'
+import { say } from '../i18n/say'
+
 /** The server answered and said no. */
 export class ApiError extends Error {
   constructor(
@@ -13,7 +16,7 @@ export class ApiError extends Error {
 /** No usable answer arrived, so the request may or may not have been saved. */
 export class NoAnswerError extends Error {
   constructor() {
-    super('The server did not answer. Check that it is running and try again.')
+    super(t('The server did not answer. Check that it is running and try again.'))
   }
 }
 
@@ -50,13 +53,13 @@ async function request<T>(method: string, path: string, body?: unknown, timeout 
 
   if (response.status === 401) {
     window.dispatchEvent(new Event(signedOutEvent))
-    throw new ApiError(401, 'signed_out', 'Your session has ended. Sign in again.', {})
+    throw new ApiError(401, 'signed_out', t('Your session has ended. Sign in again.'), {})
   }
 
   const problem = data as { title?: string; code?: string; errors?: Record<string, string> } | undefined
   if (!problem?.title) throw new NoAnswerError()
   if (problem.code === 'passkey_needed' || problem.code === 'passkey_missing') window.dispatchEvent(new Event(accountChangedEvent))
-  throw new ApiError(response.status, problem.code ?? 'unknown', problem.title, problem.errors ?? {})
+  throw new ApiError(response.status, problem.code ?? 'unknown', say(problem.title), Object.fromEntries(Object.entries(problem.errors ?? {}).map(([field, message]) => [field, say(message)])))
 }
 
 export const api = {

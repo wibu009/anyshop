@@ -9,11 +9,12 @@ import { downloadCsv } from '../../../shared/lib/csv'
 import { formatMoney, formatNumber, formatSheetTime, formatTime, shopCurrency } from '../../../shared/lib/format'
 import { ErrorBox } from '../../../shared/ui/error-box'
 import { Field } from '../../../shared/ui/field'
+import { t } from '../../../shared/i18n/t'
 
-const kinds = { sales: 'Sales', money: 'Money', stock: 'Stock' } as const
+const kinds = { sales: t('Sales'), money: t('Money'), stock: t('Stock') } as const
 type Kind = keyof typeof kinds
 
-const methods: Record<string, string> = { Cash: 'Cash', BankTransfer: 'Bank transfer', CashOnDelivery: 'Collected by carriers', Gateway: 'Payment gateway' }
+const methods: Record<string, string> = { Cash: t('Cash'), BankTransfer: t('Bank transfer'), CashOnDelivery: t('Collected by carriers'), Gateway: t('Payment gateway') }
 
 function Figure({ name, value, note }: { name: string; value: string; note?: string }) {
   return (
@@ -27,36 +28,36 @@ function Figure({ name, value, note }: { name: string; value: string; note?: str
 
 function Sales({ query }: { query: string }) {
   const { data, error } = useLoad<SalesReport>(`/reports/sales${query}`)
-  if (!data) return error ? <ErrorBox error={error} /> : <p>Loading…</p>
+  if (!data) return error ? <ErrorBox error={error} /> : <p>{t('Loading…')}</p>
   const { total } = data
   const money = (value: string) => formatMoney(value, shopCurrency())
   const seesProfit = total.profit !== null
-  const name = `${data.from} to ${data.to}`
+  const name = t('{from} to {to}', { from: data.from, to: data.to })
   return (
     <>
       <ErrorBox error={error} />
       <div className="figures">
-        <Figure name="Net sales" value={money(total.net)} note="Without tax and returns" />
-        {total.profit !== null && <Figure name="Gross profit" value={money(total.profit)} note={`The goods cost ${money(total.cost!)}`} />}
-        <Figure name="Orders" value={formatNumber(String(total.orders))} />
-        <Figure name="Came back" value={money(total.returned)} />
-        <Figure name="Discounts" value={money(total.discounts)} />
-        <Figure name="Tax" value={money(total.tax)} />
-        {total.deliveryFees !== '0' && <Figure name="Delivery fees" value={money(total.deliveryFees)} note="Not in the net sales" />}
+        <Figure name={t('Net sales')} value={money(total.net)} note={t('Without tax and returns')} />
+        {total.profit !== null && <Figure name={t('Gross profit')} value={money(total.profit)} note={t('The goods cost {cost}', { cost: money(total.cost!) })} />}
+        <Figure name={t('Orders')} value={formatNumber(String(total.orders))} />
+        <Figure name={t('Came back')} value={money(total.returned)} />
+        <Figure name={t('Discounts')} value={money(total.discounts)} />
+        <Figure name={t('Tax')} value={money(total.tax)} />
+        {total.deliveryFees !== '0' && <Figure name={t('Delivery fees')} value={money(total.deliveryFees)} note={t('Not in the net sales')} />}
       </div>
-      {data.days.length > 1 && data.days.some((d) => d.figures.net !== '0') && <ColumnChart title={`Net sales by ${data.days.length > 62 ? 'month' : 'day'}`} columns={toColumns(data.days)} />}
-      <h2>Best products</h2>
-      {data.products.length === 0 && <p>Nothing was sold in this time.</p>}
+      {data.days.length > 1 && data.days.some((d) => d.figures.net !== '0') && <ColumnChart title={t('Net sales by {part}', { part: data.days.length > 62 ? t('month') : t('day') })} columns={toColumns(data.days)} />}
+      <h2>{t('Best products')}</h2>
+      {data.products.length === 0 && <p>{t('Nothing was sold in this time.')}</p>}
       {data.products.length > 0 && (
         <>
           <div className="table">
             <table>
               <thead>
                 <tr>
-                  <th>Product</th>
-                  <th className="number">Sold</th>
-                  <th className="number">Net sales</th>
-                  {seesProfit && <th className="number">Gross profit</th>}
+                  <th>{t('Product')}</th>
+                  <th className="number">{t('Sold')}</th>
+                  <th className="number">{t('Net sales')}</th>
+                  {seesProfit && <th className="number">{t('Gross profit')}</th>}
                 </tr>
               </thead>
               <tbody>
@@ -74,33 +75,33 @@ function Sales({ query }: { query: string }) {
               </tbody>
             </table>
           </div>
-          {data.products.length > 100 && <p className="muted">{data.products.length - 100} more are in the download.</p>}
+          {data.products.length > 100 && <p className="muted">{t('{products} more are in the download.', { products: data.products.length - 100 })}</p>}
           <button
             type="button"
             className="secondary"
             onClick={() =>
-              downloadCsv(`Products ${name}`, [
-                ['Product', 'SKU', 'Sold', 'Net sales', ...(seesProfit ? ['Gross profit'] : [])],
+              downloadCsv(t('Products {name}', { name }), [
+                [t('Product'), 'SKU', t('Sold'), t('Net sales'), ...(seesProfit ? [t('Gross profit')] : [])],
                 ...data.products.map((p) => [p.name, p.sku, p.quantity, p.net, ...(seesProfit ? [p.profit] : [])]),
               ])
             }
           >
-            Download products
+            {t('Download products')}
           </button>
         </>
       )}
-      <h2>Day by day</h2>
+      <h2>{t('Day by day')}</h2>
       <div className="table">
         <table>
           <thead>
             <tr>
-              <th>Day</th>
-              <th className="number">Orders</th>
-              <th className="number">Sold</th>
-              <th className="number">Came back</th>
-              <th className="number">Tax</th>
-              <th className="number">Net sales</th>
-              {seesProfit && <th className="number">Gross profit</th>}
+              <th>{t('Day')}</th>
+              <th className="number">{t('Orders')}</th>
+              <th className="number">{t('Sold')}</th>
+              <th className="number">{t('Came back')}</th>
+              <th className="number">{t('Tax')}</th>
+              <th className="number">{t('Net sales')}</th>
+              {seesProfit && <th className="number">{t('Gross profit')}</th>}
             </tr>
           </thead>
           <tbody>
@@ -122,39 +123,39 @@ function Sales({ query }: { query: string }) {
         type="button"
         className="secondary"
         onClick={() =>
-          downloadCsv(`Sales ${name}`, [
-            ['Day', 'Orders', 'Sold', 'Came back', 'Tax', 'Net sales', 'Discounts', 'Delivery fees', ...(seesProfit ? ['Cost', 'Gross profit'] : [])],
+          downloadCsv(t('Sales {name}', { name }), [
+            [t('Day'), t('Orders'), t('Sold'), t('Came back'), t('Tax'), t('Net sales'), t('Discounts'), t('Delivery fees'), ...(seesProfit ? [t('Cost'), t('Gross profit')] : [])],
             ...data.days.map(({ day, figures: f }) => [
               day, f.orders, f.sold, f.returned, f.tax, f.net, f.discounts, f.deliveryFees, ...(seesProfit ? [f.cost, f.profit] : []),
             ]),
           ])
         }
       >
-        Download days
+        {t('Download days')}
       </button>
-      <p className="muted">A sale counts on the day the customer got the goods, and a return on the day it came back. The day begins as the shop has set it on the page “Shop settings”.</p>
+      <p className="muted">{t('A sale counts on the day the customer got the goods, and a return on the day it came back. The day begins as the shop has set it on the page “Shop settings”.')}</p>
     </>
   )
 }
 
 function Money({ query, name, locations }: { query: string; name: string; locations?: Location[] }) {
   const { data, error } = useLoad<MoneyReport>(`/reports/money${query}`)
-  if (!data) return error ? <ErrorBox error={error} /> : <p>Loading…</p>
+  if (!data) return error ? <ErrorBox error={error} /> : <p>{t('Loading…')}</p>
   return (
     <>
       <ErrorBox error={error} />
-      <h2>Received and paid back</h2>
-      {data.methods === null && <p className="muted">Payments belong to the whole shop. Choose all locations to see them, if you work at all of them.</p>}
-      {data.methods?.length === 0 && <p>No money moved in this time.</p>}
+      <h2>{t('Received and paid back')}</h2>
+      {data.methods === null && <p className="muted">{t('Payments belong to the whole shop. Choose all locations to see them, if you work at all of them.')}</p>}
+      {data.methods?.length === 0 && <p>{t('No money moved in this time.')}</p>}
       {data.methods && data.methods.length > 0 && (
         <>
           <div className="table">
             <table>
               <thead>
                 <tr>
-                  <th>How</th>
-                  <th className="number">Received</th>
-                  <th className="number">Paid back</th>
+                  <th>{t('How')}</th>
+                  <th className="number">{t('Received')}</th>
+                  <th className="number">{t('Paid back')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -172,26 +173,26 @@ function Money({ query, name, locations }: { query: string; name: string; locati
             type="button"
             className="secondary"
             onClick={() =>
-              downloadCsv(`Money ${name}`, [['How', 'Received', 'Paid back'], ...data.methods!.map((m) => [methods[m.method] ?? m.method, m.received, m.paidBack])])
+              downloadCsv(t('Money {name}', { name }), [[t('How'), t('Received'), t('Paid back')], ...data.methods!.map((m) => [methods[m.method] ?? m.method, m.received, m.paidBack])])
             }
           >
-            Download money
+            {t('Download money')}
           </button>
         </>
       )}
-      <h2>Closed cash shifts</h2>
-      {data.shifts.length === 0 && <p>No shift was closed in this time.</p>}
+      <h2>{t('Closed cash shifts')}</h2>
+      {data.shifts.length === 0 && <p>{t('No shift was closed in this time.')}</p>}
       {data.shifts.length > 0 && (
         <>
           <div className="table">
             <table>
               <thead>
                 <tr>
-                  <th>Closed</th>
-                  <th>Register</th>
-                  <th className="number">Expected</th>
-                  <th className="number">Counted</th>
-                  <th className="number">Difference</th>
+                  <th>{t('Closed')}</th>
+                  <th>{t('Register')}</th>
+                  <th className="number">{t('Expected')}</th>
+                  <th className="number">{t('Counted')}</th>
+                  <th className="number">{t('Difference')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -214,13 +215,13 @@ function Money({ query, name, locations }: { query: string; name: string; locati
             type="button"
             className="secondary"
             onClick={() =>
-              downloadCsv(`Cash shifts ${name}`, [
-                ['Closed', 'Location', 'Register', 'Expected', 'Counted', 'Difference'],
+              downloadCsv(t('Cash shifts {name}', { name }), [
+                [t('Closed'), t('Location'), t('Register'), t('Expected'), t('Counted'), t('Difference')],
                 ...data.shifts.map((s) => [formatSheetTime(s.closedAt), locations?.find((l) => l.id === s.locationId)?.name ?? '', s.register, s.expected, s.counted, s.difference]),
               ])
             }
           >
-            Download shifts
+            {t('Download shifts')}
           </button>
         </>
       )}
@@ -235,7 +236,7 @@ function Stock({ query }: { query: string }) {
   const sales = useLoad<LastSales>(`/reports/last-sales${query}`)
   const [slowDays, setSlowDays] = useState('')
   const error = stockError ?? sales.error
-  if (!data || !sales.data) return error ? <ErrorBox error={error} /> : <p>Loading…</p>
+  if (!data || !sales.data) return error ? <ErrorBox error={error} /> : <p>{t('Loading…')}</p>
   const seesValue = data.value !== null
   const lastSales = new Map(sales.data.map((s) => [s.variantId, s.at]))
   // Something that arrived last week is not slow yet.
@@ -248,33 +249,33 @@ function Stock({ query }: { query: string }) {
     <>
       <ErrorBox error={error} />
       <div className="figures">
-        {data.value !== null && <Figure name="Value of the stock" value={formatMoney(data.value, shopCurrency())} note="At what the goods cost" />}
-        <Figure name="Products in stock" value={formatNumber(String(data.products.filter((p) => Number(p.onHand) > 0).length))} />
+        {data.value !== null && <Figure name={t('Value of the stock')} value={formatMoney(data.value, shopCurrency())} note={t('At what the goods cost')} />}
+        <Figure name={t('Products in stock')} value={formatNumber(String(data.products.filter((p) => Number(p.onHand) > 0).length))} />
       </div>
       <div className="row">
-        <Field label="Show">
+        <Field label={t('Show')}>
           <select value={slowDays} onChange={(e) => setSlowDays(e.target.value)}>
-            <option value="">Everything in stock</option>
+            <option value="">{t('Everything in stock')}</option>
             {[30, 60, 90, 180].map((days) => (
               <option key={days} value={days}>
-                Not sold for {days} days
+                {t('Not sold for {days} days', { days })}
               </option>
             ))}
           </select>
         </Field>
       </div>
-      {products.length === 0 && <p>{slowDays ? 'Everything was sold in this time.' : 'Nothing is in stock.'}</p>}
+      {products.length === 0 && <p>{slowDays ? t('Everything was sold in this time.') : t('Nothing is in stock.')}</p>}
       {products.length > 0 && (
         <>
           <div className="table">
             <table>
               <thead>
                 <tr>
-                  <th>Product</th>
-                  <th className="number">In stock</th>
-                  <th className="number">Reserved</th>
-                  {seesValue && <th className="number">Value</th>}
-                  <th>Last sold</th>
+                  <th>{t('Product')}</th>
+                  <th className="number">{t('In stock')}</th>
+                  <th className="number">{t('Reserved')}</th>
+                  {seesValue && <th className="number">{t('Value')}</th>}
+                  <th>{t('Last sold')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -287,24 +288,24 @@ function Stock({ query }: { query: string }) {
                     <td className="number">{formatNumber(p.onHand)}</td>
                     <td className="number">{formatNumber(p.reserved)}</td>
                     {seesValue && <td className="number">{formatMoney(p.value!)}</td>}
-                    <td>{lastSales.has(p.variantId) ? formatTime(lastSales.get(p.variantId)!) : 'Never'}</td>
+                    <td>{lastSales.has(p.variantId) ? formatTime(lastSales.get(p.variantId)!) : t('Never')}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          {products.length > 500 && <p className="muted">{products.length - 500} more are in the download.</p>}
+          {products.length > 500 && <p className="muted">{t('{products} more are in the download.', { products: products.length - 500 })}</p>}
           <button
             type="button"
             className="secondary"
             onClick={() =>
-              downloadCsv('Stock', [
-                ['Product', 'SKU', 'In stock', 'Reserved', ...(seesValue ? ['Value'] : []), 'Last sold'],
+              downloadCsv(t('Stock'), [
+                [t('Product'), 'SKU', t('In stock'), t('Reserved'), ...(seesValue ? [t('Value')] : []), t('Last sold')],
                 ...products.map((p) => [p.name, p.sku, p.onHand, p.reserved, ...(seesValue ? [p.value] : []), lastSales.has(p.variantId) ? formatSheetTime(lastSales.get(p.variantId)!) : null]),
               ])
             }
           >
-            Download stock
+            {t('Download stock')}
           </button>
         </>
       )}
@@ -320,16 +321,16 @@ export function ReportsPage() {
   const [chosen, setChosen] = useState<Period>()
   const [locationId, setLocationId] = useState('')
   const today = start.data?.today
-  if (!today) return start.error ? <ErrorBox error={start.error} /> : <p>Loading…</p>
+  if (!today) return start.error ? <ErrorBox error={start.error} /> : <p>{t('Loading…')}</p>
   const period = chosen ?? { from: today, to: today }
   const preset = periods.find(([, of]) => of(today).from === period.from && of(today).to === period.to)?.[0] ?? ''
   const query = `?${new URLSearchParams({ ...(kind !== 'stock' && period), ...(locationId && { locationId }) })}`
   const isValid = period.from !== '' && period.to !== '' && period.from <= period.to
   return (
     <>
-      <h1>Reports</h1>
+      <h1>{t('Reports')}</h1>
       <div className="row">
-        <Field label="Report">
+        <Field label={t('Report')}>
           <select value={kind} onChange={(e) => setKind(e.target.value as Kind)}>
             {Object.entries(kinds).map(([key, name]) => (
               <option key={key} value={key}>
@@ -340,26 +341,26 @@ export function ReportsPage() {
         </Field>
         {kind !== 'stock' && (
           <>
-            <Field label="Time">
+            <Field label={t('Time')}>
               <select value={preset} onChange={(e) => setChosen(periods.find(([name]) => name === e.target.value)?.[1](today))}>
-                {preset === '' && <option value="">Other days</option>}
+                {preset === '' && <option value="">{t('Other days')}</option>}
                 {periods.map(([name]) => (
                   <option key={name}>{name}</option>
                 ))}
               </select>
             </Field>
-            <Field label="First day">
+            <Field label={t('First day')}>
               <input type="date" value={period.from} onChange={(e) => setChosen({ ...period, from: e.target.value })} />
             </Field>
-            <Field label="Last day">
+            <Field label={t('Last day')}>
               <input type="date" value={period.to} onChange={(e) => setChosen({ ...period, to: e.target.value })} />
             </Field>
           </>
         )}
         {locations.data && locations.data.length > 1 && (
-          <Field label="Location">
+          <Field label={t('Location')}>
             <select value={locationId} onChange={(e) => setLocationId(e.target.value)}>
-              <option value="">All</option>
+              <option value="">{t('All')}</option>
               {locations.data.map((l) => (
                 <option key={l.id} value={l.id}>
                   {l.name}
@@ -369,10 +370,10 @@ export function ReportsPage() {
           </Field>
         )}
       </div>
-      {!isValid && kind !== 'stock' && <p className="muted">Choose a first day and a last day that is not before it.</p>}
+      {!isValid && kind !== 'stock' && <p className="muted">{t('Choose a first day and a last day that is not before it.')}</p>}
       {kind === 'stock' && <Stock key={query} query={query} />}
       {kind === 'sales' && isValid && <Sales key={query} query={query} />}
-      {kind === 'money' && isValid && <Money key={query} query={query} name={`${period.from} to ${period.to}`} locations={locations.data} />}
+      {kind === 'money' && isValid && <Money key={query} query={query} name={t('{from} to {to}', { from: period.from, to: period.to })} locations={locations.data} />}
     </>
   )
 }

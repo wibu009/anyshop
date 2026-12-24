@@ -1,4 +1,5 @@
 import type { Media } from './types'
+import { t } from '../../shared/i18n/t'
 
 const maxSide = 2000
 const maxBytes = 900_000
@@ -11,7 +12,7 @@ async function shrink(file: File): Promise<Blob> {
   // A moving picture would lose its motion.
   if (file.type === 'image/gif' && file.size <= maxBytes) return file
   const bitmap = await createImageBitmap(file).catch(() => {
-    throw new Error(`“${file.name}” is not a picture that this browser can read.`)
+    throw new Error(t('“{name}” is not a picture that this browser can read.', { name: file.name }))
   })
   for (const [side, quality] of [[maxSide, 0.86], [1600, 0.8], [1200, 0.72], [900, 0.6]] as const) {
     const scale = Math.min(1, side / Math.max(bitmap.width, bitmap.height))
@@ -35,7 +36,7 @@ async function shrink(file: File): Promise<Blob> {
     }
   }
   bitmap.close()
-  throw new Error(`“${file.name}” is too large, even after making it smaller.`)
+  throw new Error(t('“{name}” is too large, even after making it smaller.', { name: file.name }))
 }
 
 export async function uploadPicture(file: File): Promise<Media> {
@@ -46,7 +47,7 @@ export async function uploadPicture(file: File): Promise<Media> {
     body: await shrink(file),
   })
   const answer = (await response.json().catch(() => undefined)) as (Media & { title?: string }) | undefined
-  if (!response.ok || !answer) throw new Error(answer?.title ?? 'The picture could not be saved. Try again.')
+  if (!response.ok || !answer) throw new Error(answer?.title ?? t('The picture could not be saved. Try again.'))
   return answer
 }
 

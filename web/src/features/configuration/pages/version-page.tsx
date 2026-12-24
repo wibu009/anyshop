@@ -6,6 +6,7 @@ import { useLoad } from '../../../shared/hooks/use-load'
 import { formatTime } from '../../../shared/lib/format'
 import { ActorName } from '../../../shared/ui/actor-name'
 import { ErrorBox } from '../../../shared/ui/error-box'
+import { t } from '../../../shared/i18n/t'
 
 export function VersionPage({ number }: { number: string }) {
   const { data: version, error } = useLoad<Version>(`/configuration/versions/${number}`)
@@ -16,20 +17,19 @@ export function VersionPage({ number }: { number: string }) {
   const isCurrent = version.number === currentVersion
   return (
     <>
-      <h1>Version {version.number}</h1>
+      <h1>{t('Version {number}', { number: version.number })}</h1>
       <p>
-        {isCurrent ? 'In use now. ' : `Version ${currentVersion} is in use now. `}
-        Published by <ActorName actor={version.publishedBy} />, {formatTime(version.publishedAt)}.{' '}
-        {version.restoredVersion && `Rolled back to version ${version.restoredVersion}. `}
-        {version.draftId && <a href={`#/configuration/drafts/${version.draftId}`}>See the draft</a>}
+        {t('{part}Published by', { part: isCurrent ? t('In use now.') + ' ' : t('Version {currentVersion} is in use now.', { currentVersion }) + ' ' })}{' '}<ActorName actor={version.publishedBy} />, {formatTime(version.publishedAt)}.{' '}
+        {version.restoredVersion && t('Rolled back to version {restoredVersion}.', { restoredVersion: version.restoredVersion }) + ' '}
+        {version.draftId && <a href={`#/configuration/drafts/${version.draftId}`}>{t('See the draft')}</a>}
       </p>
-      <h2>What it changed</h2>
+      <h2>{t('What it changed')}</h2>
       <DifferenceList differences={version.changes} />
       {!isCurrent && (
         <>
-          <h2>Roll back to this version</h2>
+          <h2>{t('Roll back to this version')}</h2>
           <p className="muted">
-            Rolling back publishes this content again as a new version. Orders, payments and stock never change.
+            {t('Rolling back publishes this content again as a new version. Orders, payments and stock never change.')}
           </p>
           <ProblemList problems={version.rollBackProblems} />
           <DifferenceList differences={version.rollBackPreview} />
@@ -44,7 +44,7 @@ export function VersionPage({ number }: { number: string }) {
                 })
               }
             >
-              Roll back to version {version.number}
+              {t('Roll back to version {number}', { number: version.number })}
             </button>
           </p>
           <ErrorBox error={actionError} />

@@ -6,6 +6,8 @@ import { blocksOf, type DesignFields } from './types'
 import type { ProductType } from '../catalog/types'
 import type { Item, Preset } from '../configuration/types'
 import { shopTimeZone } from '../../shared/lib/format'
+import { t } from '../../shared/i18n/t'
+import { language } from '../../shared/i18n/language'
 
 interface Props {
   fields: DesignFields
@@ -22,13 +24,14 @@ interface Props {
   onEditHome: (key: string) => void
 }
 
-const formatDate = (moment: unknown) => new Date(String(moment)).toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric', timeZone: shopTimeZone() })
+const formatDate = (moment: unknown) => new Date(String(moment)).toLocaleDateString(language, { day: 'numeric', month: 'short', year: 'numeric', timeZone: shopTimeZone() })
 
 function formatDays(event: Item) {
   const [first, last] = [formatDate(event.from), formatDate(new Date(Date.parse(String(event.to)) - 1))]
-  return first === last ? first : `${first} to ${last}`
+  return first === last ? first : t('{from} to {to}', { from: first, to: last })
 }
 const tones = { Now: 'good', Planned: 'wait', Over: undefined }
+const stateNames = { Now: t('Now'), Planned: t('Planned'), Over: t('Over') }
 /** What an event usually changes besides its look. */
 const extras = ['announcement', 'falling']
 
@@ -44,8 +47,8 @@ export function EventsPanel({ fields, types, presets, events, theme: normal, hom
   const add = (idea?: EventIdea) => {
     const key = freeKey(idea?.key ?? 'event', events)
     const look = presets.find((p) => p.key === idea?.look)?.theme
-    const begin = idea ?? { key, name: 'My event', on: (now: Date) => new Date(now.getTime() + 7 * 86_400_000), before: 0, after: 2, theme: {} }
-    onChange(`add event ${key}`, (all) => ({ ...all, [key]: { name: begin.name, ...windowOf(begin), theme: { ...(look && lookOver(normal, look, fields.theme)), ...begin.theme } } }))
+    const begin = idea ?? { key, name: t('My event'), on: (now: Date) => new Date(now.getTime() + 7 * 86_400_000), before: 0, after: 2, theme: {} }
+    onChange(t('add event {key}', { key }), (all) => ({ ...all, [key]: { name: begin.name, ...windowOf(begin), theme: { ...(look && lookOver(normal, look, fields.theme)), ...begin.theme } } }))
     setIsChoosing(false)
     onSelect(key)
   }
@@ -62,68 +65,68 @@ export function EventsPanel({ fields, types, presets, events, theme: normal, hom
       <>
         <div className="tools">
           <button type="button" className="secondary" onClick={() => onSelect(undefined)}>
-            All events
+            {t('All events')}
           </button>
           <button
             type="button"
             className="plain"
             onClick={() => {
-              onChange(`remove event ${selected}`, (all) => Object.fromEntries(Object.entries(all).filter(([key]) => key !== selected)))
+              onChange(t('remove event {selected}', { selected }), (all) => Object.fromEntries(Object.entries(all).filter(([key]) => key !== selected)))
               onSelect(undefined)
             }}
           >
-            Remove this event
+            {t('Remove this event')}
           </button>
         </div>
         <h2>{String(event.name)}</h2>
         <div className="design-field">
-          <label htmlFor="event-name">Name</label>
+          <label htmlFor="event-name">{t('Name')}</label>
           <input id="event-name" value={String(event.name)} maxLength={80} onChange={(e) => set('name', (old) => ({ ...old, name: e.target.value }))} />
-          <small className="muted">Only people who work here see it.</small>
+          <small className="muted">{t('Only people who work here see it.')}</small>
         </div>
         <div className="design-field">
-          <label htmlFor="event-from">Starts</label>
+          <label htmlFor="event-from">{t('Starts')}</label>
           <MomentInput id="event-from" value={String(event.from ?? '')} onChange={(from) => set('from', (old) => ({ ...old, from }))} />
         </div>
         <div className="design-field">
-          <label htmlFor="event-to">Ends</label>
+          <label htmlFor="event-to">{t('Ends')}</label>
           <MomentInput id="event-to" value={String(event.to ?? '')} onChange={(to) => set('to', (old) => ({ ...old, to }))} />
-          <small className="muted">From this moment on, the shop looks like before.</small>
+          <small className="muted">{t('From this moment on, the shop looks like before.')}</small>
         </div>
-        <p className="muted">{shopTimeZone() ? `Both are times of the shop (${shopTimeZone()}).` : null}</p>
-        {String(event.from) >= String(event.to) && <p className="error">It has to end after it starts.</p>}
-        {other && <p className="error">“{String(other.name)}” happens at the same time. Only one event can happen at a time.</p>}
+        <p className="muted">{shopTimeZone() ? t('Both are times of the shop ({shopTimeZone}).', { shopTimeZone: shopTimeZone() }) : null}</p>
+        {String(event.from) >= String(event.to) && <p className="error">{t('It has to end after it starts.')}</p>}
+        {other && <p className="error">{t('“{name}” happens at the same time. Only one event can happen at a time.', { name: String(other.name) })}</p>}
 
-        <h3>What changes</h3>
-        <FieldInputs fields={fields.theme.filter((f) => extras.includes(f.key)).map((f) => ({ ...f, group: 'Event' }))} value={seen} types={types} onChange={setTheme} />
+        <h3>{t('What changes')}</h3>
+        <FieldInputs fields={fields.theme.filter((f) => extras.includes(f.key)).map((f) => ({ ...f, group: t('Event') }))} value={seen} types={types} onChange={setTheme} />
         <details className="field-group">
-          <summary>Another look</summary>
+          <summary>{t('Another look')}</summary>
           <button type="button" className="secondary" onClick={() => set('look', (e) => ({ ...e, theme: keep }))}>
-            Keep the normal look
+            {t('Keep the normal look')}
           </button>
           <LookChoices presets={presets} fields={fields.theme} onChoose={(look) => set('look', (e) => ({ ...e, theme: { ...lookOver(normal, look, fields.theme), ...keep } }))} />
         </details>
         <details className="field-group">
-          <summary>Every detail of the look</summary>
-          <p className="muted">What you do not touch stays like every day, or like the look above.</p>
+          <summary>{t('Every detail of the look')}</summary>
+          <p className="muted">{t('What you do not touch stays like every day, or like the look above.')}</p>
           <FieldInputs fields={fields.theme.filter((f) => !extras.includes(f.key))} value={seen} types={types} onChange={setTheme} />
         </details>
-        <h3>Lower prices</h3>
-        <p className="muted">They count from the first moment to the last one. The preview still shows the normal prices.</p>
+        <h3>{t('Lower prices')}</h3>
+        <p className="muted">{t('They count from the first moment to the last one. The preview still shows the normal prices.')}</p>
         <FieldInputs
           fields={fields.event.filter((f) => f.key === 'prices' || (f.key === 'where' && ((event.prices as Item[] | undefined)?.length ?? 0) > 0))}
           value={event}
           types={types}
           onChange={(key, value) => set(key, (e) => ({ ...e, [key]: value }))}
         />
-        <h3>Start page</h3>
+        <h3>{t('Start page')}</h3>
         {event.home ? (
           <div className="tools">
             <button type="button" className="secondary" onClick={() => onEditHome(selected)}>
-              Edit the start page of this event
+              {t('Edit the start page of this event')}
             </button>
             <button type="button" className="plain" onClick={() => set('home', (e) => Object.fromEntries(Object.entries(e).filter(([key]) => key !== 'home')))}>
-              Use the normal one
+              {t('Use the normal one')}
             </button>
           </div>
         ) : (
@@ -131,11 +134,11 @@ export function EventsPanel({ fields, types, presets, events, theme: normal, hom
             type="button"
             className="secondary"
             onClick={() => {
-              set('home', (e) => ({ ...e, home: { title: 'Home', inMenu: false, blocks: home ? structuredClone(blocksOf(home)) : [] } }))
+              set('home', (e) => ({ ...e, home: { title: t('Home'), inMenu: false, blocks: home ? structuredClone(blocksOf(home)) : [] } }))
               onEditHome(selected)
             }}
           >
-            Make another start page for this event
+            {t('Make another start page for this event')}
           </button>
         )}
       </>
@@ -145,8 +148,8 @@ export function EventsPanel({ fields, types, presets, events, theme: normal, hom
   const sorted = Object.entries(events).sort(([, a], [, b]) => String(a.from).localeCompare(String(b.from)))
   return (
     <>
-      <h2>Events of the year</h2>
-      <p className="muted">The shop puts on another look and takes it off again by itself. Publish it once, days or months before.</p>
+      <h2>{t('Events of the year')}</h2>
+      <p className="muted">{t('The shop puts on another look and takes it off again by itself. Publish it once, days or months before.')}</p>
       <ul className="event-list">
         {sorted.map(([key, e]) => {
           const state = stateOf(e)
@@ -156,7 +159,7 @@ export function EventsPanel({ fields, types, presets, events, theme: normal, hom
                 <strong>{String(e.name)}</strong>
                 <span className="muted">{formatDays(e)}</span>
                 <span className="state" data-tone={tones[state]}>
-                  {state}
+                  {stateNames[state]}
                 </span>
               </button>
             </li>
@@ -165,7 +168,7 @@ export function EventsPanel({ fields, types, presets, events, theme: normal, hom
       </ul>
       {!isChoosing && (
         <button type="button" onClick={() => setIsChoosing(true)}>
-          Add an event
+          {t('Add an event')}
         </button>
       )}
       {isChoosing && (
@@ -176,12 +179,12 @@ export function EventsPanel({ fields, types, presets, events, theme: normal, hom
             .map(({ idea, window }) => (
               <button key={idea.key} type="button" className="secondary" onClick={() => add(idea)}>
                 <strong>{idea.name}</strong>
-                <span className="muted">from {formatDate(window.from)}</span>
+                <span className="muted">{t('from {from}', { from: formatDate(window.from) })}</span>
               </button>
             ))}
           <button type="button" className="secondary" onClick={() => add()}>
-            <strong>Something else</strong>
-            <span className="muted">Begin with an empty one</span>
+            <strong>{t('Something else')}</strong>
+            <span className="muted">{t('Begin with an empty one')}</span>
           </button>
         </div>
       )}

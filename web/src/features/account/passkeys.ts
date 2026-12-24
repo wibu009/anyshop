@@ -1,4 +1,5 @@
 import { api } from '../../shared/api/client'
+import { t } from '../../shared/i18n/t'
 
 interface Challenge {
   challengeId: string
@@ -10,14 +11,14 @@ export const canUsePasskeys = () => typeof PublicKeyCredential !== 'undefined' &
 /** The person closed the dialog, or the device has no passkey for this shop. The browser does not say which. */
 class PasskeyStoppedError extends Error {
   constructor() {
-    super('The device did not finish. Try again, and choose a passkey that belongs to this shop.')
+    super(t('The device did not finish. Try again, and choose a passkey that belongs to this shop.'))
   }
 }
 
 async function answer(challenge: Challenge, ask: () => Promise<Credential | null>) {
-  if (!canUsePasskeys()) throw new Error('This browser cannot use passkeys. Update it, or use another one.')
+  if (!canUsePasskeys()) throw new Error(t('This browser cannot use passkeys. Update it, or use another one.'))
   const credential = await ask().catch((e: unknown) => {
-    if (e instanceof DOMException && e.name === 'InvalidStateError') throw new Error('This device already has a passkey for your account.')
+    if (e instanceof DOMException && e.name === 'InvalidStateError') throw new Error(t('This device already has a passkey for your account.'))
     return null
   })
   if (!(credential instanceof PublicKeyCredential)) throw new PasskeyStoppedError()

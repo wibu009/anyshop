@@ -11,6 +11,7 @@ import { useLoad } from '../../../shared/hooks/use-load'
 import { formatTime } from '../../../shared/lib/format'
 import { ErrorBox } from '../../../shared/ui/error-box'
 import { Field, fieldError } from '../../../shared/ui/field'
+import { t } from '../../../shared/i18n/t'
 
 export function AccountPage({ onChanged }: { onChanged: () => Promise<void> }) {
   const user = useUser()
@@ -31,37 +32,34 @@ export function AccountPage({ onChanged }: { onChanged: () => Promise<void> }) {
 
   return (
     <>
-      <h1>My account</h1>
+      <h1>{t('My account')}</h1>
       <dl>
-        <dt>Email</dt>
+        <dt>{t('Email')}</dt>
         <dd>{user.email}</dd>
-        <dt>Name</dt>
+        <dt>{t('Name')}</dt>
         <dd>{user.name}</dd>
-        <dt>Role</dt>
-        <dd>{user.isOwner ? 'Owner' : user.role}</dd>
+        <dt>{t('Role')}</dt>
+        <dd>{user.isOwner ? t('Owner') : user.role}</dd>
       </dl>
 
-      <h2>Passkeys</h2>
+      <h2>{t('Passkeys')}</h2>
       <p className="muted">
-        A passkey signs you in with your fingerprint, your face or the code of your device. It cannot be guessed, and it does
-        not work on a fake page. Once you have one, your password alone no longer opens this account. Add a second device, so
-        that losing one does not lock you out.
+        {t('A passkey signs you in with your fingerprint, your face or the code of your device. It cannot be guessed, and it does not work on a fake page. Once you have one, your password alone no longer opens this account. Add a second device, so that losing one does not lock you out.')}
       </p>
       <ErrorBox error={passkeys.error} />
-      {passkeys.data?.length === 0 && <p className="warning">You have no passkey yet. Whoever knows your password can sign in.</p>}
+      {passkeys.data?.length === 0 && <p className="warning">{t('You have no passkey yet. Whoever knows your password can sign in.')}</p>}
       <ul>
         {passkeys.data?.map((p) => (
           <li key={p.id}>
-            <strong>{p.name}</strong>, added {formatTime(p.createdAt)}
-            {p.lastUsedAt && `, last used ${formatTime(p.lastUsedAt)}`}{' '}
+            {t('{strong}, added {createdAt}{lastUsedAt}', { strong: <strong>{p.name}</strong>, createdAt: formatTime(p.createdAt), lastUsedAt: p.lastUsedAt && t(', last used {lastUsedAt}', { lastUsedAt: formatTime(p.lastUsedAt) }) })}{' '}
             <button
               type="button"
               className="secondary"
-              aria-label={`Remove ${p.name}`}
+              aria-label={t('Remove {name}', { name: p.name })}
               disabled={busy}
               onClick={() => change(() => api.post<ChangeOutcome>(`/auth/passkeys/${p.id}/remove`))}
             >
-              Remove
+              {t('Remove')}
             </button>
           </li>
         ))}
@@ -74,24 +72,24 @@ export function AccountPage({ onChanged }: { onChanged: () => Promise<void> }) {
             change(async () => api.post<ChangeOutcome>('/auth/passkeys', { ...(await createPasskey()), name }))
           }}
         >
-          <Field label="Name of the device" error={fieldError(error, 'name')}>
-            <input value={name} placeholder="My phone" onChange={(e) => setName(e.target.value)} required maxLength={100} />
+          <Field label={t('Name of the device')} error={fieldError(error, 'name')}>
+            <input value={name} placeholder={t('My phone')} onChange={(e) => setName(e.target.value)} required maxLength={100} />
           </Field>
-          <button disabled={busy}>Add a passkey</button>
+          <button disabled={busy}>{t('Add a passkey')}</button>
         </form>
       ) : (
-        <p>This browser cannot use passkeys.</p>
+        <p>{t('This browser cannot use passkeys.')}</p>
       )}
       <ErrorBox error={error} />
       <OutcomeNotice outcome={outcome} />
 
-      <h2>Display on this device</h2>
+      <h2>{t('Display on this device')}</h2>
       <DisplayForm />
 
-      <h2>Password</h2>
+      <h2>{t('Password')}</h2>
       <NewPasswordForm />
 
-      <h2>Other devices</h2>
+      <h2>{t('Other devices')}</h2>
       <p>
         <button
           type="button"
@@ -104,12 +102,12 @@ export function AccountPage({ onChanged }: { onChanged: () => Promise<void> }) {
             })
           }
         >
-          Sign out everywhere else
+          {t('Sign out everywhere else')}
         </button>
       </p>
       {isAlone && (
         <div className="success" role="status">
-          Every other session of your account has ended.
+          {t('Every other session of your account has ended.')}
         </div>
       )}
       {dialog}

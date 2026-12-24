@@ -7,6 +7,7 @@ import { api } from '../../../shared/api/client'
 import { useAction } from '../../../shared/hooks/use-action'
 import { usePages } from '../../../shared/hooks/use-pages'
 import { ErrorBox } from '../../../shared/ui/error-box'
+import { t } from '../../../shared/i18n/t'
 
 function PictureCard({ media, onHidden }: { media: Media; onHidden: () => void }) {
   const [description, setDescription] = useState(media.description)
@@ -28,11 +29,11 @@ function PictureCard({ media, onHidden }: { media: Media; onHidden: () => void }
       }}
     >
       <img src={pictureUrl(media.id)} alt={saved} loading="lazy" />
-      <input aria-label="What the picture shows" placeholder="What does it show?" value={description} maxLength={200} onChange={(e) => setDescription(e.target.value)} />
+      <input aria-label={t('What the picture shows')} placeholder={t('What does it show?')} value={description} maxLength={200} onChange={(e) => setDescription(e.target.value)} />
       <div className="tools">
-        {description !== saved && <button disabled={busy}>Save</button>}
+        {description !== saved && <button disabled={busy}>{t('Save')}</button>}
         <button type="button" className="plain" disabled={busy} onClick={() => void save(true)}>
-          Hide
+          {t('Hide')}
         </button>
         {user.isOwner && user.type === 'Human' && (
           <button
@@ -40,14 +41,14 @@ function PictureCard({ media, onHidden }: { media: Media; onHidden: () => void }
             className="plain"
             disabled={busy}
             onClick={() =>
-              confirm('Delete this picture for good? Products and pages that use it show a gap.') &&
+              confirm(t('Delete this picture for good? Products and pages that use it show a gap.')) &&
               void run(async () => {
                 await api.post<Media>(`/media/${media.id}/delete`)
                 onHidden()
               })
             }
           >
-            Delete
+            {t('Delete')}
           </button>
         )}
         <small className="muted">
@@ -66,10 +67,9 @@ export function PicturesPage() {
   const shown = [...added, ...(media.items ?? []).filter((m) => added.every((a) => a.id !== m.id))].filter((m) => !hidden.includes(m.id))
   return (
     <>
-      <h1>Pictures</h1>
+      <h1>{t('Pictures')}</h1>
       <p className="muted">
-        For products and pages. Large pictures are made smaller, and hidden data such as the place of a photo is removed. The words under a
-        picture are read aloud to people who cannot see it. A hidden picture stays where it is used already.
+        {t('For products and pages. Large pictures are made smaller, and hidden data such as the place of a photo is removed. The words under a picture are read aloud to people who cannot see it. A hidden picture stays where it is used already.')}
       </p>
       <UploadButton multiple onUploaded={(files) => {
           const ids = files.map((f) => f.id)
@@ -77,7 +77,7 @@ export function PicturesPage() {
           setAdded((all) => [...files, ...all.filter((a) => !ids.includes(a.id))])
         }} />
       <ErrorBox error={media.error} />
-      {media.items && shown.length === 0 && <p>There are no pictures yet.</p>}
+      {media.items && shown.length === 0 && <p>{t('There are no pictures yet.')}</p>}
       <div className="picture-grid">
         {shown.map((m) => (
           <PictureCard key={m.id} media={m} onHidden={() => setHidden((all) => [...all, m.id])} />
@@ -85,7 +85,7 @@ export function PicturesPage() {
       </div>
       {media.hasOlder && (
         <button type="button" className="secondary" onClick={() => void media.loadOlder()}>
-          Show older pictures
+          {t('Show older pictures')}
         </button>
       )}
     </>

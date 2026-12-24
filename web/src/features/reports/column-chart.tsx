@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { t } from '../../shared/i18n/t'
+import { language } from '../../shared/i18n/language'
 
 export interface Column {
   key: string
@@ -10,7 +12,7 @@ export interface Column {
   text: string
 }
 
-const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 })
+const compact = new Intl.NumberFormat(language, { notation: 'compact', maximumFractionDigits: 1 })
 
 /** Clean steps such as 0, 50K, 100K that cover all values. Zero is always one of them. */
 function ticksFor(values: number[]) {
@@ -33,7 +35,7 @@ export function ColumnChart({ title, columns }: { title: string; columns: Column
   return (
     <figure className="chart">
       <figcaption>{title}</figcaption>
-      <div className="chart-plot" role="img" aria-label={`${title}. The table below has the numbers.`} onPointerLeave={() => setActive(undefined)}>
+      <div className="chart-plot" role="img" aria-label={t('{title}. The table below has the numbers.', { title })} onPointerLeave={() => setActive(undefined)}>
         {ticks.map((tick) => (
           <div key={tick} className="chart-tick" data-zero={tick === 0} style={{ bottom: `${place(tick)}%` }}>
             <span>{compact.format(tick)}</span>

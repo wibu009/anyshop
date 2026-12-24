@@ -11,6 +11,8 @@ import { ActorName } from '../../../shared/ui/actor-name'
 import { ErrorBox } from '../../../shared/ui/error-box'
 import { Field, fieldError } from '../../../shared/ui/field'
 import { MoneyInput } from '../../../shared/ui/money-input'
+import { t } from '../../../shared/i18n/t'
+import { say } from '../../../shared/i18n/say'
 
 export function SecurityPage() {
   const user = useUser()
@@ -35,21 +37,18 @@ export function SecurityPage() {
 
   return (
     <>
-      <h1>Security</h1>
+      <h1>{t('Security')}</h1>
       <p className="muted">
-        These settings are what a thief would change first. A change needs your passkey, and once the shop has made its first sale,
-        it waits 24 hours from the moment you get the message about it. A link in the message stops the change, even if you
-        cannot sign in any more.
+        {t('These settings are what a thief would change first. A change needs your passkey, and once the shop has made its first sale, it waits 24 hours from the moment you get the message about it. A link in the message stops the change, even if you cannot sign in any more.')}
       </p>
       {!user.hasPasskey && (
         <p className="warning">
-          You need a passkey for these settings. <a href="#/account">Add one to your account</a>.
+          {t('You need a passkey for these settings. {link}.', { link: <a href="#/account">{t('Add one to your account')}</a> })}
         </p>
       )}
       {!security.canSendMessages && (
         <p className="warning">
-          The server has no mail settings, so messages only show up on this page. Before you open the shop, set them up: see
-          “Messages to the owner” in the README.
+          {t('The server has no mail settings, so messages only show up on this page. Before you open the shop, set them up: see “Messages to the owner” in the README.')}
         </p>
       )}
       <ErrorBox error={loadError ?? error} />
@@ -57,56 +56,52 @@ export function SecurityPage() {
 
       {waiting.length > 0 && (
         <>
-          <h2>Waiting changes</h2>
+          <h2>{t('Waiting changes')}</h2>
           {waiting.map((c) => (
             <section className="warning" key={c.id}>
               <p>
-                <strong>{c.summary}</strong>
-                <br />
-                Asked for by <ActorName actor={c.requestedBy} />, {formatTime(c.requestedAt)}. Takes effect {formatTime(c.effectiveAt)}.
+                <strong>{say(c.summary)}</strong>
+                {t('{br}Asked for by', { br: <br /> })}{' '}<ActorName actor={c.requestedBy} />{t(', {requestedAt}. Takes effect {effectiveAt}.', { requestedAt: formatTime(c.requestedAt), effectiveAt: formatTime(c.effectiveAt) })}
               </p>
               <button
                 type="button"
                 disabled={busy}
                 onClick={() => {
-                  if (!confirm('Cancel this change? The account that asked for it is signed out everywhere, also if it is yours.')) return
+                  if (!confirm(t('Cancel this change? The account that asked for it is signed out everywhere, also if it is yours.'))) return
                   void run(async () => {
                     await api.post<void>(`/security/changes/${c.id}/cancel`)
                     await reload()
                   })
                 }}
               >
-                Cancel this change
+                {t('Cancel this change')}
               </button>
             </section>
           ))}
         </>
       )}
 
-      <h2>Cash refunds in 24 hours</h2>
+      <h2>{t('Cash refunds in 24 hours')}</h2>
       <p>
-        Now:{' '}
-        {security.dailyRefundLimit ? `at most ${formatMoney(security.dailyRefundLimit, shopCurrency())} for the whole shop` : 'no limit'}.
-        Lowering it works at once.
+        {t('Now: {part}. Lowering it works at once.', { part: security.dailyRefundLimit ? t('at most {dailyRefundLimit} for the whole shop', { dailyRefundLimit: formatMoney(security.dailyRefundLimit, shopCurrency()) }) : t('no limit') })}
       </p>
       <form
         className="card"
         onSubmit={(e) => {
           e.preventDefault()
-          if (!limit && security.dailyRefundLimit && !confirm('Remove the limit for refunds?')) return
+          if (!limit && security.dailyRefundLimit && !confirm(t('Remove the limit for refunds?'))) return
           change('/security/daily-refund-limit', { limit: limit || null })
         }}
       >
-        <Field label="New limit (empty for no limit)" error={fieldError(error, 'limit')}>
+        <Field label={t('New limit (empty for no limit)')} error={fieldError(error, 'limit')}>
           <MoneyInput value={limit} onChange={setLimit} />
         </Field>
-        <button disabled={busy || !user.hasPasskey}>Change limit</button>
+        <button disabled={busy || !user.hasPasskey}>{t('Change limit')}</button>
       </form>
 
-      <h2>Where messages go</h2>
+      <h2>{t('Where messages go')}</h2>
       <p>
-        Now: {security.notificationEmail}. The old address hears about a new one. Best is an address that is not the one you sign
-        in with.
+        {t('Now: {notificationEmail}. The old address hears about a new one. Best is an address that is not the one you sign in with.', { notificationEmail: security.notificationEmail })}
       </p>
       <form
         className="card"
@@ -115,18 +110,18 @@ export function SecurityPage() {
           change('/security/notification-email', { email })
         }}
       >
-        <Field label="New address" error={fieldError(error, 'email')}>
+        <Field label={t('New address')} error={fieldError(error, 'email')}>
           <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required maxLength={254} />
         </Field>
-        <button disabled={busy || !user.hasPasskey}>Change address</button>
+        <button disabled={busy || !user.hasPasskey}>{t('Change address')}</button>
       </form>
 
-      <h2>Where customers send their money</h2>
+      <h2>{t('Where customers send their money')}</h2>
       <p>
-        Now:{' '}
+        {t('Now:')}{' '}
         {security.payoutAccount
-          ? `${security.payoutAccount.accountNumber} at ${security.payoutAccount.bankName} (${security.payoutAccount.holder})`
-          : 'nowhere. The web shop does not offer bank transfers.'}
+          ? t('{accountNumber} at {bankName} ({holder})', { accountNumber: security.payoutAccount.accountNumber, bankName: security.payoutAccount.bankName, holder: security.payoutAccount.holder })
+          : t('nowhere. The web shop does not offer bank transfers.')}
       </p>
       <PayoutForm
         key={JSON.stringify(security.payoutAccount)}
@@ -136,14 +131,14 @@ export function SecurityPage() {
         onSave={(account) => change('/security/payout-account', account)}
       />
 
-      <h2>Messages</h2>
-      {security.messages.length === 0 && <p>There are none.</p>}
+      <h2>{t('Messages')}</h2>
+      {security.messages.length === 0 && <p>{t('There are none.')}</p>}
       <ul>
         {security.messages.map((m) => (
           <li key={m.id}>
-            <strong>{m.subject}</strong>, {formatTime(m.createdAt)}
-            <span className="muted"> {m.sentAt ? '(sent)' : '(not sent yet)'}</span>
-            <div className="lines">{m.body}</div>
+            <strong>{say(m.subject)}</strong>, {formatTime(m.createdAt)}
+            <span className="muted"> {m.sentAt ? t('(sent)') : t('(not sent yet)')}</span>
+            <div className="lines">{m.body.split('\n').map((line) => say(line)).join('\n')}</div>
           </li>
         ))}
       </ul>

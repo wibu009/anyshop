@@ -9,22 +9,23 @@ import { api, ApiError } from '../../shared/api/client'
 import { useAction } from '../../shared/hooks/use-action'
 import { formatMoney, formatNumber, formatTime } from '../../shared/lib/format'
 import { ErrorBox } from '../../shared/ui/error-box'
+import { t } from '../../shared/i18n/t'
 
 const messages: Record<Stage, [title: string, text: string]> = {
-  WaitingForPayment: ['Please pay to complete your order', 'We hold the goods for you until the money arrives.'],
-  Preparing: ['Thank you! We have your order', 'We are getting it ready.'],
-  OnTheWay: ['Your order is on the way', ''],
-  DeliveryFailed: ['The delivery did not work', 'The carrier could not hand over the goods. Please contact the shop.'],
-  Done: ['Everything is done', 'Enjoy it!'],
-  Cancelled: ['This order is cancelled', ''],
+  WaitingForPayment: [t('Please pay to complete your order'), t('We hold the goods for you until the money arrives.')],
+  Preparing: [t('Thank you! We have your order'), t('We are getting it ready.')],
+  OnTheWay: [t('Your order is on the way'), ''],
+  DeliveryFailed: [t('The delivery did not work'), t('The carrier could not hand over the goods. Please contact the shop.')],
+  Done: [t('Everything is done'), t('Enjoy it!')],
+  Cancelled: [t('This order is cancelled'), ''],
 }
 
 function steps(order: TrackedOrder) {
   const all = [
-    ...(order.payment !== 'OnReceipt' ? [['WaitingForPayment', 'Pay']] : []),
-    ['Preparing', 'Get ready'],
-    ...(order.delivery === 'Delivery' ? [['OnTheWay', 'Deliver']] : []),
-    ['Done', 'Done'],
+    ...(order.payment !== 'OnReceipt' ? [['WaitingForPayment', t('Pay')]] : []),
+    ['Preparing', t('Get ready')],
+    ...(order.delivery === 'Delivery' ? [['OnTheWay', t('Deliver')]] : []),
+    ['Done', t('Done')],
   ]
   const now = all.findIndex(([stage]) => stage === (order.stage === 'DeliveryFailed' ? 'OnTheWay' : order.stage))
   return all.map(([stage, name], i) => ({ stage, name, state: i < now || order.stage === 'Done' ? 'past' : i === now ? 'now' : 'later' }))
@@ -35,16 +36,16 @@ function Transfer({ order }: { order: TrackedOrder }) {
   const code = useMemo(() => transfer?.qrText && renderSVG(transfer.qrText, { border: 2 }), [transfer?.qrText])
   if (!transfer) return null
   const rows = [
-    ['Bank', transfer.bankName],
-    ['Account', transfer.accountNumber],
-    ['Name', transfer.holder],
-    ['Amount', formatMoney(transfer.amount, order.currency)],
-    ['Message', transfer.message],
+    [t('Bank'), transfer.bankName],
+    [t('Account'), transfer.accountNumber],
+    [t('Name'), transfer.holder],
+    [t('Amount'), formatMoney(transfer.amount, order.currency)],
+    [t('Message'), transfer.message],
   ]
   return (
     <section className="panel transfer">
-      <h2>Send the money here</h2>
-      {code && <img src={`data:image/svg+xml,${encodeURIComponent(code)}`} alt="Code for your banking app" width="220" height="220" />}
+      <h2>{t('Send the money here')}</h2>
+      {code && <img src={`data:image/svg+xml,${encodeURIComponent(code)}`} alt={t('Code for your banking app')} width="220" height="220" />}
       <dl>
         {rows.map(([name, value]) => (
           <div key={name}>
@@ -53,7 +54,7 @@ function Transfer({ order }: { order: TrackedOrder }) {
           </div>
         ))}
       </dl>
-      <p className="muted">Write the message exactly like this, so we find your payment. {order.payBefore && `Please pay before ${formatTime(order.payBefore)}.`}</p>
+      <p className="muted">{t('Write the message exactly like this, so we find your payment. {payBefore}', { payBefore: order.payBefore && t('Please pay before {payBefore}.', { payBefore: formatTime(order.payBefore) }) })}</p>
     </section>
   )
 }
@@ -64,25 +65,25 @@ function PayOnline({ order, token, onChecked }: { order: TrackedOrder; token: st
   if (!online) return null
   return (
     <section className="panel transfer">
-      <h2>Pay {formatMoney(order.amountDue, order.currency)}</h2>
-      {online.problem !== null && <p className="notice">The last try to pay did not work. {online.problem}</p>}
+      <h2>{t('Pay {amountDue}', { amountDue: formatMoney(order.amountDue, order.currency) })}</h2>
+      {online.problem !== null && <p className="notice">{t('The last try to pay did not work. {problem}', { problem: online.problem })}</p>}
       {online.isBeingChecked && (
         <p>
-          Did you pay already? It can take a few minutes until we hear about it.{' '}
+          {t('Did you pay already? It can take a few minutes until we hear about it.')}{' '}
           <button type="button" className="plain" disabled={busy} onClick={() => void run(async () => (await api.post('/web-shop/orders/check-payment', { token }), onChecked()))}>
-            Ask again now
+            {t('Ask again now')}
           </button>
         </p>
       )}
       {online.gateway ? (
         <button type="button" className="button" disabled={busy} onClick={() => void run(async () => window.location.assign(await startPayment(token)))}>
-          {online.problem !== null || online.isBeingChecked ? 'Try to pay again' : `Pay with ${online.gateway}`}
+          {online.problem !== null || online.isBeingChecked ? t('Try to pay again') : t('Pay with {gateway}', { gateway: online.gateway })}
         </button>
       ) : (
-        <p className="notice">The shop cannot take payments here at the moment. Please contact it.</p>
+        <p className="notice">{t('The shop cannot take payments here at the moment. Please contact it.')}</p>
       )}
       <ErrorBox error={error} />
-      {order.payBefore && <p className="muted">Please pay before {formatTime(order.payBefore)}.</p>}
+      {order.payBefore && <p className="muted">{t('Please pay before {payBefore}.', { payBefore: formatTime(order.payBefore) })}</p>}
     </section>
   )
 }
@@ -92,7 +93,7 @@ export function OrderPage({ token }: { token: string }) {
   const [error, setError] = useState<unknown>()
   const cancelling = useAction()
   const [turn, setTurn] = useState(0)
-  useTitle(order ? `Order ${order.number}` : 'Order')
+  useTitle(order ? t('Order {number}', { number: order.number }) : t('Order'))
   useEffect(() => {
     let current = true
     const load = () =>
@@ -115,14 +116,14 @@ export function OrderPage({ token }: { token: string }) {
   }, [token, turn])
 
   if (!order) {
-    if (error instanceof ApiError && error.status === 404) return <NotFound what="order" />
+    if (error instanceof ApiError && error.status === 404) return <NotFound what={t('order')} />
     return error ? <div className="inner simple"><ErrorBox error={error} /></div> : <div className="loading" aria-busy="true" />
   }
   const money = (value: string) => formatMoney(value, order.currency)
   const [title, text] = messages[order.stage]
   return (
     <div className="inner order-page">
-      <p className="eyebrow">Order {order.number}</p>
+      <p className="eyebrow">{t('Order {number}', { number: order.number })}</p>
       <h1>{title}</h1>
       <p className="lead">{order.stage === 'Cancelled' ? order.cancelReason : text}</p>
       {order.stage !== 'Cancelled' && (
@@ -140,8 +141,7 @@ export function OrderPage({ token }: { token: string }) {
           <PayOnline order={order} token={token} onChecked={() => setTurn((n) => n + 1)} />
           {order.shipment && (
             <p>
-              Sent with {order.shipment.carrier}
-              {order.shipment.trackingCode && <>, number {order.shipment.trackingCode}</>}, {formatTime(order.shipment.sentAt)}.
+              {t('Sent with {carrier}{trackingCode}, {sentAt}.', { carrier: order.shipment.carrier, trackingCode: order.shipment.trackingCode && <>{t(', number {trackingCode}', { trackingCode: order.shipment.trackingCode })}</>, sentAt: formatTime(order.shipment.sentAt) })}
             </p>
           )}
           <ul className="cart-lines">
@@ -155,45 +155,45 @@ export function OrderPage({ token }: { token: string }) {
               </li>
             ))}
           </ul>
-          {order.returnableUntil && <p className="muted">You can bring the goods back until {formatTime(order.returnableUntil)}.</p>}
+          {order.returnableUntil && <p className="muted">{t('You can bring the goods back until {returnableUntil}.', { returnableUntil: formatTime(order.returnableUntil) })}</p>}
         </div>
         <aside className="panel">
           <dl className="totals">
             <div>
-              <dt>Products</dt>
+              <dt>{t('Products')}</dt>
               <dd>{money(order.goodsTotal)}</dd>
             </div>
             {order.delivery === 'Delivery' && (
               <div>
-                <dt>Delivery</dt>
-                <dd>{order.deliveryFee === '0' ? 'Free' : money(order.deliveryFee)}</dd>
+                <dt>{t('Delivery')}</dt>
+                <dd>{order.deliveryFee === '0' ? t('Free') : money(order.deliveryFee)}</dd>
               </div>
             )}
             <div className="sum">
-              <dt>Total</dt>
+              <dt>{t('Total')}</dt>
               <dd>{money(order.total)}</dd>
             </div>
             {order.amountPaid !== '0' && (
               <div>
-                <dt>Paid</dt>
+                <dt>{t('Paid')}</dt>
                 <dd>{money(order.amountPaid)}</dd>
               </div>
             )}
             {order.amountRefunded !== '0' && (
               <div>
-                <dt>Paid back</dt>
+                <dt>{t('Paid back')}</dt>
                 <dd>{money(order.amountRefunded)}</dd>
               </div>
             )}
             {order.amountDue !== '0' && (
               <div>
-                <dt>Still to pay</dt>
+                <dt>{t('Still to pay')}</dt>
                 <dd>{money(order.amountDue)}</dd>
               </div>
             )}
           </dl>
           <p className="muted">
-            For {order.contactName}, {order.contactPhone}. Keep the address of this page: it always shows how far your order is.
+            {t('For {contactName}, {contactPhone}. Keep the address of this page: it always shows how far your order is.', { contactName: order.contactName, contactPhone: order.contactPhone })}
           </p>
           {order.canCancel && (
             <button
@@ -201,14 +201,14 @@ export function OrderPage({ token }: { token: string }) {
               className="plain"
               disabled={cancelling.busy}
               onClick={() =>
-                confirm('Cancel this order?') &&
+                confirm(t('Cancel this order?')) &&
                 void cancelling.run(async () => {
                   await api.post<void>('/web-shop/orders/cancel', { token })
                   setTurn((n) => n + 1)
                 })
               }
             >
-              Cancel the order
+              {t('Cancel the order')}
             </button>
           )}
           <ErrorBox error={cancelling.error} />
@@ -223,7 +223,7 @@ export function KnownOrders() {
   if (orders.length === 0) return null
   return (
     <>
-      <h2>Ordered with this device</h2>
+      <h2>{t('Ordered with this device')}</h2>
       <ul className="short-list">
         {orders.map((order) => (
           <li key={order.token}>

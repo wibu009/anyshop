@@ -53,6 +53,8 @@ import { setShopFormat, shopName, type Shop } from '../shared/lib/format'
 import { UserIdContext } from '../shared/hooks/use-safe-submit'
 import { ErrorBoundary } from '../shared/ui/error-boundary'
 import { ErrorBox } from '../shared/ui/error-box'
+import { t } from '../shared/i18n/t'
+import { Comfort } from './comfort'
 
 function usePath() {
   const read = () => window.location.hash.replace(/^#\/?/, '') || 'home'
@@ -147,7 +149,7 @@ function Page({ path, onAccountChanged }: { path: string[]; onAccountChanged: ()
     case 'product-types':
       return <ProductTypesPage />
     default:
-      return <p>This page does not exist.</p>
+      return <p>{t('This page does not exist.')}</p>
   }
 }
 
@@ -229,13 +231,13 @@ function TillNotice({ page }: { page?: string }) {
     <>
       {!till.isConnected && (
         <p className="warning" role="status">
-          There is no connection to the server. {canSellOffline(till) && <a href="#/till">Go on selling without it</a>}
-          {till.remembered && hasUnansweredSale(till.remembered.user.id) && ' Do not enter your last sale again: it may be saved.'}
+          {t('There is no connection to the server. {till}', { till: canSellOffline(till) && <a href="#/till">{t('Go on selling without it')}</a> })}
+          {till.remembered && hasUnansweredSale(till.remembered.user.id) && ' ' + t('Do not enter your last sale again: it may be saved.')}
         </p>
       )}
       {till.sales.length > 0 && (
         <p className="warning">
-          {till.sales.length === 1 ? 'One sale is' : `${till.sales.length} sales are`} only in this browser and not sent yet. <a href="#/till">Look at it</a>
+          {t('{part} only in this browser and not sent yet. {link}', { part: till.sales.length === 1 ? t('One sale is') : t('{sales} sales are', { sales: till.sales.length }), link: <a href="#/till">{t('Look at it')}</a> })}
         </p>
       )}
     </>
@@ -251,12 +253,13 @@ function OfflineApp({ onLeave }: { onLeave: () => void }) {
     <main className="till-only">
       {!isConnected && (
         <p className="warning no-print" role="status">
-          There is no connection to the server. Everything else comes back with it.
+          {t('There is no connection to the server. Everything else comes back with it.')}
         </p>
       )}
       <UserContext value={remembered.user}>
         <ErrorBoundary>
           <TillPage onLeave={onLeave} />
+          <Comfort />
         </ErrorBoundary>
       </UserContext>
     </main>
@@ -284,34 +287,35 @@ export function App() {
       <>
         {till.sales.length > 0 && (
           <p className="warning alone-notice" role="status">
-            {till.sales.length === 1 ? 'One sale is' : `${till.sales.length} sales are`} only in this browser. Sign in, and they are sent.
+            {t('{part} only in this browser. Sign in, and they are sent.', { part: till.sales.length === 1 ? t('One sale is') : t('{sales} sales are', { sales: till.sales.length }) })}
           </p>
         )}
         <SignInPage onSignedIn={reload} />
+        <Comfort />
       </>
     )
   }
   if (!user || !shop.isReady) {
     const failure = error ?? shop.error
-    return <main className="alone">{failure ? <ErrorBox error={failure} /> : <p>Loading…</p>}</main>
+    return <main className="alone">{failure ? <ErrorBox error={failure} /> : <p>{t('Loading…')}</p>}</main>
   }
 
   const signOut = () =>
     api.post('/auth/sign-out').then(
       () => (setUser(null), void till.forgetUser()),
-      (e: unknown) => alert(e instanceof Error ? e.message : 'Signing out failed.'),
+      (e: unknown) => alert(e instanceof Error ? e.message : t('Signing out failed.')),
     )
 
   if (user.mustChangePassword) {
     return (
       <main className="alone">
         <UserContext value={user}>
-          <h1>Welcome, {user.name}</h1>
-          <p>Choose your own password first. After that, you can start working.</p>
+          <h1>{t('Welcome, {name}', { name: user.name })}</h1>
+          <p>{t('Choose your own password first. After that, you can start working.')}</p>
           <NewPasswordForm onChanged={() => void reload()} />
         </UserContext>
         <button type="button" className="secondary" onClick={() => void signOut()}>
-          Sign out
+          {t('Sign out')}
         </button>
       </main>
     )
@@ -330,21 +334,23 @@ export function App() {
         <div className="top">
           <PageTabs user={user} current={path[0]} />
           <GoTo user={user} />
+          <Comfort />
           <details
             className="who"
             key={path.join('/')}
             onKeyDown={(e) => e.key === 'Escape' && e.currentTarget.removeAttribute('open')}
             onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && e.relatedTarget && e.currentTarget.removeAttribute('open')}
           >
-            <summary aria-label="Your account">
+            <summary aria-label={t('Your account')}>
               <span className="face" aria-hidden="true">{[...user.name][0]?.toUpperCase()}</span>
             </summary>
             <div>
               <strong>{user.name}</strong>
               <span>{user.email}</span>
-              <a href="#/account">My account and display</a>
+              <Comfort />
+              <a href="#/account">{t('My account and display')}</a>
               <button type="button" className="plain" onClick={() => void signOut()}>
-                <Sign name="out" /> Sign out
+                <Sign name="out" />{' '}{t('Sign out')}
               </button>
             </div>
           </details>
@@ -354,7 +360,7 @@ export function App() {
             <UserIdContext value={user.id}>
               {user.isOwner && user.type === 'Human' && !user.hasPasskey && path[0] === 'home' && (
                 <p className="warning">
-                  Your account has only a password, so whoever learns it owns the shop. <a href="#/account">Add a passkey</a>.
+                  {t('Your account has only a password, so whoever learns it owns the shop. {link}.', { link: <a href="#/account">{t('Add a passkey')}</a> })}
                 </p>
               )}
               <TillContext value={till}>

@@ -8,6 +8,7 @@ import { formatMoney } from '../../shared/lib/format'
 import { ErrorBox } from '../../shared/ui/error-box'
 import { Field } from '../../shared/ui/field'
 import { MoneyInput } from '../../shared/ui/money-input'
+import { t } from '../../shared/i18n/t'
 
 interface Props extends CartProps {
   quote?: Quote
@@ -31,12 +32,12 @@ export function SaleSlip({ quote, confirmed, onConfirm, error, cashReceived, onC
   const count = cart.cart.lines.length
   return (
     <>
-    <aside ref={slip} className="slip" aria-label="Current sale">
+    <aside ref={slip} className="slip" aria-label={t('Current sale')}>
       {done}
       {!done && cart.cart.lines.length === 0 && (
         <div className="slip-empty">
           <Sign name="scan" />
-          <p>Scan or tap the first product.</p>
+          <p>{t('Scan or tap the first product.')}</p>
         </div>
       )}
       <div className="slip-scroll">
@@ -45,10 +46,10 @@ export function SaleSlip({ quote, confirmed, onConfirm, error, cashReceived, onC
       <ErrorBox error={error} />
       <div className="slip-pay">
         {quote && <SaleRules rules={quote.rules} currency={quote.currency} confirmed={confirmed} onConfirm={onConfirm} />}
-        <p className="total">Total: {quote ? formatMoney(quote.total, quote.currency) : '—'}</p>
+        <p className="total">{t('Total: {part}', { part: quote ? formatMoney(quote.total, quote.currency) : '—' })}</p>
         {quote && (
           <>
-            <Field label="Cash received (optional, shows the change)" error={cashError}>
+            <Field label={t('Cash received (optional, shows the change)')} error={cashError}>
               <MoneyInput value={cashReceived} onChange={onCash} />
             </Field>
             <CashAmounts total={quote.total} value={cashReceived} onChoose={onCash} />
@@ -56,7 +57,7 @@ export function SaleSlip({ quote, confirmed, onConfirm, error, cashReceived, onC
         )}
         {children}
         <button className="pay" disabled={!isReady || (quote && !isAllowed(quote.rules, confirmed))}>
-          Take cash and complete sale
+          {t('Take cash and complete sale')}
         </button>
       </div>
     </aside>
@@ -64,10 +65,10 @@ export function SaleSlip({ quote, confirmed, onConfirm, error, cashReceived, onC
       {count > 0 && (
         <button type="button" className="to-slip" onClick={() => slip.current?.scrollIntoView({ behavior: 'smooth' })}>
           <span>
-            {count} {count === 1 ? 'product' : 'products'}
+            {count} {count === 1 ? t('product') : t('products')}
           </span>
           <strong>{quote ? formatMoney(quote.total, quote.currency) : '…'}</strong>
-          <span>To the cart</span>
+          <span>{t('To the cart')}</span>
         </button>
       )}
     </>

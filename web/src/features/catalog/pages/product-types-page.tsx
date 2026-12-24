@@ -9,6 +9,7 @@ import { useLoad } from '../../../shared/hooks/use-load'
 import { formatNumber } from '../../../shared/lib/format'
 import { toKey } from '../../../shared/lib/key'
 import { ErrorBox } from '../../../shared/ui/error-box'
+import { t } from '../../../shared/i18n/t'
 
 const section = 'productTypes'
 
@@ -22,28 +23,27 @@ export function ProductTypesPage() {
   const save = (item: ProductTypeItem) =>
     run(() => {
       const key = editing?.key ?? toKey(item.name, types.data?.map((t) => t.key) ?? [], 'type')
-      return createDraft(`${editing ? 'Change' : 'Add'} the product type ${item.name}`, [
+      return createDraft(t('{part} the product type {name}', { part: editing ? t('Change') : t('Add'), name: item.name }), [
         { section, key, value: item as unknown as Item },
       ])
     })
 
   return (
     <>
-      <h1>Product types</h1>
+      <h1>{t('Product types')}</h1>
       <p className="muted">
-        A type describes a kind of product, such as “Book”: the attributes its products have, the options that make variants, and how stock is counted. Every change starts as a
-        draft: you see a preview, approve it, and only then it is used in the shop.
+        {t('A type describes a kind of product, such as “Book”: the attributes its products have, the options that make variants, and how stock is counted. Every change starts as a draft: you see a preview, approve it, and only then it is used in the shop.')}
       </p>
       <ErrorBox error={types.error ?? configuration.error} />
       <div className="table">
         <table>
           <thead>
             <tr>
-              <th>Name</th>
-              <th>Attributes</th>
-              <th>Options</th>
-              <th>Counted by</th>
-              <th className="number">Tax</th>
+              <th>{t('Name')}</th>
+              <th>{t('Attributes')}</th>
+              <th>{t('Options')}</th>
+              <th>{t('Counted by')}</th>
+              <th className="number">{t('Tax')}</th>
               <th />
             </tr>
           </thead>
@@ -52,12 +52,12 @@ export function ProductTypesPage() {
               <tr key={type.id}>
                 <td>
                   {type.name}
-                  {type.isArchived && <div className="muted">Archived: no new products</div>}
+                  {type.isArchived && <div className="muted">{t('Archived: no new products')}</div>}
                 </td>
                 <td>
                   {type.attributes
                     .filter((a) => !a.isArchived)
-                    .map((a) => `${a.name} (${kindNames[a.kind].toLowerCase()}${a.required ? ', required' : ''})`)
+                    .map((a) => `${a.name} (${kindNames[a.kind].toLowerCase()}${a.required ? `, ${t('required')}` : ''})`)
                     .join('; ') || '—'}
                 </td>
                 <td>
@@ -66,7 +66,7 @@ export function ProductTypesPage() {
                     .map((o) => o.name)
                     .join(', ') || '—'}
                 </td>
-                <td>{type.trackingMode === 'Serial' ? 'Serial number' : 'Pieces'}</td>
+                <td>{type.trackingMode === 'Serial' ? t('Serial number') : t('Pieces')}</td>
                 <td className="number">{formatNumber(type.taxRate)}%</td>
                 <td>
                   {published[type.key] && (
@@ -74,23 +74,23 @@ export function ProductTypesPage() {
                       <button
                         type="button"
                         className="secondary"
-                        aria-label={`Edit ${type.name}`}
+                        aria-label={t('Edit {name}', { name: type.name })}
                         onClick={() => setEditing(type)}
                       >
-                        Edit
+                        {t('Edit')}
                       </button>{' '}
                       <button
                         type="button"
                         className="secondary"
-                        aria-label={`Archive ${type.name}`}
+                        aria-label={t('Archive {name}', { name: type.name })}
                         disabled={busy}
                         onClick={() =>
                           void run(() =>
-                            createDraft(`Archive the product type ${type.name}`, [{ section, key: type.key, value: null }]),
+                            createDraft(t('Archive the product type {name}', { name: type.name }), [{ section, key: type.key, value: null }]),
                           )
                         }
                       >
-                        Archive
+                        {t('Archive')}
                       </button>
                     </>
                   )}
@@ -101,21 +101,21 @@ export function ProductTypesPage() {
         </table>
       </div>
 
-      <h2>{editing ? `Edit ${editing.name}` : 'New product type'}</h2>
+      <h2>{editing ? t('Edit {name}', { name: editing.name }) : t('New product type')}</h2>
       {configuration.data && types.data && (
         <ProductTypeForm
           key={editing?.key ?? ''}
           initial={editing && readProductType(published[editing.key] ?? {})}
           retiredKeys={[...(editing?.attributes ?? []), ...(editing?.options ?? [])].filter((x) => x.isArchived).map((x) => x.key)}
           busy={busy}
-          submitLabel="Save as draft"
+          submitLabel={t('Save as draft')}
           onSubmit={(item) => void save(item)}
         />
       )}
       {editing && (
         <p>
           <button type="button" className="secondary" onClick={() => setEditing(undefined)}>
-            Cancel editing
+            {t('Cancel editing')}
           </button>
         </p>
       )}

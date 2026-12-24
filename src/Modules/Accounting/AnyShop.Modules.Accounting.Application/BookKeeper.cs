@@ -60,7 +60,7 @@ internal sealed class BookKeeper(IEnumerable<IBookSource> sources, IOrderNames o
         // For what counts above an amount in a year.
         var yearStart = calendar.StartOf(new DateOnly(period.From.Year, 1, 1));
         var earlier = pack.Figures.Any(f => f.Above is not null) && yearStart < period.Start ? await CollectAsync(yearStart, period.Start, ct) : [];
-        return new FilledBooks([.. pack.Sheets.Select(s => Fill(s, lines, opening, calendar))], Calculate(pack.Figures, lines, earlier, calendar));
+        return new FilledBooks([.. pack.Sheets.Select(s => Fill(pack, s, lines, opening, calendar))], Calculate(pack.Figures, lines, earlier, calendar));
     }
 
     private async Task<IReadOnlyList<BookLine>> GetOpeningAsync(DateTimeOffset before, CancellationToken ct)
@@ -109,7 +109,7 @@ internal sealed class BookKeeper(IEnumerable<IBookSource> sources, IOrderNames o
         static decimal Limit(decimal value) => Math.Clamp(value, -1_000_000_000_000_000_000m, 1_000_000_000_000_000_000m);
     }
 
-    private static FilledSheet Fill(SheetDefinition sheet, IReadOnlyList<BookLine> all, IReadOnlyList<BookLine> openings, BusinessCalendar calendar)
+    private static FilledSheet Fill(BookPack pack, SheetDefinition sheet, IReadOnlyList<BookLine> all, IReadOnlyList<BookLine> openings, BusinessCalendar calendar)
     {
         bool Fits(BookLine l) => l.Book == sheet.Book && (sheet.Accounts?.Contains(l.Account ?? "") ?? true) && (sheet.Kinds?.Contains(l.Kind) ?? true);
 
@@ -134,7 +134,7 @@ internal sealed class BookKeeper(IEnumerable<IBookSource> sources, IOrderNames o
         {
             filled.Add(new FilledRow([.. sheet.Columns.Select((c, i) => c.Value switch
             {
-                ColumnValue.Balance => new Cell(null, balance), ColumnValue.QuantityBalance => new Cell(null, pieces), ColumnValue.Text => new Cell("Opening balance", null), _ => Cell.Empty,
+                ColumnValue.Balance => new Cell(null, balance), ColumnValue.QuantityBalance => new Cell(null, pieces), ColumnValue.Text => new Cell(pack.Say("Opening balance"), null), _ => Cell.Empty,
             })], null));
         }
 
@@ -174,10 +174,10 @@ internal sealed class BookKeeper(IEnumerable<IBookSource> sources, IOrderNames o
                 ColumnValue.Date => sheet.By is RowBy.Line or RowBy.Day ? new Cell(calendar.DayOf(first.At).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), null) : Cell.Empty,
                 ColumnValue.Month => new Cell(calendar.DayOf(first.At).ToString("yyyy-MM", CultureInfo.InvariantCulture), null),
                 ColumnValue.Document => isOne ? new Cell(first.Document, null) : Cell.Empty,
-                ColumnValue.Kind => isOne || sheet.By == RowBy.Kind ? new Cell(first.Kind, null) : Cell.Empty,
-                ColumnValue.Text => isOne ? new Cell(first.Text, null) : new Cell(row.Count == 1 ? first.Text : $"{row.Count} entries", null),
+                ColumnValue.Kind => isOne || sheet.By == RowBy.Kind ? new Cell(pack.Say(first.Kind), null) : Cell.Empty,
+                ColumnValue.Text => new Cell(pack.Say(isOne || row.Count == 1 ? first.Text : $"{row.Count} entries"), null),
                 ColumnValue.Partner => isOne ? new Cell(first.Partner, null) : Cell.Empty,
-                ColumnValue.Account => isOne || sheet.By == RowBy.Account ? new Cell(first.Account, null) : Cell.Empty,
+                ColumnValue.Account => isOne || sheet.By == RowBy.Account ? new Cell(pack.Say(first.Account), null) : Cell.Empty,
                 ColumnValue.Product => isOne || sheet.By == RowBy.Product ? new Cell(first.Product, null) : Cell.Empty,
                 ColumnValue.Sku => isOne || sheet.By == RowBy.Product ? new Cell(first.Sku, null) : Cell.Empty,
                 ColumnValue.TaxRate => isOne || sheet.By == RowBy.TaxRate ? new Cell(null, first.TaxRate) : Cell.Empty,

@@ -180,7 +180,19 @@ The goal is one thin, working path. It may look plain.
 
 **Acceptance check:** three servers start at the same moment on an empty database. Somebody signs in on one and works on the others. One server asks for a passkey and another one gets the answer. A limit counts the tries on all of them.
 
+## Milestone 18: Vietnamese and English, light and dark
+
+- [x] Everything that people see in the admin area, at the counter and in the web shop has a Vietnamese and an English text, also what the server says
+- [x] The language of the browser counts first, and a switch on every page changes it
+- [x] Light and dark with one click, in the admin area and in the web shop. The dark colors of a shop come from its accent, so everything can be read
+- [x] `npm run lint` fails if a text or a refusal of the server has no translation
+- [x] The books of Vietnam describe everything in Vietnamese, also in the file
+
+**Acceptance check:** somebody with a Vietnamese browser signs in with a wrong password, reads why in Vietnamese, signs in, changes a setting, turns the page dark and switches to English. A visitor of the web shop does the same without an account, and both choices are there at the next visit.
+
 ## Later
 
+- Messages by email in the language of the shop. They are English now.
+- Names and descriptions of products, and pages of the web shop, in several languages.
 - A record for money that moves between accounts, such as cash taken to the bank, payments to suppliers and payouts of a gateway, so the bank book fits the statement of the bank.
 - Remaining core features, then toggles and plugins from `FEATURES.md`

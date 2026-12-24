@@ -9,6 +9,8 @@ import { formatMoney, formatTime, shopCurrency } from '../../shared/lib/format'
 import { toKey } from '../../shared/lib/key'
 import { ErrorBox } from '../../shared/ui/error-box'
 import { Field } from '../../shared/ui/field'
+import { t } from '../../shared/i18n/t'
+import { say } from '../../shared/i18n/say'
 
 interface Trial {
   sentence: string | null
@@ -51,18 +53,18 @@ function Goods({ label, value, onChange, catalog, everything }: { label: string;
           </option>
         ))}
         {value.kind && !catalog.types?.some((t) => t.key === value.kind) && <option value={`kind:${value.kind}`}>{value.kind}</option>}
-        <option value="one">One product…</option>
+        <option value="one">{t('One product…')}</option>
       </select>
       {isOne && (
         <>
           <input
-            aria-label={`${label}: product`}
+            aria-label={t('{label}: product', { label })}
             list="rule-products"
-            placeholder="Type a name"
+            placeholder={t('Type a name')}
             value={typed ?? name(value.product)}
             required
             // Otherwise a half typed name would mean all goods.
-            ref={(input) => input?.setCustomValidity(value.product ? '' : 'Choose a product from the list.')}
+            ref={(input) => input?.setCustomValidity(value.product ? '' : t('Choose a product from the list.'))}
             onChange={(e) => {
               setTyped(e.target.value)
               const found = catalog.products?.find((p) => labelOf(p) === e.target.value)
@@ -88,11 +90,11 @@ function Part({ word, children }: { word: string; children: ReactNode }) {
   )
 }
 
-const facts = { amount: 'price together', pieces: 'pieces', products: 'different products' }
+const facts = { amount: t('price together'), pieces: t('pieces'), products: t('different products') }
 const effects: Record<RuleEffect['do'], string> = {
-  percent: 'a percentage off', amount: 'an amount off', cheapestFree: 'the cheapest piece is free', freeDelivery: 'the delivery is free', refuse: 'do not sell it', confirm: 'ask to confirm something', remind: 'show a reminder',
+  percent: t('a percentage off'), amount: t('an amount off'), cheapestFree: t('the cheapest piece is free'), freeDelivery: t('the delivery is free'), refuse: t('do not sell it'), confirm: t('ask to confirm something'), remind: t('show a reminder'),
 }
-const dayNames: Record<string, string> = { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' }
+const dayNames: Record<string, string> = { mon: t('Mon'), tue: t('Tue'), wed: t('Wed'), thu: t('Thu'), fri: t('Fri'), sat: t('Sat'), sun: t('Sun') }
 const week = [...weekDays.slice(1), 'sun']
 
 /** Empty fields are not a part of the rule. */
@@ -143,24 +145,24 @@ export function RuleBuilder({ ruleKey, start, taken, onCancel }: { ruleKey?: str
       className="rule-builder"
       onSubmit={(e) => {
         e.preventDefault()
-        void run(() => createDraft(`${ruleKey ? 'Change' : 'Add'} the rule “${rule.name}”`.slice(0, 200), [{ section: 'rules', key: ruleKey ?? toKey(rule.name, taken, 'rule'), value: { ...value } }]))
+        void run(() => createDraft(t('{part} the rule “{name}”', { part: ruleKey ? t('Change') : t('Add'), name: rule.name }).slice(0, 200), [{ section: 'rules', key: ruleKey ?? toKey(rule.name, taken, 'rule'), value: { ...value } }]))
       }}
     >
       <datalist id="rule-products">{catalog.products?.map((p) => <option key={p.id} value={labelOf(p)} />)}</datalist>
       <div className="rule-form">
-        <Field label="Name. Customers read it on the receipt.">
-          <input value={rule.name} onChange={(e) => change({ name: e.target.value })} maxLength={80} required placeholder="Buy 2, get 1 free" />
+        <Field label={t('Name. Customers read it on the receipt.')}>
+          <input value={rule.name} onChange={(e) => change({ name: e.target.value })} maxLength={80} required placeholder={t('Buy 2, get 1 free')} />
         </Field>
-        <Part word="When">
-          <Field label="Where">
+        <Part word={t('When')}>
+          <Field label={t('Where')}>
             <select value={rule.where ?? 'everywhere'} onChange={(e) => change({ where: e.target.value as RuleValue['where'] })}>
-              <option value="everywhere">Everywhere</option>
-              <option value="counter">At the counter</option>
-              <option value="web">In the web shop</option>
+              <option value="everywhere">{t('Everywhere')}</option>
+              <option value="counter">{t('At the counter')}</option>
+              <option value="web">{t('In the web shop')}</option>
             </select>
           </Field>
           <fieldset className="rule-days">
-            <legend>Days. None means every day.</legend>
+            <legend>{t('Days. None means every day.')}</legend>
             {week.map((day) => (
               <button
                 key={day}
@@ -174,39 +176,39 @@ export function RuleBuilder({ ruleKey, start, taken, onCancel }: { ruleKey?: str
             ))}
           </fieldset>
           <div className="rule-row">
-            <Field label="From (time)">
+            <Field label={t('From (time)')}>
               <input type="time" value={rule.after ?? ''} onChange={(e) => change({ after: e.target.value })} />
             </Field>
-            <Field label="To (time)">
+            <Field label={t('To (time)')}>
               <input type="time" value={rule.before ?? ''} onChange={(e) => change({ before: e.target.value })} />
             </Field>
-            <Field label="First day">
+            <Field label={t('First day')}>
               <input type="date" value={rule.from ?? ''} onChange={(e) => change({ from: e.target.value })} />
             </Field>
-            <Field label="Last day">
+            <Field label={t('Last day')}>
               <input type="date" value={rule.to ?? ''} onChange={(e) => change({ to: e.target.value })} />
             </Field>
           </div>
         </Part>
-        <Part word="If">
-          {conditions.length === 0 && <p className="muted">Every sale at that place and time.</p>}
+        <Part word={t('If')}>
+          {conditions.length === 0 && <p className="muted">{t('Every sale at that place and time.')}</p>}
           {conditions.map((condition, i) => (
-            <fieldset className="rule-condition" key={ids[i]} aria-label={`Condition ${i + 1}`}>
-              <Goods label={`Condition ${i + 1}: goods`} everything="All goods" catalog={catalog} value={condition} onChange={({ kind, product }) => setCondition(i, clean({ ...condition, kind, product } as unknown as RuleValue) as unknown as RuleCondition)} />
-              <select aria-label={`Condition ${i + 1}: what`} value={condition.what} onChange={(e) => setCondition(i, { ...condition, what: e.target.value as RuleCondition['what'] })}>
+            <fieldset className="rule-condition" key={ids[i]} aria-label={t('Condition {i}', { i: i + 1 })}>
+              <Goods label={t('Condition {i}: goods', { i: i + 1 })} everything={t('All goods')} catalog={catalog} value={condition} onChange={({ kind, product }) => setCondition(i, clean({ ...condition, kind, product } as unknown as RuleValue) as unknown as RuleCondition)} />
+              <select aria-label={t('Condition {i}: what', { i: i + 1 })} value={condition.what} onChange={(e) => setCondition(i, { ...condition, what: e.target.value as RuleCondition['what'] })}>
                 {Object.entries(facts).map(([key, text]) => (
                   <option key={key} value={key}>
                     {text}
                   </option>
                 ))}
               </select>
-              <span>at least</span>
-              <NumberInput label={`Condition ${i + 1}: at least`} value={condition.atLeast} onChange={(atLeast) => setCondition(i, { ...condition, atLeast })} />
-              <span>at most</span>
-              <NumberInput label={`Condition ${i + 1}: at most`} value={condition.atMost} onChange={(atMost) => setCondition(i, { ...condition, atMost })} />
+              <span>{t('at least')}</span>
+              <NumberInput label={t('Condition {i}: at least', { i: i + 1 })} value={condition.atLeast} onChange={(atLeast) => setCondition(i, { ...condition, atLeast })} />
+              <span>{t('at most')}</span>
+              <NumberInput label={t('Condition {i}: at most', { i: i + 1 })} value={condition.atMost} onChange={(atMost) => setCondition(i, { ...condition, atMost })} />
               {condition.what === 'amount' && <span>{currency}</span>}
-              <button type="button" className="plain" onClick={() => setCondition(i)} aria-label={`Remove condition ${i + 1}`}>
-                Remove
+              <button type="button" className="plain" onClick={() => setCondition(i)} aria-label={t('Remove condition {i}', { i: i + 1 })}>
+                {t('Remove')}
               </button>
             </fieldset>
           ))}
@@ -219,13 +221,13 @@ export function RuleBuilder({ ruleKey, start, taken, onCancel }: { ruleKey?: str
                 change({ if: [...conditions, { what: 'pieces', atLeast: 1 }] })
               }}
             >
-              {conditions.length === 0 ? 'Add a condition' : 'And also…'}
+              {conditions.length === 0 ? t('Add a condition') : t('And also…')}
             </button>
           )}
         </Part>
-        <Part word="Then">
+        <Part word={t('Then')}>
           <div className="rule-condition">
-            <select aria-label="What happens" value={then.do} onChange={(e) => change({ alone: false, then: firstEffect(e.target.value as RuleEffect['do'], { kind: then.kind, product: then.product }) })}>
+            <select aria-label={t('What happens')} value={then.do} onChange={(e) => change({ alone: false, then: firstEffect(e.target.value as RuleEffect['do'], { kind: then.kind, product: then.product }) })}>
               {Object.entries(effects).map(([key, text]) => (
                 <option key={key} value={key}>
                   {text}
@@ -234,62 +236,62 @@ export function RuleBuilder({ ruleKey, start, taken, onCancel }: { ruleKey?: str
             </select>
             {then.do === 'percent' && (
               <>
-                <NumberInput label="Percentage" value={then.percent} max={100} onChange={(percent) => change({ then: { ...then, percent } })} />
+                <NumberInput label={t('Percentage')} value={then.percent} max={100} onChange={(percent) => change({ then: { ...then, percent } })} />
                 <span>%</span>
               </>
             )}
             {then.do === 'amount' && (
               <>
-                <NumberInput label="Amount" value={then.amount} onChange={(amount) => change({ then: { ...then, amount } })} />
+                <NumberInput label={t('Amount')} value={then.amount} onChange={(amount) => change({ then: { ...then, amount } })} />
                 <span>{currency}</span>
               </>
             )}
             {then.do === 'cheapestFree' && (
               <>
-                <span>of every</span>
-                <NumberInput label="Pieces" value={then.every} min={2} max={1000} step={1} onChange={(every) => change({ then: { ...then, every } })} />
-                <span>pieces</span>
+                <span>{t('of every')}</span>
+                <NumberInput label={t('Pieces')} value={then.every} min={2} max={1000} step={1} onChange={(every) => change({ then: { ...then, every } })} />
+                <span>{t('pieces')}</span>
               </>
             )}
             {isDiscount && (
               <>
-                <span>of</span>
-                <Goods label="Goods that get cheaper" everything="All goods" catalog={catalog} value={then} onChange={({ kind, product }) => change({ then: clean({ ...then, kind, product } as unknown as RuleValue) as unknown as RuleEffect })} />
+                <span>{t('of')}</span>
+                <Goods label={t('Goods that get cheaper')} everything={t('All goods')} catalog={catalog} value={then} onChange={({ kind, product }) => change({ then: clean({ ...then, kind, product } as unknown as RuleValue) as unknown as RuleEffect })} />
               </>
             )}
           </div>
           {(then.do === 'refuse' || then.do === 'confirm' || then.do === 'remind') && (
-            <Field label="What people read">
+            <Field label={t('What people read')}>
               <input value={then.text ?? ''} maxLength={200} required onChange={(e) => change({ then: { ...then, text: e.target.value } })} />
             </Field>
           )}
           {isDiscount && (
             <label className="check">
               <input type="checkbox" checked={rule.alone ?? false} onChange={(e) => change({ alone: e.target.checked })} />
-              Not together with other rules. The customer gets whatever is better.
+              {t('Not together with other rules. The customer gets whatever is better.')}
             </label>
           )}
         </Part>
       </div>
-      <aside className="card rule-trial" aria-label="Try it">
-        <h2>In words</h2>
+      <aside className="card rule-trial" aria-label={t('Try it')}>
+        <h2>{t('In words')}</h2>
         {problems.length > 0 ? (
           <ul className="error">
             {problems.map(([field, message]) => (
-              <li key={field}>{message}</li>
+              <li key={field}>{say(message)}</li>
             ))}
           </ul>
         ) : (
-          <p>{trial?.sentence ?? '…'}</p>
+          <p>{say(trial?.sentence) ?? '…'}</p>
         )}
         {trial?.sentence && (
           <>
-            <h2>On your last orders</h2>
+            <h2>{t('On your last orders')}</h2>
             {trial.orders === 0 ? (
-              <p className="muted">There are no orders yet to try it on.</p>
+              <p className="muted">{t('There are no orders yet to try it on.')}</p>
             ) : (
               <p>
-                Together with your other rules, it does something in <strong>{trial.hits}</strong> of the last {trial.orders} orders{trial.discount && trial.discount !== '0' && <>, and makes them {formatMoney(trial.discount, currency)} cheaper</>}.
+                {t('Together with your other rules, it does something in {strong} of the last {orders} orders{discount}.', { strong: <strong>{trial.hits}</strong>, orders: trial.orders, discount: trial.discount && trial.discount !== '0' && <>{t(', and makes them {discount} cheaper', { discount: formatMoney(trial.discount, currency) })}</> })}
               </p>
             )}
             {trial.examples.length > 0 && (
@@ -305,13 +307,13 @@ export function RuleBuilder({ ruleKey, start, taken, onCancel }: { ruleKey?: str
                 ))}
               </ul>
             )}
-            <p className="muted">Only a trial: old orders never change.</p>
+            <p className="muted">{t('Only a trial: old orders never change.')}</p>
           </>
         )}
         <div className="tools">
-          <button disabled={busy || !trial?.sentence || !rule.name.trim()}>Save as draft</button>
+          <button disabled={busy || !trial?.sentence || !rule.name.trim()}>{t('Save as draft')}</button>
           <button type="button" className="secondary" onClick={onCancel}>
-            Back
+            {t('Back')}
           </button>
         </div>
         <ErrorBox error={error} />

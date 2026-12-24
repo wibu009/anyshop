@@ -8,6 +8,7 @@ import { formatMoney, formatNumber, shopCurrency } from '../../../shared/lib/for
 import { ErrorBox } from '../../../shared/ui/error-box'
 import { Field, fieldError } from '../../../shared/ui/field'
 import { MoneyInput } from '../../../shared/ui/money-input'
+import { t } from '../../../shared/i18n/t'
 
 function RoleForm({ initial, permissions, onSaved }: { initial?: Role; permissions: string[]; onSaved: () => Promise<void> }) {
   const [name, setName] = useState(initial?.name ?? '')
@@ -29,11 +30,11 @@ function RoleForm({ initial, permissions, onSaved }: { initial?: Role; permissio
           })
         }}
       >
-        <Field label="Name of the role" error={fieldError(error, 'name')}>
+        <Field label={t('Name of the role')} error={fieldError(error, 'name')}>
           <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} />
         </Field>
         <fieldset>
-          <legend>May do</legend>
+          <legend>{t('May do')}</legend>
           {permissions.map((permission) => (
             <div key={permission}>
               <label>
@@ -49,13 +50,13 @@ function RoleForm({ initial, permissions, onSaved }: { initial?: Role; permissio
             </div>
           ))}
         </fieldset>
-        <Field label="Largest discount on one sale, in percent" error={fieldError(error, 'maxDiscountPercent')}>
+        <Field label={t('Largest discount on one sale, in percent')} error={fieldError(error, 'maxDiscountPercent')}>
           <input value={maxDiscountPercent} onChange={(e) => setMaxDiscountPercent(e.target.value)} required inputMode="decimal" />
         </Field>
-        <Field label="Most cash to pay back for one order (empty for no limit)" error={fieldError(error, 'maxRefund')}>
+        <Field label={t('Most cash to pay back for one order (empty for no limit)')} error={fieldError(error, 'maxRefund')}>
           <MoneyInput value={maxRefund} onChange={setMaxRefund} />
         </Field>
-        <button disabled={busy}>{initial ? 'Save role' : 'Create role'}</button>
+        <button disabled={busy}>{initial ? t('Save role') : t('Create role')}</button>
         <ErrorBox error={error} />
       </form>
       {dialog}
@@ -68,17 +69,17 @@ export function RolesPage() {
   const [editing, setEditing] = useState<Role>()
   return (
     <>
-      <h1>Roles</h1>
-      <p className="muted">A change counts from the next click of everyone with the role. Only you, the owner, can change roles.</p>
+      <h1>{t('Roles')}</h1>
+      <p className="muted">{t('A change counts from the next click of everyone with the role. Only you, the owner, can change roles.')}</p>
       <ErrorBox error={roles.error} />
       <div className="table">
         <table>
           <thead>
             <tr>
-              <th>Role</th>
-              <th>May do</th>
-              <th className="number">Largest discount</th>
-              <th className="number">Largest refund</th>
+              <th>{t('Role')}</th>
+              <th>{t('May do')}</th>
+              <th className="number">{t('Largest discount')}</th>
+              <th className="number">{t('Largest refund')}</th>
               <th />
             </tr>
           </thead>
@@ -86,12 +87,12 @@ export function RolesPage() {
             {roles.data?.roles.map((r) => (
               <tr key={r.id}>
                 <td>{r.name}</td>
-                <td>{r.permissions.map((p) => permissionNames[p] ?? p).join('; ') || 'Nothing'}</td>
+                <td>{r.permissions.map((p) => permissionNames[p] ?? p).join('; ') || t('Nothing')}</td>
                 <td className="number">{formatNumber(r.maxDiscountPercent)}%</td>
-                <td className="number">{r.maxRefund ? formatMoney(r.maxRefund, shopCurrency()) : 'No limit'}</td>
+                <td className="number">{r.maxRefund ? formatMoney(r.maxRefund, shopCurrency()) : t('No limit')}</td>
                 <td>
-                  <button type="button" className="secondary" aria-label={`Edit ${r.name}`} onClick={() => setEditing(r)}>
-                    Edit
+                  <button type="button" className="secondary" aria-label={t('Edit {name}', { name: r.name })} onClick={() => setEditing(r)}>
+                    {t('Edit')}
                   </button>
                 </td>
               </tr>
@@ -99,7 +100,7 @@ export function RolesPage() {
           </tbody>
         </table>
       </div>
-      <h2>{editing ? `Edit ${editing.name}` : 'New role'}</h2>
+      <h2>{editing ? t('Edit {name}', { name: editing.name }) : t('New role')}</h2>
       {roles.data && (
         <RoleForm
           key={editing?.id ?? `new-${roles.data.roles.length}`}
@@ -114,7 +115,7 @@ export function RolesPage() {
       {editing && (
         <p>
           <button type="button" className="secondary" onClick={() => setEditing(undefined)}>
-            Cancel
+            {t('Cancel')}
           </button>
         </p>
       )}

@@ -3,12 +3,13 @@ import type { AttributeKind, ProductTypeItem } from './types'
 import { toKey } from '../../shared/lib/key'
 import { splitValues } from '../../shared/lib/lines'
 import { Field } from '../../shared/ui/field'
+import { t } from '../../shared/i18n/t'
 
 export const kindNames: Record<AttributeKind, string> = {
-  Text: 'Text',
-  Number: 'Number',
-  YesNo: 'Yes or no',
-  Choice: 'Choice',
+  Text: t('Text'),
+  Number: t('Number'),
+  YesNo: t('Yes or no'),
+  Choice: t('Choice'),
 }
 
 interface Row {
@@ -100,25 +101,25 @@ export function ProductTypeForm(props: {
         submit()
       }}
     >
-      <Field label="Type name">
+      <Field label={t('Type name')}>
         <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} />
       </Field>
-      <Field label="Stock is counted by">
+      <Field label={t('Stock is counted by')}>
         <select value={trackingMode} onChange={(e) => setTrackingMode(e.target.value)}>
-          <option value="Quantity">Number of pieces</option>
-          <option value="Serial">Serial number of every piece, such as phones</option>
+          <option value="Quantity">{t('Number of pieces')}</option>
+          <option value="Serial">{t('Serial number of every piece, such as phones')}</option>
         </select>
       </Field>
-      <Field label="Tax rate in percent">
+      <Field label={t('Tax rate in percent')}>
         <input type="number" value={taxRate} min={0} max={100} step={0.01} onChange={(e) => setTaxRate(e.target.value)} required />
       </Field>
-      <h3>Attributes: what describes a product</h3>
+      <h3>{t('Attributes: what describes a product')}</h3>
       {rows.map((row) => (
         <div className="row" key={row.id}>
-          <Field label="Attribute name">
+          <Field label={t('Attribute name')}>
             <input value={row.name} onChange={(e) => change(row.id, { name: e.target.value })} required maxLength={100} />
           </Field>
-          <Field label="Kind">
+          <Field label={t('Kind')}>
             <select value={row.kind} onChange={(e) => change(row.id, { kind: e.target.value as AttributeKind })}>
               {Object.entries(kindNames).map(([kind, label]) => (
                 <option key={kind} value={kind}>
@@ -128,7 +129,7 @@ export function ProductTypeForm(props: {
             </select>
           </Field>
           {row.kind === 'Choice' && (
-            <Field label="Choices, one per line">
+            <Field label={t('Choices, one per line')}>
               <textarea value={row.choices} rows={3} onChange={(e) => change(row.id, { choices: e.target.value })} required />
             </Field>
           )}
@@ -137,11 +138,10 @@ export function ProductTypeForm(props: {
               type="checkbox"
               checked={row.required}
               onChange={(e) => change(row.id, { required: e.target.checked })}
-            />{' '}
-            Required
+            />{' '}{t('Required')}
           </label>
           <button type="button" className="secondary" onClick={() => setRows((all) => all.filter((x) => x.id !== row.id))}>
-            Remove
+            {t('Remove')}
           </button>
         </div>
       ))}
@@ -156,20 +156,20 @@ export function ProductTypeForm(props: {
             ])
           }
         >
-          Add attribute
+          {t('Add attribute')}
         </button>
       </p>
-      <h3>Options: what makes variants, such as size and color</h3>
+      <h3>{t('Options: what makes variants, such as size and color')}</h3>
       {options.map((row) => (
         <div className="row" key={row.id}>
-          <Field label="Option name">
+          <Field label={t('Option name')}>
             <input value={row.name} onChange={(e) => changeOption(row.id, { name: e.target.value })} required maxLength={100} />
           </Field>
-          <Field label="Suggested values, separated by commas">
+          <Field label={t('Suggested values, separated by commas')}>
             <input value={row.values} onChange={(e) => changeOption(row.id, { values: e.target.value })} />
           </Field>
           <button type="button" className="secondary" onClick={() => setOptions((all) => all.filter((x) => x.id !== row.id))}>
-            Remove
+            {t('Remove')}
           </button>
         </div>
       ))}
@@ -180,7 +180,7 @@ export function ProductTypeForm(props: {
             className="secondary"
             onClick={() => setOptions((all) => [...all, { id: nextId(all), key: '', name: '', values: '' }])}
           >
-            Add option
+            {t('Add option')}
           </button>
         </p>
       )}

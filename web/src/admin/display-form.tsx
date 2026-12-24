@@ -1,4 +1,5 @@
 import { accents, changeDisplay, useDisplay, type Display } from './display'
+import { t } from '../shared/i18n/t'
 
 function Options<K extends keyof Display>(props: { name: K; label: string; options: [value: Display[K], label: string][] }) {
   const display = useDisplay()
@@ -15,14 +16,16 @@ function Options<K extends keyof Display>(props: { name: K; label: string; optio
   )
 }
 
+const accentNames: Record<string, string> = { cobalt: t('Cobalt'), pine: t('Pine'), brick: t('Brick'), plum: t('Plum') }
+
 /** Only changes how this device shows the admin area, so it needs no draft. */
 export function DisplayForm() {
   return (
     <div className="card">
-      <Options name="scheme" label="Brightness" options={[['auto', 'Like the device'], ['light', 'Light'], ['dark', 'Dark']]} />
-      <Options name="density" label="Space" options={[['roomy', 'Roomy, for touch'], ['dense', 'Dense, for a mouse']]} />
-      <Options name="size" label="Size of the text" options={[['14', 'Small'], ['16', 'Normal'], ['18', 'Large'], ['20', 'Very large']]} />
-      <Options name="accent" label="Color" options={accents.map((name) => [name, name === 'calm' ? 'None' : name[0]!.toUpperCase() + name.slice(1)])} />
+      <Options name="scheme" label={t('Brightness')} options={[['auto', t('Like the device')], ['light', t('Light')], ['dark', t('Dark')]]} />
+      <Options name="density" label={t('Space')} options={[['roomy', t('Roomy, for touch')], ['dense', t('Dense, for a mouse')]]} />
+      <Options name="size" label={t('Size of the text')} options={[['14', t('Small')], ['16', t('Normal')], ['18', t('Large')], ['20', t('Very large')]]} />
+      <Options name="accent" label={t('Color')} options={accents.map((name) => [name, name === 'calm' ? t('None') : accentNames[name] ?? name])} />
     </div>
   )
 }

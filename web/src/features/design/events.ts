@@ -2,6 +2,7 @@ import { lunarDate } from './lunar'
 import { complete, type Field } from './types'
 import type { Item } from '../configuration/types'
 import { fromWall, toWall } from '../../shared/lib/shop-time'
+import { t } from '../../shared/i18n/t'
 
 /** Moments travel in UTC and without milliseconds. */
 export const toMoment = (date: Date) => date.toISOString().replace(/\.\d+Z$/, 'Z')
@@ -40,17 +41,17 @@ const color = (accent: string, onAccent: string, highlight: string) => ({ accent
 
 /** Texts are examples. Everything can be changed. */
 export const eventIdeas: EventIdea[] = [
-  { key: 'lunar-new-year', name: 'Lunar New Year', on: (now) => nextLunar(1, 1, now), before: 21, after: 3, look: 'look-new-year', theme: { announcement: 'Happy new year! Order early, so it arrives before the holiday.' } },
-  { key: 'valentine', name: "Valentine's Day", on: (now) => nextDate(2, 14, now), before: 10, after: 0, theme: { ...color('#b0184a', '#ffffff', '#b0184a'), falling: 'hearts', announcement: 'For the one you like: we wrap it for free.' } },
-  { key: 'womens-day', name: "Women's Day, March 8", on: (now) => nextDate(3, 8, now), before: 7, after: 0, look: 'look-petal', theme: { falling: 'peach', announcement: 'Something nice for March 8.' } },
-  { key: 'reunification-day', name: 'April 30 and May 1', on: (now) => nextDate(4, 30, now), before: 3, after: 1, theme: { falling: 'confetti', announcement: 'Long weekend: we are open.' } },
-  { key: 'childrens-day', name: "Children's Day", on: (now) => nextDate(6, 1, now), before: 7, after: 0, look: 'look-playroom', theme: { falling: 'bubbles', announcement: 'June 1 belongs to the children.' } },
-  { key: 'mid-autumn', name: 'Mid-Autumn Festival', on: (now) => nextLunar(8, 15, now), before: 14, after: 0, theme: { ...color('#8a3a0c', '#ffffff', '#8a3a0c'), falling: 'leaves', announcement: 'Lanterns, moon cakes and a full moon.' } },
-  { key: 'vietnamese-womens-day', name: "Vietnamese Women's Day, October 20", on: (now) => nextDate(10, 20, now), before: 7, after: 0, look: 'look-petal', theme: { falling: 'peach', announcement: 'Something nice for October 20.' } },
-  { key: 'singles-day', name: 'Sale 11.11', on: (now) => nextDate(11, 11, now), before: 0, after: 0, look: 'look-sprint', theme: { falling: 'confetti', announcement: '11.11: only today.' } },
-  { key: 'teachers-day', name: "Teachers' Day, November 20", on: (now) => nextDate(11, 20, now), before: 7, after: 0, theme: { announcement: 'Say thank you to a teacher.' } },
-  { key: 'black-friday', name: 'Black Friday', on: blackFriday, before: 0, after: 2, look: 'look-night-counter', theme: { announcement: 'Black Friday: until Sunday night.' } },
-  { key: 'christmas', name: 'Christmas', on: (now) => nextDate(12, 25, now), before: 21, after: 0, theme: { ...color('#1c5a3a', '#ffffff', '#a81e22'), falling: 'snow', announcement: 'Order until December 22, and it arrives before Christmas.' } },
+  { key: 'lunar-new-year', name: t('Lunar New Year'), on: (now) => nextLunar(1, 1, now), before: 21, after: 3, look: 'look-new-year', theme: { announcement: t('Happy new year! Order early, so it arrives before the holiday.') } },
+  { key: 'valentine', name: t('Valentine\'s Day'), on: (now) => nextDate(2, 14, now), before: 10, after: 0, theme: { ...color('#b0184a', '#ffffff', '#b0184a'), falling: 'hearts', announcement: t('For the one you like: we wrap it for free.') } },
+  { key: 'womens-day', name: t('Women\'s Day, March 8'), on: (now) => nextDate(3, 8, now), before: 7, after: 0, look: 'look-petal', theme: { falling: 'peach', announcement: t('Something nice for March 8.') } },
+  { key: 'reunification-day', name: t('April 30 and May 1'), on: (now) => nextDate(4, 30, now), before: 3, after: 1, theme: { falling: 'confetti', announcement: t('Long weekend: we are open.') } },
+  { key: 'childrens-day', name: t('Children\'s Day'), on: (now) => nextDate(6, 1, now), before: 7, after: 0, look: 'look-playroom', theme: { falling: 'bubbles', announcement: t('June 1 belongs to the children.') } },
+  { key: 'mid-autumn', name: t('Mid-Autumn Festival'), on: (now) => nextLunar(8, 15, now), before: 14, after: 0, theme: { ...color('#8a3a0c', '#ffffff', '#8a3a0c'), falling: 'leaves', announcement: t('Lanterns, moon cakes and a full moon.') } },
+  { key: 'vietnamese-womens-day', name: t('Vietnamese Women\'s Day, October 20'), on: (now) => nextDate(10, 20, now), before: 7, after: 0, look: 'look-petal', theme: { falling: 'peach', announcement: t('Something nice for October 20.') } },
+  { key: 'singles-day', name: t('Sale 11.11'), on: (now) => nextDate(11, 11, now), before: 0, after: 0, look: 'look-sprint', theme: { falling: 'confetti', announcement: t('11.11: only today.') } },
+  { key: 'teachers-day', name: t('Teachers\' Day, November 20'), on: (now) => nextDate(11, 20, now), before: 7, after: 0, theme: { announcement: t('Say thank you to a teacher.') } },
+  { key: 'black-friday', name: t('Black Friday'), on: blackFriday, before: 0, after: 2, look: 'look-night-counter', theme: { announcement: t('Black Friday: until Sunday night.') } },
+  { key: 'christmas', name: t('Christmas'), on: (now) => nextDate(12, 25, now), before: 21, after: 0, theme: { ...color('#1c5a3a', '#ffffff', '#a81e22'), falling: 'snow', announcement: t('Order until December 22, and it arrives before Christmas.') } },
 ]
 
 /** The first and the last moment, from midnight to midnight in the shop. */

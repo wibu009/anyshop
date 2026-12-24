@@ -5,6 +5,7 @@ import { api, ApiError } from '../../shared/api/client'
 import { useAction } from '../../shared/hooks/use-action'
 import { ErrorBox } from '../../shared/ui/error-box'
 import { Field } from '../../shared/ui/field'
+import { t } from '../../shared/i18n/t'
 
 /**
  * Runs a change that the server only accepts right after the person proved who they are. If the server asks for that,
@@ -58,17 +59,17 @@ function ConfirmDialog({ onConfirmed, onCancel }: { onConfirmed: () => void; onC
       onConfirmed()
     })
   return (
-    <dialog ref={dialog} aria-label="Confirm that it is you" onClose={onCancel}>
+    <dialog ref={dialog} aria-label={t('Confirm that it is you')} onClose={onCancel}>
       <form
         onSubmit={(e) => {
           e.preventDefault()
           confirm()
         }}
       >
-        <h2>Confirm that it is you</h2>
-        <p>This change is sensitive, so an open session is not enough for it.</p>
+        <h2>{t('Confirm that it is you')}</h2>
+        <p>{t('This change is sensitive, so an open session is not enough for it.')}</p>
         {!user.hasPasskey && (
-          <Field label="Your password">
+          <Field label={t('Your password')}>
             <input
               type="password"
               autoComplete="current-password"
@@ -80,10 +81,10 @@ function ConfirmDialog({ onConfirmed, onCancel }: { onConfirmed: () => void; onC
           </Field>
         )}
         <button disabled={busy} autoFocus={user.hasPasskey}>
-          {user.hasPasskey ? 'Use my passkey' : 'Confirm'}
+          {user.hasPasskey ? t('Use my passkey') : t('Confirm')}
         </button>{' '}
         <button type="button" className="secondary" onClick={onCancel}>
-          Cancel
+          {t('Cancel')}
         </button>
         <ErrorBox error={error} />
       </form>

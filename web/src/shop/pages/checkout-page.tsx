@@ -11,12 +11,13 @@ import { readStored, session, store } from '../../shared/lib/storage'
 import { useAction } from '../../shared/hooks/use-action'
 import { ErrorBox } from '../../shared/ui/error-box'
 import { Field, fieldError } from '../../shared/ui/field'
+import { t } from '../../shared/i18n/t'
 
-const deliveryNames = { Delivery: ['Delivery', 'We send it to you.'], Pickup: ['Pick up', 'You collect it in the shop.'] } as const
+const deliveryNames = { Delivery: [t('Delivery'), t('We send it to you.')], Pickup: [t('Pick up'), t('You collect it in the shop.')] } as const
 const payNames = {
-  OnReceipt: { Delivery: ['Pay on delivery', 'In cash, when you get the goods.'], Pickup: ['Pay in the shop', 'When you collect the goods.'] },
-  BankTransfer: { Delivery: ['Bank transfer', 'In advance. You see the account after ordering.'], Pickup: ['Bank transfer', 'In advance. You see the account after ordering.'] },
-  Online: { Delivery: ['Pay online now', 'With a card or your banking app.'], Pickup: ['Pay online now', 'With a card or your banking app.'] },
+  OnReceipt: { Delivery: [t('Pay on delivery'), t('In cash, when you get the goods.')], Pickup: [t('Pay in the shop'), t('When you collect the goods.')] },
+  BankTransfer: { Delivery: [t('Bank transfer'), t('In advance. You see the account after ordering.')], Pickup: [t('Bank transfer'), t('In advance. You see the account after ordering.')] },
+  Online: { Delivery: [t('Pay online now'), t('With a card or your banking app.')], Pickup: [t('Pay online now'), t('With a card or your banking app.')] },
 } as const
 
 function Choice(props: { name: string; value: string; checked: boolean; label: string; hint: string; onChange: () => void }) {
@@ -43,7 +44,7 @@ export function CheckoutPage() {
   const [pending, setPending] = useState(pendingOrder)
   const { quote, error: quoteError, reload } = useQuote(items, delivery)
   const { busy, error, run, setError } = useAction()
-  useTitle('Order')
+  useTitle(t('Order'))
 
   // Someone who goes back to the cart does not have to type everything again. It is gone when the tab is closed.
   useEffect(() => store(session, contactKey, contact), [contact])
@@ -76,10 +77,10 @@ export function CheckoutPage() {
   if (pending && !busy) {
     return (
       <div className="inner simple">
-        <h1>Did your order arrive?</h1>
-        <p>The connection broke while you were ordering, so we do not know. Send it again: it never becomes a second order.</p>
+        <h1>{t('Did your order arrive?')}</h1>
+        <p>{t('The connection broke while you were ordering, so we do not know. Send it again: it never becomes a second order.')}</p>
         <button type="button" className="button" onClick={() => send(pending)}>
-          Send again
+          {t('Send again')}
         </button>{' '}
         <button
           type="button"
@@ -90,7 +91,7 @@ export function CheckoutPage() {
             setError(undefined)
           }}
         >
-          Forget it
+          {t('Forget it')}
         </button>
         <ErrorBox error={error} />
       </div>
@@ -99,9 +100,9 @@ export function CheckoutPage() {
   if (items.length === 0 && !busy) {
     return (
       <div className="inner simple">
-        <h1>Your cart is empty</h1>
+        <h1>{t('Your cart is empty')}</h1>
         <Link className="button" href="/products">
-          Look around
+          {t('Look around')}
         </Link>
       </div>
     )
@@ -112,7 +113,7 @@ export function CheckoutPage() {
   const canOrder = quote && toConfirm.every((rule) => confirmed.includes(rule.key + rule.text)) && quote.problems.length === 0 && quote.deliveryMethods.length > 0 && quote.paymentChoices.length > 0
   return (
     <div className="inner checkout-page">
-      <h1>Your order</h1>
+      <h1>{t('Your order')}</h1>
       <form
         className="two-columns"
         onSubmit={(e) => {
@@ -133,37 +134,37 @@ export function CheckoutPage() {
       >
         <div>
           <fieldset>
-            <legend>How do you want to get it?</legend>
+            <legend>{t('How do you want to get it?')}</legend>
             {quote?.deliveryMethods.map((method) => (
               <Choice key={method} name="delivery" value={method} checked={delivery === method} onChange={() => setDelivery(method)} label={deliveryNames[method][0]} hint={deliveryNames[method][1]} />
             ))}
           </fieldset>
           <fieldset>
-            <legend>Who are you?</legend>
-            <Field label="Name" error={fieldError(error, 'contact.name')}>
+            <legend>{t('Who are you?')}</legend>
+            <Field label={t('Name')} error={fieldError(error, 'contact.name')}>
               <input value={contact.name} onChange={set('name')} autoComplete="name" required maxLength={100} />
             </Field>
-            <Field label="Phone number" error={fieldError(error, 'contact.phone')}>
+            <Field label={t('Phone number')} error={fieldError(error, 'contact.phone')}>
               <input value={contact.phone} onChange={set('phone')} type="tel" autoComplete="tel" required maxLength={20} />
             </Field>
-            <Field label="Email (optional)" error={fieldError(error, 'contact.email')}>
+            <Field label={t('Email (optional)')} error={fieldError(error, 'contact.email')}>
               <input value={contact.email} onChange={set('email')} type="email" autoComplete="email" maxLength={254} />
             </Field>
             {delivery === 'Delivery' && (
-              <Field label="Address" error={fieldError(error, 'contact.address')}>
+              <Field label={t('Address')} error={fieldError(error, 'contact.address')}>
                 <textarea value={contact.address} onChange={set('address')} autoComplete="street-address" required maxLength={500} rows={3} />
               </Field>
             )}
-            <Field label="Note for the shop (optional)" error={fieldError(error, 'contact.note')}>
+            <Field label={t('Note for the shop (optional)')} error={fieldError(error, 'contact.note')}>
               <textarea value={contact.note} onChange={set('note')} maxLength={500} rows={2} />
             </Field>
           </fieldset>
           <fieldset>
-            <legend>How do you want to pay?</legend>
+            <legend>{t('How do you want to pay?')}</legend>
             {quote?.paymentChoices.map((choice) => (
-              <Choice key={choice} name="payment" value={choice} checked={payment === choice} onChange={() => setPayment(choice)} label={payNames[choice][delivery][0]} hint={choice === 'Online' && quote.gatewayName ? `${payNames[choice][delivery][1]} The payment runs through ${quote.gatewayName}.` : payNames[choice][delivery][1]} />
+              <Choice key={choice} name="payment" value={choice} checked={payment === choice} onChange={() => setPayment(choice)} label={payNames[choice][delivery][0]} hint={choice === 'Online' && quote.gatewayName ? t('{part} The payment runs through {gatewayName}.', { part: payNames[choice][delivery][1], gatewayName: quote.gatewayName }) : payNames[choice][delivery][1]} />
             ))}
-            {quote?.paymentChoices.length === 0 && <p className="notice">The shop cannot take orders at the moment. Please contact it.</p>}
+            {quote?.paymentChoices.length === 0 && <p className="notice">{t('The shop cannot take orders at the moment. Please contact it.')}</p>}
           </fieldset>
         </div>
         <aside className="panel">
@@ -178,7 +179,7 @@ export function CheckoutPage() {
           {quote && <Totals quote={quote} showDelivery isPickup={delivery === 'Pickup'} />}
           {quote?.problems.map((problem) => (
             <p className="notice" key={problem}>
-              {problem} <Link href="/cart">Change the cart</Link>
+              {problem} <Link href="/cart">{t('Change the cart')}</Link>
             </p>
           ))}
           {toConfirm.map((rule) => (
@@ -188,10 +189,10 @@ export function CheckoutPage() {
             </label>
           ))}
           <button className="button wide" disabled={busy || !canOrder}>
-            {busy ? 'Sending…' : 'Order now'}
+            {busy ? t('Sending…') : t('Order now')}
           </button>
           <ErrorBox error={error ?? quoteError} />
-          <p className="muted">The shop only uses your details for this order.</p>
+          <p className="muted">{t('The shop only uses your details for this order.')}</p>
         </aside>
       </form>
     </div>

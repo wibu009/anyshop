@@ -10,6 +10,8 @@ import { useLoad } from '../../../shared/hooks/use-load'
 import { formatTime } from '../../../shared/lib/format'
 import { ActorName } from '../../../shared/ui/actor-name'
 import { ErrorBox } from '../../../shared/ui/error-box'
+import { t } from '../../../shared/i18n/t'
+import { say } from '../../../shared/i18n/say'
 
 /** Every button sends the revision on the screen, so a decision never counts for content the person did not see. */
 export function DraftPage({ id }: { id: string }) {
@@ -37,24 +39,24 @@ export function DraftPage({ id }: { id: string }) {
 
   return (
     <>
-      <h1>Draft: {title}</h1>
+      <h1>{t('Draft: {title}', { title: say(title) })}</h1>
       <dl>
-        <dt>Status</dt>
+        <dt>{t('Status')}</dt>
         <dd>
-          {draft.status}
-          {isOpen && (draft.approval ? ', approved' : ', not approved')}
+          {say(draft.status)}
+          {isOpen && (draft.approval ? t(', approved') : t(', not approved'))}
         </dd>
-        <dt>Prepared by</dt>
+        <dt>{t('Prepared by')}</dt>
         <dd>
           <ActorName actor={draft.createdBy} />, {formatTime(draft.createdAt)}
         </dd>
-        <dt>Revision</dt>
+        <dt>{t('Revision')}</dt>
         <dd>
-          {revision}, written by <ActorName actor={draft.updatedBy} />, {formatTime(draft.updatedAt)}
+          {t('{revision}, written by', { revision })}{' '}<ActorName actor={draft.updatedBy} />, {formatTime(draft.updatedAt)}
         </dd>
         {draft.approval && (
           <>
-            <dt>Approved by</dt>
+            <dt>{t('Approved by')}</dt>
             <dd>
               <ActorName actor={draft.approval.by} />, {formatTime(draft.approval.at)}
             </dd>
@@ -64,7 +66,7 @@ export function DraftPage({ id }: { id: string }) {
 
       {draft.publishedVersion && (
         <div className="success" role="status">
-          Published as <a href={`#/configuration/versions/${draft.publishedVersion}`}>version {draft.publishedVersion}</a>.
+          {t('Published as {link}.', { link: <a href={`#/configuration/versions/${draft.publishedVersion}`}>{t('version {publishedVersion}', { publishedVersion: draft.publishedVersion })}</a> })}
         </div>
       )}
 
@@ -73,28 +75,27 @@ export function DraftPage({ id }: { id: string }) {
           {draft.isOutdated && (
             <div className="warning" role="status">
               <p>
-                Version {draft.currentVersion} was published after this draft was made for version {draft.baseVersion}.
-                Update the draft, then check the preview again.
+                {t('Version {currentVersion} was published after this draft was made for version {baseVersion}. Update the draft, then check the preview again.', { currentVersion: draft.currentVersion, baseVersion: draft.baseVersion })}
               </p>
               <button type="button" disabled={busy} onClick={() => act('move-to-current')}>
-                Update draft
+                {t('Update draft')}
               </button>
             </div>
           )}
-          <h2>What publishing changes</h2>
+          <h2>{t('What publishing changes')}</h2>
           <ProblemList problems={draft.problems} />
           <DifferenceList key={revision} differences={draft.preview} problems={draft.problems} preview />
 
           {draft.changes.some((c) => ['theme', 'pages', 'events'].includes(c.section)) && (
             <p>
               <a className="button secondary" href={`#/design/${draft.id}`}>
-                See and change it in the designer
+                {t('See and change it in the designer')}
               </a>
             </p>
           )}
 
-          <h2>Edit the draft</h2>
-          <p className="muted">Any edit cancels an approval.</p>
+          <h2>{t('Edit the draft')}</h2>
+          <p className="muted">{t('Any edit cancels an approval.')}</p>
           <ul>
             {draft.changes.map((change) => (
               <li key={nameOf(change)}>
@@ -103,27 +104,27 @@ export function DraftPage({ id }: { id: string }) {
                   <button
                     type="button"
                     className="secondary"
-                    aria-label={`Edit ${change.key}`}
+                    aria-label={t('Edit {key}', { key: change.key })}
                     onClick={() => setEditing(nameOf(change))}
                   >
-                    Edit
+                    {t('Edit')}
                   </button>
                 )}{' '}
                 <button
                   type="button"
                   className="secondary"
-                  aria-label={`Drop ${change.key} from the draft`}
+                  aria-label={t('Drop {key} from the draft', { key: change.key })}
                   disabled={busy}
                   onClick={() => saveChanges(draft.changes.filter((c) => c !== change))}
                 >
-                  Drop from draft
+                  {t('Drop from draft')}
                 </button>
                 {editing === nameOf(change) && (
                   <ProductTypeForm
                     key={revision}
                     initial={readProductType(change.value ?? {})}
                     busy={busy}
-                    submitLabel="Save draft"
+                    submitLabel={t('Save draft')}
                     onSubmit={(item) =>
                       saveChanges(draft.changes.map((c) => (c === change ? { ...c, value: item as unknown as Item } : c)))
                     }
@@ -133,12 +134,12 @@ export function DraftPage({ id }: { id: string }) {
             ))}
           </ul>
 
-          <h2>Decide</h2>
-          {!can(user, 'PublishConfiguration') && <p>Someone who may publish the configuration has to approve this draft.</p>}
+          <h2>{t('Decide')}</h2>
+          {!can(user, 'PublishConfiguration') && <p>{t('Someone who may publish the configuration has to approve this draft.')}</p>}
           <p>
             {!can(user, 'PublishConfiguration') ? null : draft.approval ? (
               <button type="button" disabled={busy} onClick={() => act('publish')}>
-                Publish
+                {t('Publish')}
               </button>
             ) : (
               <button
@@ -146,11 +147,11 @@ export function DraftPage({ id }: { id: string }) {
                 disabled={busy || draft.isOutdated || draft.problems.length > 0 || draft.preview.length === 0}
                 onClick={() => act('approve')}
               >
-                Approve this revision
+                {t('Approve this revision')}
               </button>
             )}{' '}
             <button type="button" className="secondary" disabled={busy} onClick={() => act('discard')}>
-              Discard draft
+              {t('Discard draft')}
             </button>
           </p>
         </>
@@ -165,7 +166,7 @@ export function DraftPage({ id }: { id: string }) {
             void reload()
           }}
         >
-          Reload the draft
+          {t('Reload the draft')}
         </button>
       )}
     </>

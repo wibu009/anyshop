@@ -1,4 +1,5 @@
 import type { Actor, Decimal } from '../../shared/api/types'
+import { t } from '../../shared/i18n/t'
 
 export interface ColumnDefinition {
   title: string
@@ -38,11 +39,12 @@ export interface PackDefinition {
   about?: string
   notice?: string
   sources?: string[]
+  words?: Record<string, string>
   sheets: SheetDefinition[]
   figures: FigureDefinition[]
 }
 
-export const accountNames: Record<string, string> = { Cash: 'Cash in the drawers', Bank: 'Bank', Carrier: 'Held by carriers', Gateway: 'Payment gateway', NoShift: 'Cash without a cash shift', Goods: 'Goods in stock' }
+export const accountNames: Record<string, string> = { Cash: t('Cash in the drawers'), Bank: t('Bank'), Carrier: t('Held by carriers'), Gateway: t('Payment gateway'), NoShift: t('Cash without a cash shift'), Goods: t('Goods in stock') }
 
 export interface Pack {
   key: string

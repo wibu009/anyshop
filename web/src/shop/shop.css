@@ -539,3 +539,9 @@ main > .inner { padding-block: clamp(1.5rem, 4vw, 3rem); }
 .totals .saved { color: var(--accent, inherit); }
 .confirm-rule { display: flex; align-items: flex-start; gap: .625rem; margin-block: .75rem; }
 .confirm-rule input { flex: none; width: 1.125rem; height: 1.125rem; margin-top: .2rem; }
+
+/* Light or dark, and the language */
+.brightness { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
+.language select { width: auto; min-height: 2.4rem; padding: .3rem .6rem; background: transparent; color: inherit; border-color: color-mix(in srgb, currentColor 45%, transparent); }
+.language option { background: Canvas; color: CanvasText; }
+@media (max-width: 24rem) { .shop-header .brightness { width: 2.2rem; } }

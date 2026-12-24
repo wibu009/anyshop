@@ -5,6 +5,7 @@ import { useAction } from '../../../shared/hooks/use-action'
 import { useLoad } from '../../../shared/hooks/use-load'
 import { ErrorBox } from '../../../shared/ui/error-box'
 import { Field, fieldError } from '../../../shared/ui/field'
+import { t } from '../../../shared/i18n/t'
 
 function SupplierForm({ initial, onSaved }: { initial?: Supplier; onSaved: () => Promise<void> }) {
   const [name, setName] = useState(initial?.name ?? '')
@@ -26,16 +27,16 @@ function SupplierForm({ initial, onSaved }: { initial?: Supplier; onSaved: () =>
         })
       }}
     >
-      <Field label="Name" error={fieldError(error, 'name')}>
+      <Field label={t('Name')} error={fieldError(error, 'name')}>
         <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={200} />
       </Field>
-      <Field label="Phone (optional)" error={fieldError(error, 'phone')}>
+      <Field label={t('Phone (optional)')} error={fieldError(error, 'phone')}>
         <input value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={50} />
       </Field>
-      <Field label="Note (optional)" error={fieldError(error, 'note')}>
+      <Field label={t('Note (optional)')} error={fieldError(error, 'note')}>
         <textarea value={note} rows={3} onChange={(e) => setNote(e.target.value)} maxLength={1000} />
       </Field>
-      <button disabled={busy}>{initial ? 'Save supplier' : 'Add supplier'}</button>
+      <button disabled={busy}>{initial ? t('Save supplier') : t('Add supplier')}</button>
       <ErrorBox error={error} />
     </form>
   )
@@ -47,16 +48,16 @@ export function SuppliersPage() {
   const { busy, error, run } = useAction()
   return (
     <>
-      <h1>Suppliers</h1>
+      <h1>{t('Suppliers')}</h1>
       <ErrorBox error={suppliers.error ?? error} />
-      {suppliers.data?.length === 0 && <p>There are no suppliers yet. You can also receive goods without one.</p>}
+      {suppliers.data?.length === 0 && <p>{t('There are no suppliers yet. You can also receive goods without one.')}</p>}
       <div className="table">
         <table>
           <thead>
             <tr>
-              <th>Name</th>
-              <th>Phone</th>
-              <th>Note</th>
+              <th>{t('Name')}</th>
+              <th>{t('Phone')}</th>
+              <th>{t('Note')}</th>
               <th />
             </tr>
           </thead>
@@ -65,18 +66,18 @@ export function SuppliersPage() {
               <tr key={s.id}>
                 <td>
                   {s.name}
-                  {s.isArchived && <div className="muted">Archived: not offered for new receipts</div>}
+                  {s.isArchived && <div className="muted">{t('Archived: not offered for new receipts')}</div>}
                 </td>
                 <td>{s.phone}</td>
                 <td>{s.note}</td>
                 <td>
-                  <button type="button" className="secondary" aria-label={`Edit ${s.name}`} onClick={() => setEditing(s)}>
-                    Edit
+                  <button type="button" className="secondary" aria-label={t('Edit {name}', { name: s.name })} onClick={() => setEditing(s)}>
+                    {t('Edit')}
                   </button>{' '}
                   <button
                     type="button"
                     className="secondary"
-                    aria-label={`${s.isArchived ? 'Bring back' : 'Archive'} ${s.name}`}
+                    aria-label={`${s.isArchived ? t('Bring back') : t('Archive')} ${s.name}`}
                     disabled={busy}
                     onClick={() =>
                       void run(async () => {
@@ -85,7 +86,7 @@ export function SuppliersPage() {
                       })
                     }
                   >
-                    {s.isArchived ? 'Bring back' : 'Archive'}
+                    {s.isArchived ? t('Bring back') : t('Archive')}
                   </button>
                 </td>
               </tr>
@@ -93,7 +94,7 @@ export function SuppliersPage() {
           </tbody>
         </table>
       </div>
-      <h2>{editing ? `Edit ${editing.name}` : 'New supplier'}</h2>
+      <h2>{editing ? t('Edit {name}', { name: editing.name }) : t('New supplier')}</h2>
       <SupplierForm
         key={editing?.id ?? ''}
         initial={editing}

@@ -12,6 +12,7 @@ import { splitValues } from '../../../shared/lib/lines'
 import { ErrorBox } from '../../../shared/ui/error-box'
 import { Field, fieldError } from '../../../shared/ui/field'
 import { MoneyInput } from '../../../shared/ui/money-input'
+import { t } from '../../../shared/i18n/t'
 
 function VariantRow({ item, onSaved }: { item: CatalogItem; onSaved: () => Promise<void> }) {
   const [editing, setEditing] = useState(false)
@@ -47,39 +48,39 @@ function VariantRow({ item, onSaved }: { item: CatalogItem; onSaved: () => Promi
     <tr>
       <td>
         {Object.values(item.options).join(', ') || '—'}
-        {item.isArchived && <div className="muted">Archived: sold out, not bought in</div>}
+        {item.isArchived && <div className="muted">{t('Archived: sold out, not bought in')}</div>}
         <ErrorBox error={error} />
       </td>
       <td>{item.sku}</td>
       <td>
         {editing ? (
-          <input aria-label={`Barcode of ${item.sku}`} value={barcode} onChange={(e) => setBarcode(e.target.value)} maxLength={64} />
+          <input aria-label={t('Barcode of {sku}', { sku: item.sku })} value={barcode} onChange={(e) => setBarcode(e.target.value)} maxLength={64} />
         ) : (
           (item.barcode ?? '—')
         )}
       </td>
       <td className="number">
-        {editing ? <MoneyInput aria-label={`Price of ${item.sku}`} value={price} onChange={setPrice} /> : formatMoney(item.price)}
+        {editing ? <MoneyInput aria-label={t('Price of {sku}', { sku: item.sku })} value={price} onChange={setPrice} /> : formatMoney(item.price)}
       </td>
       <td>
         {!canEdit ? null : editing ? (
           <>
             <button type="button" disabled={busy} onClick={() => void save()}>
-              Save
+              {t('Save')}
             </button>{' '}
             <button type="button" className="secondary" onClick={() => setEditing(false)}>
-              Cancel
+              {t('Cancel')}
             </button>
           </>
         ) : (
           <>
-            <button type="button" className="secondary" aria-label={`Edit ${item.sku}`} onClick={edit}>
-              Edit
+            <button type="button" className="secondary" aria-label={t('Edit {sku}', { sku: item.sku })} onClick={edit}>
+              {t('Edit')}
             </button>{' '}
             <button
               type="button"
               className="secondary"
-              aria-label={`${item.isArchived ? 'Bring back' : 'Archive'} ${item.sku}`}
+              aria-label={`${item.isArchived ? t('Bring back') : t('Archive')} ${item.sku}`}
               disabled={busy}
               onClick={() =>
                 void run(async () => {
@@ -88,7 +89,7 @@ function VariantRow({ item, onSaved }: { item: CatalogItem; onSaved: () => Promi
                 })
               }
             >
-              {item.isArchived ? 'Bring back' : 'Archive'}
+              {item.isArchived ? t('Bring back') : t('Archive')}
             </button>
           </>
         )}
@@ -106,7 +107,7 @@ export function ProductPage({ id }: { id: string }) {
   const items = catalog.items.filter((item) => item.product.id === id)
   const product = items[0]?.product
   const type = catalog.types?.find((t) => t.id === product?.productTypeId)
-  if (!product || !type) return catalog.products ? <p>This product does not exist.</p> : <ErrorBox error={catalog.error} />
+  if (!product || !type) return catalog.products ? <p>{t('This product does not exist.')}</p> : <ErrorBox error={catalog.error} />
 
   const offered = type.options.filter((o) => !o.isArchived)
   const addVariants = () =>
@@ -124,7 +125,7 @@ export function ProductPage({ id }: { id: string }) {
     <>
       <h1>{product.name}</h1>
       <dl>
-        <dt>Type</dt>
+        <dt>{t('Type')}</dt>
         <dd>{type.name}</dd>
         {type.attributes
           .filter((a) => product.attributes[a.key] !== undefined)
@@ -133,27 +134,27 @@ export function ProductPage({ id }: { id: string }) {
             return (
               <div key={a.key} style={{ display: 'contents' }}>
                 <dt>{a.name}</dt>
-                <dd>{value === true ? 'Yes' : value === false ? 'No' : value}</dd>
+                <dd>{value === true ? t('Yes') : value === false ? t('No') : value}</dd>
               </div>
             )
           })}
       </dl>
       {can(user, 'ManageProducts') && (
         <>
-          <h2>In the web shop</h2>
+          <h2>{t('In the web shop')}</h2>
           <ShopWindowForm key={product.id} product={product} onSaved={catalog.reload} />
         </>
       )}
 
-      <h2>Variants</h2>
+      <h2>{t('Variants')}</h2>
       <div className="table">
         <table>
           <thead>
             <tr>
-              <th>{type.options.map((o) => o.name).join(', ') || 'Variant'}</th>
-              <th>SKU</th>
-              <th>Barcode</th>
-              <th className="number">Price ({shopCurrency()})</th>
+              <th>{type.options.map((o) => o.name).join(', ') || t('Variant')}</th>
+              <th>{t('SKU')}</th>
+              <th>{t('Barcode')}</th>
+              <th className="number">{t('Price ({shopCurrency})', { shopCurrency: shopCurrency() })}</th>
               <th />
             </tr>
           </thead>
@@ -173,12 +174,12 @@ export function ProductPage({ id }: { id: string }) {
             void addVariants()
           }}
         >
-          <h3>Add variants</h3>
+          <h3>{t('Add variants')}</h3>
           <OptionFields options={offered} values={options} onChange={setOptions} errorOf={(key) => fieldError(error, `options.${key}`)} />
-          <Field label="Price of the new variants" error={fieldError(error, 'price')}>
+          <Field label={t('Price of the new variants')} error={fieldError(error, 'price')}>
             <MoneyInput value={price} onChange={setPrice} required />
           </Field>
-          <button disabled={busy}>Add variants</button>
+          <button disabled={busy}>{t('Add variants')}</button>
           <ErrorBox error={error} />
         </form>
       )}

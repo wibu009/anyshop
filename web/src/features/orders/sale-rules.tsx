@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { AppliedRule } from './types'
 import { formatMoney } from '../../shared/lib/format'
+import { t } from '../../shared/i18n/t'
 
 /** What somebody read and confirmed. Another text needs another confirmation. */
 export interface ConfirmedRule {
@@ -30,7 +31,7 @@ export function useConfirmations(rules: AppliedRule[] | undefined, isEmpty: bool
 export function SaleRules({ rules, currency, confirmed, onConfirm }: { rules: AppliedRule[]; currency: string; confirmed: ConfirmedRule[]; onConfirm: (all: ConfirmedRule[]) => void }) {
   if (rules.length === 0) return null
   return (
-    <ul className="sale-rules" aria-label="Rules of the shop">
+    <ul className="sale-rules" aria-label={t('Rules of the shop')}>
       {rules.map((rule) => (
         <li key={rule.key} data-kind={rule.do}>
           {rule.do === 'Confirm' ? (

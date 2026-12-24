@@ -8,6 +8,7 @@ import { useTitle } from '../use-title'
 import { subtractAmount } from '../../shared/lib/amounts'
 import { formatMoney } from '../../shared/lib/format'
 import { ErrorBox } from '../../shared/ui/error-box'
+import { t } from '../../shared/i18n/t'
 
 /** How much is missing until nobody pays for the delivery. */
 function FreeDelivery({ quote }: { quote: CartQuote }) {
@@ -16,7 +17,7 @@ function FreeDelivery({ quote }: { quote: CartQuote }) {
   const part = Math.min(100, (Number(quote.goodsTotal) / Number(quote.freeDeliveryFrom)) * 100)
   return (
     <div className="free-delivery">
-      <p>{isFree ? 'The delivery is free.' : `${formatMoney(subtractAmount(quote.freeDeliveryFrom, quote.goodsTotal), quote.currency)} more, and the delivery is free.`}</p>
+      <p>{isFree ? t('The delivery is free.') : t('{freeDeliveryFrom} more, and the delivery is free.', { freeDeliveryFrom: formatMoney(subtractAmount(quote.freeDeliveryFrom, quote.goodsTotal), quote.currency) })}</p>
       <span aria-hidden="true">
         <i style={{ width: `${part}%` }} />
       </span>
@@ -37,30 +38,30 @@ export function Totals({ quote, showDelivery, isPickup }: { quote: CartQuote; sh
         ))}
       <dl className="totals">
         <div>
-          <dt>Products</dt>
+          <dt>{t('Products')}</dt>
           <dd>{money(quote.goodsTotal)}</dd>
         </div>
         {quote.rules
           .filter((rule) => rule.amount !== '0')
           .map((rule) => (
             <div className="saved" key={rule.key}>
-              <dt>{rule.name}, already taken off</dt>
+              <dt>{t('{name}, already taken off', { name: rule.name })}</dt>
               <dd>−{money(rule.amount)}</dd>
             </div>
           ))}
         {showDelivery && (
           <div>
-            <dt>Delivery</dt>
-            <dd>{quote.deliveryFee === '0' ? 'Free' : money(quote.deliveryFee)}</dd>
+            <dt>{t('Delivery')}</dt>
+            <dd>{quote.deliveryFee === '0' ? t('Free') : money(quote.deliveryFee)}</dd>
           </div>
         )}
         <div className="sum">
-          <dt>Total</dt>
+          <dt>{t('Total')}</dt>
           <dd>{money(showDelivery ? quote.total : quote.goodsTotal)}</dd>
         </div>
         {quote.tax !== '0' && (
           <div className="muted">
-            <dt>With tax</dt>
+            <dt>{t('With tax')}</dt>
             <dd>{money(quote.tax)}</dd>
           </div>
         )}
@@ -81,11 +82,11 @@ function Line({ item, quote }: { item: CartItem; quote?: CartQuote }) {
       <div>
         <Link href={`/product/${item.slug}`}>{item.name}</Link>
         {item.options && <p className="muted">{item.options}</p>}
-        {line && (line.productName ? <p>{formatMoney(line.unitPrice, quote!.currency)}</p> : <p className="error">Not sold here any more</p>)}
+        {line && (line.productName ? <p>{formatMoney(line.unitPrice, quote!.currency)}</p> : <p className="error">{t('Not sold here any more')}</p>)}
       </div>
       <div className="cart-amount">
         <label>
-          <span className="hidden">Quantity of {item.name}</span>
+          <span className="hidden">{t('Quantity of {name}', { name: item.name })}</span>
           <select value={item.quantity} onChange={(e) => setQuantity(item.variantId, Number(e.target.value))}>
             {Array.from({ length: most }, (_, i) => (
               <option key={i} value={i + 1}>
@@ -94,8 +95,8 @@ function Line({ item, quote }: { item: CartItem; quote?: CartQuote }) {
             ))}
           </select>
         </label>
-        <button type="button" className="plain" onClick={() => setQuantity(item.variantId, 0)} aria-label={`Remove ${item.name}`}>
-          Remove
+        <button type="button" className="plain" onClick={() => setQuantity(item.variantId, 0)} aria-label={t('Remove {name}', { name: item.name })}>
+          {t('Remove')}
         </button>
       </div>
       <strong className="line-total">{line && formatMoney(line.lineTotal, quote!.currency)}</strong>
@@ -106,20 +107,20 @@ function Line({ item, quote }: { item: CartItem; quote?: CartQuote }) {
 export function CartPage() {
   const items = useCart()
   const { quote, error } = useQuote(items)
-  useTitle('Cart')
+  useTitle(t('Cart'))
   if (items.length === 0) {
     return (
       <div className="inner simple">
-        <h1>Your cart is empty</h1>
+        <h1>{t('Your cart is empty')}</h1>
         <Link className="button" href="/products">
-          Look around
+          {t('Look around')}
         </Link>
       </div>
     )
   }
   return (
     <div className="inner cart-page">
-      <h1>Cart</h1>
+      <h1>{t('Cart')}</h1>
       <div className="two-columns">
         <ul className="cart-lines">
           {items.map((item) => (
@@ -136,14 +137,14 @@ export function CartPage() {
           {quote && <Totals quote={quote} />}
           {quote && quote.problems.length === 0 ? (
             <Link className="button wide" href="/checkout">
-              Order
+              {t('Order now')}
             </Link>
           ) : (
             <button type="button" className="button wide" disabled>
-              Order
+              {t('Order now')}
             </button>
           )}
-          <p className="muted">You do not need an account.</p>
+          <p className="muted">{t('You do not need an account.')}</p>
         </aside>
       </div>
       <GoesWith variantIds={items.map((i) => i.variantId)} hide={items.map((i) => i.slug)} />

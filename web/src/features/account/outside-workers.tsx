@@ -6,6 +6,8 @@ import { api } from '../../shared/api/client'
 import { formatTime } from '../../shared/lib/format'
 import { ErrorBox } from '../../shared/ui/error-box'
 import { Field, fieldError } from '../../shared/ui/field'
+import { t } from '../../shared/i18n/t'
+import { say } from '../../shared/i18n/say'
 
 export interface NewKey {
   /** What it is for. The browser remembers this, the server does not say it. */
@@ -15,19 +17,19 @@ export interface NewKey {
 }
 
 const limitNames: Record<keyof WorkLimits, string> = {
-  requestsPerHour: 'Requests in an hour',
-  readPerDay: 'Records read in a day',
-  changedPerDay: 'Records changed in a day',
+  requestsPerHour: t('Requests in an hour'),
+  readPerDay: t('Records read in a day'),
+  changedPerDay: t('Records changed in a day'),
 }
 
 const state = (worker: AiWorker): [text: string, tone: string | undefined] =>
-  worker.closedAt ? ['Closed', undefined] : worker.lockedAt ? ['Locked', 'bad'] : new Date(worker.keyExpiresAt) < new Date() ? ['Key expired', 'wait'] : ['Can work', 'good']
+  worker.closedAt ? [t('Closed'), undefined] : worker.lockedAt ? [t('Locked'), 'bad'] : new Date(worker.keyExpiresAt) < new Date() ? [t('Key expired'), 'wait'] : [t('Can work'), 'good']
 
 function LimitFields({ limits, onChange }: { limits: WorkLimits; onChange: (limits: WorkLimits) => void }) {
   return (
     <details>
-      <summary>Limits</summary>
-      <p className="muted">Above a limit, the worker is locked and you get a message. The normal limits fit a shop with a few thousand products.</p>
+      <summary>{t('Limits')}</summary>
+      <p className="muted">{t('Above a limit, the worker is locked and you get a message. The normal limits fit a shop with a few thousand products.')}</p>
       {(Object.keys(limitNames) as (keyof WorkLimits)[]).map((key) => (
         <Field key={key} label={limitNames[key]}>
           <input type="number" min={1} value={limits[key]} onChange={(e) => onChange({ ...limits, [key]: Number(e.target.value) })} required />
@@ -52,21 +54,21 @@ export function OutsideForm({ job, onHired, onCancel }: { job: AiJob; onHired: (
           void run(async () => onHired({ ...(await api.post<NewKey>('/ai-workers', { name, job: job.job, daysValid: Number(daysValid), limits })), job: job.job }))
         }}
       >
-        <h2>An AI on your computer</h2>
+        <h2>{t('An AI on your computer')}</h2>
         <p className="muted">
-          Its only job: {job.name.toLowerCase()}. {job.description}
+          {t('Its only job: {name}. {description}', { name: say(job.name).toLowerCase(), description: say(job.description) })}
         </p>
-        <Field label="Name" error={fieldError(error, 'name')}>
+        <Field label={t('Name')} error={fieldError(error, 'name')}>
           <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} />
         </Field>
-        <Field label="Days until the key expires (1 to 14)" error={fieldError(error, 'daysValid')}>
+        <Field label={t('Days until the key expires (1 to 14)')} error={fieldError(error, 'daysValid')}>
           <input type="number" min={1} max={14} value={daysValid} onChange={(e) => setDaysValid(e.target.value)} required />
         </Field>
         <LimitFields limits={limits} onChange={setLimits} />
         <div className="tools">
-          <button disabled={busy}>Create its key</button>
+          <button disabled={busy}>{t('Create its key')}</button>
           <button type="button" className="secondary" onClick={onCancel}>
-            Back
+            {t('Back')}
           </button>
         </div>
         <ErrorBox error={error} />
@@ -84,16 +86,16 @@ export function NewKeyBox({ created, onDone }: { created: NewKey; onDone: () => 
   const other = `ANYSHOP_WORKER_KEY=${created.key} ANYSHOP_URL=${origin} claude -p 'Run "ops/work.sh GET /api/work/${created.job.toLowerCase()}" and do the job it describes. Send every request with this script.' --allowedTools "Bash(ops/work.sh:*)"`
   return (
     <div className="success" role="status">
-      <p>Copy the key of “{created.name}” now. It is shown only once. Give it only to the AI that does this job.</p>
+      <p>{t('Copy the key of “{name}” now. It is shown only once. Give it only to the AI that does this job.', { name: created.name })}</p>
       <p>
-        Key: <code data-testid="new-key">{created.key}</code>
+        {t('Key: {code}', { code: <code data-testid="new-key">{created.key}</code> })}
       </p>
       <p>
-        {created.job === 'Design' ? 'Start it on your computer, in a folder with the code of AnyShop. It waits for wishes until you stop it:' : 'Start it on your computer, in a folder with the code of AnyShop, whenever the job should be done:'}
+        {created.job === 'Design' ? t('Start it on your computer, in a folder with the code of AnyShop. It waits for wishes until you stop it:') : t('Start it on your computer, in a folder with the code of AnyShop, whenever the job should be done:')}
       </p>
       <CopyText text={created.job === 'Design' ? design : other} />
       <button type="button" className="secondary" onClick={onDone}>
-        I copied it
+        {t('I copied it')}
       </button>
     </div>
   )
@@ -114,30 +116,30 @@ export function OutsideCard({ worker, onKey, onChanged }: { worker: AiWorker; on
       </p>
       {worker.lockedAt && !worker.closedAt && (
         <p className="error">
-          It did {worker.lockReason}, {formatTime(worker.lockedAt)}. Find out why before you give it a new key: the old one may be stolen.
+          {t('It did {lockReason}, {lockedAt}. Find out why before you give it a new key: the old one may be stolen.', { lockReason: say(worker.lockReason ?? ''), lockedAt: formatTime(worker.lockedAt) })}
         </p>
       )}
       <dl>
-        <dt>Responsible</dt>
+        <dt>{t('Responsible')}</dt>
         <dd>{worker.responsible}</dd>
-        <dt>Works</dt>
-        <dd>On your computer</dd>
-        <dt>Key expires</dt>
+        <dt>{t('Works')}</dt>
+        <dd>{t('On your computer')}</dd>
+        <dt>{t('Key expires')}</dt>
         <dd>{formatTime(worker.keyExpiresAt)}</dd>
-        <dt>Last work</dt>
-        <dd>{worker.lastWorkedAt ? formatTime(worker.lastWorkedAt) : 'Never'}</dd>
-        <dt>This hour</dt>
+        <dt>{t('Last work')}</dt>
+        <dd>{worker.lastWorkedAt ? formatTime(worker.lastWorkedAt) : t('Never')}</dd>
+        <dt>{t('This hour')}</dt>
         <dd>
-          {worker.requestsThisHour} of {worker.limits.requestsPerHour} requests
+          {t('{requestsThisHour} of {requestsPerHour} requests', { requestsThisHour: worker.requestsThisHour, requestsPerHour: worker.limits.requestsPerHour })}
         </dd>
-        <dt>Today</dt>
+        <dt>{t('Today')}</dt>
         <dd>
-          {worker.readToday} of {worker.limits.readPerDay} records read, {worker.changedToday} of {worker.limits.changedPerDay} changed
+          {t('{readToday} of {readPerDay} records read, {changedToday} of {changedPerDay} changed', { readToday: worker.readToday, readPerDay: worker.limits.readPerDay, changedToday: worker.changedToday, changedPerDay: worker.limits.changedPerDay })}
         </dd>
       </dl>
       {!worker.closedAt && (
         <details>
-          <summary>New key</summary>
+          <summary>{t('New key')}</summary>
           <form
             onSubmit={(e) => {
               e.preventDefault()
@@ -147,13 +149,13 @@ export function OutsideCard({ worker, onKey, onChanged }: { worker: AiWorker; on
               })
             }}
           >
-            <p className="muted">The old key stops working at once.</p>
-            <Field label="Days until it expires (1 to 14)" error={fieldError(error, 'daysValid')}>
+            <p className="muted">{t('The old key stops working at once.')}</p>
+            <Field label={t('Days until it expires (1 to 14)')} error={fieldError(error, 'daysValid')}>
               <input type="number" min={1} max={14} value={daysValid} onChange={(e) => setDaysValid(e.target.value)} required />
             </Field>
             <LimitFields limits={limits} onChange={setLimits} />
             <button className="secondary" disabled={busy}>
-              Make a new key
+              {t('Make a new key')}
             </button>
           </form>
         </details>
@@ -164,16 +166,16 @@ export function OutsideCard({ worker, onKey, onChanged }: { worker: AiWorker; on
           type="button"
           className="plain"
           disabled={busy}
-          aria-label={`Close ${worker.name}`}
+          aria-label={t('Close {name}', { name: worker.name })}
           onClick={() =>
-            confirm(`Close ${worker.name} for good?`) &&
+            confirm(t('Close {name} for good?', { name: worker.name })) &&
             void run(async () => {
               await api.post<void>(`/ai-workers/${worker.id}/close`)
               await onChanged()
             })
           }
         >
-          Close
+          {t('Close')}
         </button>
         </div>
       )}

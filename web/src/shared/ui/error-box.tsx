@@ -1,4 +1,5 @@
 import { ApiError } from '../api/client'
+import { t } from '../i18n/t'
 
 export function ErrorBox({ error }: { error: unknown }) {
   if (!error) return null
@@ -14,7 +15,7 @@ export function ErrorBox({ error }: { error: unknown }) {
       ) : error instanceof Error ? (
         error.message
       ) : (
-        'Something went wrong.'
+        t('Something went wrong.')
       )}
     </div>
   )

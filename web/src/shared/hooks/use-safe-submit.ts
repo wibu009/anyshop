@@ -33,6 +33,8 @@ function useStoredRequests(prefix: string) {
 /**
  * Sends a request that moves money or stock. It carries its own ID and is kept in the browser until the
  * server gives a clear answer, so repeating it after a lost connection or a reload cannot record it twice.
+ * The name is a part of the key, so it never depends on the language: otherwise a request would be forgotten when
+ * somebody changes it, and could be sent a second time.
  * Every request has its own entry, so another tab, page or account never overwrites or clears it.
  */
 export function useSafeSubmit<TBody extends object, TResult>(name: string, path: string) {

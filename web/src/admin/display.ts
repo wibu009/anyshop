@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { local, store } from '../shared/lib/storage'
 
 /** How one person likes to see the admin area, on this device. */
 export interface Display {
@@ -36,7 +37,7 @@ function apply() {
 
 export function changeDisplay(change: Partial<Display>) {
   display = { ...display, ...change }
-  localStorage.setItem(key, JSON.stringify(display))
+  store(local, key, display)
   apply()
   listeners.forEach((listener) => listener())
 }
