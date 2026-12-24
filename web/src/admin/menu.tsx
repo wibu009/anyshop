@@ -13,6 +13,8 @@ const groups: [name: string, entries: Entry[]][] = [
     'Counter',
     [
       ['sell', 'Sell', (u) => can(u, 'Sell')],
+      ['till', 'Till without a connection', (u) => can(u, 'Sell')],
+      ['offline-sales', 'Offline sales', (u) => isOwnerInPerson(u) || (u.type === 'Human' && can(u, 'ReviewOfflineSales'))],
       ['cash', 'Cash shifts', (u) => can(u, 'ManageCash')],
       ['orders', 'Orders', (u) => can(u, 'Sell', 'TakeReturns', 'ViewOrders')],
     ],

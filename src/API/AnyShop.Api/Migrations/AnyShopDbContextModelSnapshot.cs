@@ -1674,6 +1674,182 @@ namespace AnyShop.Api.Migrations
                     b.ToTable("stock_write_off_lines", (string)null);
                 });
 
+            modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Offline.OfflineSale", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("content");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("fingerprint");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("number");
+
+                    b.PrimitiveCollection<string[]>("Problems")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("problems");
+
+                    b.Property<DateTimeOffset>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("received_at");
+
+                    b.Property<string>("ReviewNote")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("review_note");
+
+                    b.Property<DateTimeOffset?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reviewed_at");
+
+                    b.Property<DateTimeOffset>("SoldAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sold_at");
+
+                    b.Property<Guid>("SoldBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sold_by");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TillId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("till_id");
+
+                    b.Property<decimal>("Total")
+                        .HasPrecision(28, 4)
+                        .HasColumnType("numeric(28,4)")
+                        .HasColumnName("total");
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "ReceivedBy", "AnyShop.Modules.Orders.Domain.Offline.OfflineSale.ReceivedBy#Actor", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<Guid>("Id")
+                                .HasColumnType("uuid")
+                                .HasColumnName("received_by_id");
+
+                            b1.Property<Guid?>("OnBehalfOfId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("received_by_on_behalf_of_id");
+
+                            b1.Property<string>("Type")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("received_by_type");
+                        });
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "ReviewedBy", "AnyShop.Modules.Orders.Domain.Offline.OfflineSale.ReviewedBy#Actor", b1 =>
+                        {
+                            b1.Property<Guid>("Id")
+                                .HasColumnType("uuid")
+                                .HasColumnName("reviewed_by_id");
+
+                            b1.Property<Guid?>("OnBehalfOfId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("reviewed_by_on_behalf_of_id");
+
+                            b1.Property<string>("Type")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("reviewed_by_type");
+                        });
+
+                    b.HasKey("Id")
+                        .HasName("pk_offline_sales");
+
+                    b.HasIndex("ReceivedAt")
+                        .HasDatabaseName("ix_offline_sales_received_at")
+                        .HasFilter("reviewed_at IS NULL AND (status = 'Waiting' OR cardinality(problems) > 0)");
+
+                    b.HasIndex("TillId")
+                        .HasDatabaseName("ix_offline_sales_till_id");
+
+                    b.ToTable("offline_sales", (string)null);
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Offline.OfflineTill", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid>("LocationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("location_id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("name");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer")
+                        .HasColumnName("number");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "RequestedBy", "AnyShop.Modules.Orders.Domain.Offline.OfflineTill.RequestedBy#Actor", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<Guid>("Id")
+                                .HasColumnType("uuid")
+                                .HasColumnName("requested_by_id");
+
+                            b1.Property<Guid?>("OnBehalfOfId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("requested_by_on_behalf_of_id");
+
+                            b1.Property<string>("Type")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("requested_by_type");
+                        });
+
+                    b.HasKey("Id")
+                        .HasName("pk_offline_tills");
+
+                    b.HasIndex("Number")
+                        .IsUnique()
+                        .HasDatabaseName("ix_offline_tills_number");
+
+                    b.ToTable("offline_tills", (string)null);
+                });
+
             modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Online.OrderContact", b =>
                 {
                     b.Property<Guid>("OrderId")
@@ -3150,6 +3326,16 @@ namespace AnyShop.Api.Migrations
                         .HasForeignKey("UnitId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_stock_write_off_lines_stock_units_unit_id");
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Offline.OfflineSale", b =>
+                {
+                    b.HasOne("AnyShop.Modules.Orders.Domain.Offline.OfflineTill", null)
+                        .WithMany()
+                        .HasForeignKey("TillId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_offline_sales_offline_tills_till_id");
                 });
 
             modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Online.OrderContact", b =>

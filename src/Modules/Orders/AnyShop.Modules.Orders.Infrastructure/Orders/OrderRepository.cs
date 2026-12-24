@@ -21,5 +21,7 @@ internal sealed class OrderRepository(AnyShopDbContext db) : IOrderRepository
         return $"{prefix}-{next:D6}";
     }
 
+    public Task<bool> IsNumberTakenAsync(string number, CancellationToken ct) => db.Set<Order>().AnyAsync(o => o.Number == number, ct);
+
     public void Add(Order order) => db.Add(order);
 }

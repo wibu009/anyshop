@@ -25,6 +25,22 @@ public interface IInventory
     /// <summary>Takes sold goods out of stock. Refused if there is not enough (rule 3.4).</summary>
     Task<Result> IssueForSaleAsync(Guid orderId, Guid locationId, IReadOnlyCollection<StockLine> lines, CancellationToken ct);
 
+    /// <summary>All pieces with a serial number that can be sold at the location, for a till without a connection.</summary>
+    Task<IReadOnlyList<UnitInfo>> GetFreeUnitsAsync(Guid locationId, CancellationToken ct);
+
+    /// <summary>The pieces with these serial numbers, wherever they are.</summary>
+    Task<IReadOnlyDictionary<SerialNumber, UnitInfo>> FindAnyUnitsAsync(IReadOnlyCollection<SerialNumber> serials, CancellationToken ct);
+
+    /// <summary>
+    /// Takes goods out of stock that are gone already, because they were sold without a connection. The stock may become
+    /// negative, and it does not matter whether an online order holds the goods (rules 8.2 and 8.3).
+    /// </summary>
+    /// <returns>What does not fit, in words.</returns>
+    Task<IReadOnlyList<string>> IssueForOfflineSaleAsync(Guid orderId, Guid locationId, IReadOnlyCollection<StockLine> lines, CancellationToken ct);
+
+    /// <summary>Which of these online orders hold goods that are not there any more.</summary>
+    Task<IReadOnlyCollection<Guid>> GetOrdersWithMissingGoodsAsync(IReadOnlyCollection<Guid> orderIds, CancellationToken ct);
+
     /// <summary>The location whose stock the web shop sells.</summary>
     Task<Guid?> FindOnlineLocationAsync(CancellationToken ct);
 

@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Data;
 using AnyShop.Common.Domain.Results;
@@ -6,7 +7,6 @@ using AnyShop.Modules.Inventory.Contracts;
 using AnyShop.Modules.Inventory.Domain.Locations;
 using AnyShop.Modules.Inventory.Domain.Stock;
 using Microsoft.EntityFrameworkCore;
-using System.Collections.ObjectModel;
 
 namespace AnyShop.Modules.Inventory.Application;
 
@@ -59,6 +59,29 @@ internal sealed class InventoryService(
         return taken;
     }
 
+    public async Task<IReadOnlyList<UnitInfo>> GetFreeUnitsAsync(Guid locationId, CancellationToken ct) =>
+        [.. (await db.Query<StockUnit>().Where(u => u.LocationId == locationId && u.Status == UnitStatus.InStock).OrderBy(u => u.Id).ToListAsync(ct)).Select(ToInfo)];
+
+    public async Task<IReadOnlyDictionary<SerialNumber, UnitInfo>> FindAnyUnitsAsync(IReadOnlyCollection<SerialNumber> serials, CancellationToken ct) =>
+        serials.Count == 0 ? new Dictionary<SerialNumber, UnitInfo>()
+        : (await stock.GetUnitsBySerialAsync([.. serials.Select(s => s.VariantId)], [.. serials.Select(s => s.Serial)], ct))
+            .Select(ToInfo).ToDictionary(u => new SerialNumber(u.VariantId, u.Serial));
+
+    public async Task<IReadOnlyList<string>> IssueForOfflineSaleAsync(
+        Guid orderId, Guid locationId, IReadOnlyCollection<StockLine> lines, CancellationToken ct)
+    {
+        var problems = await keeper.TakeOutInAnyCaseAsync(orderId, locationId, lines, ct);
+        await unitOfWork.SaveChangesAsync(ct);
+        return problems;
+    }
+
+    public async Task<IReadOnlyCollection<Guid>> GetOrdersWithMissingGoodsAsync(IReadOnlyCollection<Guid> orderIds, CancellationToken ct) =>
+        await db.Query<StockReservation>().Where(r => r.ClosedAt == null && orderIds.Contains(r.OrderId))
+            .Where(r => r.UnitId != null
+                ? db.Query<StockUnit>().Any(u => u.Id == r.UnitId && u.Status != UnitStatus.Reserved)
+                : db.Query<StockLevel>().Any(l => l.VariantId == r.VariantId && l.LocationId == r.LocationId && l.OnHand < l.Reserved))
+            .Select(r => r.OrderId).Distinct().ToListAsync(ct);
+
     public Task<Guid?> FindOnlineLocationAsync(CancellationToken ct) =>
         db.Query<Location>().Where(l => l.SellsOnline).Select(l => (Guid?)l.Id).SingleOrDefaultAsync(ct);
 
@@ -109,7 +132,9 @@ internal sealed class InventoryService(
             }
         }
 
-        await keeper.BringInAsync(MovementReason.Return, returnId, locationId, [.. lines.Where(l => l.IsResellable).Select(l => l.Line)], ct);
+        // A piece from an offline sale that the books did not know. The shop receives it again, so it gets a cost.
+        await keeper.BringInAsync(MovementReason.Return, returnId, locationId,
+            [.. lines.Where(l => l.IsResellable && (l.Line.UnitId is not null || !l.Line.Variant.HasSerials)).Select(l => l.Line)], ct);
         await unitOfWork.SaveChangesAsync(ct);
         return Result.Success;
     }

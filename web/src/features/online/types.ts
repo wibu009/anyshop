@@ -26,6 +26,8 @@ export interface OnlineOrderSummary {
   onItsWayBack: Decimal
   /** The customer paid, but the gateway keeps the money back. */
   isMoneyHeld: boolean
+  /** The goods it holds are gone, for example sold without a connection. */
+  missesGoods: boolean
   /** The status of the last shipment. */
   shipment: Shipment['status'] | null
 }

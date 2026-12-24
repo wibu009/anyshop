@@ -2,6 +2,9 @@ import type { SaleLine } from './types'
 import type { CatalogItem } from '../catalog/use-catalog'
 import { readDiscount } from '../../shared/lib/discount'
 
+/** What selling needs to know about a product. */
+export type SellItem = Pick<CatalogItem, 'id' | 'name' | 'sku' | 'price' | 'hasSerials' | 'isArchived'> & { product: Pick<CatalogItem['product'], 'name' | 'imageIds'> }
+
 export interface CartLine {
   id: number
   variantId: string
@@ -21,7 +24,7 @@ export interface Cart {
 export const emptyCart: Cart = { lines: [], discount: '', discountReason: '' }
 
 /** Adds a product. The same product again makes the quantity larger, but every serial number has its own line. */
-export function addToCart(cart: Cart, item: CatalogItem, serial = ''): Cart {
+export function addToCart(cart: Cart, item: SellItem, serial = ''): Cart {
   const existing = cart.lines.find((l) => l.variantId === item.id && (!item.hasSerials || l.serial === serial))
   if (existing) {
     if (item.hasSerials) return cart

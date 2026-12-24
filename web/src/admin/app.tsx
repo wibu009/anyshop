@@ -29,6 +29,9 @@ import { ReceivePage } from '../features/inventory/pages/receive-page'
 import { StockPage } from '../features/inventory/pages/stock-page'
 import { SuppliersPage } from '../features/inventory/pages/suppliers-page'
 import { WriteOffPage } from '../features/inventory/pages/write-off-page'
+import { OfflineSalesPage } from '../features/offline/pages/offline-sales-page'
+import { TillPage } from '../features/offline/pages/till-page'
+import { canSellOffline, TillContext, useTill, useTillState } from '../features/offline/use-till'
 import { DeliveryCashPage } from '../features/online/pages/delivery-cash-page'
 import { OnlineOrdersPage } from '../features/online/pages/online-orders-page'
 import { WebShopPage } from '../features/online/pages/web-shop-page'
@@ -40,7 +43,7 @@ import { ReceiptPage } from '../features/orders/pages/receipt-page'
 import { SellPage } from '../features/orders/pages/sell-page'
 import { CashPage } from '../features/payments/pages/cash-page'
 import { ShiftPage } from '../features/payments/pages/shift-page'
-import { accountChangedEvent, api, ApiError, signedOutEvent } from '../shared/api/client'
+import { accountChangedEvent, api, ApiError, NoAnswerError, signedOutEvent } from '../shared/api/client'
 import { setShopFormat, shopName, type Shop } from '../shared/lib/format'
 import { UserIdContext } from '../shared/hooks/use-safe-submit'
 import { ErrorBoundary } from '../shared/ui/error-boundary'
@@ -74,6 +77,10 @@ function Page({ path, onAccountChanged }: { path: string[]; onAccountChanged: ()
       return <DesignPage key={id} draftId={id} />
     case 'pictures':
       return <PicturesPage />
+    case 'till':
+      return <TillPage />
+    case 'offline-sales':
+      return <OfflineSalesPage />
     case 'reorder':
       return <ReorderPage />
     case 'ai-workers':
@@ -134,9 +141,16 @@ function Page({ path, onAccountChanged }: { path: string[]; onAccountChanged: ()
 function useSession(page: string) {
   const [user, setUser] = useState<User | null>()
   const [error, setError] = useState<unknown>()
+  const [isConnected, setIsConnected] = useState(true)
   const reload = useCallback(async () => {
-    setUser(await api.get<User>('/auth/me'))
-    setError(undefined)
+    try {
+      setUser(await api.get<User>('/auth/me'))
+      setError(undefined)
+      setIsConnected(true)
+    } catch (e) {
+      setIsConnected(!(e instanceof NoAnswerError))
+      throw e
+    }
   }, [])
   const refresh = useCallback(
     () =>
@@ -155,7 +169,18 @@ function useSession(page: string) {
     }
   }, [refresh])
   useEffect(refresh, [refresh, page])
-  return { user, setUser, reload, error }
+  useEffect(() => {
+    // The browser notices a lost cable at once. A server that is away shows up with the next request.
+    window.addEventListener('offline', refresh)
+    window.addEventListener('online', refresh)
+    const timer = isConnected ? undefined : setInterval(refresh, 10_000)
+    return () => {
+      window.removeEventListener('offline', refresh)
+      window.removeEventListener('online', refresh)
+      clearInterval(timer)
+    }
+  }, [refresh, isConnected])
+  return { user, setUser, reload, error, isConnected }
 }
 
 /** How the shop writes amounts. Read again on every page, because it can change with a published draft. */
@@ -173,12 +198,64 @@ function useShop(isSignedIn: boolean, page: string) {
   return { isReady: shop !== undefined, error }
 }
 
+/** What has to be known on every page of this browser. */
+function TillNotice({ page }: { page?: string }) {
+  const till = useTill()
+  if (page === 'till') return null
+  return (
+    <>
+      {!till.isConnected && (
+        <p className="warning" role="status">
+          There is no connection to the server. {canSellOffline(till) && <a href="#/till">Go on selling without it</a>}
+        </p>
+      )}
+      {till.sales.length > 0 && (
+        <p className="warning">
+          {till.sales.length === 1 ? 'One sale is' : `${till.sales.length} sales are`} only in this browser and not sent yet. <a href="#/till">Look at it</a>
+        </p>
+      )}
+    </>
+  )
+}
+
+/** The application was opened without a connection. It can only sell. */
+function OfflineApp({ onLeave }: { onLeave: () => void }) {
+  const { remembered, isConnected } = useTill()
+  if (!remembered) return null
+  setShopFormat(remembered.shop)
+  return (
+    <main className="till-only">
+      {!isConnected && (
+        <p className="warning no-print" role="status">
+          There is no connection to the server. Everything else comes back with it.
+        </p>
+      )}
+      <UserContext value={remembered.user}>
+        <ErrorBoundary>
+          <TillPage onLeave={onLeave} />
+        </ErrorBoundary>
+      </UserContext>
+    </main>
+  )
+}
+
 export function App() {
   const path = usePath()
-  const { user, setUser, reload, error } = useSession(path.join('/'))
+  const { user, setUser, reload, error, isConnected } = useSession(path.join('/'))
+  const till = useTillState(user, isConnected)
   const shop = useShop(Boolean(user), path.join('/'))
   const menu = useRef<HTMLDialogElement>(null)
+  // It stays until the person leaves it, so a cart does not disappear when the connection comes back.
+  const [isOfflineApp, setIsOfflineApp] = useState(false)
+  if (!isOfflineApp && !user && !isConnected && canSellOffline(till)) setIsOfflineApp(true)
   if (path[0] === 'cancel-change') return <CancelChangePage key={path[1]} token={path[1] ?? ''} />
+  if (isOfflineApp && till.remembered) {
+    return (
+      <TillContext value={till}>
+        <OfflineApp onLeave={() => setIsOfflineApp(false)} />
+      </TillContext>
+    )
+  }
   if (user === null) return <SignInPage onSignedIn={reload} />
   if (!user || !shop.isReady) {
     const failure = error ?? shop.error
@@ -187,7 +264,7 @@ export function App() {
 
   const signOut = () =>
     api.post('/auth/sign-out').then(
-      () => setUser(null),
+      () => (setUser(null), void till.forgetUser()),
       (e: unknown) => alert(e instanceof Error ? e.message : 'Signing out failed.'),
     )
 
@@ -238,9 +315,12 @@ export function App() {
                 Your account has only a password, so whoever learns it owns the shop. <a href="#/account">Add a passkey</a>.
               </p>
             )}
-            <ErrorBoundary key={path.join('/')}>
-              <Page key={user.id} path={path} onAccountChanged={reload} />
-            </ErrorBoundary>
+            <TillContext value={till}>
+              <TillNotice page={path[0]} />
+              <ErrorBoundary key={path.join('/')}>
+                <Page key={user.id} path={path} onAccountChanged={reload} />
+              </ErrorBoundary>
+            </TillContext>
           </UserIdContext>
         </UserContext>
       </main>

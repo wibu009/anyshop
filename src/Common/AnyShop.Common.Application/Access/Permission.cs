@@ -51,4 +51,7 @@ public enum Permission
 
     /// <summary>Approve refunds to bank accounts that someone else asked for (rule 6.6).</summary>
     ApproveRefunds,
+
+    /// <summary>Decide about sales without a connection that do not fit (rule 8).</summary>
+    ReviewOfflineSales,
 }

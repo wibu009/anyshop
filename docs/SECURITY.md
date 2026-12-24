@@ -53,6 +53,13 @@ There are no customer accounts yet. An order is opened by a link with a random s
 - What the gateway gets about an order is its number, the amount and the address of the customer's browser. It never sees the secret of the order's link.
 - The simulator takes any payment, so the application refuses to start with it outside Development.
 
+## Tills without a connection
+
+- Only the owner allows a till, after a confirmation. Its sales are the only ones whose prices the server believes, so allow only computers of the shop.
+- The browser saves the prices, the open cash shifts and the name of the person who was signed in. It saves no costs and no customers. Signing out removes them. The prices stop working after the time in the setting "Hours to sell without a connection".
+- Without a connection, nobody can check a password. Whoever opens the browser of a till can sell on it, so lock the computer.
+- Every price, discount, total and piece that does not fit is shown to people with the permission for it. The owner blocks a lost till, and what it sends after that stays out of the books until a person decides.
+
 ## AI workers and bots
 
 A valid key proves which account is calling, not that the caller is really an AI. A thief with the key looks the same, so identity is only the first of three layers.

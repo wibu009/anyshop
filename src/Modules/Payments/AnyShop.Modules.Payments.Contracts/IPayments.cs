@@ -8,6 +8,14 @@ public interface IPayments
     /// <summary>Records the full payment of a new counter sale. Refused if cash has no open shift to go to (rule 7.6).</summary>
     Task<Result<OrderBalance>> RecordSaleAsync(SalePayment payment, CancellationToken ct);
 
+    /// <summary>
+    /// Records what a customer paid at a till without a connection. The money is in the drawer already, so nothing is
+    /// refused. If the shift was closed in the meantime, its cash was counted with this money, and it stays as it is
+    /// (rule 7.7).
+    /// </summary>
+    /// <returns>False if the money belongs to no open shift.</returns>
+    Task<bool> RecordOfflineSaleAsync(Guid orderId, Guid locationId, decimal cash, decimal? cashReceived, Guid? cashShiftId, DateTimeOffset paidAt, CancellationToken ct);
+
     /// <summary>A person saw this money on the bank account (rule 6.3). It counts even if it is too much, too little or too late.</summary>
     /// <param name="id">Chosen by the client. Recording the same one again changes nothing.</param>
     Task<Result<OrderBalance>> RecordTransferAsync(Guid id, Guid orderId, decimal amount, string? reference, CancellationToken ct);

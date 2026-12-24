@@ -86,7 +86,15 @@ The goal is one thin, working path. It may look plain.
 
 **Acceptance check:** the worker does its job, cannot read customer data, and is locked when it exceeds its limit even though its key is valid.
 
+## Milestone 8: Offline counter sales
+
+- [x] Tills that the owner allows, with a saved price list of limited age
+- [x] Selling for cash without a connection, also after the browser was restarted
+- [x] Sending the sales later, once each, with a list of everything that does not fit
+- [x] Online orders whose goods are gone wait for a decision
+
+**Acceptance check:** the internet is cut in a real browser, the till sells and is reopened, and every sale arrives once when the connection is back. Edge case 11 passes, and a sale of a blocked till stays out of the books until a person decides.
+
 ## Later
 
-- Offline counter sales
 - Remaining core features, then toggles and plugins from `FEATURES.md`

@@ -85,6 +85,19 @@ public sealed class StockUnit
         return true;
     }
 
+    /// <summary>It was sold without a connection, so it is gone even if an online order holds it (rule 8.2).</summary>
+    /// <returns>False if it was not here any more, for example because it was sold twice (rule 8.3).</returns>
+    public bool TryLeaveInAnyCase(Guid locationId, Guid orderId)
+    {
+        if (!IsOnHandAt(locationId))
+        {
+            return false;
+        }
+
+        (Status, OrderId) = (UnitStatus.Sold, orderId);
+        return true;
+    }
+
     /// <summary>The customer brings it back. It must still belong to this order, so one piece never comes back twice.</summary>
     public bool TryTakeBack(Guid orderId, Guid locationId, UnitStatus becomes)
     {

@@ -44,6 +44,16 @@ internal sealed class PaymentService(
         return await GetBalanceAsync(payment.OrderId, ct);
     }
 
+    public async Task<bool> RecordOfflineSaleAsync(
+        Guid orderId, Guid locationId, decimal cash, decimal? cashReceived, Guid? cashShiftId, DateTimeOffset paidAt, CancellationToken ct)
+    {
+        var shift = cashShiftId is { } id ? await shifts.KeepOpenAsync(id, ct) : null;
+        var isOpen = shift is { IsOpen: true } && shift.LocationId == locationId;
+        payments.Add(Payment.Cash(orderId, cash, cashReceived, isOpen ? shift!.Id : null, currentActor.Get(), paidAt));
+        await unitOfWork.SaveChangesAsync(ct);
+        return isOpen;
+    }
+
     public async Task<Result<OrderBalance>> RecordTransferAsync(Guid id, Guid orderId, decimal amount, string? reference, CancellationToken ct)
     {
         if (await payments.FindAsync(id, ct) is not { } existing)
