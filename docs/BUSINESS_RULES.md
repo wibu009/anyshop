@@ -31,6 +31,7 @@ This is the source of truth for how selling works. If another document disagrees
 - 3.7 A transfer between locations has two steps: sent and received. Goods in between are in transit and cannot be sold.
 - 3.8 A serial number is unique within its variant. A unit is in one place and one state at a time: in stock, reserved, sold, damaged, lost or in transit. A unit that left can be received again, for example a used phone that the shop buys back, at its new cost.
 - 3.9 Goods that get damaged or lost in the shop leave the stock with a write-off that says why.
+- 3.10 An AI worker can suggest what to order again. A suggestion changes no stock and orders nothing. A person accepts or dismisses it, and the goods count when they are received.
 
 ## 4. Cost and profit
 

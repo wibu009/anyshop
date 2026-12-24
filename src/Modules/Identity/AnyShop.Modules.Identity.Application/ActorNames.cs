@@ -4,6 +4,7 @@ using AnyShop.Common.Domain;
 using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Identity.Domain.Assistants;
 using AnyShop.Modules.Identity.Domain.Users;
+using AnyShop.Modules.Identity.Domain.Workers;
 using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Identity.Application;
@@ -22,10 +23,11 @@ internal sealed class ActorNames(IReadDb db) : IActorNames
             .Where(a => ids.Contains(a.Id))
             .Select(a => new { a.Id, a.Name })
             .ToDictionaryAsync(a => a.Id, a => a.Name, ct);
+        var workers = await db.Query<AiWorker>().Where(w => ids.Contains(w.Id)).Select(w => new { w.Id, w.Name }).ToDictionaryAsync(w => w.Id, w => w.Name, ct);
         return all.ToDictionary(actor => actor, actor => new ActorResponse(
             actor.Type.ToString(), Name(actor.Id), actor.OnBehalfOfId is { } person ? Name(person) : null));
 
         string Name(Guid id) =>
-            id == Actor.System.Id ? "AnyShop" : id == Actor.Customer.Id ? "Customer" : emails.GetValueOrDefault(id) ?? assistants.GetValueOrDefault(id, "Unknown account");
+            id == Actor.System.Id ? "AnyShop" : id == Actor.Customer.Id ? "Customer" : emails.GetValueOrDefault(id) ?? assistants.GetValueOrDefault(id) ?? workers.GetValueOrDefault(id, "Unknown account");
     }
 }

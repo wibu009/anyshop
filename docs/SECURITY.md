@@ -9,7 +9,7 @@ These controls protect against stolen accounts. They do not protect a shop whose
 - A **passkey** is the normal way in. It proves the person and the device, and does not work on a fake page. Once an account has one, its password alone is not enough.
 - After 10 wrong passwords in a row, the password of that account stops working for 15 minutes, and the owner gets a message. Passkeys and open sessions go on working. An owner with only a password can be kept from signing in this way, which is one more reason to add a passkey.
 - Access is loaded again for every request. Closing an account, changing a role or ending the sessions counts from the next click.
-- A **confirmation** is a new passkey check, or the password while an account has no passkey. It lasts 5 minutes. Without it, an open session cannot change staff, roles, sign-in, keys of AI assistants or security settings. Closing an account is the one exception, because it has to be quick.
+- A **confirmation** is a new passkey check, or the password while an account has no passkey. It lasts 5 minutes. Without it, an open session cannot change staff, roles, sign-in, keys of AI assistants and AI workers, or security settings. Closing an account is the one exception, because it has to be quick.
 
 ## Stolen admin account
 
@@ -22,7 +22,7 @@ The most valuable target is where the money goes.
 - The shop counts as open after its first sale. A stricter limit never waits.
 - Cancelling a waiting change also signs out the account that asked for it. The link in the message works without signing in.
 - All cash refunds together have an optional limit in 24 hours, which also holds for the owner.
-- Saved secrets can be replaced or removed but never viewed. The one exception is a new access key for an AI assistant: AnyShop makes it, shows it once, and keeps only a hash.
+- Saved secrets can be replaced or removed but never viewed. The one exception is a new access key for an AI assistant or an AI worker: AnyShop makes it, shows it once, and keeps only a hash.
 - Admins cannot permanently delete orders, payments or audit records through the application.
 - Bulk customer exports require a fresh passkey check and notify the owner.
 
@@ -57,9 +57,9 @@ There are no customer accounts yet. An order is opened by a link with a random s
 
 A valid key proves which account is calling, not that the caller is really an AI. A thief with the key looks the same, so identity is only the first of three layers.
 
-- **Identity:** each AI worker has its own account, one job, one responsible person and short-lived keys. It never uses a person's account.
-- **Access:** it can read and change only what its job needs. Refunds, price changes and cancellations are suggestions for a person to approve.
-- **Limits:** each job has limits on speed, records read and records changed. Exceeding them locks the worker and notifies the owner, even with a valid key.
+- **Identity:** each AI worker has its own account, one job, one responsible person and short-lived keys. It never uses a person's account. A key is valid for at most 14 days.
+- **Access:** it can read and change only what its job needs. Its key opens the addresses of its job and nothing else, and no person or other AI can use them. Refunds, price changes and cancellations are suggestions for a person to approve.
+- **Limits:** each job has limits on speed, records read and records changed. Exceeding them locks the worker and notifies the owner, even with a valid key. The answer that would go over a limit is not given out. A day is 20 hours here, so work that starts every night at about the same time never counts twice. Around the start of an hour or a day, up to twice the limit is possible. Time does not unlock a worker; the owner gives it a new key, and the old one stays worthless.
 
 Every request above 1 MB is refused before it is read, and a draft can have at most 100 changes and 200,000 characters.
 

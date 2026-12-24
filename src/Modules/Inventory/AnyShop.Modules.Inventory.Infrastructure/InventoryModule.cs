@@ -5,12 +5,14 @@ using AnyShop.Modules.Inventory.Application.Locations;
 using AnyShop.Modules.Inventory.Domain.Counts;
 using AnyShop.Modules.Inventory.Domain.GoodsReceipts;
 using AnyShop.Modules.Inventory.Domain.Locations;
+using AnyShop.Modules.Inventory.Domain.Reorder;
 using AnyShop.Modules.Inventory.Domain.Stock;
 using AnyShop.Modules.Inventory.Domain.Suppliers;
 using AnyShop.Modules.Inventory.Domain.WriteOffs;
 using AnyShop.Modules.Inventory.Infrastructure.Counts;
 using AnyShop.Modules.Inventory.Infrastructure.GoodsReceipts;
 using AnyShop.Modules.Inventory.Infrastructure.Locations;
+using AnyShop.Modules.Inventory.Infrastructure.Reorder;
 using AnyShop.Modules.Inventory.Infrastructure.Stock;
 using AnyShop.Modules.Inventory.Infrastructure.Suppliers;
 using AnyShop.Modules.Inventory.Infrastructure.WriteOffs;
@@ -30,5 +32,6 @@ public static class InventoryModule
             .AddScoped<IGoodsReceiptRepository, GoodsReceiptRepository>()
             .AddScoped<IWriteOffRepository, WriteOffRepository>()
             .AddScoped<ICountRepository, CountRepository>()
-            .AddScoped<IStockRepository, StockRepository>();
+            .AddScoped<IStockRepository, StockRepository>()
+            .AddScoped<IReorderRepository, ReorderRepository>();
 }

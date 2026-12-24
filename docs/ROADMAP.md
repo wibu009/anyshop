@@ -80,9 +80,9 @@ The goal is one thin, working path. It may look plain.
 
 ## Milestone 7: AI workers
 
-- [ ] AI worker accounts with one job, one responsible person and short-lived keys
-- [ ] Per-job limits that lock the worker when exceeded
-- [ ] A first worker that suggests what to reorder
+- [x] AI worker accounts with one job, one responsible person and short-lived keys
+- [x] Per-job limits that lock the worker when exceeded
+- [x] A first worker that suggests what to reorder
 
 **Acceptance check:** the worker does its job, cannot read customer data, and is locked when it exceeds its limit even though its key is valid.
 

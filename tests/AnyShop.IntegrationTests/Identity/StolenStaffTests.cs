@@ -31,7 +31,9 @@ public sealed class StolenStaffTests(Shop shop) : IClassFixture<Shop>
         var routes = shop.Factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
             .Where(e => !e.RoutePattern.RawText!.Contains("/mcp") && !e.RoutePattern.RawText.Contains("/web-shop/")
                 // Its signature decides, not an account.
-                && !e.RoutePattern.RawText.EndsWith("/gateways/{key}/notify"))
+                && !e.RoutePattern.RawText.EndsWith("/gateways/{key}/notify")
+                // Only the key of a worker opens it.
+                && !e.RoutePattern.RawText.Contains("/work/reorder"))
             .Select(e => (Method: e.Metadata.GetRequiredMetadata<HttpMethodMetadata>().HttpMethods[0], Path: "/" + e.RoutePattern.RawText!.TrimStart('/'))).ToList();
         Assert.Empty(ForEveryone.Except(routes.Select(r => $"{r.Method} {r.Path}")));
 

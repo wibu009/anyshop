@@ -50,6 +50,7 @@ public static class HandlerRegistration
     {
         var isTransactional = typeof(TCommand).IsAssignableTo(typeof(ITransactionalCommand));
         services.AddScoped<THandler>();
+        var isJob = IsJob(typeof(TCommand), typeof(TCommand));
         services.AddScoped<ICommandHandler<TCommand, TResponse>>(provider =>
         {
             ICommandHandler<TCommand, TResponse> handler = provider.GetRequiredService<THandler>();
@@ -61,6 +62,11 @@ public static class HandlerRegistration
             if (provider.GetService<IValidator<TCommand>>() is { } validator)
             {
                 handler = new ValidationBehavior.Command<TCommand, TResponse>(handler, validator);
+            }
+
+            if (isJob)
+            {
+                handler = new JobBehavior.Command<TCommand, TResponse>(handler, provider.GetRequiredService<IWorkMeter>());
             }
 
             handler = new AccessBehavior.Command<TCommand, TResponse>(
@@ -76,6 +82,7 @@ public static class HandlerRegistration
         where TQuery : IQuery<TResponse>
     {
         services.AddScoped<THandler>();
+        var isJob = IsJob(typeof(TQuery), typeof(TResponse));
         services.AddScoped<IQueryHandler<TQuery, TResponse>>(provider =>
         {
             IQueryHandler<TQuery, TResponse> handler = provider.GetRequiredService<THandler>();
@@ -84,8 +91,18 @@ public static class HandlerRegistration
                 handler = new ValidationBehavior.Query<TQuery, TResponse>(handler, validator);
             }
 
+            if (isJob)
+            {
+                handler = new JobBehavior.Query<TQuery, TResponse>(handler, provider.GetRequiredService<IWorkMeter>());
+            }
+
             return new AccessBehavior.Query<TQuery, TResponse>(
                 handler, provider.GetRequiredService<ICurrentAccess>(), provider.GetRequiredService<TimeProvider>());
         });
     }
+
+    /// <param name="counted">The type that says how many records are read or changed.</param>
+    private static bool IsJob(Type request, Type counted) =>
+        request.GetCustomAttribute<JobAttribute>() is not null && (counted.IsAssignableTo(typeof(ICounted)) ? true
+            : throw new InvalidOperationException($"{request.Name} is work of an AI worker, so {counted.Name} must say how many records it contains."));
 }

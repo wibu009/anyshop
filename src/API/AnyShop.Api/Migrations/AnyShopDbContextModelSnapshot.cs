@@ -871,6 +871,109 @@ namespace AnyShop.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AnyShop.Modules.Identity.Domain.Workers.AiWorker", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("ChangedToday")
+                        .HasColumnType("integer")
+                        .HasColumnName("changed_today");
+
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset>("DayStartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("day_started_at");
+
+                    b.Property<DateTimeOffset>("HourStartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("hour_started_at");
+
+                    b.Property<string>("Job")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("job");
+
+                    b.Property<DateTimeOffset>("KeyExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("key_expires_at");
+
+                    b.Property<string>("KeyHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("key_hash");
+
+                    b.Property<DateTimeOffset?>("LastWorkedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_worked_at");
+
+                    b.Property<string>("LockReason")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("lock_reason");
+
+                    b.Property<DateTimeOffset?>("LockedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("locked_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<int>("ReadToday")
+                        .HasColumnType("integer")
+                        .HasColumnName("read_today");
+
+                    b.Property<int>("RequestsThisHour")
+                        .HasColumnType("integer")
+                        .HasColumnName("requests_this_hour");
+
+                    b.Property<Guid>("ResponsibleUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("responsible_user_id");
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Limits", "AnyShop.Modules.Identity.Domain.Workers.AiWorker.Limits#WorkLimits", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<int>("ChangedPerDay")
+                                .HasColumnType("integer")
+                                .HasColumnName("limits_changed_per_day");
+
+                            b1.Property<int>("ReadPerDay")
+                                .HasColumnType("integer")
+                                .HasColumnName("limits_read_per_day");
+
+                            b1.Property<int>("RequestsPerHour")
+                                .HasColumnType("integer")
+                                .HasColumnName("limits_requests_per_hour");
+                        });
+
+                    b.HasKey("Id")
+                        .HasName("pk_ai_workers");
+
+                    b.HasIndex("KeyHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_ai_workers_key_hash");
+
+                    b.HasIndex("ResponsibleUserId")
+                        .HasDatabaseName("ix_ai_workers_responsible_user_id");
+
+                    b.ToTable("ai_workers", (string)null);
+                });
+
             modelBuilder.Entity("AnyShop.Modules.Inventory.Domain.Counts.StockCount", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1101,6 +1204,99 @@ namespace AnyShop.Api.Migrations
                         .HasFilter("sells_online");
 
                     b.ToTable("locations", (string)null);
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Inventory.Domain.Reorder.ReorderSuggestion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid>("LocationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("location_id");
+
+                    b.Property<DateTimeOffset?>("OrderedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ordered_at");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(28, 4)
+                        .HasColumnType("numeric(28,4)")
+                        .HasColumnName("quantity");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("VariantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("variant_id");
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Actor", "AnyShop.Modules.Inventory.Domain.Reorder.ReorderSuggestion.Actor#Actor", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<Guid>("Id")
+                                .HasColumnType("uuid")
+                                .HasColumnName("actor_id");
+
+                            b1.Property<Guid?>("OnBehalfOfId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("actor_on_behalf_of_id");
+
+                            b1.Property<string>("Type")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("actor_type");
+                        });
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "DecidedBy", "AnyShop.Modules.Inventory.Domain.Reorder.ReorderSuggestion.DecidedBy#Actor", b1 =>
+                        {
+                            b1.Property<Guid>("Id")
+                                .HasColumnType("uuid")
+                                .HasColumnName("decided_by_id");
+
+                            b1.Property<Guid?>("OnBehalfOfId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("decided_by_on_behalf_of_id");
+
+                            b1.Property<string>("Type")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("decided_by_type");
+                        });
+
+                    b.HasKey("Id")
+                        .HasName("pk_reorder_suggestions");
+
+                    b.HasIndex("LocationId")
+                        .HasDatabaseName("ix_reorder_suggestions_location_id");
+
+                    b.HasIndex("VariantId", "LocationId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_reorder_suggestions_variant_id_location_id")
+                        .HasFilter("status = 'Open'");
+
+                    b.ToTable("reorder_suggestions", (string)null);
                 });
 
             modelBuilder.Entity("AnyShop.Modules.Inventory.Domain.Stock.StockLevel", b =>
@@ -2805,6 +3001,16 @@ namespace AnyShop.Api.Migrations
                         .HasConstraintName("fk_users_roles_role_id");
                 });
 
+            modelBuilder.Entity("AnyShop.Modules.Identity.Domain.Workers.AiWorker", b =>
+                {
+                    b.HasOne("AnyShop.Modules.Identity.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("ResponsibleUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_ai_workers_users_responsible_user_id");
+                });
+
             modelBuilder.Entity("AnyShop.Modules.Inventory.Domain.Counts.StockCount", b =>
                 {
                     b.HasOne("AnyShop.Modules.Inventory.Domain.Locations.Location", null)
@@ -2849,6 +3055,16 @@ namespace AnyShop.Api.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_goods_receipt_lines_goods_receipts_goods_receipt_id");
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Inventory.Domain.Reorder.ReorderSuggestion", b =>
+                {
+                    b.HasOne("AnyShop.Modules.Inventory.Domain.Locations.Location", null)
+                        .WithMany()
+                        .HasForeignKey("LocationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_reorder_suggestions_locations_location_id");
                 });
 
             modelBuilder.Entity("AnyShop.Modules.Inventory.Domain.Stock.StockLevel", b =>
