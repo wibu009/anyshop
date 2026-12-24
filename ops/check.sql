@@ -8,6 +8,12 @@ BEGIN
             SELECT variant_id, location_id, sum(quantity) AS quantity FROM stock_movements GROUP BY variant_id, location_id) m
             FULL JOIN stock_levels l USING (variant_id, location_id) WHERE coalesce(m.quantity, 0) <> coalesce(l.on_hand, 0)
         UNION ALL
+        SELECT 'goods on their way that no transfer has, or the other way round', count(*) FROM (
+            SELECT variant_id, sum(quantity) AS quantity FROM stock_transfer_lines l JOIN stock_transfers t ON t.id = l.stock_transfer_id
+                WHERE t.closed_at IS NULL GROUP BY variant_id) t
+            FULL JOIN (SELECT variant_id, on_hand FROM stock_levels WHERE location_id = '00000000-0000-0000-0000-000000000001') l USING (variant_id)
+            WHERE coalesce(t.quantity, 0) <> coalesce(l.on_hand, 0)
+        UNION ALL
         SELECT 'reserved goods that no order holds', count(*) FROM (
             SELECT variant_id, location_id, sum(quantity) AS quantity FROM stock_reservations WHERE closed_at IS NULL GROUP BY variant_id, location_id) r
             FULL JOIN stock_levels l USING (variant_id, location_id) WHERE coalesce(r.quantity, 0) <> coalesce(l.reserved, 0)
@@ -41,7 +47,7 @@ BEGIN
         UNION ALL
         SELECT 'pieces that are free although an order waits for them, or the other way round', count(*) FROM stock_units u
             LEFT JOIN stock_reservations r ON r.unit_id = u.id AND r.closed_at IS NULL
-            WHERE (u.status = 'Reserved' AND r.order_id IS DISTINCT FROM u.order_id) OR (u.status = 'InStock' AND r.id IS NOT NULL)
+            WHERE (u.status = 'Reserved' AND r.order_id IS DISTINCT FROM u.order_id) OR (u.status = 'InStock' AND r.id IS NOT NULL AND r.location_id = u.location_id)
         UNION ALL
         SELECT 'approved refunds without the same amount paid back', count(*) FROM refund_requests q
             LEFT JOIN refunds r ON r.id = q.id WHERE q.status = 'Approved' AND r.amount IS DISTINCT FROM q.amount
@@ -61,10 +67,10 @@ BEGIN
         SELECT 'offline sales that are recorded without an order', count(*) FROM offline_sales s
             WHERE (s.status = 'Recorded') <> EXISTS (SELECT 1 FROM orders o WHERE o.id = s.id)
         UNION ALL
-        SELECT 'missing locks on records that stay', 10 - count(*) FROM pg_trigger
+        SELECT 'missing locks on records that stay', 11 - count(*) FROM pg_trigger
             WHERE tgname = 'no_delete' AND tgenabled = 'O' AND tgrelid::regclass::text IN (
                 'orders', 'stock_reservations', 'refund_requests', 'shipments', 'order_contacts',
-                'gateway_setups', 'gateway_payments', 'gateway_refunds', 'offline_tills', 'offline_sales')
+                'gateway_setups', 'gateway_payments', 'gateway_refunds', 'offline_tills', 'offline_sales', 'stock_transfers')
         UNION ALL
         SELECT 'missing locks on finished records', 10 - count(*) FROM pg_trigger
             WHERE tgname = 'append_only' AND tgenabled = 'O' AND tgrelid::regclass::text IN (

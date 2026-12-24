@@ -9,19 +9,17 @@ internal sealed class LocationSeeder(ILocationRepository locations, IUnitOfWork 
 {
     public async Task RunAsync(CancellationToken ct)
     {
-        foreach (var name in settings.Locations)
+        var known = await locations.GetAllAsync(ct);
+        foreach (var name in settings.Locations.Where(name => !known.Any(l => l.SeededAs == name || l.Name == name)))
         {
-            if (!await locations.ExistsAsync(name, ct))
-            {
-                locations.Add(Location.Create(name));
-            }
+            locations.Add(Location.Seed(name));
         }
 
         await unitOfWork.SaveChangesAsync(ct);
         var all = await locations.GetAllAsync(ct);
-        if (all.Count > 0 && all.All(l => !l.SellsOnline))
+        if (all.All(l => !l.SellsOnline) && all.FirstOrDefault(l => l.ClosedAt is null) is { } first)
         {
-            all[0].SellOnline(true);
+            first.SellOnline(true);
             await unitOfWork.SaveChangesAsync(ct);
         }
     }

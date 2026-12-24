@@ -73,7 +73,7 @@ export function WebShopPage() {
       <h2>{t('Which stock it sells')}</h2>
       <p className="muted">{t('The web shop and the counter of this location share the same goods. An online order holds its goods until they leave.')}</p>
       <div className="options" role="group" aria-label={t('Location that sells online')}>
-        {locations.data.map((location) => (
+        {locations.data.filter((l) => !l.isClosed).map((location) => (
           <button
             key={location.id}
             type="button"

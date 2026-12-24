@@ -1419,11 +1419,25 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("Address")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("address");
+
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("name");
+
+                    b.Property<string>("SeededAs")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("seeded_as");
 
                     b.Property<bool>("SellsOnline")
                         .HasColumnType("boolean")
@@ -1811,6 +1825,138 @@ namespace AnyShop.Api.Migrations
                         .HasName("pk_suppliers");
 
                     b.ToTable("suppliers", (string)null);
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Inventory.Domain.Transfers.StockTransfer", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("CameBack")
+                        .HasColumnType("boolean")
+                        .HasColumnName("came_back");
+
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("fingerprint");
+
+                    b.Property<Guid>("FromId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("from_id");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<DateTimeOffset>("SentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sent_at");
+
+                    b.Property<Guid>("ToId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("to_id");
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "ClosedBy", "AnyShop.Modules.Inventory.Domain.Transfers.StockTransfer.ClosedBy#Actor", b1 =>
+                        {
+                            b1.Property<Guid>("Id")
+                                .HasColumnType("uuid")
+                                .HasColumnName("closed_by_id");
+
+                            b1.Property<Guid?>("OnBehalfOfId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("closed_by_on_behalf_of_id");
+
+                            b1.Property<string>("Type")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("closed_by_type");
+                        });
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "SentBy", "AnyShop.Modules.Inventory.Domain.Transfers.StockTransfer.SentBy#Actor", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<Guid>("Id")
+                                .HasColumnType("uuid")
+                                .HasColumnName("sent_by_id");
+
+                            b1.Property<Guid?>("OnBehalfOfId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("sent_by_on_behalf_of_id");
+
+                            b1.Property<string>("Type")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("sent_by_type");
+                        });
+
+                    b.HasKey("Id")
+                        .HasName("pk_stock_transfers");
+
+                    b.HasIndex("ClosedAt")
+                        .HasDatabaseName("ix_stock_transfers_closed_at")
+                        .HasFilter("closed_at IS NULL");
+
+                    b.HasIndex("FromId")
+                        .HasDatabaseName("ix_stock_transfers_from_id");
+
+                    b.HasIndex("SentAt")
+                        .HasDatabaseName("ix_stock_transfers_sent_at");
+
+                    b.HasIndex("ToId")
+                        .HasDatabaseName("ix_stock_transfers_to_id");
+
+                    b.ToTable("stock_transfers", (string)null);
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Inventory.Domain.Transfers.StockTransferLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal?>("Arrived")
+                        .HasPrecision(28, 4)
+                        .HasColumnType("numeric(28,4)")
+                        .HasColumnName("arrived");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(28, 4)
+                        .HasColumnType("numeric(28,4)")
+                        .HasColumnName("quantity");
+
+                    b.Property<Guid>("StockTransferId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("stock_transfer_id");
+
+                    b.Property<Guid?>("UnitId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("unit_id");
+
+                    b.Property<Guid>("VariantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("variant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_stock_transfer_lines");
+
+                    b.HasIndex("StockTransferId")
+                        .HasDatabaseName("ix_stock_transfer_lines_stock_transfer_id");
+
+                    b.HasIndex("UnitId")
+                        .HasDatabaseName("ix_stock_transfer_lines_unit_id");
+
+                    b.ToTable("stock_transfer_lines", (string)null);
                 });
 
             modelBuilder.Entity("AnyShop.Modules.Inventory.Domain.WriteOffs.StockWriteOff", b =>
@@ -3824,6 +3970,39 @@ namespace AnyShop.Api.Migrations
                         .HasConstraintName("fk_stock_units_locations_location_id");
                 });
 
+            modelBuilder.Entity("AnyShop.Modules.Inventory.Domain.Transfers.StockTransfer", b =>
+                {
+                    b.HasOne("AnyShop.Modules.Inventory.Domain.Locations.Location", null)
+                        .WithMany()
+                        .HasForeignKey("FromId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_stock_transfers_locations_from_id");
+
+                    b.HasOne("AnyShop.Modules.Inventory.Domain.Locations.Location", null)
+                        .WithMany()
+                        .HasForeignKey("ToId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_stock_transfers_locations_to_id");
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Inventory.Domain.Transfers.StockTransferLine", b =>
+                {
+                    b.HasOne("AnyShop.Modules.Inventory.Domain.Transfers.StockTransfer", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("StockTransferId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_stock_transfer_lines_stock_transfers_stock_transfer_id");
+
+                    b.HasOne("AnyShop.Modules.Inventory.Domain.Stock.StockUnit", null)
+                        .WithMany()
+                        .HasForeignKey("UnitId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_stock_transfer_lines_stock_units_unit_id");
+                });
+
             modelBuilder.Entity("AnyShop.Modules.Inventory.Domain.WriteOffs.StockWriteOff", b =>
                 {
                     b.HasOne("AnyShop.Modules.Inventory.Domain.Locations.Location", null)
@@ -4048,6 +4227,11 @@ namespace AnyShop.Api.Migrations
                 });
 
             modelBuilder.Entity("AnyShop.Modules.Inventory.Domain.GoodsReceipts.GoodsReceipt", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Inventory.Domain.Transfers.StockTransfer", b =>
                 {
                     b.Navigation("Lines");
                 });

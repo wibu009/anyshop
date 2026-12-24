@@ -14,13 +14,17 @@ namespace AnyShop.Modules.Inventory.Application;
 internal sealed class InventoryService(
     StockKeeper keeper, Reservations reservations, IStockRepository stock, ILocationRepository locations, ICurrentAccess access, IReadDb db, IUnitOfWork unitOfWork) : IInventory
 {
-    public async Task<Result> CheckLocationAsync(Guid locationId, CancellationToken ct) =>
-        !await locations.ExistsAsync(locationId, ct) ? LocationErrors.NotChosen
-        : access.Get().CanUse(locationId) ? Result.Success
-        : LocationErrors.NotYours;
+    public async Task<Result> CheckLocationAsync(Guid locationId, CancellationToken ct, bool alsoClosed = false) =>
+        await locations.FindAsync(locationId, ct) is not { } location ? LocationErrors.NotChosen
+        : !access.Get().CanUse(locationId) ? LocationErrors.NotYours
+        : location.ClosedAt is not null && !alsoClosed ? LocationErrors.Closed
+        : Result.Success;
+
+    public Task<string?> FindAddressAsync(Guid locationId, CancellationToken ct) =>
+        db.Query<Location>().Where(l => l.Id == locationId).Select(l => l.Address).SingleOrDefaultAsync(ct);
 
     public Task<Guid?> FindLocationAsync(string name, CancellationToken ct) =>
-        db.Query<Location>().Where(l => l.Name == name).Select(l => (Guid?)l.Id).SingleOrDefaultAsync(ct);
+        db.Query<Location>().Where(l => l.SeededAs == name || l.Name == name).OrderBy(l => l.SeededAs == name ? 0 : 1).Select(l => (Guid?)l.Id).FirstOrDefaultAsync(ct);
 
     public async Task<Result<IReadOnlyDictionary<SerialNumber, UnitInfo>>> FindUnitsAsync(
         Guid locationId, IReadOnlyCollection<SerialNumber> serials, CancellationToken ct, bool alsoReserved = false)

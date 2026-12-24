@@ -203,14 +203,26 @@ The goal is one thin, working path. It may look plain.
 
 ## Milestone 20: Shops with several places
 
-- [ ] Add, rename and close locations without touching the server
-- [ ] Move goods between locations in two steps: sent and received (rule 3.7)
+- [x] Add, rename and close locations without touching the server
+- [x] Move goods between locations in two steps: sent and received (rule 3.7)
+- [x] Take goods back at another location than the one that sold them
 
 **Fits with:** serial numbers, reservations, stock counts, reorder suggestions, the stock report, the goods book, staff who work at one place, tills without a connection and the location of the web shop.
 
 **Acceptance check:** the owner opens a second shop and sends five books and a phone there. In between, nobody can sell them. One book gets lost on the way. Both places, the ledger and the goods book add up, and a location with goods or an open shift cannot be closed.
 
-## Milestone 21: Money that moves between accounts
+## Milestone 21: Where is my order
+
+- [ ] A date on which the goods should arrive, from the moment of ordering, and a new one when something changes
+- [ ] Every step of the way with its time and place, written by the shop, the carrier or the person who delivers
+- [ ] A map for deliveries by the shop itself: the person who delivers shares the position of their phone
+- [ ] A connection for carriers that report their steps, with a simulator
+
+**Fits with:** the page of the customer, guest tracking and its secret link, shipments, cash on delivery, failed deliveries, locations, roles, the removal of personal details, languages and the design of the web shop.
+
+**Acceptance check:** a customer sees when the goods should arrive, follows them from the shop to the door on a map, and sees a new date when the delivery is late. The position is gone after the delivery, and nobody without the link ever sees it.
+
+## Milestone 22: Money that moves between accounts
 
 - [ ] Cash taken to the bank, payouts of a gateway with their fee, and payments to suppliers
 - [ ] What the shop owes each supplier, from its goods receipts and payments
@@ -220,7 +232,7 @@ The goal is one thin, working path. It may look plain.
 
 **Acceptance check:** after a month with receipts, payments to suppliers, a bank deposit and a payout, the balance of the bank book is the balance of the bank statement, and nothing counts twice.
 
-## Milestone 22: Customers
+## Milestone 23: Customers
 
 - [ ] A customer at the counter with name and phone number, and everything they bought there and in the web shop
 - [ ] Customers who pay later, with a limit and a list of who owes what
@@ -229,7 +241,7 @@ The goal is one thin, working path. It may look plain.
 
 **Acceptance check:** a customer buys in the web shop and at the counter, and both are in one history. They pay a part later, bring goods back, and ask the shop to forget them.
 
-## Milestone 23: Bring your products along
+## Milestone 24: Bring your products along
 
 - [ ] Categories, in the admin area and as a filter in the web shop
 - [ ] Import and export of products and prices as a spreadsheet, with a preview of what changes

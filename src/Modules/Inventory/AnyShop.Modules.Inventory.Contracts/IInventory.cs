@@ -9,10 +9,17 @@ namespace AnyShop.Modules.Inventory.Contracts;
 /// </summary>
 public interface IInventory
 {
-    /// <summary>Refused if the location does not exist, or if the current account does not work there.</summary>
-    Task<Result> CheckLocationAsync(Guid locationId, CancellationToken ct);
+    /// <summary>
+    /// Refused if the location does not exist or is closed, or if the current account does not work there. Inside a
+    /// transaction, nobody can close it before the transaction ends.
+    /// </summary>
+    /// <param name="alsoClosed">For what already happened there.</param>
+    Task<Result> CheckLocationAsync(Guid locationId, CancellationToken ct, bool alsoClosed = false);
 
-    /// <summary>The ID of a location by its name.</summary>
+    /// <summary>For the receipts. Null if nobody wrote one down.</summary>
+    Task<string?> FindAddressAsync(Guid locationId, CancellationToken ct);
+
+    /// <summary>The ID of a location by the name in the settings of the server, even if it has another one now.</summary>
     Task<Guid?> FindLocationAsync(string name, CancellationToken ct);
 
     /// <summary>The pieces with these serial numbers. Refused if one of them is not in stock at the location.</summary>

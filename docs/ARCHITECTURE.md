@@ -113,7 +113,8 @@ The rules behind these tables are in [BUSINESS_RULES.md](BUSINESS_RULES.md). Tab
 | `product_types` | Name, tracking mode, attribute definitions (JSONB) | Yes |
 | `products` | Type, name, attribute values (JSONB), status | Yes |
 | `variants` | SKU, barcode, price, average cost, option values (JSONB) | Yes |
-| `locations` | Shops and warehouses | Yes |
+| `locations` | Shops and warehouses, and one row for goods between two of them | Yes |
+| `stock_transfers`, `stock_transfer_lines` | Goods sent from one location to another, and what arrived | M20 |
 | `goods_receipts`, `goods_receipt_lines` | Goods received, with unit cost | Yes |
 | `stock_movements` | Append-only ledger: variant, location, signed quantity, reason, source, actor | Yes |
 | `stock_levels` | On-hand and reserved totals, updated with their sources | Yes |

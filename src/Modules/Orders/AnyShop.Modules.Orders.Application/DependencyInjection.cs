@@ -12,6 +12,7 @@ using AnyShop.Modules.Orders.Application.Orders.GetOrder;
 using AnyShop.Modules.Orders.Application.Reports;
 using AnyShop.Modules.Orders.Application.Returns;
 using AnyShop.Modules.Orders.Application.Rules;
+using AnyShop.Modules.Inventory.Contracts;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace AnyShop.Modules.Orders.Application;
@@ -32,6 +33,7 @@ public static class DependencyInjection
             .AddScoped<ShopRules>()
             .AddScoped<IBookSource, SalesBook>()
             .AddScoped<IOrderNames, SalesBook>()
+            .AddScoped<ILocationUse, OpenWork>()
             .AddScoped<CounterSeller>()
             .AddScoped<CounterPayments>()
             .AddScoped<ReturnDesk>()

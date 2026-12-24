@@ -63,4 +63,7 @@ public enum Permission
 
     /// <summary>Take a bank transfer at the counter, after seeing that the money arrived (rule 6.3).</summary>
     TakeTransfers,
+
+    /// <summary>Send goods to another location, and receive what arrives (rule 3.7).</summary>
+    MoveStock,
 }

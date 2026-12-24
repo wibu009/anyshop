@@ -575,3 +575,10 @@ main.alone + .comfort { justify-content: center; margin-top: 1rem; }
   .slip-pay { flex: 0 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; margin: 0 -1.25rem -1.25rem; padding: 0 1.25rem; }
   .slip-pay .pay { position: sticky; bottom: 1.25rem; margin-bottom: 1.25rem; box-shadow: 0 0 0 1.25rem var(--surface); clip-path: inset(-.75rem -1.25rem -1.25rem); }
 }
+/* Goods on their way to another location */
+.desk section.card.wide { max-width: 58rem; }
+.transfer-lines { list-style: none; padding: 0; margin: .5rem 0 1rem; }
+.transfer-lines li { display: flex; align-items: center; gap: .75rem; padding: .5rem 0; border-bottom: 1px solid var(--line); }
+.transfer-lines li > span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.transfer-lines small { display: block; }
+.transfer-lines li > input { width: 9rem; flex: 0 0 auto; }

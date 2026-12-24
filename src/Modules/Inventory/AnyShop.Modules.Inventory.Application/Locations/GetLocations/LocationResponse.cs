@@ -1,3 +1,4 @@
 namespace AnyShop.Modules.Inventory.Application.Locations.GetLocations;
 
-public sealed record LocationResponse(Guid Id, string Name, bool SellsOnline);
+/// <param name="IsClosed">Only for the history. Nothing new can happen there.</param>
+public sealed record LocationResponse(Guid Id, string Name, bool SellsOnline, string? Address, bool IsClosed);

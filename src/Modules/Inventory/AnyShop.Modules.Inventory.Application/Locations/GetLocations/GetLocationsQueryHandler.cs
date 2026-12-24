@@ -12,7 +12,7 @@ internal sealed class GetLocationsQueryHandler(IReadDb db, ICurrentAccess access
     public async Task<Result<IReadOnlyList<LocationResponse>>> HandleAsync(GetLocationsQuery query, CancellationToken ct)
     {
         var locationIds = access.Get().LocationIds;
-        return await db.Query<Location>().Where(l => locationIds == null || locationIds.Contains(l.Id))
-            .OrderBy(l => l.Name).Select(l => new LocationResponse(l.Id, l.Name, l.SellsOnline)).ToListAsync(ct);
+        return await db.Query<Location>().Where(l => l.Id != Location.InTransitId && (locationIds == null || locationIds.Contains(l.Id)))
+            .OrderBy(l => l.Name).Select(l => new LocationResponse(l.Id, l.Name, l.SellsOnline, l.Address, l.ClosedAt != null)).ToListAsync(ct);
     }
 }

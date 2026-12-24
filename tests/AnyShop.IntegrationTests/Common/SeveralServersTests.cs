@@ -34,7 +34,8 @@ public sealed class SeveralServersTests : IAsyncLifetime
     [Fact]
     public async Task Servers_that_start_together_prepare_the_database_once()
     {
-        Assert.Equal(1, await CountAsync("locations"));
+        // Next to it, there is the place for goods between two locations.
+        Assert.Equal(1, await CountAsync("locations WHERE seeded_as IS NOT NULL"));
         Assert.Equal(1, await CountAsync("users"));
         Assert.Equal(1, await CountAsync("configuration_versions"));
         Assert.Equal(1, await CountAsync("server_keys"));

@@ -233,13 +233,13 @@ public sealed class Order
     }
 
     /// <summary>
-    /// Takes goods back. Never more than was sold (rule 7.1). Goods return to the location that sold them.
+    /// Takes goods back. Never more than was sold (rule 7.1). Goods return to the location that sold them, unless the customer brings them to another one.
     /// </summary>
     /// <param name="alreadyReturned">The quantity of each line that came back earlier. Lock the order before loading it.</param>
     /// <param name="allowLate">The shop makes an exception for goods that come back too late.</param>
     public Result<Return> TakeBack(
         Guid returnId, IReadOnlyList<ReturnedItem> items, IReadOnlyDictionary<Guid, decimal> alreadyReturned, bool allowLate,
-        Currency currency, Actor actor, string fingerprint, DateTimeOffset now)
+        Currency currency, Actor actor, string fingerprint, DateTimeOffset now, Guid? locationId = null)
     {
         if (FulfillmentStatus != FulfillmentStatus.Fulfilled)
         {
@@ -278,6 +278,6 @@ public sealed class Order
             lines.Add(ReturnLine.Create(line, item, before, currency));
         }
 
-        return Return.Create(returnId, Id, LocationId, lines, actor, fingerprint, now);
+        return Return.Create(returnId, Id, locationId ?? LocationId, lines, actor, fingerprint, now);
     }
 }

@@ -4,6 +4,8 @@ using AnyShop.Modules.Accounting.Contracts;
 using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Payments.Application.Gateways;
 using AnyShop.Modules.Payments.Application.Reports;
+using AnyShop.Modules.Inventory.Contracts;
+using AnyShop.Modules.Payments.Application.CashShifts;
 using AnyShop.Modules.Payments.Contracts;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -15,6 +17,7 @@ public static class DependencyInjection
         services
             .AddHandlers(typeof(DependencyInjection).Assembly)
             .AddScoped<IBookSource, MoneyBook>()
+            .AddScoped<ILocationUse, OpenShifts>()
             .AddScoped<DailyRefunds>()
             .AddScoped<IPayments, PaymentService>()
             .AddScoped<ITransferRefunds, TransferRefunds>()

@@ -26,6 +26,11 @@ internal sealed class SellOnlineFromCommandHandler(ILocationRepository locations
             return LocationErrors.NotChosen;
         }
 
+        if ((await locations.LockAsync(chosen.Id, ct))!.ClosedAt is not null)
+        {
+            return LocationErrors.Closed;
+        }
+
         if (!chosen.SellsOnline)
         {
             foreach (var location in all)

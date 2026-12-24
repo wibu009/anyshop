@@ -56,7 +56,8 @@ internal sealed class Reservations(IStockRepository stock, TimeProvider clock)
     /// <summary>A lost piece is back. If an order still waits for it, nobody else gets it.</summary>
     public async Task HoldAgainAsync(StockUnit unit, CancellationToken ct)
     {
-        if (await stock.FindActiveReservationAsync(unit.Id, ct) is { } reservation)
+        // At another location, it cannot go to that order. Somebody has to send it there first.
+        if (await stock.FindActiveReservationAsync(unit.Id, ct) is { } reservation && reservation.LocationId == unit.LocationId)
         {
             unit.TryReserve(reservation.LocationId, reservation.OrderId);
         }
