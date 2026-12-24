@@ -28,6 +28,9 @@ public sealed class ShopFactory(string connectionString) : WebApplicationFactory
 
     public ILoggerProvider? Log { get; init; }
 
+    /// <summary>Plays the AI providers, by the name of the HTTP client.</summary>
+    public Func<string, HttpMessageHandler>? Ai { get; init; }
+
     /// <summary>Receives what the shop sends to its owner.</summary>
     public Mailbox Mailbox { get; } = new();
 
@@ -63,6 +66,11 @@ public sealed class ShopFactory(string connectionString) : WebApplicationFactory
             services.AddSingleton<TimeProvider>(Clock);
             // The tests do this work themselves, so they decide when it happens.
             services.Remove(services.Single(s => s.ImplementationType == typeof(OutboxWorker)));
+            services.Remove(services.Single(s => s.ImplementationType?.Name == "DesignerService"));
+            foreach (var name in Ai is null ? [] : (string[])["ai-known", "ai-public"])
+            {
+                services.AddHttpClient(name).ConfigurePrimaryHttpMessageHandler(() => Ai!(name));
+            }
             if (!UsesRealMail)
             {
                 services.AddSingleton<IMessageChannel>(Mailbox);

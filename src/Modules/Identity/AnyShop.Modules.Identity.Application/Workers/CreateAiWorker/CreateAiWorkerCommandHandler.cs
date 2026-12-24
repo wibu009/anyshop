@@ -58,6 +58,11 @@ internal sealed class RestartAiWorkerCommandHandler(
                 return AiWorkerErrors.Closed;
             }
 
+            if (worker.IsBuiltIn)
+            {
+                return AiWorkerErrors.BuiltIn;
+            }
+
             var checks = new InputChecks();
             var limits = WorkerInput.Check(checks, command.DaysValid, command.Limits, worker.Limits);
             if (checks.Error is { } error)

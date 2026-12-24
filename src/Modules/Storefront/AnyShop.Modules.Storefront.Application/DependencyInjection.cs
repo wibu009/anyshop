@@ -2,6 +2,7 @@ using System.Reflection;
 using AnyShop.Common.Application;
 using AnyShop.Modules.Configuration.Contracts;
 using AnyShop.Modules.Storefront.Application.Design;
+using AnyShop.Modules.Storefront.Application.Designer;
 using AnyShop.Modules.Storefront.Application.Front;
 using AnyShop.Modules.Storefront.Application.Media;
 using AnyShop.Modules.Storefront.Application.Wishes;
@@ -28,6 +29,8 @@ public static class DependencyInjection
             .AddScoped<DraftFront>()
             .AddScoped<SharedDrafts>()
             .AddScoped<DesignCheck>()
+            .AddScoped<DesignerAccounts>()
+            .AddScoped<IDesignerWork, DesignerWork>()
             .AddScoped<MediaSaver>()
             .AddScoped<WebPictures>();
 }

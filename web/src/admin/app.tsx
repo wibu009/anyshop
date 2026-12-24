@@ -22,6 +22,7 @@ import { DraftPage } from '../features/configuration/pages/draft-page'
 import { QuickStartPage } from '../features/configuration/pages/quick-start-page'
 import { SettingsPage } from '../features/configuration/pages/settings-page'
 import { VersionPage } from '../features/configuration/pages/version-page'
+import { AiDesignerPage } from '../features/design/pages/ai-designer-page'
 import { DesignPage } from '../features/design/pages/design-page'
 import { PicturesPage } from '../features/design/pages/pictures-page'
 import { CountPage } from '../features/inventory/pages/count-page'
@@ -90,6 +91,8 @@ function Page({ path, onAccountChanged }: { path: string[]; onAccountChanged: ()
       return <ReportsPage />
     case 'reorder':
       return <ReorderPage />
+    case 'ai-designer':
+      return <AiDesignerPage />
     case 'ai-workers':
       return <AiWorkersPage />
     case 'gateways':

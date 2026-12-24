@@ -1,0 +1,59 @@
+using AnyShop.Common.Application;
+using AnyShop.Common.Application.Access;
+using AnyShop.Common.Domain;
+using AnyShop.Common.Infrastructure.Data;
+using AnyShop.Modules.Identity.Application.Assistants;
+using AnyShop.Modules.Identity.Application.Workers;
+using AnyShop.Modules.Identity.Contracts;
+using AnyShop.Modules.Identity.Domain.Workers;
+using AnyShop.Modules.Identity.Infrastructure.Authentication;
+using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace AnyShop.Modules.Identity.Infrastructure.Workers;
+
+internal sealed class BuiltInWorkers(AnyShopDbContext db, ICurrentActor currentActor, IHttpContextAccessor accessor, TimeProvider clock) : IBuiltInWorkers
+{
+    public async Task<Guid> HireAsync(AiJob job, string name, CancellationToken ct)
+    {
+        await CloseAsync(job, ct);
+        // The key is forgotten at once, so nobody can come in with it.
+        var worker = AiWorker.CreateBuiltIn(name, job, AiJobs.All.Single(j => j.Job == job).Limits, currentActor.Get(), AssistantKeys.Hash(AssistantKeys.Generate()), clock.GetUtcNow());
+        db.Add(worker);
+        return worker.Id;
+    }
+
+    public async Task CloseAsync(AiJob job, CancellationToken ct)
+    {
+        foreach (var worker in await db.Set<AiWorker>().Where(w => w.Job == job && w.IsBuiltIn && w.ClosedAt == null).ToListAsync(ct))
+        {
+            worker.Close(clock.GetUtcNow());
+        }
+    }
+
+    public async Task<bool> RunAsync(Guid workerId, IServiceProvider scope, Func<Task> work, CancellationToken ct)
+    {
+        var hash = await db.Set<AiWorker>().AsNoTracking().Where(w => w.Id == workerId && w.IsBuiltIn).Select(w => w.KeyHash).SingleOrDefaultAsync(ct);
+        if (hash is null || await scope.GetRequiredService<IWorkerGate>().EnterAsync(workerId, hash, ct) is not { } worker)
+        {
+            return false;
+        }
+
+        // Everything that asks who is there looks at the request, so this work gets one of its own.
+        var context = new DefaultHttpContext { RequestServices = scope, User = SessionClaims.For(worker.ToActor(), "built-in") };
+        context.Features.Set(new Access(worker.ToActor(), IsOwner: false, new HashSet<Permission>(), LocationIds: null, MaxDiscountPercent: 0, MaxRefund: 0,
+            HasPasskey: false, Confirmation: null, Job: worker.Job));
+        accessor.HttpContext = context;
+        try
+        {
+            await work();
+        }
+        finally
+        {
+            accessor.HttpContext = null;
+        }
+
+        return true;
+    }
+}

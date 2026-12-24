@@ -431,3 +431,5 @@ td .state { vertical-align: top; }
 .wishes li { padding-top: 1rem; border-top: 1px solid var(--line); }
 .wishes p { margin: 0 0 .25rem; overflow-wrap: anywhere; }
 .wishes blockquote { margin: .5rem 0 0; padding: .625rem .75rem; background: var(--sunk); border-radius: var(--small); overflow-wrap: anywhere; }
+
+form.narrow { max-width: 32rem; }

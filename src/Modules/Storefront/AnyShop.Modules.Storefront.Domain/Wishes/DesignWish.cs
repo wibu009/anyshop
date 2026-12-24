@@ -34,6 +34,7 @@ public sealed class DesignWish
 
     /// <summary>How often a worker asked for it. A script and the AI that it starts both ask.</summary>
     public int Takes { get; private set; }
+    public DateTimeOffset? BuiltInAt { get; private set; }
 
     /// <summary>When it last changed or was worked on.</summary>
     public DateTimeOffset MovedAt { get; private set; }
@@ -79,6 +80,22 @@ public sealed class DesignWish
         }
 
         return allowed;
+    }
+
+    /// <summary>The built-in designer began with it. This is what its limit for a day counts.</summary>
+    public bool CountBuiltIn(DateTimeOffset now)
+    {
+        BuiltInAt = now;
+        return true;
+    }
+
+    /// <param name="why">For the person who wished.</param>
+    public void GiveUp(string why, DateTimeOffset now)
+    {
+        if (IsOpen)
+        {
+            (Status, Answer, MovedAt) = (WishStatus.Cancelled, why, now);
+        }
     }
 
     public void Cancel(DateTimeOffset now)

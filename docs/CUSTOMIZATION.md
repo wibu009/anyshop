@@ -62,7 +62,7 @@ The admin area is not part of the configuration. It is neutral on purpose, becau
 
 ## An AI that sees what it designs
 
-Everything in the designer can also be done by an AI, in two ways. A person talks to an AI assistant that is connected through MCP, or writes a wish on the tab "Ask AI" and an AI worker does it. Both change a draft and never the shop:
+Everything in the designer can also be done by an AI, in two ways. A person talks to an AI assistant that is connected through MCP, or writes a wish on the tab "Ask AI" and an AI worker does it. The worker is a script on a computer, or the server itself with the key of an AI provider. All of them change a draft and never the shop:
 
 - **Small steps:** an edit has a path such as `blocks/2/title`, so nobody sends a whole page to change a title. A person who has the draft open sees each step within seconds and can undo it.
 - **Seeing:** a link shows the draft for two hours without an account. It shows the normal look, or one event as if it were going on. `ops/look.mjs` takes pictures of it for an AI without a browser.

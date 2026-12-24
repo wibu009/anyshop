@@ -362,6 +362,7 @@ export function DesignPage({ draftId }: { draftId?: string }) {
             page={pageKey}
             pageName={String(withEventPages(design)[pageKey]?.title ?? 'Start page')}
             wishes={activity?.wishes ?? []}
+            designer={activity?.designer}
             onSave={async () => (draft && !isChanged ? draft.id : (await saveDraft(draft)).id)}
             onAsked={(id) => {
               if (id === draftId) return void reloadActivity()

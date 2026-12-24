@@ -2,8 +2,11 @@ using AnyShop.Common.Presentation.Endpoints;
 using AnyShop.Modules.Storefront.Application;
 using AnyShop.Modules.Storefront.Application.Front;
 using AnyShop.Modules.Storefront.Application.Media;
+using AnyShop.Modules.Storefront.Application.Designer;
+using AnyShop.Modules.Storefront.Domain.Designer;
 using AnyShop.Modules.Storefront.Domain.Media;
 using AnyShop.Modules.Storefront.Domain.Wishes;
+using AnyShop.Modules.Storefront.Infrastructure.Designer;
 using AnyShop.Modules.Storefront.Infrastructure.Media;
 using AnyShop.Modules.Storefront.Infrastructure.Wishes;
 using AnyShop.Modules.Storefront.Presentation.Mcp;
@@ -24,11 +27,17 @@ public static class StorefrontModule
                 http.DefaultRequestHeaders.UserAgent.ParseAdd("AnyShop/1.0");
             })
             .ConfigurePrimaryHttpMessageHandler(PictureDownload.CreateHandler);
+        // An answer with many edits takes a while.
+        services.AddHttpClient(DesignerAi.Known, client => client.Timeout = TimeSpan.FromMinutes(5));
+        services.AddHttpClient(DesignerAi.PublicOnly, client => client.Timeout = TimeSpan.FromMinutes(5)).ConfigurePrimaryHttpMessageHandler(PictureDownload.CreateHandler);
         return services
             .AddStorefrontApplication()
             .AddEndpoints(Presentation.AssemblyReference.Assembly)
             .AddSingleton(new WebAddress(webUrl))
             .AddScoped<IMediaRepository, MediaRepository>()
-            .AddScoped<IWishRepository, WishRepository>();
+            .AddScoped<IWishRepository, WishRepository>()
+            .AddScoped<IDesignerRepository, DesignerRepository>()
+            .AddSingleton<IDesignerAi, DesignerAi>()
+            .AddHostedService<DesignerService>();
     }
 }

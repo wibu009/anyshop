@@ -1,0 +1,13 @@
+using AnyShop.Common.Domain.Results;
+
+namespace AnyShop.Modules.Storefront.Domain.Designer;
+
+public static class DesignerErrors
+{
+    public static readonly Error NoSecrets = Error.Conflict("no_key", "The server has no key to encrypt secrets with. Set Secrets:Key, see docs/OPERATIONS.md.");
+    public static readonly Error NotSetUp = Error.NotFound("There is no AI designer to remove.");
+    public static readonly Error BadKey = Error.InvalidField("key", "The provider refused this key.");
+    public static readonly Error BadModel = Error.InvalidField("model", "The provider does not know this model, or this key may not use it.");
+    public static readonly Error NoMoney = Error.Conflict("ai_limit", "The provider refused: the account has no credit left, or it reached a limit there.");
+    public static readonly Error NoAnswer = Error.Conflict("ai_silent", "The provider does not answer as expected. Check the address and the model, or try again later.");
+}
