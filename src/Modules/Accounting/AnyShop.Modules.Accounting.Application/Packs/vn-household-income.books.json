@@ -1,0 +1,245 @@
+{
+  "name": "Việt Nam: hộ kinh doanh nộp thuế theo thu nhập (S2b đến S2e-HKD)",
+  "country": "VN",
+  "period": "quarter",
+  "about": "Cho hộ nộp thuế TNCN trên thu nhập tính thuế: doanh thu trừ chi phí hợp lý. Cần ghi đủ chi phí ở trang \"Expenses\".",
+  "notice": "Mẫu này chỉ là gợi ý, chưa được xác minh là mẫu chuẩn; thuế suất và ngưỡng doanh thu có thể đã thay đổi. Kế toán hoặc kiểm toán phải đối soát lại trước khi nộp. Số liệu lấy trực tiếp từ sổ bán hàng của cửa hàng.",
+  "sources": [
+    "Thông tư 152/2025/TT-BTC (https://thuvienphapluat.vn/van-ban/Ke-toan-Kiem-toan/Thong-tu-152-2025-TT-BTC-huong-dan-ke-toan-cho-cac-ho-kinh-doanh-680351.aspx)",
+    "Nghị định 68/2026/NĐ-CP, sửa đổi bởi Nghị định 141/2026/NĐ-CP (https://thuvienphapluat.vn/van-ban/Doanh-nghiep/Nghi-dinh-68-2026-ND-CP-chinh-sach-thue-va-quan-ly-thue-doi-voi-ho-kinh-doanh-ca-nhan-kinh-doanh-685358.aspx)"
+  ],
+  "sheets": [
+    {
+      "title": "S2b-HKD Sổ doanh thu",
+      "book": "sales",
+      "by": "line",
+      "columns": [
+        {
+          "title": "Số hiệu chứng từ",
+          "value": "document"
+        },
+        {
+          "title": "Ngày, tháng",
+          "value": "date"
+        },
+        {
+          "title": "Diễn giải",
+          "value": "text"
+        },
+        {
+          "title": "Số tiền",
+          "value": "gross"
+        }
+      ]
+    },
+    {
+      "title": "S2c-HKD Chi phí",
+      "book": "expenses",
+      "by": "line",
+      "columns": [
+        {
+          "title": "Số hiệu chứng từ",
+          "value": "document"
+        },
+        {
+          "title": "Ngày, tháng",
+          "value": "date"
+        },
+        {
+          "title": "Loại chi phí",
+          "value": "kind"
+        },
+        {
+          "title": "Diễn giải",
+          "value": "text"
+        },
+        {
+          "title": "Số tiền",
+          "value": "gross"
+        }
+      ]
+    },
+    {
+      "title": "Chi phí theo loại",
+      "book": "expenses",
+      "by": "kind",
+      "columns": [
+        {
+          "title": "Loại chi phí",
+          "value": "kind"
+        },
+        {
+          "title": "Số chứng từ",
+          "value": "text"
+        },
+        {
+          "title": "Số tiền",
+          "value": "gross"
+        }
+      ]
+    },
+    {
+      "title": "S2d-HKD Hàng hóa",
+      "book": "goods",
+      "by": "product",
+      "columns": [
+        {
+          "title": "Tên hàng hóa",
+          "value": "product"
+        },
+        {
+          "title": "Mã",
+          "value": "sku"
+        },
+        {
+          "title": "Nhập: số lượng",
+          "value": "quantityIn"
+        },
+        {
+          "title": "Nhập: thành tiền",
+          "value": "in"
+        },
+        {
+          "title": "Xuất: số lượng",
+          "value": "quantityOut"
+        },
+        {
+          "title": "Xuất: thành tiền",
+          "value": "out"
+        },
+        {
+          "title": "Tồn: số lượng",
+          "value": "quantityBalance"
+        },
+        {
+          "title": "Tồn: thành tiền",
+          "value": "balance"
+        }
+      ],
+      "opening": true
+    },
+    {
+      "title": "S2e-HKD Tiền mặt",
+      "book": "money",
+      "by": "line",
+      "columns": [
+        {
+          "title": "Ngày, tháng",
+          "value": "date"
+        },
+        {
+          "title": "Số hiệu chứng từ",
+          "value": "document"
+        },
+        {
+          "title": "Diễn giải",
+          "value": "text"
+        },
+        {
+          "title": "Thu/Gửi vào",
+          "value": "in"
+        },
+        {
+          "title": "Chi/Rút ra",
+          "value": "out"
+        },
+        {
+          "title": "Tồn",
+          "value": "balance"
+        }
+      ],
+      "accounts": [
+        "Cash"
+      ],
+      "opening": true
+    },
+    {
+      "title": "S2e-HKD Tiền gửi",
+      "book": "money",
+      "by": "line",
+      "columns": [
+        {
+          "title": "Ngày, tháng",
+          "value": "date"
+        },
+        {
+          "title": "Số hiệu chứng từ",
+          "value": "document"
+        },
+        {
+          "title": "Diễn giải",
+          "value": "text"
+        },
+        {
+          "title": "Thu/Gửi vào",
+          "value": "in"
+        },
+        {
+          "title": "Chi/Rút ra",
+          "value": "out"
+        },
+        {
+          "title": "Tồn",
+          "value": "balance"
+        }
+      ],
+      "accounts": [
+        "Bank"
+      ],
+      "opening": true
+    }
+  ],
+  "figures": [
+    {
+      "key": "revenue",
+      "title": "Doanh thu trong kỳ",
+      "sum": "sales.gross"
+    },
+    {
+      "key": "goods",
+      "title": "Giá vốn hàng đã bán",
+      "sum": "goods.sold"
+    },
+    {
+      "key": "expenses",
+      "title": "Chi phí khác",
+      "sum": "expenses.gross"
+    },
+    {
+      "key": "lost",
+      "title": "Hàng hỏng, mất, thiếu khi kiểm kê",
+      "sum": "goods.lost",
+      "note": "Hỏi kế toán có được tính là chi phí hợp lý không."
+    },
+    {
+      "key": "income",
+      "title": "Thu nhập trước thuế",
+      "add": [
+        "revenue"
+      ],
+      "subtract": [
+        "goods",
+        "expenses"
+      ]
+    },
+    {
+      "key": "vat",
+      "title": "Thuế GTGT ước tính, 1% doanh thu",
+      "add": [
+        "revenue"
+      ],
+      "percent": 1,
+      "notNegative": true
+    },
+    {
+      "key": "pit",
+      "title": "Thuế TNCN ước tính, 15% thu nhập",
+      "add": [
+        "income"
+      ],
+      "percent": 15,
+      "notNegative": true,
+      "note": "Tỷ lệ phụ thuộc mức doanh thu cả năm. Kiểm tra lại."
+    }
+  ]
+}

@@ -29,7 +29,7 @@ export const noAnswerEvent = 'anyshop:no-answer'
 /** When a line is dead but the network looks fine, a browser would wait for minutes. */
 const patience = 30_000
 
-async function request<T>(method: string, path: string, body?: unknown, timeout = patience): Promise<T> {
+async function request<T>(method: string, path: string, body?: unknown, timeout = patience, asFile = false): Promise<T> {
   let response: Response
   let data: unknown
   try {
@@ -39,6 +39,7 @@ async function request<T>(method: string, path: string, body?: unknown, timeout 
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(timeout),
     })
+    if (asFile && response.ok) return (await response.blob()) as T
     const text = await response.text()
     data = text ? JSON.parse(text) : undefined
   } catch {
@@ -61,5 +62,7 @@ async function request<T>(method: string, path: string, body?: unknown, timeout 
 export const api = {
   get: <T>(path: string, timeout?: number) => request<T>('GET', path, undefined, timeout),
   post: <T>(path: string, body?: unknown) => request<T>('POST', path, body),
+  /** Large books take a while. */
+  file: (path: string, body: unknown) => request<Blob>('POST', path, body, 180_000, true),
   put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),
 }

@@ -1,0 +1,354 @@
+{
+  "name": "International: all books",
+  "period": "month",
+  "about": "Everything an accountant usually asks for, in no particular official form. A good start for every country.",
+  "sheets": [
+    {
+      "title": "Sales",
+      "book": "sales",
+      "by": "line",
+      "columns": [
+        {
+          "title": "No.",
+          "value": "number"
+        },
+        {
+          "title": "Date",
+          "value": "date"
+        },
+        {
+          "title": "Document",
+          "value": "document"
+        },
+        {
+          "title": "Kind",
+          "value": "kind"
+        },
+        {
+          "title": "Description",
+          "value": "text"
+        },
+        {
+          "title": "Net",
+          "value": "net"
+        },
+        {
+          "title": "Tax rate %",
+          "value": "taxRate"
+        },
+        {
+          "title": "Tax",
+          "value": "tax"
+        },
+        {
+          "title": "Total",
+          "value": "gross"
+        }
+      ]
+    },
+    {
+      "title": "Sales by tax rate",
+      "book": "sales",
+      "by": "taxRate",
+      "columns": [
+        {
+          "title": "Tax rate %",
+          "value": "taxRate"
+        },
+        {
+          "title": "Net",
+          "value": "net"
+        },
+        {
+          "title": "Tax",
+          "value": "tax"
+        },
+        {
+          "title": "Total",
+          "value": "gross"
+        }
+      ]
+    },
+    {
+      "title": "Purchases of goods",
+      "book": "purchases",
+      "by": "line",
+      "columns": [
+        {
+          "title": "No.",
+          "value": "number"
+        },
+        {
+          "title": "Date",
+          "value": "date"
+        },
+        {
+          "title": "Document",
+          "value": "document"
+        },
+        {
+          "title": "Supplier",
+          "value": "partner"
+        },
+        {
+          "title": "Description",
+          "value": "text"
+        },
+        {
+          "title": "Amount",
+          "value": "net"
+        }
+      ]
+    },
+    {
+      "title": "Expenses",
+      "book": "expenses",
+      "by": "line",
+      "columns": [
+        {
+          "title": "No.",
+          "value": "number"
+        },
+        {
+          "title": "Date",
+          "value": "date"
+        },
+        {
+          "title": "Document",
+          "value": "document"
+        },
+        {
+          "title": "Paid to",
+          "value": "partner"
+        },
+        {
+          "title": "Kind",
+          "value": "kind"
+        },
+        {
+          "title": "Description",
+          "value": "text"
+        },
+        {
+          "title": "Net",
+          "value": "net"
+        },
+        {
+          "title": "Tax rate %",
+          "value": "taxRate"
+        },
+        {
+          "title": "Tax",
+          "value": "tax"
+        },
+        {
+          "title": "Total",
+          "value": "gross"
+        }
+      ]
+    },
+    {
+      "title": "Cash book",
+      "book": "money",
+      "by": "line",
+      "columns": [
+        {
+          "title": "Date",
+          "value": "date"
+        },
+        {
+          "title": "Document",
+          "value": "document"
+        },
+        {
+          "title": "Description",
+          "value": "text"
+        },
+        {
+          "title": "In",
+          "value": "in"
+        },
+        {
+          "title": "Out",
+          "value": "out"
+        },
+        {
+          "title": "Balance",
+          "value": "balance"
+        }
+      ],
+      "accounts": [
+        "Cash"
+      ],
+      "opening": true
+    },
+    {
+      "title": "Bank book",
+      "book": "money",
+      "by": "line",
+      "columns": [
+        {
+          "title": "Date",
+          "value": "date"
+        },
+        {
+          "title": "Document",
+          "value": "document"
+        },
+        {
+          "title": "Paid to",
+          "value": "partner"
+        },
+        {
+          "title": "Description",
+          "value": "text"
+        },
+        {
+          "title": "In",
+          "value": "in"
+        },
+        {
+          "title": "Out",
+          "value": "out"
+        },
+        {
+          "title": "Balance",
+          "value": "balance"
+        }
+      ],
+      "accounts": [
+        "Bank"
+      ],
+      "opening": true
+    },
+    {
+      "title": "Money by account",
+      "book": "money",
+      "by": "account",
+      "columns": [
+        {
+          "title": "Account",
+          "value": "account"
+        },
+        {
+          "title": "In",
+          "value": "in"
+        },
+        {
+          "title": "Out",
+          "value": "out"
+        },
+        {
+          "title": "Balance",
+          "value": "balance"
+        }
+      ],
+      "opening": true
+    },
+    {
+      "title": "Stock by product",
+      "book": "goods",
+      "by": "product",
+      "columns": [
+        {
+          "title": "Product",
+          "value": "product"
+        },
+        {
+          "title": "SKU",
+          "value": "sku"
+        },
+        {
+          "title": "Pieces in",
+          "value": "quantityIn"
+        },
+        {
+          "title": "Pieces out",
+          "value": "quantityOut"
+        },
+        {
+          "title": "Pieces at the end",
+          "value": "quantityBalance"
+        },
+        {
+          "title": "Value in",
+          "value": "in"
+        },
+        {
+          "title": "Value out",
+          "value": "out"
+        },
+        {
+          "title": "Value at the end",
+          "value": "balance"
+        }
+      ],
+      "opening": true
+    }
+  ],
+  "figures": [
+    {
+      "key": "revenue",
+      "title": "Revenue without tax",
+      "sum": "sales.net"
+    },
+    {
+      "key": "cost",
+      "title": "Cost of the goods that were sold",
+      "sum": "goods.sold"
+    },
+    {
+      "key": "gross",
+      "title": "Gross profit",
+      "add": [
+        "revenue"
+      ],
+      "subtract": [
+        "cost"
+      ]
+    },
+    {
+      "key": "lost",
+      "title": "Broken, lost and missing goods",
+      "sum": "goods.lost"
+    },
+    {
+      "key": "expenses",
+      "title": "Expenses without tax",
+      "sum": "expenses.net"
+    },
+    {
+      "key": "profit",
+      "title": "Profit before income tax",
+      "add": [
+        "gross"
+      ],
+      "subtract": [
+        "lost",
+        "expenses"
+      ]
+    },
+    {
+      "key": "taxOut",
+      "title": "Tax on sales",
+      "sum": "sales.tax",
+      "note": "Delivery fees are in it without tax."
+    },
+    {
+      "key": "taxIn",
+      "title": "Tax in expenses",
+      "sum": "expenses.tax",
+      "note": "Only the tax of the expenses that somebody wrote down. The tax of purchased goods is not in AnyShop: add it from the invoices of your suppliers."
+    },
+    {
+      "key": "taxDue",
+      "title": "Tax on sales minus tax in expenses",
+      "add": [
+        "taxOut"
+      ],
+      "subtract": [
+        "taxIn"
+      ]
+    }
+  ]
+}

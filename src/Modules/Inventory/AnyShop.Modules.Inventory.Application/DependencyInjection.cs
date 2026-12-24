@@ -1,6 +1,8 @@
 using AnyShop.Common.Application;
+using AnyShop.Modules.Accounting.Contracts;
 using AnyShop.Modules.Catalog.Contracts;
 using AnyShop.Modules.Inventory.Application.Locations;
+using AnyShop.Modules.Inventory.Application.Reports;
 using AnyShop.Modules.Inventory.Application.Stock;
 using AnyShop.Modules.Inventory.Application.Units;
 using AnyShop.Modules.Inventory.Contracts;
@@ -14,6 +16,7 @@ public static class DependencyInjection
     public static IServiceCollection AddInventoryApplication(this IServiceCollection services) =>
         services
             .AddHandlers(typeof(DependencyInjection).Assembly)
+            .AddScoped<IBookSource, GoodsBook>()
             .AddScoped<StockKeeper>()
             .AddScoped<Reservations>()
             .AddScoped<UnitDesk>()

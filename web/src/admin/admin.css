@@ -529,3 +529,20 @@ button.place:hover:not(:disabled) { border-color: var(--ink); background: var(--
 @media (max-width: 40rem) {
   .rule-part { grid-template-columns: minmax(0, 1fr); gap: .5rem; }
 }
+
+/* Books for the accountant */
+.book-figures { display: block; margin: 1.25rem 0; border: 1px solid var(--line); border-radius: var(--round); max-width: 46rem; }
+.book-figures > div { display: flex; justify-content: space-between; gap: 1.5rem; padding: .625rem 1rem; }
+.book-figures > div + div { border-top: 1px solid var(--line); }
+.book-figures dt { font-weight: 400; }
+.book-figures dt small { display: block; }
+.book-figures dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.books-table { overflow-x: auto; margin-top: .75rem; }
+.books-table :is(td, th) { white-space: nowrap; }
+.books-table td { max-width: 22rem; overflow: hidden; text-overflow: ellipsis; }
+.expense-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 0 1rem; }
+.pack-figures td:first-child { width: 38%; }
+.pack-figures :is(input, select) { width: 100%; }
+.expense-month { max-width: 20rem; margin-top: 1.5rem; }
+.pack-columns { display: grid; gap: .5rem; margin: .5rem 0; }
+.pack-columns > div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; gap: .5rem; align-items: center; }

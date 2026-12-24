@@ -5,6 +5,7 @@ using AnyShop.Api.Middleware;
 using AnyShop.Common.Application.Serialization;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Presentation.Endpoints;
+using AnyShop.Modules.Accounting.Infrastructure;
 using AnyShop.Modules.Catalog.Infrastructure;
 using AnyShop.Modules.Configuration.Contracts;
 using AnyShop.Modules.Configuration.Infrastructure;
@@ -64,6 +65,7 @@ builder.Services
     .AddInventoryModule(new InventorySettings(identity.AiAgentAccounts ? ["Main shop", AiAgentAccounts.LocationName] : ["Main shop"]))
     .AddPaymentsModule(vnpay, webUrl)
     .AddOrdersModule(webUrl)
+    .AddAccountingModule()
     // After inventory, because the sample staff account needs a location.
     .AddIdentityModule(identity, builder.Configuration.GetSection("Mail").Get<MailSettings>() ?? new MailSettings(), webUrl,
         allowHttpCookies: builder.Environment.IsDevelopment());

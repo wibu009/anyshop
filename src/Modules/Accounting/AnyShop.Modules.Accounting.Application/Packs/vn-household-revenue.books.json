@@ -1,0 +1,96 @@
+{
+  "name": "Việt Nam: hộ kinh doanh nộp thuế theo tỷ lệ % doanh thu (S2a-HKD)",
+  "country": "VN",
+  "period": "quarter",
+  "about": "Cho hộ nộp thuế GTGT và TNCN theo tỷ lệ phần trăm trên doanh thu. Tỷ lệ ở đây là của phân phối, cung cấp hàng hóa (1% và 0,5%). Ngành khác có tỷ lệ khác: sao chép bộ sổ này rồi sửa.",
+  "notice": "Mẫu này chỉ là gợi ý, chưa được xác minh là mẫu chuẩn; thuế suất và ngưỡng doanh thu có thể đã thay đổi. Kế toán hoặc kiểm toán phải đối soát lại trước khi nộp. Số liệu lấy trực tiếp từ sổ bán hàng của cửa hàng.",
+  "sources": [
+    "Thông tư 152/2025/TT-BTC (https://thuvienphapluat.vn/van-ban/Ke-toan-Kiem-toan/Thong-tu-152-2025-TT-BTC-huong-dan-ke-toan-cho-cac-ho-kinh-doanh-680351.aspx)",
+    "Nghị định 68/2026/NĐ-CP, sửa đổi bởi Nghị định 141/2026/NĐ-CP (https://thuvienphapluat.vn/van-ban/Doanh-nghiep/Nghi-dinh-68-2026-ND-CP-chinh-sach-thue-va-quan-ly-thue-doi-voi-ho-kinh-doanh-ca-nhan-kinh-doanh-685358.aspx)"
+  ],
+  "sheets": [
+    {
+      "title": "S2a-HKD Sổ doanh thu",
+      "book": "sales",
+      "by": "line",
+      "columns": [
+        {
+          "title": "Số hiệu chứng từ",
+          "value": "document"
+        },
+        {
+          "title": "Ngày, tháng",
+          "value": "date"
+        },
+        {
+          "title": "Diễn giải",
+          "value": "text"
+        },
+        {
+          "title": "Số tiền",
+          "value": "gross"
+        }
+      ]
+    },
+    {
+      "title": "Doanh thu theo ngày",
+      "book": "sales",
+      "by": "day",
+      "columns": [
+        {
+          "title": "Ngày, tháng",
+          "value": "date"
+        },
+        {
+          "title": "Diễn giải",
+          "value": "text"
+        },
+        {
+          "title": "Số tiền",
+          "value": "gross"
+        }
+      ]
+    }
+  ],
+  "figures": [
+    {
+      "key": "revenue",
+      "title": "Doanh thu trong kỳ",
+      "sum": "sales.gross"
+    },
+    {
+      "key": "vat",
+      "title": "Thuế GTGT ước tính, 1% doanh thu",
+      "add": [
+        "revenue"
+      ],
+      "percent": 1,
+      "notNegative": true,
+      "note": "Kiểm tra: tính trên toàn bộ doanh thu hay chỉ phần vượt ngưỡng."
+    },
+    {
+      "key": "above",
+      "title": "Phần doanh thu vượt 1 tỷ đồng tính từ đầu năm",
+      "sum": "sales.gross",
+      "above": 1000000000
+    },
+    {
+      "key": "pit",
+      "title": "Thuế TNCN ước tính, 0,5% phần vượt",
+      "add": [
+        "above"
+      ],
+      "percent": 0.5,
+      "notNegative": true,
+      "note": "Kiểm tra lại ngưỡng và tỷ lệ của năm kê khai."
+    },
+    {
+      "key": "due",
+      "title": "Tổng thuế ước tính",
+      "add": [
+        "vat",
+        "pit"
+      ]
+    }
+  ]
+}

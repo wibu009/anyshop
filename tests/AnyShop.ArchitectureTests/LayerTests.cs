@@ -16,7 +16,7 @@ public sealed class LayerTests
 {
     private const string EntityFramework = "Microsoft.EntityFrameworkCore";
     private const string AspNetCore = "Microsoft.AspNetCore";
-    private static readonly string[] ModuleNames = ["Catalog", "Configuration", "Identity", "Inventory", "Orders", "Payments", "Storefront"];
+    private static readonly string[] ModuleNames = ["Accounting", "Catalog", "Configuration", "Identity", "Inventory", "Orders", "Payments", "Storefront"];
     private static readonly Assembly[] Assemblies = LoadAssemblies();
 
     public static TheoryData<string> Projects(string layer) =>

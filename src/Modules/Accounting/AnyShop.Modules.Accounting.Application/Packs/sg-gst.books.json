@@ -1,0 +1,227 @@
+{
+  "name": "Singapore: GST F5",
+  "country": "SG",
+  "period": "quarter",
+  "about": "The main boxes of the form GST F5 for a shop that sells inside the country.",
+  "notice": "This is not an official form of the Inland Revenue Authority of Singapore. Let an accountant there check it before you file anything.",
+  "sources": [
+    "https://www.iras.gov.sg/taxes/goods-services-tax-(gst)/filing-gst"
+  ],
+  "sheets": [
+    {
+      "title": "Sales by tax rate",
+      "book": "sales",
+      "by": "taxRate",
+      "columns": [
+        {
+          "title": "Tax rate %",
+          "value": "taxRate"
+        },
+        {
+          "title": "Net",
+          "value": "net"
+        },
+        {
+          "title": "Tax",
+          "value": "tax"
+        },
+        {
+          "title": "Total",
+          "value": "gross"
+        }
+      ]
+    },
+    {
+      "title": "Sales",
+      "book": "sales",
+      "by": "line",
+      "columns": [
+        {
+          "title": "No.",
+          "value": "number"
+        },
+        {
+          "title": "Date",
+          "value": "date"
+        },
+        {
+          "title": "Document",
+          "value": "document"
+        },
+        {
+          "title": "Kind",
+          "value": "kind"
+        },
+        {
+          "title": "Description",
+          "value": "text"
+        },
+        {
+          "title": "Net",
+          "value": "net"
+        },
+        {
+          "title": "Tax rate %",
+          "value": "taxRate"
+        },
+        {
+          "title": "Tax",
+          "value": "tax"
+        },
+        {
+          "title": "Total",
+          "value": "gross"
+        }
+      ]
+    },
+    {
+      "title": "Expenses",
+      "book": "expenses",
+      "by": "line",
+      "columns": [
+        {
+          "title": "No.",
+          "value": "number"
+        },
+        {
+          "title": "Date",
+          "value": "date"
+        },
+        {
+          "title": "Document",
+          "value": "document"
+        },
+        {
+          "title": "Paid to",
+          "value": "partner"
+        },
+        {
+          "title": "Kind",
+          "value": "kind"
+        },
+        {
+          "title": "Description",
+          "value": "text"
+        },
+        {
+          "title": "Net",
+          "value": "net"
+        },
+        {
+          "title": "Tax rate %",
+          "value": "taxRate"
+        },
+        {
+          "title": "Tax",
+          "value": "tax"
+        },
+        {
+          "title": "Total",
+          "value": "gross"
+        }
+      ]
+    },
+    {
+      "title": "Purchases of goods",
+      "book": "purchases",
+      "by": "line",
+      "columns": [
+        {
+          "title": "No.",
+          "value": "number"
+        },
+        {
+          "title": "Date",
+          "value": "date"
+        },
+        {
+          "title": "Document",
+          "value": "document"
+        },
+        {
+          "title": "Supplier",
+          "value": "partner"
+        },
+        {
+          "title": "Description",
+          "value": "text"
+        },
+        {
+          "title": "Amount",
+          "value": "net"
+        }
+      ]
+    }
+  ],
+  "figures": [
+    {
+      "key": "all",
+      "title": "Total supplies",
+      "sum": "sales.net"
+    },
+    {
+      "key": "zero",
+      "title": "Box 2 and 3: supplies without GST",
+      "sum": "sales.net",
+      "taxRate": 0,
+      "note": "Zero-rated and exempt supplies look the same in AnyShop."
+    },
+    {
+      "key": "b1",
+      "title": "Box 1: standard-rated supplies",
+      "add": [
+        "all"
+      ],
+      "subtract": [
+        "zero"
+      ]
+    },
+    {
+      "key": "b4",
+      "title": "Box 4: total supplies",
+      "add": [
+        "all"
+      ]
+    },
+    {
+      "key": "g",
+      "title": "Goods bought",
+      "sum": "purchases.net"
+    },
+    {
+      "key": "e",
+      "title": "Expenses without GST",
+      "sum": "expenses.net"
+    },
+    {
+      "key": "b5",
+      "title": "Box 5: taxable purchases",
+      "add": [
+        "g",
+        "e"
+      ],
+      "note": "Take out what has no GST."
+    },
+    {
+      "key": "b6",
+      "title": "Box 6: output tax due",
+      "sum": "sales.tax"
+    },
+    {
+      "key": "b7",
+      "title": "Box 7: input tax",
+      "sum": "expenses.tax",
+      "note": "Only the tax of the expenses that somebody wrote down. The tax of purchased goods is not in AnyShop: add it from the invoices of your suppliers."
+    },
+    {
+      "key": "b8",
+      "title": "Box 8: net GST",
+      "add": [
+        "b6"
+      ],
+      "subtract": [
+        "b7"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+using AnyShop.Common.Infrastructure.Data;
+using AnyShop.Modules.Accounting.Domain;
+using Microsoft.EntityFrameworkCore;
+
+namespace AnyShop.Modules.Accounting.Infrastructure;
+
+internal sealed class BookRepository(AnyShopDbContext db) : IBookRepository
+{
+    public Task<Expense?> FindExpenseAsync(Guid id, CancellationToken ct) => db.Set<Expense>().SingleOrDefaultAsync(e => e.Id == id, ct);
+
+    public Task<bool> IsReversedAsync(Guid expenseId, CancellationToken ct) => db.Set<Expense>().AnyAsync(e => e.ReversesId == expenseId, ct);
+
+    public Task<ClosedPeriod?> FindPeriodAsync(Guid id, CancellationToken ct) => db.Set<ClosedPeriod>().SingleOrDefaultAsync(p => p.Id == id, ct);
+
+    public Task<ClosedPeriod?> FindClosedAsync(DateOnly from, DateOnly to, CancellationToken ct) =>
+        db.Set<ClosedPeriod>().Where(p => p.OpenedAt == null && p.From <= to && p.To >= from).OrderBy(p => p.From).FirstOrDefaultAsync(ct);
+
+    public void Add(Expense expense) => db.Add(expense);
+
+    public void Add(ClosedPeriod period) => db.Add(period);
+}

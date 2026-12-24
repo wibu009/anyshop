@@ -116,6 +116,14 @@ An order has three separate statuses because payment and delivery do not happen 
 - 10.6 Every order, payment, refund, return, goods receipt, movement and audit entry records its actor: type (`Human`, `AiAgent`, `Integration` or `System`), ID, and the person it acted for, if any.
 - 10.7 The name, phone number and address of an online order are kept apart from the order. People without the permission to see them get a masked phone number and no address. Removing them (10.2) also removes the words of the bank next to a transfer, bank accounts, tracking codes and the reasons people typed. It has to wait while the shop owes the customer money.
 
+## 11. Books for the accountant
+
+- 11.1 The books show what the ledgers of the shop say, line by line, and every line leads back to its document. Nobody types a number into them. They use the business days and the days of the reports (10.5).
+- 11.2 The form of a country is only a suggestion. Nobody has verified it, and every page and every file says so. Rates and limits are data that a shop can change, because laws change more often than programs. A person who knows the law checks everything before it is handed in.
+- 11.3 An expense is what the shop paid for other things than goods. It is never edited or deleted: another entry reverses it. Cash that came out of a drawer is in the cash shift, so the books of money take it from there.
+- 11.4 Somebody can close the books of days that are over. Then nobody writes expenses into them, and a correction belongs to the day on which somebody makes it. If something arrives late all the same, such as a sale of a till without a connection, the books say what is different from the moment of closing. Closed books can be opened again with a reason, and that stays in the history.
+- 11.5 The value of goods in the books is the sum of the stock ledger at the cost of each movement (4.2). It can differ from the value in the stock report by the smallest amounts, because the average cost is rounded.
+
 ## Edge cases that need tests
 
 Add each test in the milestone that builds the behavior.

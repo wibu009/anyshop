@@ -1,0 +1,207 @@
+{
+  "name": "United States: sales tax",
+  "country": "US",
+  "period": "month",
+  "about": "Gross, untaxed and taxable sales with the tax that was collected. Every state has its own form, rates and exemptions.",
+  "notice": "This is not an official form of any state. Let an accountant there check it before you file anything.",
+  "sources": [
+    "https://www.usa.gov/state-taxes"
+  ],
+  "sheets": [
+    {
+      "title": "Sales by tax rate",
+      "book": "sales",
+      "by": "taxRate",
+      "columns": [
+        {
+          "title": "Tax rate %",
+          "value": "taxRate"
+        },
+        {
+          "title": "Net",
+          "value": "net"
+        },
+        {
+          "title": "Tax",
+          "value": "tax"
+        },
+        {
+          "title": "Total",
+          "value": "gross"
+        }
+      ]
+    },
+    {
+      "title": "Sales by day",
+      "book": "sales",
+      "by": "day",
+      "columns": [
+        {
+          "title": "Date",
+          "value": "date"
+        },
+        {
+          "title": "Entries",
+          "value": "text"
+        },
+        {
+          "title": "Net",
+          "value": "net"
+        },
+        {
+          "title": "Tax",
+          "value": "tax"
+        },
+        {
+          "title": "Total",
+          "value": "gross"
+        }
+      ]
+    },
+    {
+      "title": "Sales",
+      "book": "sales",
+      "by": "line",
+      "columns": [
+        {
+          "title": "No.",
+          "value": "number"
+        },
+        {
+          "title": "Date",
+          "value": "date"
+        },
+        {
+          "title": "Document",
+          "value": "document"
+        },
+        {
+          "title": "Kind",
+          "value": "kind"
+        },
+        {
+          "title": "Description",
+          "value": "text"
+        },
+        {
+          "title": "Net",
+          "value": "net"
+        },
+        {
+          "title": "Tax rate %",
+          "value": "taxRate"
+        },
+        {
+          "title": "Tax",
+          "value": "tax"
+        },
+        {
+          "title": "Total",
+          "value": "gross"
+        }
+      ]
+    },
+    {
+      "title": "Expenses",
+      "book": "expenses",
+      "by": "line",
+      "columns": [
+        {
+          "title": "No.",
+          "value": "number"
+        },
+        {
+          "title": "Date",
+          "value": "date"
+        },
+        {
+          "title": "Document",
+          "value": "document"
+        },
+        {
+          "title": "Paid to",
+          "value": "partner"
+        },
+        {
+          "title": "Kind",
+          "value": "kind"
+        },
+        {
+          "title": "Description",
+          "value": "text"
+        },
+        {
+          "title": "Net",
+          "value": "net"
+        },
+        {
+          "title": "Tax rate %",
+          "value": "taxRate"
+        },
+        {
+          "title": "Tax",
+          "value": "tax"
+        },
+        {
+          "title": "Total",
+          "value": "gross"
+        }
+      ]
+    }
+  ],
+  "figures": [
+    {
+      "key": "gross",
+      "title": "Gross sales without tax",
+      "sum": "sales.net"
+    },
+    {
+      "key": "exempt",
+      "title": "Sales without tax",
+      "sum": "sales.net",
+      "taxRate": 0
+    },
+    {
+      "key": "taxable",
+      "title": "Taxable sales",
+      "add": [
+        "gross"
+      ],
+      "subtract": [
+        "exempt"
+      ]
+    },
+    {
+      "key": "tax",
+      "title": "Sales tax collected",
+      "sum": "sales.tax"
+    },
+    {
+      "key": "cost",
+      "title": "Cost of the goods that were sold",
+      "sum": "goods.sold"
+    },
+    {
+      "key": "lost",
+      "title": "Broken, lost and missing goods",
+      "sum": "goods.lost"
+    },
+    {
+      "key": "expenses",
+      "title": "Expenses without tax",
+      "sum": "expenses.net"
+    },
+    {
+      "key": "profit",
+      "title": "Profit before income tax",
+      "add": [
+        "gross"
+      ],
+      "subtract": [
+        "cost",
+        "lost",
+        "expenses"
+      ]
+    }
+  ]
+}
