@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using AnyShop.IntegrationTests.Abstractions;
 using AnyShop.Modules.Catalog.Application.ProductTypes;
@@ -39,7 +40,7 @@ public sealed class McpTests(Shop shop) : IClassFixture<Shop>
         Assert.Equal("Added", Json(await assistant.CallToolAsync("preview_draft", Arguments(id)))["preview"]![0]!["kind"]!.GetValue<string>());
 
         // The assistant has no way to publish: there is no such tool.
-        Assert.Equal(["create_draft", "describe_shop", "get_configuration_schema", "preview_draft", "update_draft", "validate_draft"],
+        Assert.Equal(["add_picture", "create_draft", "describe_shop", "edit_draft", "get_configuration_schema", "list_pictures", "look_at_draft", "preview_draft", "show_picture", "update_draft", "validate_draft"],
             (await assistant.ListToolsAsync()).Select(t => t.Name).Order());
         await Assert.ThrowsAnyAsync<McpException>(async () => await assistant.CallToolAsync("publish_draft", Arguments(id)));
 
@@ -206,6 +207,36 @@ public sealed class McpTests(Shop shop) : IClassFixture<Shop>
         await owner.DraftActionAsync(draft, "publish");
         Assert.Equal(HttpStatusCode.Forbidden, (await agent.RollBackAsync(1, 2)).Status);
         Assert.Equal(HttpStatusCode.Forbidden, (await agent.SendAsync(HttpMethod.Post, "/api/ai-assistants", new { name = "Friend", daysValid = 1 })).Status);
+    }
+
+    /// <summary>The milestone 12 acceptance check for an assistant that a person talks to.</summary>
+    [Fact]
+    public async Task An_assistant_changes_small_parts_and_sees_what_it_designs()
+    {
+        await TurnOnAsync();
+        await using var assistant = await ConnectAsync(await CreateKeyAsync("Designer"));
+        Task<CallToolResult> CallAsync(string tool, object arguments) =>
+            assistant.CallToolAsync(tool, JsonSerializer.SerializeToNode(arguments)!.AsObject().ToDictionary(a => a.Key, a => (object?)a.Value)).AsTask();
+        var page = new { title = "Home", blocks = new[] { new { type = "hero", title = "Books" } } };
+        var id = Json(await CallAsync("create_draft", new { title = "New look", changes = new[] { new { section = "pages", key = "home", value = page } } }))["id"]!.GetValue<Guid>();
+
+        const string dot = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+        var picture = Json(await CallAsync("add_picture", new { base64 = dot, description = "A dot" }))["id"]!.GetValue<Guid>();
+        Assert.Contains(picture.ToString(), Text(await CallAsync("list_pictures", new { })));
+        Assert.Equal("image/png", Assert.IsType<ImageContentBlock>(Assert.Single((await CallAsync("show_picture", new { id = picture })).Content)).MimeType);
+
+        var edited = Json(await CallAsync("edit_draft", new
+        {
+            id, revision = 1,
+            edits = new object[] { new { section = "pages", key = "home", path = "blocks/0/title", value = "Old Books" }, new { section = "pages", key = "home", path = "blocks/0/image", value = picture } },
+        }));
+        Assert.Equal((2, 0), (edited["revision"]!.GetValue<int>(), edited["problems"]!.AsArray().Count));
+        Assert.True((await CallAsync("edit_draft", new { id, revision = 1, edits = new[] { new { section = "pages", key = "home", path = "title", value = "x" } } })).IsError);
+
+        var address = Json(await CallAsync("look_at_draft", new { id }))["address"]!.GetValue<string>();
+        var seen = await shop.Factory.CreateBrowser().SendAsync(HttpMethod.Post, "/api/web-shop/shared-draft", new { token = address.Split("#look=")[1] });
+        Assert.Contains("Old Books", seen.Body);
+        Assert.Contains(picture.ToString(), seen.Body);
     }
 
     private async Task TurnOnAsync()

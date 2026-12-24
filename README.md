@@ -137,6 +137,24 @@ An AI worker does one job by itself. The first one suggests what to order again.
 
 The worker sees products, stock and sold quantities. It sees no customers, orders, prices or costs. If it does more than its limits allow, it is locked and you get a message.
 
+## Ask an AI to design the web shop
+
+People write what they want in the designer, on the tab "Ask AI". An AI worker changes the draft, and the preview changes in front of them. Only a person publishes.
+
+1. On the page "AI workers", create one with the job "Design the web shop".
+2. On a computer with this repository, prepare the browser that takes the pictures for the AI, once: `npm ci` and `npx playwright install chromium` in `web/`.
+3. Let it wait for wishes. It starts Claude Code only when somebody asks for something:
+
+   ```bash
+   ANYSHOP_WORKER_KEY=... ops/design-worker.sh
+   ```
+
+   Whoever may prepare a design tells this AI what to do, so run the script as a user of its own on that computer. The server needs `Secrets:Key`, or the AI gets no link to look at.
+
+   For a real shop, also set `ANYSHOP_URL` and `ANYSHOP_WEB` to its address. The script takes the command of another AI as its arguments.
+
+An AI assistant that you talk to can do the same through MCP: it changes parts of a draft, adds pictures and gets a link that shows the draft. Open the draft in the designer to watch it.
+
 ## Test it
 
 The server tests need a PostgreSQL user that may create databases. Every test class gets its own database and drops it afterwards.

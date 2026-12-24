@@ -5,4 +5,7 @@ public enum AiJob
 {
     /// <summary>Suggest which goods to order again.</summary>
     Reorder,
+
+    /// <summary>Change the look of the web shop in a draft, as a person asked.</summary>
+    Design,
 }

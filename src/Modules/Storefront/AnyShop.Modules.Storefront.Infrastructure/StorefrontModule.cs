@@ -1,17 +1,34 @@
-using System.Reflection;
 using AnyShop.Common.Presentation.Endpoints;
 using AnyShop.Modules.Storefront.Application;
+using AnyShop.Modules.Storefront.Application.Front;
+using AnyShop.Modules.Storefront.Application.Media;
 using AnyShop.Modules.Storefront.Domain.Media;
+using AnyShop.Modules.Storefront.Domain.Wishes;
 using AnyShop.Modules.Storefront.Infrastructure.Media;
+using AnyShop.Modules.Storefront.Infrastructure.Wishes;
+using AnyShop.Modules.Storefront.Presentation.Mcp;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace AnyShop.Modules.Storefront.Infrastructure;
 
 public static class StorefrontModule
 {
-    public static IServiceCollection AddStorefrontModule(this IServiceCollection services) =>
-        services
+    /// <param name="webUrl">Where the web app runs, for links that show a draft.</param>
+    public static IServiceCollection AddStorefrontModule(this IServiceCollection services, Uri webUrl)
+    {
+        services.AddMcpServer().WithTools<DesignTools>();
+        services.AddHttpClient<IPictureDownload, PictureDownload>(http =>
+            {
+                http.Timeout = TimeSpan.FromSeconds(15);
+                // Some picture sites refuse requests without a name.
+                http.DefaultRequestHeaders.UserAgent.ParseAdd("AnyShop/1.0");
+            })
+            .ConfigurePrimaryHttpMessageHandler(PictureDownload.CreateHandler);
+        return services
             .AddStorefrontApplication()
             .AddEndpoints(Presentation.AssemblyReference.Assembly)
-            .AddScoped<IMediaRepository, MediaRepository>();
+            .AddSingleton(new WebAddress(webUrl))
+            .AddScoped<IMediaRepository, MediaRepository>()
+            .AddScoped<IWishRepository, WishRepository>();
+    }
 }

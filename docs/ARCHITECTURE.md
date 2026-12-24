@@ -119,6 +119,7 @@ The rules behind these tables are in [BUSINESS_RULES.md](BUSINESS_RULES.md). Tab
 | `offline_tills` | Browsers that may sell without a connection | M8 |
 | `offline_sales` | What they sent, unchanged, with everything that did not fit and who looked at it | M8 |
 | `ai_workers` | Job, responsible person, key hash, limits, and what it used in this hour and day | M7 |
+| `design_wishes` | What people ask the AI to change in a draft, and its answer | M12 |
 | `reorder_suggestions` | What a worker suggests to order again, and who decided | M7 |
 | `outbox_messages` | Work that happens after a transaction | M6 |
 | `media_files`, `media_contents` | Pictures and their description. In the database, so one backup holds everything | M5 |

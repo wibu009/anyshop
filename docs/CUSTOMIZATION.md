@@ -60,6 +60,16 @@ The admin area is not part of the configuration. It is neutral on purpose, becau
 - **Known gateway:** choose it on the page "Payment gateways", enter its keys, make a test payment, then let customers use it. The security delay applies. VNPAY is the first one.
 - **Unknown gateway:** write a class that implements `IPaymentGateway`: start a payment, check it, refund, check the refund, and read a signed message. Make a test class like `VnpayContractTests`, so the contract tests run against it, and register it in `PaymentsModule`. The page, the limits, the delays and the repeated tries then work without more code. Connectors that run as separate services come with the plugins.
 
+## An AI that sees what it designs
+
+Everything in the designer can also be done by an AI, in two ways. A person talks to an AI assistant that is connected through MCP, or writes a wish on the tab "Ask AI" and an AI worker does it. Both change a draft and never the shop:
+
+- **Small steps:** an edit has a path such as `blocks/2/title`, so nobody sends a whole page to change a title. A person who has the draft open sees each step within seconds and can undo it.
+- **Seeing:** a link shows the draft for two hours without an account. It shows the normal look, or one event as if it were going on. `ops/look.mjs` takes pictures of it for an AI without a browser.
+- **Pictures:** the AI lists those of the shop with their descriptions, and adds new ones from a public address or its own. Videos come from YouTube or Vimeo, by their address.
+
+If a person and the AI change the draft at the same time, nobody loses work: the AI has to read the draft again. The person sees that there is a newer one and chooses, also if they left the page and come back later.
+
 ## MCP server
 
 The MCP server lets an owner's AI assistant configure the shop. It is a thin adapter over the same commands as the UI.
@@ -71,7 +81,7 @@ The MCP server lets an owner's AI assistant configure the shop. It is a thin ada
 | Validate a draft and get a preview link | Change payout details, keys or security settings |
 | Suggest product types, pages and toggles | Create payments or refunds |
 
-Tools: `describe_shop`, `get_configuration_schema`, `create_draft`, `update_draft`, `validate_draft`, `preview_draft`. There is no tool to approve, publish or roll back, and the commands behind those refuse an AI as well.
+Tools: `describe_shop`, `get_configuration_schema`, `create_draft`, `update_draft`, `edit_draft`, `validate_draft`, `preview_draft`, `look_at_draft`, `list_pictures`, `show_picture`, `add_picture`. There is no tool to approve, publish or roll back, and the commands behind those refuse an AI as well.
 
 The server is at `/api/mcp`. It is off until the owner turns on the feature "AI assistant". The owner creates a key for each assistant on the page "AI assistants". The key opens only the MCP server, expires after at most 90 days, and can be revoked at once. An assistant can have at most 20 open drafts.
 

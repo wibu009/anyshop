@@ -1,0 +1,13 @@
+using AnyShop.Common.Application.Access;
+using AnyShop.Common.Application.Messaging;
+
+namespace AnyShop.Modules.Storefront.Application.Wishes.GetDraftActivity;
+
+/// <summary>Small enough to ask every few seconds while a draft is open in the designer.</summary>
+[Requires(Permission.PrepareConfiguration)]
+public sealed record GetDraftActivityQuery(Guid DraftId) : IQuery<DraftActivityResponse>;
+
+/// <param name="Wishes">The last ones. The newest comes first.</param>
+public sealed record DraftActivityResponse(int Revision, bool IsOpen, IReadOnlyList<WishResponse> Wishes);
+
+public sealed record WishResponse(Guid Id, string Text, string Status, string? Answer, DateTimeOffset CreatedAt, DateTimeOffset MovedAt);

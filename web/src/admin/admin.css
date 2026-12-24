@@ -422,3 +422,12 @@ td .state { vertical-align: top; }
 }
 @media (max-width: 26rem) { .orders :is(th, td):nth-child(4) { display: none; } }
 .scan .field > span { white-space: nowrap; }
+
+.designer-panel > .tabs { gap: .25rem; }
+.designer-panel > .tabs button { flex: 1 1 auto; padding-inline: .5rem; }
+
+/* Wishes for the AI */
+.wishes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: 1rem; }
+.wishes li { padding-top: 1rem; border-top: 1px solid var(--line); }
+.wishes p { margin: 0 0 .25rem; overflow-wrap: anywhere; }
+.wishes blockquote { margin: .5rem 0 0; padding: .625rem .75rem; background: var(--sunk); border-radius: var(--small); overflow-wrap: anywhere; }

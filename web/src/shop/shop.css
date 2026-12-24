@@ -531,3 +531,6 @@ main > .inner { padding-block: clamp(1.5rem, 4vw, 3rem); }
 .free-delivery { margin-top: 1rem; }
 .free-delivery span { display: block; height: .5rem; margin-top: .5rem; border-radius: 99px; background: color-mix(in srgb, var(--text) 10%, transparent); overflow: hidden; }
 .free-delivery i { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width .4s; }
+
+/* Somebody looks at a draft with a link */
+.draft-note { margin: 0; padding: .375rem 1rem; background: #1b1b19; color: #fff; font: 500 .8125rem/1.4 system-ui, sans-serif; text-align: center; }

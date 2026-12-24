@@ -4,6 +4,7 @@ using AnyShop.Modules.Configuration.Contracts;
 using AnyShop.Modules.Storefront.Application.Design;
 using AnyShop.Modules.Storefront.Application.Front;
 using AnyShop.Modules.Storefront.Application.Media;
+using AnyShop.Modules.Storefront.Application.Wishes;
 using AnyShop.Modules.Storefront.Contracts;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -23,5 +24,10 @@ public static class DependencyInjection
             .AddScoped<IMediaLibrary, MediaLibrary>()
             .AddScoped<IWebShop, WebShopState>()
             .AddScoped<IShopEvents, ShopEvents>()
-            .AddScoped<FrontReader>();
+            .AddScoped<FrontReader>()
+            .AddScoped<DraftFront>()
+            .AddScoped<SharedDrafts>()
+            .AddScoped<DesignCheck>()
+            .AddScoped<MediaSaver>()
+            .AddScoped<WebPictures>();
 }

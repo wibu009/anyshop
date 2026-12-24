@@ -85,7 +85,7 @@ export function DraftPage({ id }: { id: string }) {
           <ProblemList problems={draft.problems} />
           <DifferenceList key={revision} differences={draft.preview} problems={draft.problems} preview />
 
-          {draft.changes.some((c) => c.section === 'theme' || c.section === 'pages') && (
+          {draft.changes.some((c) => ['theme', 'pages', 'events'].includes(c.section)) && (
             <p>
               <a className="button secondary" href={`#/design/${draft.id}`}>
                 See and change it in the designer

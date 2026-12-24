@@ -6,6 +6,8 @@ export interface ShopState {
   kinds: Kind[]
   /** Only in the preview of a draft: its pages, which nobody published yet. */
   draftPages?: FrontPage[]
+  /** Somebody opened the draft with a link that ends then. */
+  draftEndsAt?: string
 }
 
 export const ShopContext = createContext<ShopState | null>(null)

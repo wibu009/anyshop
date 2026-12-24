@@ -1,4 +1,5 @@
 using AnyShop.Common.Application;
+using AnyShop.Modules.Configuration.Application.Drafts;
 using AnyShop.Modules.Configuration.Application.Features;
 using AnyShop.Modules.Configuration.Application.Presets;
 using AnyShop.Modules.Configuration.Application.Settings;
@@ -23,6 +24,7 @@ public static class DependencyInjection
             .AddScoped<IConfigurationSection, SettingsSection>()
             .AddScoped<PublishedConfiguration>()
             .AddScoped<IConfigurationReader, ConfigurationReader>()
+            .AddScoped<IDraftEditor, DraftEditor>()
             .AddScoped<IFeatures, FeatureReader>()
             .AddScoped<ISettings, SettingReader>()
             .AddSingleton<PresetLibrary>()

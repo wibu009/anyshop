@@ -12,12 +12,23 @@ import { ProductsPage } from './pages/products-page'
 import { TrackPage } from './pages/track-page'
 import { isPreview, usePreview } from './preview'
 import { useLocation } from './router'
+import { isSharedDraft, loadSharedDraft } from './shared-draft'
 import { ShopContext, useShop, type ShopState } from './shop-context'
 import { loadFonts, themeAttributes, themeStyle } from './theme'
 import type { Front, Kind } from './types'
 import { api, ApiError } from '../shared/api/client'
 import { setShopFormat } from '../shared/lib/format'
 import { ErrorBoundary } from '../shared/ui/error-boundary'
+
+/** Somebody who tries out a draft must not order anything by accident. */
+function NoOrders() {
+  return (
+    <div className="inner simple">
+      <h1>This is only a draft</h1>
+      <p>Nobody can order here. The real shop is at the same address, without this link.</p>
+    </div>
+  )
+}
 
 function Page() {
   // With an event, prices begin and end. What is on the screen loads again then.
@@ -42,7 +53,7 @@ function Page() {
     case 'cart':
       return <CartPage />
     case 'checkout':
-      return <CheckoutPage />
+      return isSharedDraft ? <NoOrders /> : <CheckoutPage />
     case 'track':
       return <TrackPage />
     case 'order':
@@ -61,16 +72,31 @@ function useShopState() {
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined
     let isGone = false
-    const again = (wait: number) => void (timer = setTimeout(() => void load().catch(() => !isGone && again(60_000)), wait))
-    const load = (): Promise<void> =>
-      Promise.all([api.get<Front>('/web-shop'), api.get<Kind[]>('/web-shop/kinds')]).then(([front, kinds]) => {
+    const again = (wait: number) => void (timer = setTimeout(() => void load().catch((e: unknown) => {
+      if (isGone) return
+      // The link has ended, or somebody published the draft.
+      if (isSharedDraft && e instanceof ApiError && e.status === 404) setError(e)
+      else again(60_000)
+    }), wait))
+    const load = async () => {
+      if (isSharedDraft) {
+        // The shop itself can still be closed, and then it has no products to show.
+        const [{ draft, endsAt }, kinds] = await Promise.all([loadSharedDraft(), api.get<Kind[]>('/web-shop/kinds').catch(() => [])])
         if (isGone) return
-        setShopFormat(front)
-        setState({ front, kinds })
-        // An open page changes with the shop. Not all visitors in the same second, and never in a hurry if a clock is wrong.
-        const wait = front.changesAt ? Date.parse(front.changesAt) - Date.now() + 1000 + Math.random() * 9000 : longest
-        again(Math.min(longest, Math.max(30_000, wait)))
-      })
+        setShopFormat(draft.front)
+        setState({ front: draft.front, kinds, draftPages: draft.pages, draftEndsAt: endsAt })
+        // Somebody works on it right now.
+        again(10_000)
+        return
+      }
+      const [front, kinds] = await Promise.all([api.get<Front>('/web-shop'), api.get<Kind[]>('/web-shop/kinds')])
+      if (isGone) return
+      setShopFormat(front)
+      setState({ front, kinds })
+      // An open page changes with the shop. Not all visitors in the same second, and never in a hurry if a clock is wrong.
+      const wait = front.changesAt ? Date.parse(front.changesAt) - Date.now() + 1000 + Math.random() * 9000 : longest
+      again(Math.min(longest, Math.max(30_000, wait)))
+    }
     load().catch(setError)
     return () => {
       isGone = true
@@ -94,14 +120,15 @@ export function App() {
     const isClosed = error instanceof ApiError && error.status === 404
     return (
       <div className="closed">
-        <h1>{isClosed ? 'This shop is not open yet' : 'The shop does not answer'}</h1>
-        <p>{isClosed ? 'Please come back later.' : 'Check your connection and load the page again.'}</p>
+        <h1>{!isClosed ? 'The shop does not answer' : isSharedDraft ? 'This link has ended' : 'This shop is not open yet'}</h1>
+        <p>{!isClosed ? 'Check your connection and load the page again.' : isSharedDraft ? 'Ask for a new one. Links to a draft work for a short time.' : 'Please come back later.'}</p>
       </div>
     )
   }
   if (!state || !theme || (isPreview && !draft)) return <div className="loading" aria-busy="true" />
   return (
-    <div className="shop" style={themeStyle(theme)} {...themeAttributes(theme)}>
+    <div className="shop" style={themeStyle(theme)} {...themeAttributes(theme)} {...(isSharedDraft && { 'data-motion': 'none' })}>
+      {state.draftEndsAt && <p className="draft-note">Draft: only people with this link see it, until {new Date(state.draftEndsAt).toLocaleTimeString('en', { timeStyle: 'short' })}.</p>}
       <ShopContext value={state}>
         <Shell>
           <ErrorBoundary key={pathname}>
