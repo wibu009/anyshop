@@ -122,7 +122,7 @@ export function SellPage() {
             </div>
             {locationId && (
               <>
-                <HeldSales locationId={locationId} cart={cart} onChange={changeCart} find={catalog.find} />
+                <HeldSales locationId={locationId} cart={cart} onChange={changeCart} find={catalog.find} payment={payment} onSwap={() => setConfirmed([])} isScanning={isScanning} />
                 <CartPicker cart={cart} onChange={changeCart} onScanning={setIsScanning} catalog={catalog} levels={levels.data} locationId={locationId} />
                 <ProductTiles items={catalog.items} cart={cart} onChoose={(item) => changeCart((now) => addToCart(now, item))} />
               </>

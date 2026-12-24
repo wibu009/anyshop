@@ -50,7 +50,7 @@ interface ExchangeBody extends PaymentPart {
 export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message: string) => void }) {
   const user = useUser()
   // Money usually goes back the way it came.
-  const isTransferred = order.payments.length > 0 && order.payments.every((p) => p.method === 'BankTransfer')
+  const isTransferred = order.payments.some((p) => p.method === 'BankTransfer')
   const catalog = useCatalog()
   const levels = useLoad<StockLevel[]>('/stock-levels')
   const goodsReturn = useSafeSubmit<ReturnBody, Order>(`return of order ${order.id}`, '/returns')
@@ -218,7 +218,7 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
                   quote={quote?.sale}
                 />
               )}
-              {(order.online || order.payments.some((p) => p.method === 'BankTransfer')) && !isExchange && (
+              {(order.online || isTransferred) && !isExchange && (
                 <p>
                   <label>
                     <input type="checkbox" checked={refundLater} onChange={(e) => setRefundLater(e.target.checked)} />{' '}{t('Pay the money back later on this page, not in cash')}

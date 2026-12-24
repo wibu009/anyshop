@@ -17,7 +17,7 @@ interface Props extends CartProps {
   payment: CounterPaymentState
   /** What the server refused about the money. */
   refusal?: unknown
-  account?: TransferAccount | null
+  account?: TransferAccount | null | 'unknown'
   isReady: boolean
   /** What happened to the last sale. It stays where the eyes are, until the next product comes. */
   done?: ReactNode

@@ -65,7 +65,8 @@ function usePriceList({ list, shop }: Remembered, sales: WaitingSale[]) {
     }
     const toLines = (cart: Cart): OfflineLine[] | undefined => {
       const lines = readCart(cart)?.lines.map((line): OfflineLine => {
-        const item = details.get(line.variantId)!
+        const item = details.get(line.variantId)
+        if (!item) throw new PricingError(t('The saved price list does not have this product.'))
         const serial = line.serial && clean(line.serial)
         if (serial && sold.has(`${line.variantId} ${serial}`)) throw new PricingError(t('The serial number {serial} was sold here already.', { serial }))
         const own = serial && list.pieces.find((p) => p.variantId === line.variantId && p.serial === serial)?.price
@@ -164,7 +165,7 @@ export function OfflineSell({ remembered, onLeave }: { remembered: Remembered; o
           }),
           rules: quote.rules,
           payments: [
-            ...(cash !== '0' || !transferred ? [{ id, method: 'Cash', amount: cash, cashReceived: received || null, change }] : []),
+            ...(Number(cash) > 0 || !transferred ? [{ id, method: 'Cash', amount: cash, cashReceived: received || null, change }] : []),
             ...(transferred ? [{ id: `${id}-transfer`, method: 'BankTransfer', amount: transferred, cashReceived: null, change: null }] : []),
           ],
         },
@@ -238,7 +239,7 @@ export function OfflineSell({ remembered, onLeave }: { remembered: Remembered; o
                 {shifts.length === 0 ? t('No cash shift was open when the connection was lost. You can sell, and somebody has to look at these sales later.') : t('Cash register: {register}', { register: shifts[0]!.register })}
               </p>
             )}
-            <HeldSales locationId={list.locationId} cart={cart} onChange={changeCart} find={prices.find} />
+            <HeldSales locationId={list.locationId} cart={cart} onChange={changeCart} find={prices.find} payment={payment} onSwap={() => setConfirmed([])} isScanning={isScanning} />
             <CartPicker cart={cart} onChange={changeCart} onScanning={setIsScanning} catalog={prices} locationId={list.locationId} offline={prices} />
             <ProductTiles items={prices.items} cart={cart} onChoose={(item) => changeCart((now) => addToCart(now, item))} />
           </div>
@@ -253,7 +254,7 @@ export function OfflineSell({ remembered, onLeave }: { remembered: Remembered; o
             onConfirm={setConfirmed}
             error={problem ?? error}
             payment={payment}
-            account={list.transferAccount ?? null}
+            account={list.transferAccount === undefined ? 'unknown' : list.transferAccount}
             isReady={Boolean(quote) && !isScanning && !needsReason && canSell}
           >
             {needsReason && <p className="muted">{t('Say why there is a discount.')}</p>}

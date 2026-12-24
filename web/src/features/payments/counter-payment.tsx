@@ -27,6 +27,13 @@ export interface PaymentPart {
 
 type Way = 'cash' | 'transfer' | 'both'
 
+export interface PaymentDraft {
+  way: Way
+  part: string
+  cashReceived: string
+  reference: string
+}
+
 /** Short, and without letters and digits that look alike, because some people type it. */
 function newReference() {
   const signs = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -70,11 +77,14 @@ export function useCounterPayment(due: string | undefined) {
     isReady: cash !== undefined && !cashProblem,
     /** What the server gets. */
     body: { ...(transferred && { transfer: { amount: transferred, reference } }), ...(received && { cashReceived: received }) } satisfies PaymentPart,
-    reset: () => {
-      setChosen('cash')
-      setPart('')
-      setCashReceived('')
-      setReference(newReference())
+    /** What the customer has chosen so far. It belongs to the sale, so it waits together with it. */
+    draft: { way: chosen, part, cashReceived, reference } satisfies PaymentDraft,
+    /** Without a draft, the next customer begins. */
+    reset: (draft?: PaymentDraft) => {
+      setChosen(draft?.way ?? 'cash')
+      setPart(draft?.part ?? '')
+      setCashReceived(draft?.cashReceived ?? '')
+      setReference(draft?.reference ?? newReference())
     },
   }
 }
@@ -114,7 +124,7 @@ interface Props {
   /** The last refusal of the server. */
   error?: unknown
   /** The one that a till remembers. Without it, the server is asked. */
-  account?: TransferAccount | null
+  account?: TransferAccount | null | 'unknown'
 }
 
 /** Asks how the customer pays, and shows the code for their banking app. */
@@ -146,8 +156,9 @@ export function CounterPayment({ payment, currency, error, account: remembered }
       )}
       {way !== 'cash' && (
         <>
-          {account && transferred && <TransferCode account={account} amount={transferred} reference={payment.reference} currency={currency} />}
+          {account && account !== 'unknown' && transferred && <TransferCode account={account} amount={transferred} reference={payment.reference} currency={currency} />}
           {account === null && <p className="warning">{t('The shop has no bank account in AnyShop yet, so there is no code to scan. The owner enters it on the page “Security”.')}</p>}
+          {account === 'unknown' && <p className="warning">{t('This till does not know the bank account yet. It learns it the next time there is a connection.')}</p>}
           <ErrorBox error={loadError} />
           {fieldError(error, 'transfer') && <p className="error">{fieldError(error, 'transfer')}</p>}
           <p className="muted">{t('Look at the bank account of the shop, not only at the phone of the customer. Complete the sale when the money is there.')}</p>

@@ -1308,6 +1308,7 @@
   "You can order at most {0} of \"{1}\" at once.": "Bạn đặt được tối đa {0} \"{1}\" một lần.",
   "You can order at most {0} of \"{1}\".": "Bạn đặt được tối đa {0} \"{1}\".",
   "You can pay back at most {0} for one order. Someone with a higher limit has to do it.": "Bạn trả lại tối đa {0} cho một đơn. Người có giới hạn cao hơn phải làm việc này.",
+  "You recorded a bank transfer for these goods, so somebody else has to pay it back in cash. Or take the goods back without paying out money, and ask for a refund to the bank account of the customer.": "Chính bạn đã ghi nhận chuyển khoản cho đơn này, nên người khác phải trả lại bằng tiền mặt. Hoặc nhận hàng về mà chưa trả tiền, rồi đề nghị hoàn vào tài khoản ngân hàng của khách.",
   "Your account does not work at this location.": "Tài khoản của bạn không làm việc ở địa điểm này.",
   "Your role does not allow setting prices. Receive the pieces without a price of their own.": "Vai trò của bạn không được đặt giá. Hãy nhập hàng không kèm giá riêng.",
   "Your role does not allow this. Ask the owner of the shop.": "Vai trò của bạn không cho phép việc này. Hãy hỏi chủ cửa hàng.",

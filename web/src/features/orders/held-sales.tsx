@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Cart, SellItem } from './cart'
+import type { CounterPaymentState, PaymentDraft } from '../payments/counter-payment'
 import { formatClock } from '../../shared/lib/format'
 import { local, readStored, store } from '../../shared/lib/storage'
 import { t } from '../../shared/i18n/t'
@@ -8,6 +9,7 @@ interface HeldSale {
   id: string
   at: string
   cart: Cart
+  payment: PaymentDraft
 }
 
 const most = 20
@@ -18,17 +20,22 @@ interface Props {
   cart: Cart
   onChange: (update: (cart: Cart) => Cart) => void
   find: (variantId: string) => Pick<SellItem, 'name'> | undefined
+  payment: CounterPaymentState
+  /** Another customer is at the counter now, so whatever was confirmed for the last one does not count. */
+  onSwap: () => void
+  /** A scan is still on its way, and it belongs to the sale on the screen. */
+  isScanning: boolean
 }
 
 /**
  * Sales that wait while the next customer pays. They stay in this browser, also over a reload and without a connection.
  * They hold no stock: what somebody else buys in the meantime is gone.
  */
-export function HeldSales({ locationId, cart, onChange, find }: Props) {
+export function HeldSales({ locationId, cart, onChange, find, payment, onSwap, isScanning }: Props) {
   const key = `${changed}.${locationId}`
   const read = () => readStored<HeldSale[]>(local, key) ?? []
   const [held, setHeld] = useState(read)
-  const [isFull, setIsFull] = useState(false)
+  const [problem, setProblem] = useState('')
   const empty: Cart = { lines: [], discount: '', discountReason: '' }
 
   // Another tab of the same till works with the same sales.
@@ -44,13 +51,18 @@ export function HeldSales({ locationId, cart, onChange, find }: Props) {
     store(local, key, next.length > 0 ? next : undefined)
     const saved = read()
     setHeld(saved)
-    const isSaved = saved.length === next.length
-    setIsFull(!isSaved)
+    const isSaved = JSON.stringify(saved) === JSON.stringify(next)
+    setProblem(isSaved ? '' : t('This browser could not save it. Its storage may be full.'))
     return isSaved
   }
-  const now = (): HeldSale => ({ id: crypto.randomUUID(), at: new Date().toISOString(), cart })
+  const now = (): HeldSale => ({ id: crypto.randomUUID(), at: new Date().toISOString(), cart, payment: payment.draft })
+  const show = (sale?: HeldSale) => {
+    onChange(() => sale?.cart ?? empty)
+    payment.reset(sale?.payment)
+    onSwap()
+  }
   const hold = () => {
-    if (save([...read(), now()])) onChange(() => empty)
+    if (save([...read(), now()])) show()
   }
   const take = (id: string) => {
     const all = read()
@@ -58,7 +70,8 @@ export function HeldSales({ locationId, cart, onChange, find }: Props) {
     const rest = all.filter((h) => h.id !== id)
     // Whatever is in the cart now waits instead.
     if (!sale) setHeld(all)
-    else if (save(cart.lines.length > 0 ? [...rest, now()] : rest)) onChange(() => sale.cart)
+    else if (sale.cart.lines.some((l) => !find(l.variantId))) setProblem(t('A product of this sale is not in the list here. Go on with it when there is a connection.'))
+    else if (save(cart.lines.length > 0 ? [...rest, now()] : rest)) show(sale)
   }
   const nameOf = (sale: HeldSale) => {
     const [first, ...others] = sale.cart.lines
@@ -70,13 +83,13 @@ export function HeldSales({ locationId, cart, onChange, find }: Props) {
   return (
     <div className="held" role="group" aria-label={t('Sales on hold')}>
       {cart.lines.length > 0 && (
-        <button type="button" className="secondary" disabled={held.length >= most} onClick={hold}>
+        <button type="button" className="secondary" disabled={held.length >= most || isScanning} onClick={hold}>
           {t('Hold this sale')}
         </button>
       )}
       {held.map((sale) => (
         <span key={sale.id} className="held-sale">
-          <button type="button" className="secondary" onClick={() => take(sale.id)}>
+          <button type="button" className="secondary" disabled={isScanning} onClick={() => take(sale.id)}>
             {t('Go on with {name}', { name: nameOf(sale) })} <small>{formatClock(sale.at).slice(0, 5)}</small>
           </button>
           <button
@@ -89,7 +102,7 @@ export function HeldSales({ locationId, cart, onChange, find }: Props) {
           </button>
         </span>
       ))}
-      {isFull && <p className="error">{t('This browser could not save it. Its storage may be full.')}</p>}
+      {problem && <p className="error">{problem}</p>}
     </div>
   )
 }

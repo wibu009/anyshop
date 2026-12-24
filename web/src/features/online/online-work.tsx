@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { GatewayPayment, OnlineOrder, Shipment } from './types'
 import { useSensitiveAction } from '../account/use-sensitive-action'
 import { can, useUser } from '../account/user-context'
+import { keepEnter } from '../orders/scanner'
 import type { Order } from '../orders/types'
 import { BankRefunds, RemoveDetails } from '../payments/bank-refunds'
 import { CounterPayment, takeText, useCounterPayment } from '../payments/counter-payment'
@@ -102,6 +103,7 @@ function HandOverForm({ order, online, onChanged }: Props) {
   return (
     <form
       className="card"
+      onKeyDown={keepEnter}
       onSubmit={(e) => {
         e.preventDefault()
         void run(async () => {

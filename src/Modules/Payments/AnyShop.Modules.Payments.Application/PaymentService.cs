@@ -163,6 +163,12 @@ internal sealed class PaymentService(
             return PaymentErrors.OriginalSource(most);
         }
 
+        if (refund.Cash > 0 && await source.GetOwnTransfersAsync(refund.OrderId, ct) is var own and > 0
+            && account.RefundedIn(PaymentMethod.Cash) + refund.Cash > Math.Max(0, account.Paid - own))
+        {
+            return PaymentErrors.OwnTransfer;
+        }
+
         foreach (var (method, amount) in new[] { (PaymentMethod.Exchange, refund.ExchangeCredit), (PaymentMethod.Cash, refund.Cash) })
         {
             if (amount == 0)

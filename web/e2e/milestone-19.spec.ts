@@ -49,16 +49,24 @@ test('a customer pays a part by bank transfer while another sale waits, and gets
 
   // The first customer forgot something. The next one is served in between, even if the page is loaded again.
   await tap(`AI - Tea ${id}`)
+  await page.getByRole('button', { name: 'Bank transfer', exact: true }).click()
+  const message = page.getByText(/^POS[A-Z0-9]{7}$/)
+  const first = await message.textContent()
   await page.getByRole('button', { name: 'Hold this sale' }).click()
   await expect(page.getByText('Scan or tap the first product.')).toBeVisible()
   await page.reload()
   await page.getByLabel('Location').selectOption({ label: sandbox })
   await tap(`AI - Cup ${id}`)
+  // Money and messages of one customer never show up at the next one.
+  await expect(page.getByRole('button', { name: 'Cash', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByLabel(/Cash received/).fill('500000')
   await page.getByRole('button', { name: `Go on with AI - Tea ${id}` }).click()
   await expect(page.getByText('Total: 80,000 VND')).toBeVisible()
   await expect(page.getByRole('button', { name: `Go on with AI - Cup ${id}` })).toBeVisible()
 
+  await expect(message).toHaveText(first!)
   await page.getByRole('button', { name: 'Some of both' }).click()
+  await expect(page.getByLabel(/Cash received/)).toHaveCount(0)
   const finish = page.getByRole('button', { name: 'Everything is paid, complete sale' })
   await expect(finish).toBeDisabled()
   await page.getByLabel('By bank transfer').fill('80000')

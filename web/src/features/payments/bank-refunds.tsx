@@ -84,9 +84,13 @@ function RefundCard({ order, request, onChanged }: Props & { request: RefundRequ
 /** What the shop still owes for an order, and the refunds to a bank account that somebody asked for. */
 export function BankRefunds({ order, onChanged, canAsk = true }: Props & { canAsk?: boolean }) {
   const user = useUser()
+  const mayAsk = can(user, 'ConfirmPayments') || (!order.online && can(user, 'TakeReturns'))
   return (
     <>
-      {order.owed !== '0' && canAsk && can(user, 'ConfirmPayments') && <RefundForm key={`${order.owed} ${order.refundRequests.length}`} order={order} onChanged={onChanged} />}
+      {order.owed !== '0' && canAsk && !mayAsk && order.refundRequests.every((r) => r.status !== 'Waiting') && (
+        <p className="warning">{t('The shop owes the customer {owed}. Somebody who may ask for refunds has to go on here.', { owed: formatMoney(order.owed, order.currency) })}</p>
+      )}
+      {order.owed !== '0' && canAsk && mayAsk && <RefundForm key={`${order.owed} ${order.refundRequests.length}`} order={order} onChanged={onChanged} />}
       {order.refundRequests.map((request) => (
         <RefundCard key={request.id} order={order} request={request} onChanged={onChanged} />
       ))}

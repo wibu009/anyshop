@@ -110,6 +110,40 @@ public sealed class CounterPaymentTests : IAsyncLifetime
         async Task<List<OwedSale>> OwedAsync() => await _shop.GetAsync<List<OwedSale>>("/api/orders/owed");
     }
 
+    /// <summary>One person alone could otherwise invent a transfer and take the cash.</summary>
+    [Fact]
+    public async Task Whoever_records_a_transfer_does_not_pay_it_back_in_cash()
+    {
+        var book = await _shop.AddBookAsync(stock: 9);
+        var cashier = (await _shop.AddStaffAsync([Permission.Sell, Permission.TakeTransfers, Permission.TakeReturns])).Client;
+        var other = (await _shop.AddStaffAsync([Permission.TakeReturns])).Client;
+        async Task<OrderResponse> BuyAsync(decimal? transfer) => (await SellAsync(book, transfer, cashier)).Read<OrderResponse>();
+        Task<Reply> BackAsync(HttpClient who, OrderResponse order, bool refundLater = false) => who.SendAsync(HttpMethod.Post, "/api/returns", new
+        {
+            id = Guid.NewGuid(), orderId = order.Id, refundLater, lines = new[] { new { orderLineId = order.Lines[0].Id, quantity = 1, condition = "Resellable" } },
+        });
+        Task<Reply> SwapAsync(OrderResponse order) => cashier.SendAsync(HttpMethod.Post, "/api/exchanges", new
+        {
+            id = Guid.NewGuid(), orderId = order.Id, expectedDifference = 0, lines = new[] { new { variantId = book, quantity = 1 } },
+            returnedLines = new[] { new { orderLineId = order.Lines[0].Id, quantity = 1, condition = "Resellable" } },
+        });
+
+        var order = await BuyAsync(80_000);
+        Assert.Equal("own_transfer", (await BackAsync(cashier, order)).ErrorCode);
+        Assert.Equal("own_transfer", (await BackAsync(cashier, await BuyAsync(30_000))).ErrorCode);
+        Assert.Equal(HttpStatusCode.Created, (await BackAsync(cashier, await BuyAsync(null))).Status);
+        // Exchanging it in between does not help, but cash stays cash.
+        Assert.Equal("own_transfer", (await BackAsync(cashier, (await SwapAsync((await SwapAsync(order)).Read<OrderResponse>())).Read<OrderResponse>())).ErrorCode);
+        Assert.Equal(HttpStatusCode.Created, (await BackAsync(cashier, (await SwapAsync(await BuyAsync(null))).Read<OrderResponse>())).Status);
+        Assert.Equal(HttpStatusCode.Created, (await BackAsync(other, await BuyAsync(80_000))).Status);
+
+        // The way that always works: the customer gets a transfer, and somebody else approves it.
+        var later = await BuyAsync(80_000);
+        Assert.Equal(HttpStatusCode.Created, (await BackAsync(cashier, later, refundLater: true)).Status);
+        Assert.Equal(HttpStatusCode.OK, (await cashier.SendAsync(HttpMethod.Post, "/api/refund-requests", new { id = Guid.NewGuid(), orderId = later.Id, amount = 80_000, destination = "1" })).Status);
+        await _shop.CheckBooksAsync();
+    }
+
     [Fact]
     public async Task An_exchange_and_an_order_that_is_picked_up_can_be_paid_by_transfer()
     {
