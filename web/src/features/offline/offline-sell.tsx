@@ -3,7 +3,7 @@ import { priceSale, PricingError, type Priced } from './pricing'
 import type { Remembered, WaitingSale } from './till-store'
 import { saveSale } from './till-store'
 import type { OfflineLine } from './types'
-import { useTill } from './use-till'
+import { canSellOffline, hasUnansweredSale, useTill } from './use-till'
 import { addToCart, emptyCart, readCart, type Cart, type SellItem } from '../orders/cart'
 import { CartEditor } from '../orders/cart-editor'
 import { ProductTiles } from '../orders/product-tiles'
@@ -27,6 +27,30 @@ function subtract(a: string, b: string, decimals: number) {
   return decimals === 0 ? text : `${text.slice(0, -decimals)}.${text.slice(-decimals)}`
 }
 
+const mostPieces = 1_000_000
+
+/** What the server would refuse must not be sold here either: once the customer has left, nobody can correct it. */
+function check(lines: OfflineLine[]) {
+  if (lines.length > 200) throw new PricingError('A sale can have at most 200 products.')
+  const serials = new Set<string>()
+  for (const line of lines) {
+    if (line.serial === undefined) {
+      if (!/^[1-9]\d*$/.test(line.quantity ?? '') || Number(line.quantity) > mostPieces) throw new PricingError('A quantity must be a whole number, without dots or commas.')
+    } else {
+      if (line.serial.length > 64) throw new PricingError('This is not a serial number.')
+      const piece = `${line.variantId} ${line.serial}`
+      if (serials.has(piece)) throw new PricingError(`The serial number ${line.serial} is in the cart twice.`)
+      serials.add(piece)
+    }
+  }
+  if (lines.some((l) => !isPercent(l.discount?.percent))) throw new PricingError('A discount can have at most 2 decimal places.')
+}
+
+const isPercent = (percent: string | undefined) => percent === undefined || /^\d{1,3}(\.\d{1,2})?$/.test(percent)
+
+/** An amount as the currency has it, such as 20000 or 12.50. */
+const isAmount = (text: string, decimals: number) => (decimals === 0 ? /^\d{1,12}$/ : new RegExp(`^\\d{1,12}(\\.\\d{1,${decimals}})?$`)).test(text)
+
 /** Finds products and calculates like the server, with the price list that the browser saved (rule 8.5). */
 function usePriceList({ list, shop }: Remembered, sales: WaitingSale[]) {
   return useMemo(() => {
@@ -45,16 +69,20 @@ function usePriceList({ list, shop }: Remembered, sales: WaitingSale[]) {
       if (found.length !== 1) throw new Error('The saved price list does not have this code.')
       return { variantId: found[0]!.variantId, serial: found[0]!.serial }
     }
-    const toLines = (cart: Cart): OfflineLine[] | undefined =>
-      readCart(cart)?.lines.map((line) => {
+    const toLines = (cart: Cart): OfflineLine[] | undefined => {
+      const lines = readCart(cart)?.lines.map((line): OfflineLine => {
         const item = details.get(line.variantId)!
         const serial = line.serial && clean(line.serial)
         if (serial && sold.has(`${line.variantId} ${serial}`)) throw new PricingError(`The serial number ${serial} was sold here already.`)
         const own = serial && list.pieces.find((p) => p.variantId === line.variantId && p.serial === serial)?.price
-        return { ...line, ...(serial && { serial }), unitPrice: own || item.price, taxRate: item.taxRate }
+        return { ...line, ...(serial ? { serial } : { quantity: line.quantity?.trim() }), unitPrice: own || item.price, taxRate: item.taxRate }
       })
+      if (lines) check(lines)
+      if (!isPercent(readCart(cart)?.discount?.percent)) throw new PricingError('A discount can have at most 2 decimal places.')
+      return lines
+    }
     const price = (lines: OfflineLine[], cart: Cart) =>
-      priceSale(lines.map((l) => ({ ...l, quantity: l.quantity?.trim() ?? '1' })), readCart(cart)?.discount, {
+      priceSale(lines.map((l) => ({ ...l, quantity: l.quantity ?? '1' })), readCart(cart)?.discount, {
         currencyDecimals: shop.currencyDecimals, pricesIncludeTax: list.pricesIncludeTax, maxDiscountPercent: list.maxDiscountPercent,
       })
     return { items, find: (id: string) => byId.get(id), details, scan, piecesOf: (id: string) => pieces.filter((p) => p.variantId === id).map((p) => ({ serial: p.serial, note: null })), toLines, price }
@@ -82,6 +110,7 @@ export function OfflineSell({ remembered, onLeave }: { remembered: Remembered; o
   const [cashReceived, setCashReceived] = useState('')
   const [sold, setSold] = useState<WaitingSale>()
   const { busy, error, run } = useAction()
+  const canSell = canSellOffline(till)
 
   const { sale, problem } = calculate(() => {
     const lines = prices.toLines(cart)
@@ -89,7 +118,12 @@ export function OfflineSell({ remembered, onLeave }: { remembered: Remembered; o
   })
   const hasDiscount = Boolean(cart.discount || cart.lines.some((l) => l.discount))
   const needsReason = hasDiscount && list.discountReasonRequired && !cart.discountReason.trim()
-  const isTooLittle = Boolean(sale && cashReceived && isLess(cashReceived, sale.priced.total))
+  const received = cashReceived.trim()
+  const cashProblem =
+    !sale || !received ? undefined
+    : !isAmount(received, shop.currencyDecimals) ? 'Enter an amount, without spaces, commas or unneeded dots.'
+    : isLess(received, sale.priced.total) ? 'This is less than the total.'
+    : undefined
   const quote = sale && {
     currency: shop.currency, subtotal: sale.priced.subtotal, discount: sale.priced.discount, tax: sale.priced.tax, total: sale.priced.total,
     lines: sale.lines.map((l, i) => ({
@@ -102,14 +136,14 @@ export function OfflineSell({ remembered, onLeave }: { remembered: Remembered; o
     void run(async () => {
       if (!sale || !quote) return
       const [id, soldAt] = [crypto.randomUUID(), new Date()]
-      const change = cashReceived ? subtract(cashReceived, quote.total, shop.currencyDecimals) : null
+      const change = received ? subtract(received, quote.total, shop.currencyDecimals) : null
       const saved = await saveSale(list.prefix, (number) => ({
         sale: {
           id, tillId: till.till!.id, number, soldAt: soldAt.toISOString(), soldBy: user.id, pricesFrom: list.at, pricesIncludeTax: list.pricesIncludeTax,
           lines: sale.lines, total: quote.total,
           ...(cart.discount.trim() && { discount: readCart(cart)?.discount }),
           ...(hasDiscount && cart.discountReason.trim() && { discountReason: cart.discountReason.trim() }),
-          ...(cashReceived && { cashReceived }),
+          ...(received && { cashReceived: received }),
           ...(shiftId && { cashShiftId: shiftId }),
         },
         receipt: {
@@ -119,7 +153,7 @@ export function OfflineSell({ remembered, onLeave }: { remembered: Remembered; o
             const item = prices.details.get(l.variantId)!
             return { ...l, id: String(i), productName: item.productName, options: item.options, orderDiscount: '0' }
           }),
-          payments: [{ id, method: 'Cash', amount: quote.total, cashReceived: cashReceived || null, change }],
+          payments: [{ id, method: 'Cash', amount: quote.total, cashReceived: received || null, change }],
         },
       }))
       setSold(saved)
@@ -136,6 +170,17 @@ export function OfflineSell({ remembered, onLeave }: { remembered: Remembered; o
       {till.isConnected && (
         <p className="success no-print" role="status">
           There is a connection. <a href="#/sell" onClick={onLeave}>Go on on the normal page</a>
+        </p>
+      )}
+      {!canSell && (
+        <p className="error no-print" role="alert">
+          The saved prices are too old, or the clock of this computer is wrong. Connect to the server before you go on selling.
+        </p>
+      )}
+      {hasUnansweredSale(user.id) && (
+        <p className="warning no-print" role="status">
+          The server did not confirm the last sale on the normal page. It may be saved. Do not enter it here again: open the page “Sell” once there is a connection,
+          and send it again there.
         </p>
       )}
       <p className="muted no-print">
@@ -214,12 +259,12 @@ export function OfflineSell({ remembered, onLeave }: { remembered: Remembered; o
             <ErrorBox error={problem ?? error} />
             <p className="total">Total: {quote ? formatMoney(quote.total, quote.currency) : '—'}</p>
             {quote && (
-              <Field label="Cash received (optional, shows the change)" error={isTooLittle ? 'This is less than the total.' : undefined}>
+              <Field label="Cash received (optional, shows the change)" error={cashProblem}>
                 <MoneyInput value={cashReceived} onChange={setCashReceived} />
               </Field>
             )}
             {needsReason && <p className="muted">Say why there is a discount.</p>}
-            <button disabled={!quote || isScanning || isTooLittle || needsReason}>Take cash and complete sale</button>
+            <button disabled={!quote || isScanning || cashProblem !== undefined || needsReason || !canSell}>Take cash and complete sale</button>
           </aside>
         </fieldset>
       </form>

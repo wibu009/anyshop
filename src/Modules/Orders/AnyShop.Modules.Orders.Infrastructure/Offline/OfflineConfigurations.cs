@@ -27,6 +27,7 @@ internal sealed class OfflineConfigurations : IEntityTypeConfiguration<OfflineTi
         builder.Property(s => s.Status).HasConversion<string>().HasMaxLength(20);
         builder.Property(s => s.ReviewNote).HasMaxLength(300);
         builder.Ignore(s => s.NeedsReview);
+        builder.Ignore(s => s.Seller);
         builder.HasActor(s => s.ReceivedBy, "received_by");
         builder.HasActor(s => s.ReviewedBy!, "reviewed_by");
         builder.HasIndex(s => s.ReceivedAt).HasFilter("reviewed_at IS NULL AND (status = 'Waiting' OR cardinality(problems) > 0)");

@@ -28,8 +28,12 @@ public interface IInventory
     /// <summary>All pieces with a serial number that can be sold at the location, for a till without a connection.</summary>
     Task<IReadOnlyList<UnitInfo>> GetFreeUnitsAsync(Guid locationId, CancellationToken ct);
 
-    /// <summary>The pieces with these serial numbers, wherever they are.</summary>
-    Task<IReadOnlyDictionary<SerialNumber, UnitInfo>> FindAnyUnitsAsync(IReadOnlyCollection<SerialNumber> serials, CancellationToken ct);
+    /// <summary>The pieces with these serial numbers, wherever they are, and whether they are at the location. An order may hold them.</summary>
+    Task<IReadOnlyDictionary<SerialNumber, (UnitInfo Unit, bool IsHere)>> FindAnyUnitsAsync(
+        Guid locationId, IReadOnlyCollection<SerialNumber> serials, CancellationToken ct);
+
+    /// <summary>Which of these products were counted at the location after this moment.</summary>
+    Task<IReadOnlyCollection<Guid>> GetCountedSinceAsync(Guid locationId, IReadOnlyCollection<Guid> variantIds, DateTimeOffset since, CancellationToken ct);
 
     /// <summary>
     /// Takes goods out of stock that are gone already, because they were sold without a connection. The stock may become

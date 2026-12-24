@@ -87,4 +87,12 @@ export const saveSale = (prefix: string, make: (number: string) => WaitingSale) 
 
 export const updateSale = (sale: WaitingSale) => change(async (_, sales) => void sales.put(sale))
 
-export const removeSale = (id: string) => change(async (_, sales) => void sales.delete(id))
+/** It arrived. Its pieces are gone, although the saved price list still has them until it is loaded again. */
+export const removeSale = ({ sale }: WaitingSale) =>
+  change(async (state, sales) => {
+    sales.delete(sale.id)
+    const remembered = await result<Remembered | undefined>(state.get('remembered'))
+    if (!remembered || !sale.lines.some((l) => l.serial)) return
+    const isSold = (p: { variantId: string; serial: string }) => sale.lines.some((l) => l.variantId === p.variantId && l.serial === p.serial)
+    state.put({ ...remembered, list: { ...remembered.list, pieces: remembered.list.pieces.filter((p) => !isSold(p)) } }, 'remembered')
+  })

@@ -4,6 +4,7 @@ using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Identity.Contracts;
+using AnyShop.Modules.Orders.Domain.Offline;
 using AnyShop.Modules.Orders.Domain.Orders;
 using AnyShop.Modules.Orders.Domain.Returns;
 using AnyShop.Modules.Payments.Contracts;
@@ -53,6 +54,18 @@ internal sealed class GetOrderQueryHandler(IReadDb db, OnlineOrderReader online,
             [.. money.Refunds.Select(r => new RefundResponse(r.Id, r.ReturnId, r.Method, r.Amount, r.CreatedAt, names[r.Actor]))],
             [.. returns.Select(r => new ReturnResponse(r.Id, r.LocationId, r.Amount, exchangedFor.GetValueOrDefault(r.Id), r.CreatedAt, names[r.Actor],
                 [.. r.Lines.Select(l => new ReturnLineResponse(l.OrderLineId, l.Quantity, l.Condition.ToString(), l.Amount))]))],
-            await online.ReadAsync(order, ct));
+            await online.ReadAsync(order, ct), await FindOriginAsync(order.Id, ct));
+    }
+
+    private async Task<OfflineOrigin?> FindOriginAsync(Guid orderId, CancellationToken ct)
+    {
+        if (await db.Query<OfflineSale>().Where(s => s.Id == orderId).Join(db.Query<OfflineTill>(), s => s.TillId, t => t.Id, (sale, till) => new { Sale = sale, till.Name })
+            .SingleOrDefaultAsync(ct) is not { } origin)
+        {
+            return null;
+        }
+
+        var seller = origin.Sale.Seller;
+        return new OfflineOrigin(origin.Name, (await actorNames.LoadAsync([seller], ct))[seller], origin.Sale.ReceivedAt);
     }
 }

@@ -31,7 +31,7 @@ import { SuppliersPage } from '../features/inventory/pages/suppliers-page'
 import { WriteOffPage } from '../features/inventory/pages/write-off-page'
 import { OfflineSalesPage } from '../features/offline/pages/offline-sales-page'
 import { TillPage } from '../features/offline/pages/till-page'
-import { canSellOffline, TillContext, useTill, useTillState } from '../features/offline/use-till'
+import { canSellOffline, hasUnansweredSale, TillContext, useTill, useTillState } from '../features/offline/use-till'
 import { DeliveryCashPage } from '../features/online/pages/delivery-cash-page'
 import { OnlineOrdersPage } from '../features/online/pages/online-orders-page'
 import { WebShopPage } from '../features/online/pages/web-shop-page'
@@ -43,7 +43,7 @@ import { ReceiptPage } from '../features/orders/pages/receipt-page'
 import { SellPage } from '../features/orders/pages/sell-page'
 import { CashPage } from '../features/payments/pages/cash-page'
 import { ShiftPage } from '../features/payments/pages/shift-page'
-import { accountChangedEvent, api, ApiError, NoAnswerError, signedOutEvent } from '../shared/api/client'
+import { accountChangedEvent, api, ApiError, NoAnswerError, noAnswerEvent, signedOutEvent } from '../shared/api/client'
 import { setShopFormat, shopName, type Shop } from '../shared/lib/format'
 import { UserIdContext } from '../shared/hooks/use-safe-submit'
 import { ErrorBoundary } from '../shared/ui/error-boundary'
@@ -134,6 +134,9 @@ function Page({ path, onAccountChanged }: { path: string[]; onAccountChanged: ()
   }
 }
 
+/** A till has to know quickly that the server is away. */
+const connectionCheck = 6_000
+
 /**
  * undefined while loading, null when nobody is signed in. Read again on every page, because the owner may have changed
  * the role, or a passkey was added on another device.
@@ -144,7 +147,7 @@ function useSession(page: string) {
   const [isConnected, setIsConnected] = useState(true)
   const reload = useCallback(async () => {
     try {
-      setUser(await api.get<User>('/auth/me'))
+      setUser(await api.get<User>('/auth/me', connectionCheck))
       setError(undefined)
       setIsConnected(true)
     } catch (e) {
@@ -173,10 +176,13 @@ function useSession(page: string) {
     // The browser notices a lost cable at once. A server that is away shows up with the next request.
     window.addEventListener('offline', refresh)
     window.addEventListener('online', refresh)
-    const timer = isConnected ? undefined : setInterval(refresh, 10_000)
+    // While there is a connection, a request without an answer is a reason to look. Without one, look again and again.
+    if (isConnected) window.addEventListener(noAnswerEvent, refresh)
+    const timer = setInterval(refresh, isConnected ? 60_000 : 10_000)
     return () => {
       window.removeEventListener('offline', refresh)
       window.removeEventListener('online', refresh)
+      window.removeEventListener(noAnswerEvent, refresh)
       clearInterval(timer)
     }
   }, [refresh, isConnected])
@@ -207,6 +213,7 @@ function TillNotice({ page }: { page?: string }) {
       {!till.isConnected && (
         <p className="warning" role="status">
           There is no connection to the server. {canSellOffline(till) && <a href="#/till">Go on selling without it</a>}
+          {till.remembered && hasUnansweredSale(till.remembered.user.id) && ' Do not enter your last sale again: it may be saved.'}
         </p>
       )}
       {till.sales.length > 0 && (
@@ -256,7 +263,18 @@ export function App() {
       </TillContext>
     )
   }
-  if (user === null) return <SignInPage onSignedIn={reload} />
+  if (user === null) {
+    return (
+      <>
+        {till.sales.length > 0 && (
+          <p className="warning alone-notice" role="status">
+            {till.sales.length === 1 ? 'One sale is' : `${till.sales.length} sales are`} only in this browser. Sign in, and they are sent.
+          </p>
+        )}
+        <SignInPage onSignedIn={reload} />
+      </>
+    )
+  }
   if (!user || !shop.isReady) {
     const failure = error ?? shop.error
     return <main className="alone">{failure ? <ErrorBox error={failure} /> : <p>Loading…</p>}</main>

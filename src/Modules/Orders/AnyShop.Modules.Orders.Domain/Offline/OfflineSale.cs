@@ -51,6 +51,9 @@ public sealed class OfflineSale
     public Actor? ReviewedBy { get; private set; }
     public string? ReviewNote { get; private set; }
 
+    /// <summary>The person who was signed in at the till.</summary>
+    public Actor Seller => ReceivedBy.Id == SoldBy ? ReceivedBy : new Actor(ActorType.Human, SoldBy, OnBehalfOfId: null);
+
     public bool NeedsReview => ReviewedAt is null && (Status == OfflineSaleStatus.Waiting || Problems.Count > 0);
 
     public static OfflineSale Receive(
@@ -64,6 +67,9 @@ public sealed class OfflineSale
 
     /// <summary>It became an order.</summary>
     public void Record(IReadOnlyList<string> problems) => (Status, Problems) = (OfflineSaleStatus.Recorded, problems);
+
+    /// <summary>A person let it into the books, and nothing about it was left to look at.</summary>
+    public void Settle(Actor actor, DateTimeOffset now) => (ReviewedAt, ReviewedBy) = (now, actor);
 
     /// <summary>It stays out of the books until a person decides.</summary>
     public void Hold(string problem) => Problems = [problem];
@@ -80,8 +86,15 @@ public sealed class OfflineSale
             return OfflineErrors.InTheBooks;
         }
 
+        ReviewNote = note ?? ReviewNote;
+        if (isReal && Status == OfflineSaleStatus.Waiting)
+        {
+            // The caller records it now. If that shows problems, the sale stays in the list, so somebody sees them.
+            return Result.Success;
+        }
+
         Status = isReal ? Status : OfflineSaleStatus.Rejected;
-        (ReviewedAt, ReviewedBy, ReviewNote) = (now, actor, note);
+        (ReviewedAt, ReviewedBy) = (now, actor);
         return Result.Success;
     }
 }

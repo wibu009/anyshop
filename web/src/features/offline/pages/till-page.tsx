@@ -14,7 +14,7 @@ import { Field, fieldError } from '../../../shared/ui/field'
 
 /** The sales that only this browser has. */
 export function WaitingSales() {
-  const { sales, isSending, isConnected, send, load } = useTill()
+  const { sales, isSending, isConnected, isSignedOut, send, load } = useTill()
   const { error, run } = useAction()
   if (sales.length === 0) return null
   return (
@@ -22,7 +22,9 @@ export function WaitingSales() {
       <h2>Not sent yet</h2>
       <p className="muted">Only this browser has these sales. Do not clear its data before they are sent. They are sent by themselves once there is a connection.</p>
       <ul>
-        {sales.map(({ sale, receipt, problem }) => (
+        {sales.map((waiting) => {
+          const { sale, receipt, problem } = waiting
+          return (
           <li key={sale.id}>
             {sale.number}, {formatMoney(sale.total, receipt.currency)}, {formatTime(sale.soldAt)}
             {problem && (
@@ -31,16 +33,18 @@ export function WaitingSales() {
                 <button
                   type="button"
                   className="plain"
-                  onClick={() => confirm(`Forget the sale ${sale.number}? It will be nowhere any more.`) && void run(async () => (await removeSale(sale.id), await load()))}
+                  onClick={() => confirm(`Forget the sale ${sale.number}? It will be nowhere any more.`) && void run(async () => (await removeSale(waiting), await load()))}
                 >
                   Forget it
                 </button>
               </div>
             )}
           </li>
-        ))}
+          )
+        })}
       </ul>
-      <button type="button" className="secondary" disabled={isSending || !isConnected} onClick={() => void run(send)}>
+      {isConnected && isSignedOut && <p className="warning">Your session has ended. Sign in again, and they are sent.</p>}
+      <button type="button" className="secondary" disabled={isSending || !isConnected || isSignedOut} onClick={() => void run(send)}>
         {isSending ? 'Sending…' : 'Send now'}
       </button>
       <ErrorBox error={error} />
@@ -91,10 +95,13 @@ export function TillPage({ onLeave }: { onLeave?: () => void }) {
   const { till, remembered, isLoaded, isConnected, refresh } = state
   const { busy, error, run } = useAction()
   const [isSelling, setIsSelling] = useState(!isConnected)
+  const [hasShown, setHasShown] = useState(false)
   // It stays, so a cart does not disappear in the moment when the connection comes back.
   if (!isConnected && !isSelling) setIsSelling(true)
   if (!isLoaded) return <p>Loading…</p>
-  if (remembered && canSellOffline(state) && isSelling) {
+  // It also stays when the prices get too old, so the last receipt and the cart do not disappear.
+  if (remembered && (canSellOffline(state) || hasShown) && isSelling) {
+    if (!hasShown) setHasShown(true)
     return (
       <>
         <OfflineSell remembered={remembered} onLeave={onLeave} />
@@ -134,7 +141,7 @@ export function TillPage({ onLeave }: { onLeave?: () => void }) {
             <dt>Products</dt>
             <dd>{remembered.list.items.length}</dd>
           </dl>
-          <p className="muted">The prices are saved again every few minutes. When the connection is gone, open this page and sell. Signing out also removes the saved prices.</p>
+          <p className="muted">The prices are saved again every few minutes. When the connection is gone, open this page and sell. Signing out also removes the saved prices, but never a sale that is not sent.</p>
           <button type="button" className="secondary" disabled={busy} onClick={() => void run(refresh)}>
             Save the prices now
           </button>{' '}

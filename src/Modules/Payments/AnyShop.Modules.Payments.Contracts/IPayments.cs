@@ -2,6 +2,18 @@ using AnyShop.Common.Domain.Results;
 
 namespace AnyShop.Modules.Payments.Contracts;
 
+public enum OfflineCash
+{
+    /// <summary>It belongs to the open shift.</summary>
+    InShift,
+
+    /// <summary>The shift was open during the sale, and was closed before the server heard of it.</summary>
+    ShiftClosed,
+
+    /// <summary>No shift that was open at this location at that time.</summary>
+    NoShift,
+}
+
 /// <summary>What other modules may use from payments. Changes must run inside a transaction.</summary>
 public interface IPayments
 {
@@ -13,8 +25,7 @@ public interface IPayments
     /// refused. If the shift was closed in the meantime, its cash was counted with this money, and it stays as it is
     /// (rule 7.7).
     /// </summary>
-    /// <returns>False if the money belongs to no open shift.</returns>
-    Task<bool> RecordOfflineSaleAsync(Guid orderId, Guid locationId, decimal cash, decimal? cashReceived, Guid? cashShiftId, DateTimeOffset paidAt, CancellationToken ct);
+    Task<OfflineCash> RecordOfflineSaleAsync(Guid orderId, Guid locationId, decimal cash, decimal? cashReceived, Guid? cashShiftId, DateTimeOffset paidAt, CancellationToken ct);
 
     /// <summary>A person saw this money on the bank account (rule 6.3). It counts even if it is too much, too little or too late.</summary>
     /// <param name="id">Chosen by the client. Recording the same one again changes nothing.</param>

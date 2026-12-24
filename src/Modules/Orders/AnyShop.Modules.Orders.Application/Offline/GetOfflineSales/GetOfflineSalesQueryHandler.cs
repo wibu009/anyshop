@@ -29,13 +29,11 @@ internal sealed class GetOfflineSalesQueryHandler(IReadDb db, ICatalog catalog, 
         // Products are never deleted, but a sale that waits may name one that never existed.
         var known = (await catalog.GetAllAsync(ct)).ToDictionary(v => v.Variant.Id, v => v.Variant.Label);
         var names = await actorNames.LoadAsync(
-            [.. rows.Select(x => SellerOf(x.Sale)), .. rows.Select(x => x.Sale.ReviewedBy).OfType<Actor>()], ct);
+            [.. rows.Select(x => x.Sale.Seller), .. rows.Select(x => x.Sale.ReviewedBy).OfType<Actor>()], ct);
         return rows.ConvertAll(x => new OfflineSaleResponse(x.Sale.Id, x.Sale.Number, x.Till.Name, x.Sale.Status.ToString(),
-            x.Sale.Status == OfflineSaleStatus.Recorded, x.Sale.NeedsReview, x.Sale.Total, x.Sale.SoldAt, names[SellerOf(x.Sale)], x.Sale.ReceivedAt, x.Sale.Problems,
+            x.Sale.Status == OfflineSaleStatus.Recorded, x.Sale.NeedsReview, x.Sale.Total, x.Sale.SoldAt, names[x.Sale.Seller], x.Sale.ReceivedAt, x.Sale.Problems,
             sent[x.Sale.Id].Lines!.ConvertAll(l => new OfflineSaleLineResponse(known.GetValueOrDefault(l.VariantId, "Unknown product"), l.Serial, l.Quantity ?? 1,
-                l.UnitPrice!.Value)),
+                l.UnitPrice ?? 0)),
             x.Sale.ReviewedAt, x.Sale.ReviewedBy is null ? null : names[x.Sale.ReviewedBy], x.Sale.ReviewNote));
     }
-
-    private static Actor SellerOf(OfflineSale sale) => sale.ReceivedBy.Id == sale.SoldBy ? sale.ReceivedBy : new(ActorType.Human, sale.SoldBy, OnBehalfOfId: null);
 }

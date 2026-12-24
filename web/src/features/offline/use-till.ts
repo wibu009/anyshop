@@ -63,10 +63,10 @@ function useTillState(user: User | null | undefined, isConnected: boolean) {
       for (const waiting of await readSales()) {
         try {
           await api.post<void>('/offline-sales', waiting.sale)
-          await removeSale(waiting.sale.id)
+          await removeSale(waiting)
         } catch (e) {
           // Without an answer or a session, all others would fail as well.
-          if (!(e instanceof ApiError) || e.status === 401 || e.status >= 500) break
+          if (!(e instanceof ApiError) || e.status === 401) break
           await updateSale({ ...waiting, problem: e.message })
         }
       }
@@ -77,7 +77,13 @@ function useTillState(user: User | null | undefined, isConnected: boolean) {
     }
   }, [load])
 
-  useEffect(() => void load(), [load])
+  useEffect(() => {
+    void load()
+    // Another tab may have sold something.
+    const again = () => void load()
+    window.addEventListener('focus', again)
+    return () => window.removeEventListener('focus', again)
+  }, [load])
 
   const isWorking = Boolean(user && isConnected && !user.mustChangePassword && can(user, 'Sell'))
   useEffect(() => {
@@ -98,8 +104,8 @@ function useTillState(user: User | null | undefined, isConnected: boolean) {
   }, [load])
 
   return useMemo(
-    () => ({ till, remembered, sales, isLoaded, isSending, isConnected, load, refresh, send, forgetUser }),
-    [till, remembered, sales, isLoaded, isSending, isConnected, load, refresh, send, forgetUser],
+    () => ({ till, remembered, sales, isLoaded, isSending, isConnected, isSignedOut: user === null, load, refresh, send, forgetUser }),
+    [till, remembered, sales, isLoaded, isSending, isConnected, user, load, refresh, send, forgetUser],
   )
 }
 
@@ -115,5 +121,18 @@ export function useTill() {
 
 export { useTillState }
 
-/** Sales need a price list that is not too old (rule 8.5). */
-export const canSellOffline = (till: TillState) => till.remembered !== undefined && new Date(till.remembered.list.goodUntil) > new Date()
+/** Clocks are never exactly the same. */
+const tolerance = 5 * 60_000
+
+/** Sales need a price list that is not too old (rule 8.5). A clock from before the prices were saved is wrong, so it says nothing about their age. */
+export const canSellOffline = ({ remembered }: Pick<TillState, 'remembered'>) =>
+  remembered !== undefined && new Date(remembered.list.goodUntil) > new Date() && new Date(remembered.list.at).getTime() - tolerance < Date.now()
+
+/** A sale on the normal page whose answer never came. Entering it again would sell it twice. */
+export function hasUnansweredSale(userId: string) {
+  try {
+    return Object.keys(localStorage).some((key) => key.startsWith(`anyshop.unanswered.${userId}.sale.`))
+  } catch {
+    return false
+  }
+}

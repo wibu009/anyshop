@@ -93,7 +93,7 @@ An order has three separate statuses because payment and delivery do not happen 
 - 8.3 If the same serial number was sold twice, both sales are kept and flagged. The system does not guess which is right.
 - 8.4 Offline devices accept only cash or payment methods confirmed outside the app. Refunds need a connection.
 - 8.5 Devices use a cached price list with a limited lifetime. A revoked device cannot sync normally; its waiting sales go to review.
-- 8.6 Offline sales keep their time and the number on the receipt. If their cash shift was closed before they arrive, the shift stays as it is, and the sale says that its cash is part of the difference.
+- 8.6 Offline sales keep their time and the number on the receipt. If their cash shift was closed before they arrive, the shift stays as it is, and the sale says that its cash is part of the difference. Send the sales before you count the stock: if goods were counted in between, the sale says so.
 - 8.7 A serial number that was sold twice leaves the stock once. If the second piece comes back, the customer gets the money, and the piece is received as new goods.
 
 ## 9. Features and configuration

@@ -111,4 +111,6 @@ export interface Order extends OrderSummary {
   returns: GoodsReturn[]
   /** null for a counter sale. */
   online: OnlineOrder | null
+  /** Only for sales that a till made without a connection. */
+  offline: { till: string; soldBy: Actor; receivedAt: string } | null
 }

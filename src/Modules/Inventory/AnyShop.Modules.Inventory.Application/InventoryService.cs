@@ -4,6 +4,7 @@ using AnyShop.Common.Application.Data;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Inventory.Application.Stock;
 using AnyShop.Modules.Inventory.Contracts;
+using AnyShop.Modules.Inventory.Domain.Counts;
 using AnyShop.Modules.Inventory.Domain.Locations;
 using AnyShop.Modules.Inventory.Domain.Stock;
 using Microsoft.EntityFrameworkCore;
@@ -62,10 +63,16 @@ internal sealed class InventoryService(
     public async Task<IReadOnlyList<UnitInfo>> GetFreeUnitsAsync(Guid locationId, CancellationToken ct) =>
         [.. (await db.Query<StockUnit>().Where(u => u.LocationId == locationId && u.Status == UnitStatus.InStock).OrderBy(u => u.Id).ToListAsync(ct)).Select(ToInfo)];
 
-    public async Task<IReadOnlyDictionary<SerialNumber, UnitInfo>> FindAnyUnitsAsync(IReadOnlyCollection<SerialNumber> serials, CancellationToken ct) =>
-        serials.Count == 0 ? new Dictionary<SerialNumber, UnitInfo>()
+    public async Task<IReadOnlyDictionary<SerialNumber, (UnitInfo Unit, bool IsHere)>> FindAnyUnitsAsync(
+        Guid locationId, IReadOnlyCollection<SerialNumber> serials, CancellationToken ct) =>
+        serials.Count == 0 ? new Dictionary<SerialNumber, (UnitInfo Unit, bool IsHere)>()
         : (await stock.GetUnitsBySerialAsync([.. serials.Select(s => s.VariantId)], [.. serials.Select(s => s.Serial)], ct))
-            .Select(ToInfo).ToDictionary(u => new SerialNumber(u.VariantId, u.Serial));
+            .ToDictionary(u => new SerialNumber(u.VariantId, u.Serial), u => (ToInfo(u), u.IsOnHandAt(locationId)));
+
+    public async Task<IReadOnlyCollection<Guid>> GetCountedSinceAsync(
+        Guid locationId, IReadOnlyCollection<Guid> variantIds, DateTimeOffset since, CancellationToken ct) =>
+        await db.Query<StockCount>().Where(c => c.LocationId == locationId && c.Status == CountStatus.Posted && c.FinishedAt > since)
+            .SelectMany(c => c.Lines).Where(l => variantIds.Contains(l.VariantId)).Select(l => l.VariantId).Distinct().ToListAsync(ct);
 
     public async Task<IReadOnlyList<string>> IssueForOfflineSaleAsync(
         Guid orderId, Guid locationId, IReadOnlyCollection<StockLine> lines, CancellationToken ct)
@@ -78,7 +85,7 @@ internal sealed class InventoryService(
     public async Task<IReadOnlyCollection<Guid>> GetOrdersWithMissingGoodsAsync(IReadOnlyCollection<Guid> orderIds, CancellationToken ct) =>
         await db.Query<StockReservation>().Where(r => r.ClosedAt == null && orderIds.Contains(r.OrderId))
             .Where(r => r.UnitId != null
-                ? db.Query<StockUnit>().Any(u => u.Id == r.UnitId && u.Status != UnitStatus.Reserved)
+                ? db.Query<StockUnit>().Any(u => u.Id == r.UnitId && (u.Status != UnitStatus.Reserved || u.OrderId != r.OrderId))
                 : db.Query<StockLevel>().Any(l => l.VariantId == r.VariantId && l.LocationId == r.LocationId && l.OnHand < l.Reserved))
             .Select(r => r.OrderId).Distinct().ToListAsync(ct);
 
@@ -130,6 +137,12 @@ internal sealed class InventoryService(
             {
                 return StockErrors.SerialNotSold(units[unitId].Serial);
             }
+        }
+
+        // An online order may still wait for a piece that was sold without a connection. It gets it back first.
+        foreach (var (line, _, _) in lines.Where(l => l.IsResellable && l.Line.UnitId is not null))
+        {
+            await reservations.HoldAgainAsync(units[line.UnitId!.Value], ct);
         }
 
         // A piece from an offline sale that the books did not know. The shop receives it again, so it gets a cost.

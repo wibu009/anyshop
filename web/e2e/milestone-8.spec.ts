@@ -62,6 +62,14 @@ test('a till sells without a connection, also after a restart, and everything ar
   await expect(page.getByRole('listitem').filter({ hasText: '-000001' })).toContainText('12,000 VND')
   await page.getByLabel('Find a product to tap').fill(name)
   await page.getByRole('button', { name }).first().click()
+  // What the server would refuse later is refused now, while the customer is still here.
+  await page.getByLabel(`Quantity of ${name}`).fill('1.5')
+  await expect(page.getByRole('alert')).toContainText('whole number')
+  await expect(page.getByRole('button', { name: 'Take cash and complete sale' })).toBeDisabled()
+  await page.getByLabel(`Quantity of ${name}`).fill(' 1 ')
+  await page.getByLabel(/Cash received/).fill('20000.0')
+  await expect(page.getByRole('button', { name: 'Take cash and complete sale' })).toBeDisabled()
+  await page.getByLabel(/Cash received/).fill('')
   await page.getByLabel(`Discount on ${name}`).fill('10%')
   await expect(page.getByText('Total: 10,800 VND')).toBeVisible()
   await page.getByLabel(`Discount on ${name}`).fill('')
@@ -77,6 +85,14 @@ test('a till sells without a connection, also after a restart, and everything ar
   await open(page, 'Orders')
   await expect(page.getByRole('link', { name: /^T\d+-000001$/ }).first()).toBeVisible()
   await expect(await stockOf(page, name)).toHaveText('1')
+
+  // The line is dead, but the network looks fine: nothing answers any more.
+  await open(page, 'Orders')
+  await context.route('**/api/**', () => undefined)
+  await page.getByRole('navigation').getByRole('link', { name: 'Stock', exact: true }).click()
+  await expect(page.getByRole('link', { name: 'Go on selling without it' })).toBeVisible({ timeout: 15_000 })
+  await context.unroute('**/api/**')
+  await expect(page.getByRole('link', { name: 'Go on selling without it' })).toHaveCount(0, { timeout: 20_000 })
 
   // The price changed while the till was away, so somebody has to look at it.
   await open(page, 'Till without a connection')

@@ -52,6 +52,11 @@ internal sealed class ReviewSaleCommandHandler(IOfflineRepository offline, Offli
             {
                 return recorded.Error;
             }
+
+            if (sale.Problems.Count == 0)
+            {
+                sale.Settle(access.Actor, clock.GetUtcNow());
+            }
         }
 
         audit.Record(new AuditEvent("offline-sale.reviewed", "Order", sale.Id.ToString(), !command.IsReal ? $"Said that the offline sale {sale.Number} did not happen"

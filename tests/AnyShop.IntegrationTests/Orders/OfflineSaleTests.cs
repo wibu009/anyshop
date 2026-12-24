@@ -16,11 +16,13 @@ public sealed class OfflineSaleTests : IAsyncLifetime
 {
     private readonly Guid _till = Guid.NewGuid();
     private Shop _shop = null!;
+    private Guid _owner;
     private int _number;
 
     public async ValueTask InitializeAsync()
     {
         _shop = await Shop.StartAsync();
+        _owner = (await _shop.GetAsync<JsonElement>("/api/auth/me")).GetProperty("id").GetGuid();
         Assert.Equal(HttpStatusCode.NoContent, (await _shop.PostAsync("/api/offline-tills", new { id = _till, locationId = _shop.LocationId, name = "Front desk" })).Status);
         await _shop.Owner.ConfirmAsync();
         Assert.Equal(HttpStatusCode.NoContent, (await _shop.PostAsync($"/api/offline-tills/{_till}/allow", new { })).Status);
@@ -75,7 +77,7 @@ public sealed class OfflineSaleTests : IAsyncLifetime
 
         Assert.Contains("too old", Problem(await SyncOkAsync(Sale([Line(book, 1, 90_000)], 90_000) with { PricesFrom = Now().AddDays(-3) })));
         var future = await SyncOkAsync(Sale([Line(book, 1, 90_000)], 90_000, soldAt: Now().AddDays(400)));
-        Assert.Contains("in the future", Problem(future));
+        Assert.Contains("The clock of the till is wrong", Problem(future));
         Assert.True((await _shop.GetOrderAsync(future.Id)).CreatedAt <= Now().AddMinutes(1));
 
         // Another sale used the number on the receipt already, because the till forgot it.
@@ -137,7 +139,8 @@ public sealed class OfflineSaleTests : IAsyncLifetime
         Assert.Equal("Z9", (await _shop.GetOrderAsync(stranger.Id)).Lines[0].Serial);
         Assert.Equal(1, await _shop.OnHandAsync(phone));
 
-        // The customer brings it back. The money goes back, and the stock does not change.
+        // The customers bring them back. The money goes back, and the stock does not change (rule 8.7).
+        Assert.Equal(HttpStatusCode.Created, (await _shop.ReturnPartAsync(await _shop.GetOrderAsync(twice.Id), 1)).Status);
         Assert.Equal(HttpStatusCode.Created, (await _shop.ReturnPartAsync(await _shop.GetOrderAsync(stranger.Id), 1)).Status);
         Assert.Equal(1, await _shop.OnHandAsync(phone));
 
@@ -147,6 +150,75 @@ public sealed class OfflineSaleTests : IAsyncLifetime
         Assert.Contains("online orders wait", Problem(held));
         Assert.True((await OnlineAsync()).MissesGoods);
         await _shop.CheckBooksAsync();
+
+        // It comes back, so the online order has it again.
+        Assert.Equal(HttpStatusCode.Created, (await _shop.ReturnPartAsync(await _shop.GetOrderAsync(held.Id), 1)).Status);
+        Assert.False((await OnlineAsync()).MissesGoods);
+        await _shop.CheckBooksAsync();
+    }
+
+    /// <summary>A till cannot stop anybody from giving more than the role allows, so somebody has to see it.</summary>
+    [Fact]
+    public async Task What_the_role_does_not_allow_is_shown()
+    {
+        var book = await _shop.AddBookAsync(stock: 9);
+        var clerk = await _shop.AddStaffAsync([Permission.Sell], maxDiscountPercent: 5);
+        var half = Sale([Line(book, 1)], 40_000) with { Discount = new Discount(50, null) };
+        Assert.Equal(HttpStatusCode.NoContent, (await clerk.Client.SendAsync(HttpMethod.Post, "/api/offline-sales", half)).Status);
+        Assert.Contains("more than 5% off", Problem(await FindAsync(half.Id)));
+        Assert.Contains("more than 5% off", Problem(await SyncOkAsync(Sale([Line(book, 1)], 40_000) with { Discount = new Discount(50, null), SoldBy = clerk.Account.Id })));
+        Assert.Empty((await SyncOkAsync(Sale([Line(book, 1)], 40_000) with { Discount = new Discount(50, null) })).Problems);
+
+        await _shop.SetAsync("discount-reason-required", true);
+        Assert.Contains("why there is a discount", Problem(await SyncOkAsync(Sale([Line(book, 1)], 40_000) with { Discount = new Discount(50, null) })));
+        Assert.Empty((await SyncOkAsync(Sale([Line(book, 1)], 40_000) with { Discount = new Discount(50, null), DiscountReason = "Torn" })).Problems);
+        Assert.Contains("the tax", Problem(await SyncOkAsync(Sale([Line(book, 1)], 80_000) with { PricesIncludeTax = false })));
+    }
+
+    /// <summary>The goods left the shelf before the count, and the books heard of it after.</summary>
+    [Fact]
+    public async Task Goods_that_were_counted_in_between_are_shown()
+    {
+        var book = await _shop.AddBookAsync(stock: 5);
+        var sale = Sale([Line(book, 2)], 160_000);
+        _shop.Factory.Clock.Skip(TimeSpan.FromMinutes(10));
+        var count = Guid.NewGuid();
+        Assert.Equal(HttpStatusCode.OK, (await _shop.PostAsync("/api/stock-counts", new { id = count, locationId = _shop.LocationId, variantIds = new[] { book } })).Status);
+        await _shop.Owner.SendAsync(HttpMethod.Put, $"/api/stock-counts/{count}/lines", new { lines = new[] { new { variantId = book, counted = 3 } } });
+        var posted = await _shop.PostAsync($"/api/stock-counts/{count}/post", new { });
+        Assert.True((int)posted.Status < 300, posted.Body);
+        Assert.Contains("counted after this sale", Problem(await SyncOkAsync(sale)));
+    }
+
+    /// <summary>Otherwise somebody invents a sale and takes its money out of the drawer.</summary>
+    [Fact]
+    public async Task Nobody_gets_cash_for_a_sale_that_somebody_has_to_look_at()
+    {
+        var book = await _shop.AddBookAsync(stock: 5);
+        var clerk = await _shop.AddStaffAsync([Permission.Sell, Permission.TakeReturns, Permission.ViewOrders]);
+        var invented = await SyncOkAsync(Sale([Line(book, 1)], 80_000) with { CashShiftId = Guid.NewGuid() });
+        Assert.Contains("No cash shift was open for this sale", Problem(invented));
+        var order = await _shop.GetOrderAsync(invented.Id);
+        Task<Reply> ReturnAsync() => clerk.Client.SendAsync(HttpMethod.Post, "/api/returns", new
+        {
+            id = Guid.NewGuid(), orderId = order.Id, lines = new[] { new { orderLineId = order.Lines[0].Id, quantity = 1, condition = "Resellable" } },
+        });
+        await _shop.PostAsync("/api/cash-movements", new { id = Guid.NewGuid(), cashShiftId = _shop.ShiftId, kind = "Added", amount = 500_000, reason = "Change" });
+        Assert.Equal("offline_sale_open", (await ReturnAsync()).ErrorCode);
+        await ReviewAsync(invented.Id, isReal: true);
+        Assert.Equal(HttpStatusCode.Created, (await ReturnAsync()).Status);
+        Assert.Equal(("Front desk", ShopFactory.OwnerEmail), (order.Offline!.Till, order.Offline.SoldBy.Name));
+    }
+
+    [Fact]
+    public async Task A_customer_who_paid_too_little_gets_back_what_they_paid()
+    {
+        var book = await _shop.AddBookAsync(stock: 5);
+        var order = await _shop.GetOrderAsync((await SyncOkAsync(Sale([Line(book, 2)], 100_000))).Id);
+        Assert.Equal(HttpStatusCode.Created, (await _shop.ReturnPartAsync(order, 1)).Status);
+        Assert.Equal(HttpStatusCode.Created, (await _shop.ReturnPartAsync(order, 1)).Status);
+        Assert.Equal([80_000m, 20_000m], (await _shop.GetOrderAsync(order.Id)).Refunds.Select(r => r.Amount));
+        await _shop.CheckBooksAsync();
     }
 
     /// <summary>Rule 7.7: a closed shift never changes. Its cash was counted with this money.</summary>
@@ -154,10 +226,12 @@ public sealed class OfflineSaleTests : IAsyncLifetime
     public async Task Money_that_arrives_after_the_shift_was_closed_does_not_change_the_shift()
     {
         var book = await _shop.AddBookAsync(stock: 1);
+        var body = Sale([Line(book, 1)], 80_000);
+        _shop.Factory.Clock.Skip(TimeSpan.FromMinutes(1));
         await _shop.PostAsync($"/api/cash-shifts/{_shop.ShiftId}/close", new { countedCash = 80_000, note = "Too much" });
         var before = await _shop.GetShiftAsync();
         await _shop.OpenShiftAsync("Main", 0);
-        var sale = await SyncOkAsync(Sale([Line(book, 1)], 80_000));
+        var sale = await SyncOkAsync(body);
         Assert.Contains("The cash shift was closed before this sale arrived, so its difference contains 80000", Problem(sale));
         Assert.Equal((before.Cash.Expected, before.Difference), ((await _shop.GetShiftAsync()).Cash.Expected, (await _shop.GetShiftAsync()).Difference));
         Assert.Equal("Paid", (await _shop.GetOrderAsync(sale.Id)).PaymentStatus);
@@ -189,7 +263,16 @@ public sealed class OfflineSaleTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NoContent, (await ReviewAsync(fake.Id, isReal: false, "The thief made it up")).Status);
         Assert.Equal(HttpStatusCode.NoContent, (await ReviewAsync(real.Id, isReal: true)).Status);
         Assert.Equal("already_reviewed", (await ReviewAsync(real.Id, isReal: true)).ErrorCode);
-        Assert.Equal((4, 1), (await _shop.OnHandAsync(book), await _shop.CountAsync("orders")));
+
+        // What is found while recording it is shown as well, before the sale leaves the list.
+        var odd = Sale([Line(book, 1, 100)], 7);
+        await SyncAsync(odd);
+        Assert.Equal(HttpStatusCode.NoContent, (await ReviewAsync(odd.Id, isReal: true)).Status);
+        var recorded = Assert.Single(await SalesAsync(open: true));
+        Assert.Equal((true, 2), (recorded.IsInTheBooks, recorded.Problems.Count));
+        Assert.Equal(HttpStatusCode.NoContent, (await ReviewAsync(odd.Id, isReal: true)).Status);
+        Assert.Empty(await SalesAsync(open: true));
+        Assert.Equal((3, 2), (await _shop.OnHandAsync(book), await _shop.CountAsync("orders")));
         await _shop.CheckBooksAsync();
     }
 
@@ -232,18 +315,37 @@ public sealed class OfflineSaleTests : IAsyncLifetime
         var sale = Sale([Line(book, 1)], 80_000);
         foreach (var (wrong, field) in new (SaleBody, string)[]
         {
-            (sale with { Lines = [] }, "lines"), (sale with { Number = " " }, "number"), (sale with { Number = "T1-000000000000000001" }, "number"), (sale with { Total = -1 }, "total"),
-            (sale with { Lines = [Line(book, 0)] }, "lines.0.quantity"), (sale with { Lines = [Line(book, 1, -1)] }, "lines.0.unitPrice"),
+            (sale with { Lines = [] }, "lines"), (sale with { Number = " " }, "number"), (sale with { Total = -1 }, "total"),
         })
         {
             Assert.Contains($"\"{field}\"", (await SyncAsync(wrong)).Body);
         }
 
+        // The goods are gone, so a sale that the till should not have made is kept, and a person decides.
+        foreach (var odd in new[]
+        {
+            Sale([Line(book, 0)], 0), Sale([Line(book, 1.5m)], 120_000), Sale([Line(book, 1, -1)], 0), Sale([Line(book, 1), Line(book, 1)], 160_000),
+            Sale([Line(book, 1)], 80_000.5m), Sale([new { variantId = book }], 80_000), Sale([Line(book, 1)], 70_000) with { Discount = new Discount(12.345m, null) },
+        })
+        {
+            Assert.Equal(HttpStatusCode.NoContent, (await SyncAsync(odd)).Status);
+            Assert.Equal("Waiting", (await FindAsync(odd.Id)).Status);
+            Assert.Equal(HttpStatusCode.BadRequest, (await ReviewAsync(odd.Id, isReal: true)).Status);
+            Assert.Equal(HttpStatusCode.NoContent, (await ReviewAsync(odd.Id, isReal: false, "Entered again by hand")).Status);
+        }
+
+        var longNumber = await SyncOkAsync(sale with { Id = Guid.NewGuid(), Number = "T1-" + new string('1', 60) });
+        Assert.Contains("belongs to another sale", Problem(longNumber));
+        Assert.Contains("The clock of the till is wrong", Problem(await SyncOkAsync(Sale([Line(book, 1)], 80_000) with { PricesFrom = DateTimeOffset.MaxValue })));
+        var old = await SyncOkAsync(Sale([Line(book, 1)], 80_000) with { SoldAt = Now().AddYears(-6) });
+        Assert.Contains("The clock of the till is wrong", Problem(old));
+        Assert.True((await _shop.GetOrderAsync(old.Id)).CreatedAt > Now().AddMinutes(-5));
+
         Assert.Equal(HttpStatusCode.NotFound, (await SyncAsync(sale with { TillId = Guid.NewGuid() })).Status);
         var unknown = Sale([Line(Guid.NewGuid(), 1)], 80_000);
         Assert.Equal(HttpStatusCode.NoContent, (await SyncAsync(unknown)).Status);
-        Assert.Equal(("Waiting", "Unknown product"), ((await SalesAsync(open: true)).Single().Status, (await SalesAsync(open: true)).Single().Lines[0].Name));
-        Assert.Equal(0, await _shop.CountAsync("orders"));
+        Assert.Equal(("Waiting", "Unknown product"), ((await FindAsync(unknown.Id)).Status, (await FindAsync(unknown.Id)).Lines[0].Name));
+        Assert.Equal(3, await _shop.CountAsync("orders"));
         await _shop.CheckBooksAsync();
     }
 
@@ -269,12 +371,12 @@ public sealed class OfflineSaleTests : IAsyncLifetime
 
     private sealed record SaleBody(
         Guid Id, Guid TillId, string Number, DateTimeOffset SoldAt, Guid SoldBy, DateTimeOffset PricesFrom, bool PricesIncludeTax, object[] Lines, decimal Total,
-        Guid CashShiftId, Discount? Discount = null);
+        Guid CashShiftId, Discount? Discount = null, string? DiscountReason = null);
 
     private DateTimeOffset Now() => _shop.Factory.Clock.GetUtcNow();
 
     private SaleBody Sale(object[] lines, decimal total, DateTimeOffset? soldAt = null) => new(
-        Guid.NewGuid(), _till, $"T1-{++_number:D6}", soldAt ?? Now(), Guid.NewGuid(), (soldAt ?? Now()).AddMinutes(-5), true, lines, total, _shop.ShiftId);
+        Guid.NewGuid(), _till, $"T1-{++_number:D6}", soldAt ?? Now(), _owner, (soldAt ?? Now()).AddMinutes(-5), true, lines, total, _shop.ShiftId);
 
     private static object Line(Guid variantId, decimal quantity, decimal unitPrice = 80_000, string? serial = null) =>
         serial is null ? new { variantId, quantity, unitPrice, taxRate = 0 } : new { variantId, serial, unitPrice, taxRate = 0 };
@@ -285,8 +387,10 @@ public sealed class OfflineSaleTests : IAsyncLifetime
     {
         var reply = await SyncAsync(sale);
         Assert.True(reply.Status == HttpStatusCode.NoContent, reply.Body);
-        return (await SalesAsync(open: false)).Single(s => s.Id == sale.Id);
+        return await FindAsync(sale.Id);
     }
+
+    private async Task<OfflineSaleResponse> FindAsync(Guid id) => (await SalesAsync(open: false)).Single(s => s.Id == id);
 
     private static string Problem(OfflineSaleResponse sale)
     {

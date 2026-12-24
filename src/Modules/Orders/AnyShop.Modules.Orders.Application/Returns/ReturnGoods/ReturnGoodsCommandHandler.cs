@@ -47,7 +47,7 @@ internal sealed class ReturnGoodsCommandHandler(IReturnRepository returns, IOrde
         }
 
         var refund = await payments.RefundAsync(
-            new ReturnRefund(order.Id, taken.Value.Id, order.LocationId, command.CashShiftId, taken.Value.Amount), ct);
+            new ReturnRefund(order.Id, taken.Value.Id, order.LocationId, command.CashShiftId, await desk.GetRefundAsync(order, taken.Value, ct)), ct);
         if (!refund.IsSuccess)
         {
             return refund.Error;

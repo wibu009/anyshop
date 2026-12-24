@@ -37,7 +37,7 @@ internal sealed class SyncSaleCommandHandler(
             return location.Error;
         }
 
-        var sale = OfflineSale.Receive(command.Id, till.Id, command.Number!.Trim(), command.Total!.Value, command.SoldAt!.Value.ToUniversalTime(),
+        var sale = OfflineSale.Receive(command.Id, till.Id, Shorten(command.Number!.Trim()), command.Total!.Value, command.SoldAt!.Value.ToUniversalTime(),
             command.SoldBy!.Value, JsonSerializer.Serialize(command), fingerprint, actor.Get(), clock.GetUtcNow());
         offline.Add(sale);
         if (till.Status != TillStatus.Allowed)
@@ -55,4 +55,6 @@ internal sealed class SyncSaleCommandHandler(
 
         return sale.Id;
     }
+
+    private static string Shorten(string number) => number[..Math.Min(number.Length, 20)];
 }
