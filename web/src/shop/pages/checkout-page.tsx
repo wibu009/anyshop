@@ -109,7 +109,7 @@ export function CheckoutPage() {
 
   const set = (field: keyof typeof contact) => (e: { target: { value: string } }) => setContact((all) => ({ ...all, [field]: e.target.value }))
   const toConfirm = quote?.rules.filter((rule) => rule.do === 'Confirm') ?? []
-  const canOrder = quote && toConfirm.every((rule) => confirmed.includes(rule.key)) && quote.problems.length === 0 && quote.deliveryMethods.length > 0 && quote.paymentChoices.length > 0
+  const canOrder = quote && toConfirm.every((rule) => confirmed.includes(rule.key + rule.text)) && quote.problems.length === 0 && quote.deliveryMethods.length > 0 && quote.paymentChoices.length > 0
   return (
     <div className="inner checkout-page">
       <h1>Your order</h1>
@@ -126,7 +126,7 @@ export function CheckoutPage() {
             payment,
             contact: Object.fromEntries(Object.entries(contact).filter(([key, value]) => value.trim() && (key !== 'address' || delivery === 'Delivery'))),
             expectedTotal: quote.total,
-            ...(toConfirm.length > 0 && { confirmedRules: toConfirm.map((rule) => rule.key) }),
+            ...(toConfirm.length > 0 && { confirmedRules: toConfirm.map(({ key, text }) => ({ key, text })) }),
           }
           send(body)
         }}
@@ -183,7 +183,7 @@ export function CheckoutPage() {
           ))}
           {toConfirm.map((rule) => (
             <label className="confirm-rule" key={rule.key}>
-              <input type="checkbox" checked={confirmed.includes(rule.key)} onChange={(e) => setConfirmed((all) => (e.target.checked ? [...all, rule.key] : all.filter((k) => k !== rule.key)))} />
+              <input type="checkbox" checked={confirmed.includes(rule.key + rule.text)} onChange={(e) => setConfirmed((all) => (e.target.checked ? [...all, rule.key + rule.text] : all.filter((k) => k !== rule.key + rule.text)))} />
               <span>{rule.text}</span>
             </label>
           ))}

@@ -11,14 +11,15 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Orders.Application.Rules.TryRule;
 
-/// <summary>What a rule would have done to the last orders, before anybody publishes it. It changes nothing.</summary>
+/// <summary>What a rule would have done to the last orders, together with the rules that count now. It changes nothing.</summary>
+/// <param name="Key">Of the published rule that this one replaces, if there is one.</param>
 [Requires(Permission.PrepareConfiguration)]
-public sealed record TryRuleQuery(JsonObject? Rule) : IQuery<RuleTrial>;
+public sealed record TryRuleQuery(JsonObject? Rule, string? Key = null) : IQuery<RuleTrial>;
 
 /// <param name="Problems">What is wrong with the rule, by field. Then there is nothing else.</param>
 /// <param name="Orders">How many orders it looked at.</param>
 /// <param name="Hits">In how many of them the rule would have done something.</param>
-/// <param name="Discount">How much cheaper these would have been together. Null for people who may not see reports.</param>
+/// <param name="Discount">How much cheaper than without this rule these would have been together. Null for people who may not see reports.</param>
 /// <param name="Examples">The newest ones. Empty for people who may not see orders.</param>
 public sealed record RuleTrial(string? Sentence, IReadOnlyDictionary<string, string> Problems, int Orders, int Hits, decimal? Discount, IReadOnlyList<RuleExample> Examples);
 
@@ -31,7 +32,7 @@ internal sealed class TryRuleQueryHandler(IReadDb db, ICatalog catalog, ShopRule
 
     public async Task<Result<RuleTrial>> HandleAsync(TryRuleQuery query, CancellationToken ct)
     {
-        const string key = "rule";
+        var key = string.IsNullOrEmpty(query.Key) ? "(new)" : query.Key;
         var problems = new List<(string Field, string Message)>();
         if (RuleFile.Read(key, query.Rule ?? [], currency, problems) is not { } rule)
         {
@@ -48,16 +49,17 @@ internal sealed class TryRuleQueryHandler(IReadDb db, ICatalog catalog, ShopRule
             return variants.Error;
         }
 
+        var others = (await shopRules.GetAsync(ct)).Where(r => r.Key != key).ToList();
         var hits = new List<RuleExample>();
         foreach (var order in orders)
         {
             var place = order.Channel == OrderChannel.Online ? RulePlace.Web : RulePlace.Counter;
-            var outcome = RuleBook.Apply([rule],
-                [.. order.Lines.OrderBy(l => l.Position).Select(l => new RuleLine(variants.Value[l.VariantId].Kind, variants.Value[l.VariantId].ProductId, l.Quantity, l.UnitPrice))],
-                await shopRules.GetMomentAsync(place, order.CreatedAt, ct), currency);
-            if (outcome.Applied.Count > 0)
+            List<RuleLine> lines = [.. order.Lines.OrderBy(l => l.Position).Select(l => new RuleLine(variants.Value[l.VariantId].Kind, variants.Value[l.VariantId].ProductId, l.Quantity, l.UnitPrice))];
+            var moment = await shopRules.GetMomentAsync(place, order.CreatedAt, ct);
+            var outcome = RuleBook.Apply([.. others, rule], lines, moment, currency);
+            if (outcome.Applied.Any(a => a.Rule == rule))
             {
-                hits.Add(new RuleExample(order.Id, order.Number, order.CreatedAt, order.Total, outcome.Discounts.Sum()));
+                hits.Add(new RuleExample(order.Id, order.Number, order.CreatedAt, order.Total, outcome.Discounts.Sum() - RuleBook.Apply(others, lines, moment, currency).Discounts.Sum()));
             }
         }
 

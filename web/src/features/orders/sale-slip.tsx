@@ -1,7 +1,7 @@
 import { useRef, type ReactNode } from 'react'
 import { CartLines, type CartProps } from './cart-editor'
 import { CashAmounts } from './cash-amounts'
-import { isAllowed, SaleRules } from './sale-rules'
+import { isAllowed, SaleRules, type ConfirmedRule } from './sale-rules'
 import type { Quote } from './types'
 import { Sign } from '../../admin/sign'
 import { formatMoney } from '../../shared/lib/format'
@@ -11,9 +11,9 @@ import { MoneyInput } from '../../shared/ui/money-input'
 
 interface Props extends CartProps {
   quote?: Quote
-  /** The keys of the rules that the cashier confirmed. */
-  confirmed: string[]
-  onConfirm: (keys: string[]) => void
+  /** What the cashier confirmed for the rules of the shop. */
+  confirmed: ConfirmedRule[]
+  onConfirm: (all: ConfirmedRule[]) => void
   error: unknown
   cashReceived: string
   onCash: (amount: string) => void

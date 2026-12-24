@@ -8,7 +8,8 @@ public sealed record RuleLine(string Kind, Guid ProductId, decimal Quantity, dec
 
 /// <summary>When and where a sale happens, on the clock and in the calendar of the shop.</summary>
 /// <param name="Day">The business day (rule 10.5).</param>
-public sealed record RuleMoment(RulePlace Place, DateOnly Day, TimeOnly Time);
+/// <param name="Date">What a calendar on the wall shows. It can be the day after the business day.</param>
+public sealed record RuleMoment(RulePlace Place, DateOnly Day, DateOnly Date, TimeOnly Time);
 
 /// <param name="Amount">How much cheaper it made the sale. 0 for a rule that does something else.</param>
 public sealed record AppliedRule(ShopRule Rule, decimal Amount);
@@ -74,8 +75,10 @@ public static class RuleBook
         var (after, before) = (rule.After ?? TimeOnly.MinValue, rule.Before);
         var isTime = before is null ? moment.Time >= after
             : after <= before ? moment.Time >= after && moment.Time < before : moment.Time >= after || moment.Time < before;
-        return isTime && (rule.Where == RulePlace.Everywhere || rule.Where == moment.Place) && moment.Day >= (rule.From ?? DateOnly.MinValue)
-            && moment.Day <= (rule.To ?? DateOnly.MaxValue) && (rule.Days.Count == 0 || rule.Days.Contains(moment.Day.DayOfWeek));
+        // A night belongs to the day on which it began: Friday from 22:00 to 2:00 ends on Saturday.
+        var day = before is null || after <= before ? moment.Day : moment.Time < before ? moment.Date.AddDays(-1) : moment.Date;
+        return isTime && (rule.Where == RulePlace.Everywhere || rule.Where == moment.Place) && day >= (rule.From ?? DateOnly.MinValue)
+            && day <= (rule.To ?? DateOnly.MaxValue) && (rule.Days.Count == 0 || rule.Days.Contains(day.DayOfWeek));
     }
 
     private static bool IsTrue(RuleCondition condition, IReadOnlyList<RuleLine> lines, IReadOnlyList<decimal> full)
@@ -111,10 +114,12 @@ public static class RuleBook
                 // Every so many pieces, whatever their prices are, so the order of the scans does not matter.
                 var free = Math.Floor(those.Sum(l => l.Item.Quantity) / effect.Every!.Value);
                 var saved = 0m;
-                foreach (var (_, line) in those.OrderBy(l => l.Item.UnitPrice))
+                // An earlier rule can have made a piece cheaper already, so only what is left of it can be free.
+                foreach (var (i, line) in those.Order(Comparer<(int Index, RuleLine Item)>.Create((a, b) =>
+                    (left[a.Index] * b.Item.Quantity).CompareTo(left[b.Index] * a.Item.Quantity) is var order and not 0 ? order : a.Index.CompareTo(b.Index))))
                 {
                     var pieces = Math.Min(free, Math.Floor(line.Quantity));
-                    saved += currency.Round(line.UnitPrice * pieces);
+                    saved += Proration.UpTo(left[i], pieces, line.Quantity, currency);
                     free -= pieces;
                 }
 

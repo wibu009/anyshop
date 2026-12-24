@@ -14,7 +14,7 @@ internal sealed class RuleEndpoints : IEndpoint
     public void Map(IEndpointRouteBuilder api)
     {
         api.MapGet("/rules", async (IQueryHandler<GetRulesQuery, IReadOnlyList<ShopRuleResponse>> handler, CancellationToken ct) => (await handler.HandleAsync(new GetRulesQuery(), ct)).ToOk());
-        api.MapPost("/rules/try", async (JsonObject rule, IQueryHandler<TryRuleQuery, RuleTrial> handler, CancellationToken ct) =>
-            (await handler.HandleAsync(new TryRuleQuery(rule), ct)).ToOk());
+        api.MapPost("/rules/try", async (JsonObject rule, string? key, IQueryHandler<TryRuleQuery, RuleTrial> handler, CancellationToken ct) =>
+            (await handler.HandleAsync(new TryRuleQuery(rule, key), ct)).ToOk());
     }
 }

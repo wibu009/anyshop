@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { emptyCart, readCart, type Cart } from './cart'
 import { CartEditor } from './cart-editor'
 import { keepEnter } from './scanner'
-import { isAllowed, SaleRules } from './sale-rules'
+import { isAllowed, SaleRules, useConfirmations, type ConfirmedRule } from './sale-rules'
 import type { ExchangeQuote, Order, SaleLine } from './types'
 import { can, useUser } from '../account/user-context'
 import { useCatalog } from '../catalog/use-catalog'
@@ -42,7 +42,7 @@ interface ExchangeBody {
   expectedDifference: string
   cashShiftId?: string
   cashReceived?: string
-  confirmedRules?: string[]
+  confirmedRules?: ConfirmedRule[]
   allowLate: boolean
 }
 
@@ -59,10 +59,10 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
   const [isScanning, setIsScanning] = useState(false)
   const [allowLate, setAllowLate] = useState(false)
   const [cashReceived, setCashReceived] = useState('')
-  const [confirmed, setConfirmed] = useState<string[]>([])
   const [refundLater, setRefundLater] = useState(order.online !== null)
   const [refund, setRefund] = useState<string>()
   const [quote, setQuote] = useState<ExchangeQuote>()
+  const [confirmed, setConfirmed] = useConfirmations(quote?.sale.rules, !quote)
   const [quoteError, setQuoteError] = useState<unknown>()
   const content = useMemo(() => (isExchange ? readCart(cart) : undefined), [cart, isExchange])
   const lastError = goodsReturn.error ?? exchange.error

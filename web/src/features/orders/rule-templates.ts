@@ -3,7 +3,8 @@ import type { RuleValue } from '../offline/rules'
 export interface RuleTemplate {
   title: string
   hint: string
-  make: (kind: string, other: string, amount: (vnd: number) => number) => RuleValue
+  /** The unit is the smallest amount of the currency. */
+  make: (kind: string, other: string, amount: (vnd: number) => number, unit: number) => RuleValue
 }
 
 /** What many shops want. Each is a start: everything in it can change before anybody saves it. */
@@ -22,8 +23,8 @@ export const ruleTemplates: { group: string; templates: RuleTemplate[] }[] = [
   {
     group: 'House rules',
     templates: [
-      { title: 'Not too many', hint: 'At most 2 for each customer', make: (kind) => ({ name: 'At most 2 for each customer', if: [{ what: 'pieces', atLeast: 3, kind }], then: { do: 'refuse', text: 'At most 2 pieces for each customer.' } }) },
-      { title: 'Smallest order', hint: 'Below it, the web shop does not send', make: (_, __, amount) => ({ name: 'Smallest order', where: 'web', if: [{ what: 'amount', atMost: amount(50_000) - amount(1000) }], then: { do: 'refuse', text: 'This order is too small to send. Add something, please.' } }) },
+      { title: 'Not too many', hint: 'At most 2 in one sale', make: (kind) => ({ name: 'At most 2 in one sale', if: [{ what: 'pieces', atLeast: 3, kind }], then: { do: 'refuse', text: 'At most 2 pieces in one sale.' } }) },
+      { title: 'Smallest order', hint: 'Below it, nobody can order', make: (_, __, amount, unit) => ({ name: 'Smallest order', where: 'web', if: [{ what: 'amount', atMost: Number((amount(50_000) - unit).toFixed(3)) }], then: { do: 'refuse', text: 'This order is too small. Add something, please.' } }) },
       { title: 'Check the age', hint: 'Somebody has to confirm it', make: (kind) => ({ name: 'Adults only', if: [{ what: 'pieces', atLeast: 1, kind }], then: { do: 'confirm', text: 'The customer is 18 or older.' } }) },
       { title: 'Not at night', hint: 'Some goods only at some hours', make: (kind) => ({ name: 'Not at night', after: '22:00', before: '08:00', if: [{ what: 'pieces', atLeast: 1, kind }], then: { do: 'refuse', text: 'We do not sell this between 22:00 and 8:00.' } }) },
       { title: 'Tell the cashier', hint: 'A reminder at the right moment', make: (_, __, amount) => ({ name: 'Gift bag', where: 'counter', if: [{ what: 'amount', atLeast: amount(1_000_000) }], then: { do: 'remind', text: 'Offer a gift bag.' } }) },

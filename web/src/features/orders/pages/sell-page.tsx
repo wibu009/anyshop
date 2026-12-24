@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { addToCart, emptyCart, readCart, type Cart } from '../cart'
 import { CartPicker } from '../cart-editor'
 import { ProductTiles } from '../product-tiles'
+import { useConfirmations, type ConfirmedRule } from '../sale-rules'
 import { SaleSlip } from '../sale-slip'
 import { keepEnter } from '../scanner'
 import type { Order, Quote, SaleLine } from '../types'
@@ -26,7 +27,7 @@ interface SellBody {
   expectedTotal: string
   cashShiftId?: string
   cashReceived?: string
-  confirmedRules?: string[]
+  confirmedRules?: ConfirmedRule[]
 }
 
 function SoldNotice({ order }: { order: Order }) {
@@ -48,10 +49,10 @@ export function SellPage() {
   const [locationId, setLocationId] = useState('')
   const shift = useShift(locationId, sale.error)
   const [cart, setCart] = useState<Cart>(emptyCart)
-  const [confirmed, setConfirmed] = useState<string[]>([])
   const [isScanning, setIsScanning] = useState(false)
   const [cashReceived, setCashReceived] = useState('')
   const [quote, setQuote] = useState<Quote>()
+  const [confirmed, setConfirmed] = useConfirmations(quote?.rules, cart.lines.length === 0)
   const [quoteError, setQuoteError] = useState<unknown>()
   const [sold, setSold] = useState<Order>()
   const content = useMemo(() => readCart(cart), [cart])

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -39,6 +39,8 @@ namespace AnyShop.Api.Migrations
                 name: "ix_order_rules_order_id",
                 table: "order_rules",
                 column: "order_id");
+
+            migrationBuilder.Sql("CREATE TRIGGER append_only BEFORE UPDATE OR DELETE OR TRUNCATE ON order_rules FOR EACH STATEMENT EXECUTE FUNCTION reject_change();");
         }
 
         /// <inheritdoc />

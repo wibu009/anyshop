@@ -14,6 +14,8 @@ interface ShopRule {
   name: string
   sentence: string
   value: RuleValue
+  /** Why it does not count. */
+  problem: string | null
 }
 
 /** What the shop decides itself about selling, without code. */
@@ -48,10 +50,10 @@ export function RulesPage() {
             <li key={rule.key}>
               <div>
                 <h2>{rule.name}</h2>
-                <p>{rule.sentence}</p>
+                {rule.problem ? <p className="error">This rule does not count, because this version of AnyShop cannot read it. {rule.problem} Remove it, or make it again.</p> : <p>{rule.sentence}</p>}
               </div>
               <div className="tools">
-                <button type="button" className="secondary" aria-label={`Change ${rule.name}`} onClick={() => edit({ key: rule.key, value: rule.value })}>
+                <button type="button" className="secondary" disabled={rule.problem !== null} aria-label={`Change ${rule.name}`} onClick={() => edit({ key: rule.key, value: rule.value })}>
                   Change
                 </button>
                 <button type="button" className="plain" disabled={busy} aria-label={`Remove ${rule.name}`} onClick={() => void run(() => createDraft(`Remove the rule “${rule.name}”`.slice(0, 200), [{ section: 'rules', key: rule.key, value: null }]))}>
@@ -68,7 +70,7 @@ export function RulesPage() {
             <h2>{group}</h2>
             <div className="rule-templates">
               {templates.map((template) => (
-                <button key={template.title} type="button" className="place" onClick={() => edit({ value: template.make(kinds[0] ?? '', kinds[1] ?? kinds[0] ?? '', amount) })}>
+                <button key={template.title} type="button" className="place" onClick={() => edit({ value: template.make(kinds[0] ?? '', kinds[1] ?? kinds[0] ?? '', amount, 1 / 10 ** shopDecimals()) })}>
                   <strong>{template.title}</strong>
                   <span className="muted">{template.hint}</span>
                 </button>

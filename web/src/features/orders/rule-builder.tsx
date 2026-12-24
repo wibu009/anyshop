@@ -21,10 +21,16 @@ interface Trial {
 
 type Catalog = ReturnType<typeof useCatalog>
 
+/** Two products can have the same name. */
+const labelOf = (product: { name: string; variants: { sku: string }[] }) => `${product.name} (${product.variants[0]?.sku ?? ''})`
+
 /** Only one of the two, so a rule never says something that contradicts itself. */
 function Goods({ label, value, onChange, catalog, everything }: { label: string; value: RuleGoods; onChange: (goods: RuleGoods) => void; catalog: Catalog; everything: string }) {
   const [isOne, setIsOne] = useState(value.product !== undefined)
-  const name = (id?: string) => catalog.products?.find((p) => p.id === id)?.name ?? ''
+  const name = (id?: string) => {
+    const product = catalog.products?.find((p) => p.id === id)
+    return product ? labelOf(product) : ''
+  }
   const [typed, setTyped] = useState<string>()
   return (
     <div className="rule-goods">
@@ -35,7 +41,7 @@ function Goods({ label, value, onChange, catalog, everything }: { label: string;
           const choice = e.target.value
           setIsOne(choice === 'one')
           setTyped(undefined)
-          if (choice !== 'one') onChange(choice ? { kind: choice.slice(5) } : {})
+          onChange(choice.startsWith('kind:') ? { kind: choice.slice(5) } : {})
         }}
       >
         <option value="">{everything}</option>
@@ -55,10 +61,12 @@ function Goods({ label, value, onChange, catalog, everything }: { label: string;
             placeholder="Type a name"
             value={typed ?? name(value.product)}
             required
+            // Otherwise a half typed name would mean all goods.
+            ref={(input) => input?.setCustomValidity(value.product ? '' : 'Choose a product from the list.')}
             onChange={(e) => {
               setTyped(e.target.value)
-              const found = catalog.products?.find((p) => p.name === e.target.value)
-              if (found) onChange({ product: found.id })
+              const found = catalog.products?.find((p) => labelOf(p) === e.target.value)
+              onChange(found ? { product: found.id } : {})
             }}
           />
         </>
@@ -105,7 +113,12 @@ export function RuleBuilder({ ruleKey, start, taken, onCancel }: { ruleKey?: str
   const change = (part: Partial<RuleValue>) => setRule((now) => ({ ...now, ...part }))
   const value = useMemo(() => clean(rule), [rule])
   const conditions = rule.if ?? []
-  const setCondition = (index: number, next?: RuleCondition) => change({ if: next ? conditions.map((c, i) => (i === index ? next : c)) : conditions.filter((_, i) => i !== index) })
+  // Every condition keeps its fields when another one goes away.
+  const [ids, setIds] = useState(() => (start.if ?? []).map(() => crypto.randomUUID()))
+  const setCondition = (index: number, next?: RuleCondition) => {
+    if (!next) setIds((all) => all.filter((_, i) => i !== index))
+    change({ if: next ? conditions.map((c, i) => (i === index ? next : c)) : conditions.filter((_, i) => i !== index) })
+  }
   const { then } = rule
   const isDiscount = then.do === 'percent' || then.do === 'amount' || then.do === 'cheapestFree'
   const currency = shopCurrency()
@@ -113,7 +126,7 @@ export function RuleBuilder({ ruleKey, start, taken, onCancel }: { ruleKey?: str
   useEffect(() => {
     let current = true
     const timer = setTimeout(() => {
-      api.post<Trial>('/rules/try', value).then(
+      api.post<Trial>(`/rules/try${ruleKey ? `?key=${encodeURIComponent(ruleKey)}` : ''}`, value).then(
         (t) => current && setTrial(t),
         () => current && setTrial(undefined),
       )
@@ -122,7 +135,7 @@ export function RuleBuilder({ ruleKey, start, taken, onCancel }: { ruleKey?: str
       current = false
       clearTimeout(timer)
     }
-  }, [value])
+  }, [value, ruleKey])
 
   const problems = Object.entries(trial?.problems ?? {})
   return (
@@ -133,7 +146,7 @@ export function RuleBuilder({ ruleKey, start, taken, onCancel }: { ruleKey?: str
         void run(() => createDraft(`${ruleKey ? 'Change' : 'Add'} the rule “${rule.name}”`.slice(0, 200), [{ section: 'rules', key: ruleKey ?? toKey(rule.name, taken, 'rule'), value: { ...value } }]))
       }}
     >
-      <datalist id="rule-products">{catalog.products?.map((p) => <option key={p.id} value={p.name} />)}</datalist>
+      <datalist id="rule-products">{catalog.products?.map((p) => <option key={p.id} value={labelOf(p)} />)}</datalist>
       <div className="rule-form">
         <Field label="Name. Customers read it on the receipt.">
           <input value={rule.name} onChange={(e) => change({ name: e.target.value })} maxLength={80} required placeholder="Buy 2, get 1 free" />
@@ -178,7 +191,7 @@ export function RuleBuilder({ ruleKey, start, taken, onCancel }: { ruleKey?: str
         <Part word="If">
           {conditions.length === 0 && <p className="muted">Every sale at that place and time.</p>}
           {conditions.map((condition, i) => (
-            <fieldset className="rule-condition" key={i} aria-label={`Condition ${i + 1}`}>
+            <fieldset className="rule-condition" key={ids[i]} aria-label={`Condition ${i + 1}`}>
               <Goods label={`Condition ${i + 1}: goods`} everything="All goods" catalog={catalog} value={condition} onChange={({ kind, product }) => setCondition(i, clean({ ...condition, kind, product } as unknown as RuleValue) as unknown as RuleCondition)} />
               <select aria-label={`Condition ${i + 1}: what`} value={condition.what} onChange={(e) => setCondition(i, { ...condition, what: e.target.value as RuleCondition['what'] })}>
                 {Object.entries(facts).map(([key, text]) => (
@@ -198,14 +211,21 @@ export function RuleBuilder({ ruleKey, start, taken, onCancel }: { ruleKey?: str
             </fieldset>
           ))}
           {conditions.length < 5 && (
-            <button type="button" className="secondary" onClick={() => change({ if: [...conditions, { what: 'pieces', atLeast: 1 }] })}>
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => {
+                setIds((all) => [...all, crypto.randomUUID()])
+                change({ if: [...conditions, { what: 'pieces', atLeast: 1 }] })
+              }}
+            >
               {conditions.length === 0 ? 'Add a condition' : 'And also…'}
             </button>
           )}
         </Part>
         <Part word="Then">
           <div className="rule-condition">
-            <select aria-label="What happens" value={then.do} onChange={(e) => change({ then: firstEffect(e.target.value as RuleEffect['do'], { kind: then.kind, product: then.product }) })}>
+            <select aria-label="What happens" value={then.do} onChange={(e) => change({ alone: false, then: firstEffect(e.target.value as RuleEffect['do'], { kind: then.kind, product: then.product }) })}>
               {Object.entries(effects).map(([key, text]) => (
                 <option key={key} value={key}>
                   {text}
@@ -269,7 +289,7 @@ export function RuleBuilder({ ruleKey, start, taken, onCancel }: { ruleKey?: str
               <p className="muted">There are no orders yet to try it on.</p>
             ) : (
               <p>
-                It fits <strong>{trial.hits}</strong> of the last {trial.orders} orders{trial.discount && trial.discount !== '0' && <>, and makes them {formatMoney(trial.discount, currency)} cheaper together</>}.
+                Together with your other rules, it does something in <strong>{trial.hits}</strong> of the last {trial.orders} orders{trial.discount && trial.discount !== '0' && <>, and makes them {formatMoney(trial.discount, currency)} cheaper</>}.
               </p>
             )}
             {trial.examples.length > 0 && (

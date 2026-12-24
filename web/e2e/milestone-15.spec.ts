@@ -32,6 +32,17 @@ test('rules from templates make a sale cheaper and ask the cashier first', async
     await approveAndPublish(boss)
   }
 
+  // A half typed name does not mean all goods.
+  await open(page, 'Shop rules')
+  await page.getByRole('button', { name: /^Big basket/ }).click()
+  await page.getByLabel('Goods that get cheaper', { exact: true }).selectOption({ label: 'One product…' })
+  await page.getByLabel('Goods that get cheaper: product').fill('Bott')
+  await page.getByRole('button', { name: 'Save as draft' }).click()
+  await expect(page.getByRole('heading', { name: 'New rule' })).toBeVisible()
+  await page.getByLabel('Goods that get cheaper: product').fill(`AI - Bottle ${id} (WINE-${id.toUpperCase()})`)
+  await expect(page.getByLabel('Try it')).toContainText(`AI - Bottle ${id}`)
+
+  await open(page, 'Shop settings')
   await open(page, 'Shop rules')
   await expect(page.getByText(`Everywhere: of every 3 pieces of “${type}”, the cheapest one is free.`)).toBeVisible()
 
@@ -45,6 +56,13 @@ test('rules from templates make a sale cheaper and ask the cashier first', async
   const rules = page.getByRole('list', { name: 'Rules of the shop' })
   await expect(rules).toContainText(`AI - Three for two ${id}`)
   await expect(page.getByRole('button', { name: 'Take cash and complete sale' })).toBeDisabled()
+  // The next customer is asked again.
+  await rules.getByLabel('The customer is 18 or older.').check()
+  await page.getByRole('button', { name: `Remove AI - Bottle ${id}` }).click()
+  await page.locator('.tile').click()
+  await expect(rules.getByLabel('The customer is 18 or older.')).not.toBeChecked()
+  await page.getByLabel(`Quantity of AI - Bottle ${id}`).fill('3')
+  await expect(page.getByText('Total: 200,000 VND')).toBeVisible()
   await rules.getByLabel('The customer is 18 or older.').check()
   await page.getByRole('button', { name: 'Take cash and complete sale' }).click()
   await expect(page.getByText('Sold.')).toBeVisible()

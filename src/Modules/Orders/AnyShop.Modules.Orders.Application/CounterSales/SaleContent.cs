@@ -1,5 +1,6 @@
 using AnyShop.Common.Domain;
 using AnyShop.Modules.Inventory.Contracts;
+using AnyShop.Modules.Orders.Application.Rules;
 using AnyShop.Modules.Orders.Domain.Pricing;
 
 namespace AnyShop.Modules.Orders.Application.CounterSales;
@@ -8,8 +9,8 @@ namespace AnyShop.Modules.Orders.Application.CounterSales;
 /// <param name="Discount">On the whole sale, after the discounts of the lines.</param>
 internal sealed record SaleContent(IReadOnlyList<SaleLine> Lines, Discount? Discount, string? DiscountReason)
 {
-    /// <summary>The keys of the shop's rules that the cashier confirmed. Not a part of what is sold, so not of the fingerprint.</summary>
-    public IReadOnlyCollection<string>? ConfirmedRules { get; init; }
+    /// <summary>The rules of the shop that the cashier confirmed. Not a part of what is sold, so not of the fingerprint.</summary>
+    public IReadOnlyCollection<ConfirmedRule>? ConfirmedRules { get; init; }
 
     private const int MaxLines = 200;
 

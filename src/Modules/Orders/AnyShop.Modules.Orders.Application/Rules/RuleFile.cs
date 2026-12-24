@@ -53,9 +53,15 @@ public static class RuleFile
         Check(conditions.Count <= 5, "if", "A rule has at most 5 conditions.");
         foreach (var (i, c) in conditions.Index())
         {
+            if (c?.What is null)
+            {
+                problems.Add(($"if/{i}", "Say what the condition is about: amount, pieces or products."));
+                continue;
+            }
+
             CheckGoods(c.Kind, c.Product, $"if/{i}");
             Check(c.AtLeast is not null || c.AtMost is not null, $"if/{i}", "Say how much it has to be, at least or at most.");
-            Check(c.AtLeast is null or (>= 0 and <= 1_000_000_000_000m) && c.AtMost is null or (>= 0 and <= 1_000_000_000_000m), $"if/{i}", "A number has to be 0 or more.");
+            Check(IsNumber(c.AtLeast) && IsNumber(c.AtMost), $"if/{i}", "A number has to be 0 or more, with at most 12 digits and 6 decimal places.");
             Check(c.AtLeast is null || c.AtMost is null || c.AtLeast <= c.AtMost, $"if/{i}", "The smallest number is larger than the largest one.");
         }
 
@@ -67,7 +73,7 @@ public static class RuleFile
         }
 
         return problems.Count > before ? null : new ShopRule(key, rule.Name!.Trim(), rule.Where, from, to, [.. days.Select(d => Week.Single(w => w.Key == d).Day)], after, until,
-            [.. conditions.Select(c => new RuleCondition(c.What!.Value, new RuleGoods(c.Kind, c.Product), c.AtLeast, c.AtMost))],
+            [.. conditions.Select(c => new RuleCondition(c!.What!.Value, new RuleGoods(c.Kind, c.Product), c.AtLeast, c.AtMost))],
             new RuleEffect(rule.Then!.Do!.Value, new RuleGoods(rule.Then.Kind, rule.Then.Product), rule.Then.Percent, rule.Then.Amount, rule.Then.Every, rule.Then.Text?.Trim()),
             rule.Alone, rule.Position);
 
@@ -79,7 +85,14 @@ public static class RuleFile
             }
         }
 
-        void CheckGoods(string? kind, Guid? product, string field) => Check(kind is null || product is null, field, "Choose one product or one kind of product, not both.");
+        void CheckGoods(string? kind, Guid? product, string field)
+        {
+            Check(kind is null || product is null, field, "Choose one product or one kind of product, not both.");
+            Check(kind is null || kind.Length > 0, field, "Name the kind of product, or leave it out for all goods.");
+        }
+
+        // More than that, a till without a connection cannot read.
+        static bool IsNumber(decimal? value) => value is null || (value is >= 0 and < 1_000_000_000_000m && decimal.Round(value.Value, 6) == value);
 
         void CheckEffect(EffectItem e)
         {
@@ -93,6 +106,7 @@ public static class RuleFile
             Check(needsText ? e.Text?.Trim() is { Length: > 0 and <= MostText } : e.Text is null, "then/text",
                 $"Write what people read, at most {MostText} characters. Only \"refuse\", \"confirm\" and \"remind\" have a text.");
             Check(e.Do is RuleAction.Percent or RuleAction.Amount or RuleAction.CheapestFree || (e.Kind is null && e.Product is null), "then", "Only a discount is for certain products. Use a condition instead.");
+            Check(!rule.Alone || e.Do is RuleAction.Percent or RuleAction.Amount or RuleAction.CheapestFree, "alone", "Only a discount can stand alone.");
             Check(e.Do != RuleAction.FreeDelivery || rule.Where != RulePlace.Counter, "where", "The counter delivers nothing. Choose the web shop.");
         }
 
@@ -109,6 +123,57 @@ public static class RuleFile
             Check(text is null || isTime, field, "A time looks like 18:30.");
             return isTime ? time : null;
         }
+    }
+
+    /// <summary>Writes a rule in the one form that a till without a connection knows: no empty fields, and every name as in the schema.</summary>
+    public static JsonObject Write(ShopRule rule)
+    {
+        static JsonNode Name<T>(T value) where T : struct, Enum => JsonNamingPolicy.CamelCase.ConvertName(value.ToString());
+        static void Goods(JsonObject item, RuleGoods of)
+        {
+            Put(item, "kind", of.Kind);
+            Put(item, "product", of.ProductId?.ToString());
+        }
+
+        static void Put(JsonObject item, string field, JsonNode? value)
+        {
+            if (value is not null)
+            {
+                item[field] = value;
+            }
+        }
+
+        var then = new JsonObject { ["do"] = Name(rule.Then.Do) };
+        Goods(then, rule.Then.Of);
+        Put(then, "percent", rule.Then.Percent);
+        Put(then, "amount", rule.Then.Amount);
+        Put(then, "every", rule.Then.Every);
+        Put(then, "text", rule.Then.Text);
+        var result = new JsonObject { ["name"] = rule.Name, ["where"] = Name(rule.Where), ["then"] = then };
+        Put(result, "from", rule.From?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+        Put(result, "to", rule.To?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+        Put(result, "after", rule.After?.ToString("HH:mm", CultureInfo.InvariantCulture));
+        Put(result, "before", rule.Before?.ToString("HH:mm", CultureInfo.InvariantCulture));
+        if (rule.Days.Count > 0)
+        {
+            result["days"] = new JsonArray([.. rule.Days.Select(d => JsonValue.Create(Week.Single(w => w.Day == d).Key))]);
+        }
+
+        if (rule.If.Count > 0)
+        {
+            result["if"] = new JsonArray([.. rule.If.Select(c =>
+            {
+                var condition = new JsonObject { ["what"] = Name(c.What) };
+                Goods(condition, c.Of);
+                Put(condition, "atLeast", c.AtLeast);
+                Put(condition, "atMost", c.AtMost);
+                return condition;
+            })]);
+        }
+
+        Put(result, "alone", rule.IsAlone ? true : null);
+        Put(result, "position", rule.Position == 0 ? null : rule.Position);
+        return result;
     }
 
     public static JsonObject Schema()
@@ -131,7 +196,7 @@ public static class RuleFile
                 ["to"] = Text("The last day."),
                 ["days"] = new JsonObject { ["type"] = "array", ["items"] = One("", [.. Week.Select(w => w.Key)]), ["description"] = "Leave it out for every day." },
                 ["after"] = Text("From this time of the day on, such as 14:00."),
-                ["before"] = Text("Until this time. If it is earlier than \"after\", the rule counts over midnight."),
+                ["before"] = Text("Until this time. If it is earlier than \"after\", the rule counts over midnight, and the night belongs to the day on which it began."),
                 ["if"] = new JsonObject
                 {
                     ["type"] = "array",
@@ -169,7 +234,7 @@ public static class RuleFile
     }
 
     private sealed record RuleItem(
-        string? Name, RulePlace Where, string? From, string? To, List<string>? Days, string? After, string? Before, List<ConditionItem>? If, EffectItem? Then, bool Alone, int Position);
+        string? Name, RulePlace Where, string? From, string? To, List<string>? Days, string? After, string? Before, List<ConditionItem?>? If, EffectItem? Then, bool Alone, int Position);
 
     private sealed record ConditionItem(RuleFact? What, string? Kind, Guid? Product, decimal? AtLeast, decimal? AtMost);
 

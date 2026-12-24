@@ -52,6 +52,8 @@ export interface RuleMoment {
   place: 'counter' | 'web'
   /** The business day, such as 2026-12-24. */
   day: string
+  /** What a calendar on the wall shows. It can be the day after the business day. */
+  date: string
   /** On the clock of the shop, such as 18:30. */
   time: string
 }
@@ -61,15 +63,19 @@ export const weekDays = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
 /** The place in the calendar and on the clock of the shop. */
 export function momentOf(at: Date, dayStartHour: number): RuleMoment {
   const wall = toWall(at)
-  return { place: 'counter', day: new Date(Date.parse(`${wall}Z`) - dayStartHour * 3_600_000).toISOString().slice(0, 10), time: wall.slice(11, 16) }
+  return { place: 'counter', day: new Date(Date.parse(`${wall}Z`) - dayStartHour * 3_600_000).toISOString().slice(0, 10), date: wall.slice(0, 10), time: wall.slice(11, 16) }
 }
+
+const dayBefore = (date: string) => new Date(Date.parse(`${date}T00:00Z`) - 86_400_000).toISOString().slice(0, 10)
 
 const has = (of: RuleGoods, line: RuleLine) => (of.product ? of.product.toLowerCase() === line.product.toLowerCase() : !of.kind || of.kind === line.kind)
 const isDiscount = ({ then }: RuleValue) => then.do === 'percent' || then.do === 'amount' || then.do === 'cheapestFree'
 
-function counts(rule: RuleValue, { place, day, time }: RuleMoment) {
+function counts(rule: RuleValue, { place, day: businessDay, date, time }: RuleMoment) {
   const { where = 'everywhere', from = '', to = '9999', days = [], after = '00:00', before } = rule
   const isTime = before === undefined ? time >= after : after <= before ? time >= after && time < before : time >= after || time < before
+  // A night belongs to the day on which it began.
+  const day = before === undefined || after <= before ? businessDay : time < before ? dayBefore(date) : date
   return isTime && (where === 'everywhere' || where === place) && day >= from && day <= to && (days.length === 0 || days.includes(weekDays[new Date(`${day}T00:00Z`).getUTCDay()]!))
 }
 
@@ -84,8 +90,7 @@ export function applyRules(rules: KeyedRule[], lines: RuleLine[], moment: RuleMo
   }
   const quantities = lines.map((l) => read(l.quantity))
   const prices = lines.map((l) => read(l.unitPrice))
-  const priceOf = (i: number, pieces: bigint, scale = 0) => divide(prices[i]!.digits * pieces * power(decimals), power(prices[i]!.scale + scale))
-  const full = lines.map((_, i) => priceOf(i, quantities[i]!.digits, quantities[i]!.scale))
+  const full = lines.map((_, i) => divide(prices[i]!.digits * quantities[i]!.digits * power(decimals), power(prices[i]!.scale + quantities[i]!.scale)))
   /** Quantities with 6 decimal places, so they can be added. */
   const fine = (i: number) => quantities[i]!.digits * power(6 - quantities[i]!.scale)
 
@@ -115,11 +120,16 @@ export function applyRules(rules: KeyedRule[], lines: RuleLine[], moment: RuleMo
     if (then.do === 'amount') amount = toUnits(String(then.amount))
     else {
       let free = sum(those.map(fine)) / power(6) / BigInt(then.every!)
-      const cheapest = those.toSorted((a, b) => Number(prices[a]!.digits * power(prices[b]!.scale) - prices[b]!.digits * power(prices[a]!.scale)) || a - b)
+      // An earlier rule can have made a piece cheaper already, so only what is left of it can be free.
+      const compare = (a: number, b: number) => {
+        const [first, second] = [left[a]! * fine(b), left[b]! * fine(a)]
+        return first < second ? -1 : first > second ? 1 : a - b
+      }
+      const cheapest = those.toSorted(compare)
       for (const i of cheapest) {
         const whole = fine(i) / power(6)
         const pieces = whole < free ? whole : free
-        amount += priceOf(i, pieces)
+        amount += divide(left[i]! * pieces * power(6), fine(i))
         free -= pieces
       }
     }

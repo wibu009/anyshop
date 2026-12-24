@@ -9,6 +9,7 @@ import type { AppliedRule } from '../orders/types'
 import { addToCart, emptyCart, readCart, type Cart, type SellItem } from '../orders/cart'
 import { CartPicker } from '../orders/cart-editor'
 import { ProductTiles } from '../orders/product-tiles'
+import { useConfirmations } from '../orders/sale-rules'
 import { SaleSlip } from '../orders/sale-slip'
 import { keepEnter } from '../orders/scanner'
 import { Receipt } from '../orders/receipt'
@@ -116,7 +117,6 @@ export function OfflineSell({ remembered, onLeave }: { remembered: Remembered; o
   const shifts = remembered.shifts.filter((s) => s.locationId === list.locationId)
   const [shiftId, setShiftId] = useState(shifts.length === 1 ? shifts[0]!.id : '')
   const [cart, setCart] = useState<Cart>(emptyCart)
-  const [confirmed, setConfirmed] = useState<string[]>([])
   const [isScanning, setIsScanning] = useState(false)
   const [cashReceived, setCashReceived] = useState('')
   const [sold, setSold] = useState<WaitingSale>()
@@ -129,6 +129,7 @@ export function OfflineSell({ remembered, onLeave }: { remembered: Remembered; o
     const { lines, rules } = prices.rule(plain)
     return { lines, rules, priced: prices.price(lines, cart) }
   })
+  const [confirmed, setConfirmed] = useConfirmations(sale?.rules, cart.lines.length === 0)
   const hasDiscount = Boolean(cart.discount || cart.lines.some((l) => l.discount))
   const needsReason = hasDiscount && list.discountReasonRequired && !cart.discountReason.trim()
   const received = cashReceived.trim()

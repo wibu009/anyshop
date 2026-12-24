@@ -37,8 +37,10 @@ public sealed class RuleTests : IAsyncLifetime
             var problems = new List<(string, string)>();
             var rules = c.Rules.ConvertAll(r => RuleFile.Read(r.Key, r.Value, currency, problems));
             Assert.Empty(problems);
+            // What a till gets means the same.
+            Assert.All(rules, r => Assert.Equal(JsonSerializer.Serialize(r), JsonSerializer.Serialize(RuleFile.Read(r!.Key, RuleFile.Write(r), currency, problems))));
             var outcome = RuleBook.Apply(rules!, c.Lines.ConvertAll(l => new RuleLine(l.Kind, l.Product, l.Quantity, l.UnitPrice)),
-                new RuleMoment(Enum.Parse<RulePlace>(c.Moment.Place, ignoreCase: true), c.Moment.Day, TimeOnly.Parse(c.Moment.Time)), currency);
+                new RuleMoment(Enum.Parse<RulePlace>(c.Moment.Place, ignoreCase: true), c.Moment.Day, c.Moment.Date, TimeOnly.Parse(c.Moment.Time)), currency);
             Assert.Equal(c.Discounts, outcome.Discounts);
             Assert.Equal(c.Applied.Select(a => (a.Key, a.Amount)), outcome.Applied.Select(a => (a.Rule.Key, a.Amount)));
         });
@@ -97,15 +99,17 @@ public sealed class RuleTests : IAsyncLifetime
 
         // A quote still shows the price, and says what is in the way.
         Assert.Equal(["Confirm", "Remind", "Refuse"], (await QuoteAsync((book, 3))).Rules.Select(r => r.Do));
-        var refused = await SellAsync(240_000, 3, "age");
+        var refused = await SellAsync(240_000, 3, new ConfirmedRule("age", "The customer is 18 or older."));
         Assert.Equal(("rule_refused", true), (refused.ErrorCode, refused.Body.Contains("At most 2 books")));
         Assert.Equal("rule_confirmation", (await SellAsync(160_000, 2)).ErrorCode);
         Assert.Equal(10, await _shop.OnHandAsync(book));
-        var sold = await SellAsync(160_000, 2, "age");
+        // Somebody who confirmed another text did not confirm this one.
+        Assert.Equal("rule_confirmation", (await SellAsync(160_000, 2, new ConfirmedRule("age", "The customer is 16 or older."))).ErrorCode);
+        var sold = await SellAsync(160_000, 2, new ConfirmedRule("age", "The customer is 18 or older."));
         Assert.True(sold.Status == HttpStatusCode.Created, sold.Body);
         Assert.Equal([("Confirm", "The customer is 18 or older."), ("Remind", "Offer a bag.")], sold.Read<OrderResponse>().Rules.Select(r => (r.Do, r.Text)));
 
-        Task<Reply> SellAsync(decimal expectedTotal, int quantity, params string[] confirmedRules) => _shop.PostAsync("/api/counter-sales", new
+        Task<Reply> SellAsync(decimal expectedTotal, int quantity, params ConfirmedRule[] confirmedRules) => _shop.PostAsync("/api/counter-sales", new
         {
             id = Guid.NewGuid(), locationId = _shop.LocationId, expectedTotal, lines = new[] { new { variantId = book, quantity } }, confirmedRules,
         });
@@ -132,7 +136,7 @@ public sealed class RuleTests : IAsyncLifetime
         var order = WebShopClient.NewOrder(180_000, [(book, 2)]);
         Assert.Equal("rule_confirmation", (await _shop.PlaceAsync(order)).ErrorCode);
         var body = JsonSerializer.SerializeToNode(order.Body, ShopFactory.Json)!.AsObject();
-        body["confirmedRules"] = new JsonArray("age");
+        body["confirmedRules"] = new JsonArray(new JsonObject { ["key"] = "age", ["text"] = "I am 18 or older." });
         var placed = await _shop.PlaceAsync(order with { Body = body });
         Assert.True(placed.Status == HttpStatusCode.Created, placed.Body);
         Assert.Equal([0m, 0m, 20_000m], (await _shop.GetOrderAsync(order)).Rules.Select(r => r.Amount));
@@ -161,18 +165,68 @@ public sealed class RuleTests : IAsyncLifetime
         Assert.Contains("took 0 off, but now they would take 100000 off", string.Join(" ", problems));
         await _shop.CheckBooksAsync();
 
-        async Task<OrderResponse> SyncAsync(int number, decimal ruleDiscount, decimal total)
+        // A till that somebody changed cannot stop the server, and everything odd goes to a person.
+        await PublishAsync("age", new { name = "Adults only", then = new { @do = "confirm", text = "18 or older" } });
+        await SyncAsync(3, 100_000, 100_000);
+        Assert.Contains("Nobody confirmed the rule \"Adults only\"", await ProblemsAsync("T1-000003"));
+        await SyncAsync(4, 100_000, 100_000, name: "other");
+        Assert.Contains("names other rules", await ProblemsAsync("T1-000004"));
+        Assert.Equal(200_000, (await SyncAsync(5, 90_000_000_000, 0)).Discount);
+        var now = _shop.Factory.Clock.GetUtcNow();
+        foreach (var rules in new object[] { new object?[] { null }, new[] { new { key = "a", name = "a", @do = "Percent", amount = 9999999999999999999999999999m } } })
+        {
+            var held = await _shop.PostAsync("/api/offline-sales", new
+            {
+                id = Guid.NewGuid(), tillId = till, number = $"T1-{Guid.NewGuid():N}"[..12], soldAt = now, soldBy = owner, pricesFrom = now.AddMinutes(-5), pricesIncludeTax = true, total = 100_000,
+                cashShiftId = _shop.ShiftId, lines = new[] { new { variantId = book, quantity = 1, unitPrice = 100_000, taxRate = 0 } }, rules,
+            });
+            Assert.Equal(HttpStatusCode.NoContent, held.Status);
+        }
+
+        async Task<string> ProblemsAsync(string number) => string.Join(" ", (await _shop.GetAsync<List<OfflineSaleResponse>>("/api/offline-sales?open=true")).Single(s => s.Number == number).Problems);
+
+        async Task<OrderResponse> SyncAsync(int number, decimal ruleDiscount, decimal total, string name = "half")
         {
             var (id, now) = (Guid.NewGuid(), _shop.Factory.Clock.GetUtcNow());
             var reply = await _shop.PostAsync("/api/offline-sales", new
             {
                 id, tillId = till, number = $"T1-{number:D6}", soldAt = now, soldBy = owner, pricesFrom = now.AddMinutes(-5), pricesIncludeTax = true, total, cashShiftId = _shop.ShiftId,
                 lines = new[] { new { variantId = book, quantity = 2, unitPrice = 100_000, taxRate = 0, ruleDiscount } },
-                rules = ruleDiscount == 0 ? [] : new[] { new { key = "half", name = "Half", @do = "Percent", amount = ruleDiscount } },
+                rules = ruleDiscount == 0 ? [] : new[] { new { key = name, name = "Half", @do = "Percent", amount = ruleDiscount } },
             });
             Assert.True(reply.Status == HttpStatusCode.NoContent, reply.Body);
             return await _shop.GetOrderAsync(id);
         }
+    }
+
+    /// <summary>Half price and "one of two is free" is a quarter of the price less, and not everything.</summary>
+    [Fact]
+    public async Task A_free_piece_is_worth_what_is_left_to_pay_for_it()
+    {
+        var book = await _shop.AddBookAsync(price: 100_000, stock: 10);
+        await _shop.SellOkAsync(book, 2, 200_000);
+        await PublishAsync("a-half", new { name = "Half price", then = new { @do = "percent", percent = 50 } });
+        var second = new { name = "One of two", then = new { @do = "cheapestFree", every = 2 } };
+        // The trial counts what is already published.
+        Assert.Equal(50_000, (await _shop.PostAsync("/api/rules/try", second)).Read<RuleTrial>().Discount);
+        await PublishAsync("b-two", second);
+        Assert.Equal(50_000, (await QuoteAsync((book, 2))).Total);
+        Assert.Equal(100_000, (await QuoteAsync((book, 3))).Total);
+        await PublishAsync("b-two", new { second.name, second.then, position = 1 });
+        await PublishAsync("a-half", new { name = "Half price", then = new { @do = "percent", percent = 50 }, position = 2 });
+        Assert.Equal(50_000, (await QuoteAsync((book, 2))).Total);
+    }
+
+    [Fact]
+    public async Task What_the_rules_did_stays_in_the_order_and_a_huge_sale_is_only_refused()
+    {
+        var book = await _shop.AddBookAsync(price: 100_000_000_000, stock: 10);
+        await PublishAsync("two", new { name = "One of two", then = new { @do = "cheapestFree", every = 2 } });
+        var huge = await _shop.PostAsync("/api/counter-sales/quote", new { locationId = _shop.LocationId, lines = new[] { new { variantId = book, quantity = 1_000_000 } } });
+        Assert.Contains("too large", huge.Body);
+        await _shop.SellAsync(Guid.NewGuid(), 100_000_000_000, (book, 2));
+        Assert.Equal(1, await _shop.CountAsync("order_rules"));
+        await Assert.ThrowsAnyAsync<Exception>(() => _shop.Database.ExecuteAsync("DELETE FROM order_rules"));
     }
 
     /// <summary>It works on the clock and in the calendar of the shop, not of the server.</summary>
@@ -188,6 +242,20 @@ public sealed class RuleTests : IAsyncLifetime
         Assert.Equal(80_000, (await QuoteAsync((book, 1))).Total);
         _shop.Factory.Clock.Skip(TimeSpan.FromHours(2));
         Assert.Equal(100_000, (await QuoteAsync((book, 1))).Total);
+    }
+
+    /// <summary>Friday from 22:00 to 2:00 ends on Saturday, whatever the business day is.</summary>
+    [Theory]
+    [InlineData("2026-12-25", "2026-12-25", "01:00", false)]
+    [InlineData("2026-12-25", "2026-12-25", "23:00", true)]
+    [InlineData("2026-12-26", "2026-12-26", "01:00", true)]
+    [InlineData("2026-12-25", "2026-12-26", "01:00", true)]
+    [InlineData("2026-12-26", "2026-12-26", "23:00", false)]
+    public void A_night_belongs_to_the_day_on_which_it_began(string day, string date, string time, bool counts)
+    {
+        var rule = RuleFile.Read("night", JsonNode.Parse("""{"name":"Friday night","days":["fri"],"after":"22:00","before":"02:00","then":{"do":"percent","percent":10}}""")!.AsObject(), Currency.FromCode("VND"), [])!;
+        var outcome = RuleBook.Apply([rule], [new RuleLine("", Guid.Empty, 1, 1000)], new RuleMoment(RulePlace.Counter, DateOnly.Parse(day), DateOnly.Parse(date), TimeOnly.Parse(time)), Currency.FromCode("VND"));
+        Assert.Equal(counts, outcome.Applied.Count == 1);
     }
 
     [Fact]
@@ -212,6 +280,11 @@ public sealed class RuleTests : IAsyncLifetime
     [Theory]
     [InlineData("""{"name":"x","then":{"do":"percent","percent":10},"iff":[]}""", "This is not a rule")]
     [InlineData("""{"name":"x","then":{"do":"percent","percent":10},"if":[{"what":"weather","atLeast":1}]}""", "This is not a rule")]
+    [InlineData("""{"name":"x","then":{"do":"percent","percent":10},"if":[{"atLeast":1}]}""", "Say what the condition is about")]
+    [InlineData("""{"name":"x","then":{"do":"percent","percent":10},"if":[null]}""", "Say what the condition is about")]
+    [InlineData("""{"name":"x","then":{"do":"percent","percent":10},"if":[{"what":"pieces","atLeast":0.0000001}]}""", "6 decimal places")]
+    [InlineData("""{"name":"x","then":{"do":"percent","percent":10,"kind":""}}""", "Name the kind")]
+    [InlineData("""{"name":"x","alone":true,"then":{"do":"refuse","text":"No"}}""", "Only a discount can stand alone")]
     [InlineData("""{"name":"x","then":{"do":"percent"}}""", "more than 0 and at most 100")]
     [InlineData("""{"name":"x","then":{"do":"percent","percent":10,"amount":5}}""", "Only \"amount\" has one")]
     [InlineData("""{"name":"x","then":{"do":"amount","amount":10.5}}""", "as the currency writes it")]
@@ -251,7 +324,7 @@ public sealed class RuleTests : IAsyncLifetime
 
     private sealed record CaseLine(string Kind, Guid Product, decimal Quantity, decimal UnitPrice);
 
-    private sealed record CaseMoment(string Place, DateOnly Day, string Time);
+    private sealed record CaseMoment(string Place, DateOnly Day, DateOnly Date, string Time);
 
     private sealed record CaseApplied(string Key, decimal Amount);
 }

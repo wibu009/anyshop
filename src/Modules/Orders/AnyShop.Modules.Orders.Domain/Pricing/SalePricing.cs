@@ -10,6 +10,9 @@ public static class SalePricing
     /// <summary>Keeps the calculation far away from the limits of <see cref="decimal"/>.</summary>
     private const decimal MaxTotal = 10_000_000_000_000m;
 
+    /// <summary>Before anything else calculates with these prices.</summary>
+    public static bool IsTooLarge(IReadOnlyList<PricedItem> items) => items.Sum(i => i.UnitPrice * i.Quantity) > MaxTotal;
+
     public static Result<IReadOnlyList<OrderLine>> Price(
         IReadOnlyList<PricedItem> items, Discount? orderDiscount, PricingRules rules, Currency currency)
     {
@@ -20,9 +23,10 @@ public static class SalePricing
         }
 
         // The shop decided about its own rules already, so they do not count for what the cashier may give.
+        var ruled = items.Select((item, i) => Math.Min(item.RuleDiscount, full[i])).ToList();
         for (var i = 0; i < items.Count; i++)
         {
-            full[i] -= Math.Min(items[i].RuleDiscount, full[i]);
+            full[i] -= ruled[i];
         }
 
         var lineDiscounts = items.Select((item, i) => item.Discount?.Of(full[i], currency) ?? 0).ToList();
@@ -55,7 +59,7 @@ public static class SalePricing
         {
             var share = Proration.Between(discount, before, before + reduced[i], subtotal, currency);
             before += reduced[i];
-            lines.Add(OrderLine.Create(i + 1, items[i], items[i].RuleDiscount + lineDiscounts[i], share, reduced[i] - share, rules.PricesIncludeTax, currency));
+            lines.Add(OrderLine.Create(i + 1, items[i], ruled[i] + lineDiscounts[i], share, reduced[i] - share, rules.PricesIncludeTax, currency));
         }
 
         return lines;

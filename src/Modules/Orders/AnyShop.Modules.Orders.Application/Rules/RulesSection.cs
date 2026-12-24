@@ -65,7 +65,7 @@ internal sealed class RulesSection(RuleText text, ICatalog catalog, IConfigurati
         {
             var kinds = await configuration.GetItemsAsync("productTypes", ct);
             warnings.AddRange(current.If.Select(c => c.Of.Kind).Append(current.Then.Of.Kind).OfType<string>().Distinct().Where(k => !kinds.ContainsKey(k))
-                .Select(k => $"The shop has no products of the type \"{k}\", so the rule does nothing there."));
+                .Select(k => $"The shop has no products of the type \"{k}\", so nothing in a sale can be one. Check the rule."));
             if (current.Then is { Do: RuleAction.Percent, Percent: >= 50 })
             {
                 warnings.Add($"{current.Then.Percent}% is a lot. Check that this is not a typing mistake.");

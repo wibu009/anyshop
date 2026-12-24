@@ -53,7 +53,7 @@ Both ways write the same configuration through drafts, so a quick start is a sta
 
 ## Rules for selling
 
-On the page "Shop rules", a shop decides things that no setting covers, such as "three for two", a happy hour, a wholesale price from ten pieces on, at most two for each customer, or a check of the age. Each rule has a when, an if and a then. Start with a template, read the rule in words, and see what it would have done to the last 300 orders. Then it takes the path of every other change: draft, approval, publishing. An AI assistant can write rules too, in the section `rules`.
+On the page "Shop rules", a shop decides things that no setting covers, such as "three for two", a happy hour, a wholesale price from ten pieces on, at most two for each sale, or a check of the age. Each rule has a when, an if and a then. Start with a template, read the rule in words, and see what it would have done to the last 300 orders. Then it takes the path of every other change: draft, approval, publishing. An AI assistant can write rules too, in the section `rules`.
 
 The admin area is not part of the configuration. It is neutral on purpose, because people look at it all day: black on white, with colors only for what is good, waits or is wrong. Every person can choose an accent color, the spacing and the size of the text on their own device, on the page "My account". Ctrl+K opens any page.
 

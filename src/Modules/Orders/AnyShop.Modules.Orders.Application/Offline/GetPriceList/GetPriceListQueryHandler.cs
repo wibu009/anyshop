@@ -10,7 +10,7 @@ using AnyShop.Modules.Orders.Domain.Offline;
 namespace AnyShop.Modules.Orders.Application.Offline.GetPriceList;
 
 internal sealed class GetPriceListQueryHandler(
-    IOfflineRepository offline, ICatalog catalog, IInventory inventory, IConfigurationReader configuration, ISettings settings, ICurrentAccess access, TimeProvider clock)
+    IOfflineRepository offline, ICatalog catalog, IInventory inventory, ShopRules rules, ISettings settings, ICurrentAccess access, TimeProvider clock)
     : IQueryHandler<GetPriceListQuery, TillState>
 {
     public async Task<Result<TillState>> HandleAsync(GetPriceListQuery query, CancellationToken ct)
@@ -45,7 +45,7 @@ internal sealed class GetPriceListQueryHandler(
                     v.Variant.CounterPrice, v.Variant.TaxRate, v.Variant.HasSerials, v.Variant.IsArchived, v.Variant.ProductId, v.Variant.Kind)),
             ],
             [.. (await inventory.GetFreeUnitsAsync(till.LocationId, ct)).Select(u => new PriceListPiece(u.VariantId, u.Serial, u.Price))],
-            [.. (await configuration.GetItemsAsync(RulesSection.SectionName, ct)).Select(r => new PriceListRule(r.Key, r.Value))], (int)await settings.GetAsync(ShopFormat.DayStart, ct)));
+            [.. (await rules.GetAsync(ct)).Select(r => new PriceListRule(r.Key, RuleFile.Write(r)))], (int)await settings.GetAsync(ShopFormat.DayStart, ct)));
     }
 
     private async Task<IReadOnlyList<ReturnEnd>> GetReturnEndsAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken ct)
