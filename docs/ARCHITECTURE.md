@@ -32,6 +32,7 @@ tests/AnyShop.IntegrationTests/       Business rules against PostgreSQL, one fol
 web/src/shop/                         The web shop for customers, at /
 web/src/admin/                        The frame of the admin area and the counter, at /admin/
 web/src/features/<feature>/           React pages and types of one feature of the admin area
+tests/AnyShop.VnpaySimulator/         Plays the payment gateway VNPAY, for development and tests
 ops/                                  Backup, restore and other work on the server
 web/src/shared/                       API client, hooks and UI used by several features
 ```
@@ -57,7 +58,10 @@ Project references enforce most of this, so code that breaks it does not compile
 - **Configuration sections:** a module that has something to configure implements `IConfigurationSection`: a schema, checks and applying. The configuration module owns drafts, approval, versions and rollback, and does not know what is inside a section.
 - **Access:** every command and query carries an attribute that says who may use it: `Requires`, `OwnerOnly`, `SignedIn` or `Public`, and `Confirmed` for sensitive ones. The check runs before the handler, no matter how the request arrives. Handlers ask `ICurrentAccess` for locations and limits. A test fails if an attribute is missing.
 - **Sensitive changes** go through `SensitiveChanges`: request, tell the owner, wait, apply. A new kind needs a `ChangeKind` and a case in `ApplyAsync`.
-- **Messages** are saved with the change they are about, and a background worker sends them after the commit. This is the first small outbox; milestone 6 needs a general one.
+- **Messages** to the owner are saved with the change they are about, and a background worker sends them after the commit.
+- **Outbox:** other work after the commit goes through `IOutbox`: a kind and an ID, saved in the same transaction. A background worker gives it to the `IOutboxHandler` of that kind, outside any transaction and at least once, until the handler says that it is finished. The details stay in the table of the module.
+- **Payment gateways** implement `IPaymentGateway`, which only translates between AnyShop and one provider. `GatewayContractTests` say what every one of them must do. Calls to a gateway never run while a row is locked.
+- **Secrets** are encrypted by `ISecretBox`. Its key comes from the configuration of the server and is not in the database.
 - **Settings:** something that shops decide differently is a `YesNoSetting`, `NumberSetting`, `TextSetting` or `ChoiceSetting` that its module registers. It gets a default, checks, a preview, rollback and a field on the page "Shop settings" without more code. What must stay true when an order is old, such as the last day to return goods, is copied to the order. Rules about money and stock are not settings.
 - **Theme and pages:** `ThemeDefinition` and `BlockDefinition` list every field once, with its kind, limits and default. The checks, the preview, the MCP schema and the forms of the designer all follow from that list. A new field needs one line there and the CSS or component that uses it.
 - **Two web apps** come from one build, so a visitor does not download the admin area, and the admin area does not load what a shop designed. The designer shows the real web shop in a frame and sends it the unsaved design as a message.
@@ -65,7 +69,7 @@ Project references enforce most of this, so code that breaks it does not compile
 - **SQL** is written by hand only where LINQ has no equivalent: row locks (`RowLocks`), the lock on a request ID (`UnitOfWork`), the order number sequence, searching inside attribute JSON, and migrations. The application layer cannot reach the raw SQL methods.
 - **Packages** must be free to use commercially. The new versions of MediatR, MassTransit and AutoMapper are commercial products, so do not add them.
 
-Modules call each other directly through contracts, because a counter sale must be saved in one transaction. An order that nobody paid is found by a background worker, which checks it again under its lock. Domain events and an outbox arrive with the first work that happens after the commit (milestone 6).
+Modules call each other directly through contracts, because a counter sale must be saved in one transaction. An order that nobody paid is found by a background worker, which checks it again under its lock.
 
 ## Splitting a module later
 
@@ -108,6 +112,9 @@ The rules behind these tables are in [BUSINESS_RULES.md](BUSINESS_RULES.md). Tab
 | `transfer_references` | What the bank wrote next to a transfer. Apart from the payment, so it can be removed | M5 |
 | `refund_requests` | Refunds to a bank account, who asked and who decided | M5 |
 | `delivery_settlements`, `delivery_settlement_payments` | Payouts of carriers and the payments they cover | M5 |
+| `gateway_setups` | The account at a payment gateway, with encrypted secrets. New keys are a new row, because old payments need the old ones | M6 |
+| `gateway_payments`, `gateway_refunds` | Every try to pay or pay back through a gateway. What is confirmed is also in `payments` and `refunds`, with the same ID | M6 |
+| `outbox_messages` | Work that happens after a transaction | M6 |
 | `media_files`, `media_contents` | Pictures and their description. In the database, so one backup holds everything | M5 |
 | `cash_shifts`, `cash_movements` | Opening float, expected and counted cash, and cash added or removed | M3 |
 | `users`, `roles`, `passkeys` | Accounts, what they may do and where, and the public half of their passkeys | M4 |

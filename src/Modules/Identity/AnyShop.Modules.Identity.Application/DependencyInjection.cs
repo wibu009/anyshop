@@ -25,6 +25,7 @@ public static class DependencyInjection
             .AddScoped<IOwnerRecovery, OwnerRecovery>()
             .AddScoped<SecurityMessages>()
             .AddScoped<SensitiveChanges>()
+            .AddScoped<ISensitiveSettings>(provider => provider.GetRequiredService<SensitiveChanges>())
             .AddScoped<ISecurityWorker, SecurityWorker>()
             .AddScoped<StaffInput>()
             .AddScoped<StaffDesk>()

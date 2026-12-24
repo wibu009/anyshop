@@ -6,12 +6,13 @@ using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Payments.Contracts;
 using AnyShop.Modules.Payments.Domain;
+using AnyShop.Modules.Payments.Domain.Gateways;
 using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Payments.Application;
 
 internal sealed class TransferRefunds(
-    ITransferRefundRepository requests, IPaymentRepository payments, DailyRefunds daily, IColleagues colleagues, IReadDb db, IUnitOfWork unitOfWork,
+    ITransferRefundRepository requests, IPaymentRepository payments, DailyRefunds daily, OriginalSource source, IColleagues colleagues, IReadDb db, IUnitOfWork unitOfWork,
     ICurrentAccess currentAccess, IAuditLog audit, TimeProvider clock) : ITransferRefunds
 {
     private static readonly ConfirmedAttribute FreshPasskey = new() { PasskeyOnly = true };
@@ -26,10 +27,17 @@ internal sealed class TransferRefunds(
                 : RequestFingerprint.Reused;
         }
 
-        var waiting = (await requests.GetByOrderAsync(orderId, ct)).Where(r => r.Status == RefundRequestStatus.Waiting).Sum(r => r.Amount);
+        var waiting = (await requests.GetByOrderAsync(orderId, ct)).Where(r => r.Status == RefundRequestStatus.Waiting).Sum(r => r.Amount)
+            + await db.Query<GatewayRefund>().Where(r => r.OrderId == orderId && r.Status == GatewayRefundStatus.Waiting).SumAsync(r => r.Amount, ct);
         if (amount > owed - waiting)
         {
             return PaymentErrors.RefundOverOwed(Math.Max(0, owed - waiting));
+        }
+
+        var most = await source.GetTransferAsync(orderId, await payments.LockAccountAsync(orderId, ct), ct);
+        if (amount > most)
+        {
+            return PaymentErrors.OriginalSource(most);
         }
 
         var request = RefundRequest.Create(id, orderId, amount, destination, currentAccess.Get().Actor, clock.GetUtcNow());
@@ -41,7 +49,7 @@ internal sealed class TransferRefunds(
     public async Task<RefundRequestInfo?> FindAsync(Guid id, CancellationToken ct) =>
         await requests.FindAsync(id, ct) is { } request ? ToInfo(request) : null;
 
-    public async Task<Result<OrderBalance>> ApproveAsync(Guid id, CancellationToken ct)
+    public async Task<Result<OrderBalance>> ApproveAsync(Guid id, decimal owed, CancellationToken ct)
     {
         var access = currentAccess.Get();
         if (await requests.FindAsync(id, ct) is not { } request)
@@ -85,6 +93,17 @@ internal sealed class TransferRefunds(
         }
 
         var account = await payments.LockAccountAsync(request.OrderId, ct);
+        // The debt may have been paid in another way since somebody asked.
+        if (request.Amount > owed - account.OnItsWay)
+        {
+            return PaymentErrors.RefundOverOwed(Math.Max(0, owed - account.OnItsWay));
+        }
+
+        if (await source.GetTransferAsync(request.OrderId, account, ct) is var most && request.Amount > most)
+        {
+            return PaymentErrors.OriginalSource(most);
+        }
+
         // All refunds of the order count together, so splitting one does not get around the limit.
         if (account.RefundedIn(PaymentMethod.BankTransfer) + request.Amount > access.MaxRefund)
         {

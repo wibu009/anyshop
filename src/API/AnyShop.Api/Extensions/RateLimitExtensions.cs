@@ -20,6 +20,7 @@ internal static class RateLimitExtensions
             Add(RateLimits.Order, Limit("Order", 10));
             Add(RateLimits.Guess, Limit("Guess", 10));
             Add(RateLimits.SignIn, Limit("SignIn", 30));
+            Add(RateLimits.Gateway, Limit("Gateway", 600));
             options.OnRejected = async (context, _) =>
             {
                 context.HttpContext.Response.Headers.RetryAfter = "60";

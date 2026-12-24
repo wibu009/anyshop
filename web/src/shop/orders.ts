@@ -19,6 +19,9 @@ export function rememberOrder(token: string, order: TrackedOrder) {
   store(local, ordersKey, [{ token, number: order.number, placedAt: order.createdAt }, ...others].slice(0, 20))
 }
 
+/** Where the customer continues at the payment gateway. */
+export const startPayment = (token: string) => api.post<string>('/web-shop/orders/pay', { token })
+
 /** 32 random bytes in the letters that an address may contain. */
 export function newToken() {
   const bytes = crypto.getRandomValues(new Uint8Array(32))

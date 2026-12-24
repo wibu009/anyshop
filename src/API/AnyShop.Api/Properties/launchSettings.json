@@ -6,7 +6,8 @@
       "applicationUrl": "http://localhost:5080",
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development",
-        "SampleData__AiAgentAccounts": "true"
+        "SampleData__AiAgentAccounts": "true",
+        "Gateways__Vnpay__Simulator": "http://localhost:5090"
       }
     }
   }

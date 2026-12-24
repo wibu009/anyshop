@@ -1,5 +1,6 @@
 using AnyShop.Common.Infrastructure.Data;
 using AnyShop.Modules.Payments.Domain;
+using AnyShop.Modules.Payments.Domain.Gateways;
 using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Payments.Infrastructure;
@@ -13,7 +14,8 @@ internal sealed class PaymentRepository(AnyShopDbContext db) : IPaymentRepositor
 
         // Payments never change, but refunds may have been added while this waited for the lock.
         var refunds = await db.Set<Refund>().AsNoTracking().Where(r => r.OrderId == orderId).ToListAsync(ct);
-        return new OrderAccount(orderId, payments, refunds);
+        var onItsWay = await db.Set<GatewayRefund>().Where(r => r.OrderId == orderId && r.Status == GatewayRefundStatus.Waiting).SumAsync(r => r.Amount, ct);
+        return new OrderAccount(orderId, payments, refunds, onItsWay);
     }
 
     public Task<Payment?> FindAsync(Guid id, CancellationToken ct) => db.Set<Payment>().SingleOrDefaultAsync(p => p.Id == id, ct);

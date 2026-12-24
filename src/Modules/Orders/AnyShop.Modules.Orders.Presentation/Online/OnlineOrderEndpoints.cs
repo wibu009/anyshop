@@ -10,6 +10,7 @@ using AnyShop.Modules.Orders.Application.Online.HandOverOrder;
 using AnyShop.Modules.Orders.Application.Online.KeepOrder;
 using AnyShop.Modules.Orders.Application.Online.ReceiveFailedDelivery;
 using AnyShop.Modules.Orders.Application.Online.RecordTransfer;
+using AnyShop.Modules.Orders.Application.Online.RefundOnline;
 using AnyShop.Modules.Orders.Application.Online.RemoveContact;
 using AnyShop.Modules.Orders.Application.Online.ReportDelivery;
 using AnyShop.Modules.Orders.Application.Online.RequestRefund;
@@ -50,6 +51,9 @@ internal sealed class OnlineOrderEndpoints : IEndpoint
             answer.AfterAsync(new DecideRefundCommand(id, Approve: true), ct));
         api.MapPost("/refund-requests/{id:guid}/reject", (Guid id, Answer<DecideRefundCommand> answer, CancellationToken ct) =>
             answer.AfterAsync(new DecideRefundCommand(id, Approve: false), ct));
+        api.MapPost("/gateway-refunds", (RefundOnlineCommand command, Answer<RefundOnlineCommand> answer, CancellationToken ct) => answer.AfterAsync(command, ct));
+        api.MapPost("/gateway-refunds/{id:guid}/decide", (Guid id, DecideBody body, Answer<DecideOnlineRefundCommand> answer, CancellationToken ct) =>
+            answer.AfterAsync(new DecideOnlineRefundCommand(id, body.IsPaidBack), ct));
         api.MapGet("/delivery-cash", async (IQueryHandler<GetDeliveryCashQuery, IReadOnlyList<OwedDeliveryCash>> handler, CancellationToken ct) =>
             (await handler.HandleAsync(new GetDeliveryCashQuery(), ct)).ToOk());
         api.MapGet("/delivery-cash/settlements", async (IQueryHandler<GetSettlementsQuery, IReadOnlyList<SettlementResponse>> handler, CancellationToken ct) =>
@@ -58,6 +62,8 @@ internal sealed class OnlineOrderEndpoints : IEndpoint
             SettleDeliveryCashCommand command, ICommandHandler<SettleDeliveryCashCommand, Guid> handler, CancellationToken ct) =>
             (await handler.HandleAsync(command, ct)).ToNoContent());
     }
+
+    private sealed record DecideBody(bool IsPaidBack);
 
     private sealed record ReasonBody(string? Reason);
 

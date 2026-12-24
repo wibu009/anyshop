@@ -12,4 +12,7 @@ public enum PaymentMethod
 
     /// <summary>The customer paid the carrier, who owes it to the shop until it pays out (rule 6.8).</summary>
     CashOnDelivery,
+
+    /// <summary>A payment gateway confirmed it (rule 6.2).</summary>
+    Gateway,
 }

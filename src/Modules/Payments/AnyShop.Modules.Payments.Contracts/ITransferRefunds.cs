@@ -15,7 +15,8 @@ public interface ITransferRefunds
     /// Records the refund. The person who asked for it cannot approve it, unless nobody else could: then a fresh
     /// passkey check is needed.
     /// </summary>
-    Task<Result<OrderBalance>> ApproveAsync(Guid id, CancellationToken ct);
+    /// <param name="owed">What the shop owes for the order now. It may be less than when somebody asked.</param>
+    Task<Result<OrderBalance>> ApproveAsync(Guid id, decimal owed, CancellationToken ct);
 
     Task<Result> RejectAsync(Guid id, CancellationToken ct);
 

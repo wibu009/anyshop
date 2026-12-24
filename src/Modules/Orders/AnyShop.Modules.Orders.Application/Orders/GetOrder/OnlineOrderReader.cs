@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 namespace AnyShop.Modules.Orders.Application.Orders.GetOrder;
 
 internal sealed class OnlineOrderReader(
-    IReadDb db, IPayments payments, ITransferRefunds refunds, IActorNames actorNames, ICurrentAccess currentAccess)
+    IReadDb db, IPayments payments, ITransferRefunds refunds, IGatewayPayments gateway, IActorNames actorNames, ICurrentAccess currentAccess)
 {
     /// <returns>Null for a counter sale.</returns>
     public async Task<OnlineOrderResponse?> ReadAsync(Order order, CancellationToken ct)
@@ -24,8 +24,9 @@ internal sealed class OnlineOrderReader(
         var contact = await db.Query<OrderContact>().SingleAsync(c => c.OrderId == order.Id, ct);
         var shipments = await db.Query<Shipment>().Where(s => s.OrderId == order.Id).OrderBy(s => s.SentAt).ToListAsync(ct);
         var requests = await refunds.GetAsync(order.Id, ct);
+        var online = await gateway.GetAsync(order.Id, ct);
         var names = await actorNames.LoadAsync(
-            [.. shipments.Select(s => s.Actor), .. requests.Select(r => r.RequestedBy), .. requests.Select(r => r.DecidedBy).OfType<Actor>()], ct);
+            [.. shipments.Select(s => s.Actor), .. requests.Select(r => r.RequestedBy), .. requests.Select(r => r.DecidedBy).OfType<Actor>(), .. online.Refunds.Select(r => r.RequestedBy)], ct);
         var access = currentAccess.Get();
         var isMasked = !access.Has(Permission.ViewContacts);
         // Whoever approves a refund must see where the money goes.
@@ -42,6 +43,7 @@ internal sealed class OnlineOrderReader(
             shipments.ConvertAll(s => new ShipmentResponse(
                 s.Id, s.Carrier, s.TrackingCode, s.ToCollect, s.Status.ToString(), s.FailureReason, s.SentAt, s.ClosedAt, names[s.Actor])),
             [.. requests.Select(r => new RefundRequestResponse(r.Id, r.Amount, seesAccounts ? r.Destination : null, r.Status, r.RequestedAt,
-                names[r.RequestedBy], r.DecidedAt, r.DecidedBy is null ? null : names[r.DecidedBy]))]);
+                names[r.RequestedBy], r.DecidedAt, r.DecidedBy is null ? null : names[r.DecidedBy]))],
+            online.Payments, [.. online.Refunds.Select(r => new GatewayRefundResponse(r.Id, r.PaymentId, r.Amount, r.Status, r.NeedsPerson, r.Detail, r.RequestedAt, names[r.RequestedBy]))]);
     }
 }

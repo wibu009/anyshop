@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test'
-import { approveAndPublish, open, openAsOwner, openShift, sandbox, signIn } from './helpers'
+import { approveAndPublish, open, openAsOwner, openShift, sandbox, signIn, stockOf } from './helpers'
 
 // The milestone 5 acceptance check in docs/ROADMAP.md: the web shop and the counter share their stock, and goods that
 // could not be delivered come back into stock only when they are really there.
@@ -65,12 +65,6 @@ const fillContact = async (page: Page) => {
   await page.getByLabel('Name', { exact: true }).fill('Lan')
   await page.getByLabel('Phone number').fill(`09${String(Date.now()).slice(-8)}`)
   await page.getByLabel('Address').fill('1 Test Street')
-}
-
-async function stockOf(page: Page, name: string) {
-  await open(page, 'Stock')
-  const column = (await page.getByRole('columnheader').allTextContents()).indexOf(sandbox)
-  return page.getByRole('row', { name }).getByRole('cell').nth(column)
 }
 
 test('the web shop and the counter share the last pieces, and a failed delivery returns only what came back', async ({ browser, page }) => {

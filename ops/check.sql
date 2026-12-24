@@ -46,13 +46,22 @@ BEGIN
         SELECT 'approved refunds without the same amount paid back', count(*) FROM refund_requests q
             LEFT JOIN refunds r ON r.id = q.id WHERE q.status = 'Approved' AND r.amount IS DISTINCT FROM q.amount
         UNION ALL
+        SELECT 'online payments that the books do not have, or the other way round', count(*) FROM
+            (SELECT id, received_amount FROM gateway_payments WHERE status = 'Paid' AND order_id IS NOT NULL) g
+            FULL JOIN (SELECT id, amount FROM payments WHERE method = 'Gateway') p USING (id) WHERE g.received_amount IS DISTINCT FROM p.amount
+        UNION ALL
+        SELECT 'online refunds that the books do not have, or the other way round', count(*) FROM
+            (SELECT id, amount FROM gateway_refunds WHERE status = 'Done') g
+            FULL JOIN (SELECT id, amount FROM refunds WHERE method = 'Gateway') r USING (id) WHERE g.amount IS DISTINCT FROM r.amount
+        UNION ALL
         SELECT 'payouts of carriers that do not match their payments', count(*) FROM delivery_settlements s
             WHERE s.expected <> (SELECT coalesce(sum(p.amount), 0) FROM delivery_settlement_payments x JOIN payments p ON p.id = x.payment_id
                 WHERE x.settlement_id = s.id)
         UNION ALL
-        SELECT 'missing locks on records that stay', 5 - count(*) FROM pg_trigger
+        SELECT 'missing locks on records that stay', 8 - count(*) FROM pg_trigger
             WHERE tgname = 'no_delete' AND tgenabled = 'O' AND tgrelid::regclass::text IN (
-                'orders', 'stock_reservations', 'refund_requests', 'shipments', 'order_contacts')
+                'orders', 'stock_reservations', 'refund_requests', 'shipments', 'order_contacts',
+                'gateway_setups', 'gateway_payments', 'gateway_refunds')
         UNION ALL
         SELECT 'missing locks on finished records', 10 - count(*) FROM pg_trigger
             WHERE tgname = 'append_only' AND tgenabled = 'O' AND tgrelid::regclass::text IN (

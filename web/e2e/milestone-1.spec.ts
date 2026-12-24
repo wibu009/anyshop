@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { agent, open, openShift, publishType, sandbox, signIn } from './helpers'
+import { agent, open, openShift, publishType, sandbox, signIn, stockOf } from './helpers'
 
 // The browser steps of the milestone 1 acceptance check in docs/ROADMAP.md, done with the AI account.
 const { email } = agent
@@ -39,13 +39,11 @@ async function fillCart(page: Page, option: string, stock: string) {
 
 /** The stock table shows price, average cost and one column per location. */
 async function expectStock(page: Page, book: string, expected: { price: string; cost: string; onHand: string }) {
-  await open(page, 'Stock')
+  const onHand = await stockOf(page, book)
   const row = page.getByRole('row', { name: book })
-  await expect(page.getByRole('columnheader', { name: sandbox })).toBeVisible()
-  const column = (await page.getByRole('columnheader').allInnerTexts()).indexOf(sandbox)
   await expect(row.getByRole('cell').nth(2)).toContainText(expected.price)
   await expect(row.getByRole('cell').nth(3)).toHaveText(expected.cost)
-  await expect(row.getByRole('cell').nth(column)).toHaveText(expected.onHand)
+  await expect(onHand).toHaveText(expected.onHand)
 }
 
 test('sell one book and take it back', async ({ page }) => {

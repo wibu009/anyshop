@@ -59,5 +59,6 @@
   <Folder Name="/tests/">
     <Project Path="tests/AnyShop.ArchitectureTests/AnyShop.ArchitectureTests.csproj" />
     <Project Path="tests/AnyShop.IntegrationTests/AnyShop.IntegrationTests.csproj" />
+    <Project Path="tests/AnyShop.VnpaySimulator/AnyShop.VnpaySimulator.csproj" />
   </Folder>
 </Solution>

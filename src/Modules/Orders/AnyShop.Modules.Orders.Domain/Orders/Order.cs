@@ -127,7 +127,7 @@ public sealed class Order
             return OnlineOrderErrors.Closed;
         }
 
-        if (PaymentChoice == Domain.Online.PaymentChoice.BankTransfer && due > 0)
+        if (PaymentChoice != Domain.Online.PaymentChoice.OnReceipt && due > 0)
         {
             return OnlineOrderErrors.NotPaid;
         }

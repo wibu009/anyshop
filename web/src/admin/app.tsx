@@ -31,6 +31,7 @@ import { WriteOffPage } from '../features/inventory/pages/write-off-page'
 import { DeliveryCashPage } from '../features/online/pages/delivery-cash-page'
 import { OnlineOrdersPage } from '../features/online/pages/online-orders-page'
 import { WebShopPage } from '../features/online/pages/web-shop-page'
+import { GatewaysPage } from '../features/payments/pages/gateways-page'
 import { OrderPage } from '../features/orders/pages/order-page'
 import { OrdersPage } from '../features/orders/pages/orders-page'
 import { ReceiptPage } from '../features/orders/pages/receipt-page'
@@ -71,6 +72,8 @@ function Page({ path, onAccountChanged }: { path: string[]; onAccountChanged: ()
       return <DesignPage key={id} draftId={id} />
     case 'pictures':
       return <PicturesPage />
+    case 'gateways':
+      return <GatewaysPage />
     case 'account':
       return <AccountPage onChanged={onAccountChanged} />
     case 'staff':

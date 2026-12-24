@@ -73,8 +73,8 @@ The goal is one thin, working path. It may look plain.
 
 ## Milestone 6: Payment gateways
 
-- [ ] Outbox, gateway contract and contract tests
-- [ ] One sandbox gateway, set up from the UI
+- [x] Outbox, gateway contract and contract tests
+- [x] One sandbox gateway, set up from the UI: VNPAY, with a simulator that plays it on the developer's computer
 
 **Acceptance check:** edge cases 9 and 10 pass against the sandbox gateway, and saved keys cannot be read back.
 

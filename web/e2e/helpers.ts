@@ -82,6 +82,15 @@ export async function open(page: Page, name: string) {
   await expect(link).toHaveAttribute('aria-current', 'page')
 }
 
+/** The cell of the stock page with what a product has at the AI Sandbox. */
+export async function stockOf(page: Page, product: string) {
+  await open(page, 'Stock')
+  // The columns of the locations come a moment later than the page.
+  await expect(page.getByRole('columnheader', { name: sandbox, exact: true })).toBeVisible()
+  const column = (await page.getByRole('columnheader').allInnerTexts()).indexOf(sandbox)
+  return page.getByRole('row', { name: product }).getByRole('cell').nth(column)
+}
+
 export async function approveAndPublish(page: Page) {
   await page.getByRole('button', { name: 'Approve this revision' }).click()
   await page.getByRole('button', { name: 'Publish', exact: true }).click()

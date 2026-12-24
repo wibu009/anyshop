@@ -7,13 +7,14 @@ using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Payments.Contracts;
 using AnyShop.Modules.Payments.Domain;
 using AnyShop.Modules.Payments.Domain.CashShifts;
+using AnyShop.Modules.Payments.Domain.Gateways;
 using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Payments.Application;
 
 internal sealed class PaymentService(
     IPaymentRepository payments, ICashShiftRepository shifts, IReadDb db, IUnitOfWork unitOfWork, ICurrentActor currentActor,
-    ICurrentAccess access, DailyRefunds daily, TimeProvider clock) : IPayments
+    ICurrentAccess access, DailyRefunds daily, OriginalSource source, TimeProvider clock) : IPayments
 {
     public async Task<Result<OrderBalance>> RecordSaleAsync(SalePayment payment, CancellationToken ct)
     {
@@ -110,6 +111,13 @@ internal sealed class PaymentService(
             return PaymentErrors.RefundOverRole(access.Get().MaxRefund!.Value);
         }
 
+        // What the customer takes other goods for is not paid out, but it uses up the same money.
+        var most = Math.Max(0, await source.GetCashAsync(refund.OrderId, account, ct) - refund.ExchangeCredit);
+        if (refund.Cash > most && refund.Cash + refund.ExchangeCredit <= account.Left)
+        {
+            return PaymentErrors.OriginalSource(most);
+        }
+
         foreach (var (method, amount) in new[] { (PaymentMethod.Exchange, refund.ExchangeCredit), (PaymentMethod.Cash, refund.Cash) })
         {
             if (amount == 0)
@@ -135,7 +143,8 @@ internal sealed class PaymentService(
         new(
             await db.Query<Payment>().Where(p => p.OrderId == orderId).OrderBy(p => p.Id)
                 .Select(p => new PaymentInfo(p.Id, p.OrderId, p.Method.ToString(), p.Amount, p.CashReceived,
-                    db.Query<TransferReference>().Where(r => r.PaymentId == p.Id).Select(r => r.Text).SingleOrDefault(), p.CreatedAt, p.Actor)).ToListAsync(ct),
+                    db.Query<TransferReference>().Where(r => r.PaymentId == p.Id).Select(r => r.Text).SingleOrDefault()
+                        ?? db.Query<GatewayPayment>().Where(g => g.Id == p.Id).Select(g => g.Number).SingleOrDefault(), p.CreatedAt, p.Actor)).ToListAsync(ct),
             await db.Query<Refund>().Where(r => r.OrderId == orderId).OrderBy(r => r.Id)
                 .Select(r => new RefundInfo(r.Id, r.ReturnId, r.Method.ToString(), r.Amount, r.CreatedAt, r.Actor)).ToListAsync(ct));
 

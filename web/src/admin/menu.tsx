@@ -54,6 +54,7 @@ const groups: [name: string, entries: Entry[]][] = [
       ['staff', 'Staff', isOwnerInPerson],
       ['roles', 'Roles', isOwnerInPerson],
       ['security', 'Security', isOwnerInPerson],
+      ['gateways', 'Payment gateways', isOwnerInPerson],
       ['ai-assistants', 'AI assistants', isOwnerInPerson],
       ['audit-log', 'Audit log', (u) => can(u, 'ViewAuditLog')],
       ['account', 'My account', () => true],

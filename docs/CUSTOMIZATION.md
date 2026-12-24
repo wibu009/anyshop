@@ -53,8 +53,8 @@ The admin area is not part of the configuration. Every person chooses its colors
 
 ## Payment gateways
 
-- **Known gateway:** choose it, enter its keys, run a test payment, then enable it. The security delay applies.
-- **Unknown gateway:** build a connector that implements the AnyShop contract: create payment, check status, refund and verify notification. It must pass the contract tests before it can be enabled.
+- **Known gateway:** choose it on the page "Payment gateways", enter its keys, make a test payment, then let customers use it. The security delay applies. VNPAY is the first one.
+- **Unknown gateway:** write a class that implements `IPaymentGateway`: start a payment, check it, refund, check the refund, and read a signed message. Make a test class like `VnpayContractTests`, so the contract tests run against it, and register it in `PaymentsModule`. The page, the limits, the delays and the repeated tries then work without more code. Connectors that run as separate services come with the plugins.
 
 ## MCP server
 

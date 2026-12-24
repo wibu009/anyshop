@@ -26,8 +26,8 @@ internal static class DatabaseExtensions
         typeof(StorefrontModule).Assembly,
     ];
 
-    public static IServiceCollection AddAnyShopDatabase(this IServiceCollection services, string connectionString) =>
-        services.AddCommonInfrastructure(options => Configure(options, connectionString), Mappings);
+    public static IServiceCollection AddAnyShopDatabase(this IServiceCollection services, string connectionString, string? secretKey) =>
+        services.AddCommonInfrastructure(options => Configure(options, connectionString), secretKey, Mappings);
 
     private static void Configure(DbContextOptionsBuilder options, string connectionString) =>
         options
@@ -41,7 +41,7 @@ internal static class DatabaseExtensions
         {
             var options = new DbContextOptionsBuilder<AnyShopDbContext>();
             Configure(options, "Host=localhost;Database=design_time_only");
-            return new AnyShopDbContext(options.Options, new ModuleAssemblies(Mappings));
+            return new AnyShopDbContext(options.Options, new ModuleAssemblies([typeof(CommonInfrastructure).Assembly, .. Mappings]));
         }
     }
 }

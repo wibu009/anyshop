@@ -97,6 +97,8 @@ export interface Product {
   variants: ProductVariant[]
 }
 
+export type PaymentChoice = 'OnReceipt' | 'BankTransfer' | 'Online'
+
 export interface CartQuote {
   currency: string
   lines: {
@@ -115,9 +117,11 @@ export interface CartQuote {
   total: Decimal
   freeDeliveryFrom: Decimal | null
   deliveryMethods: ('Delivery' | 'Pickup')[]
-  paymentChoices: ('OnReceipt' | 'BankTransfer')[]
+  paymentChoices: PaymentChoice[]
   hoursToPay: Decimal
   problems: string[]
+  /** Who takes the payment if the customer pays online. */
+  gatewayName: string | null
 }
 
 export type Stage = 'WaitingForPayment' | 'Preparing' | 'OnTheWay' | 'DeliveryFailed' | 'Done' | 'Cancelled'
@@ -126,7 +130,7 @@ export interface TrackedOrder {
   number: string
   stage: Stage
   delivery: 'Delivery' | 'Pickup'
-  payment: 'OnReceipt' | 'BankTransfer'
+  payment: PaymentChoice
   currency: string
   goodsTotal: Decimal
   deliveryFee: Decimal
@@ -144,4 +148,6 @@ export interface TrackedOrder {
   transfer: { bankName: string; accountNumber: string; holder: string; amount: Decimal; message: string; qrText: string | null } | null
   shipment: { carrier: string; trackingCode: string | null; sentAt: string } | null
   lines: { productName: string; options: string; serial: string | null; quantity: Decimal; unitPrice: Decimal; lineTotal: Decimal }[]
+  /** Only while the customer can still pay online. */
+  online: { gateway: string | null; isBeingChecked: boolean; problem: string | null } | null
 }

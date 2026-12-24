@@ -8,4 +8,7 @@ public enum PaymentChoice
 
     /// <summary>In advance. The order expires if the money does not come (rule 5.4).</summary>
     BankTransfer,
+
+    /// <summary>In advance, through a payment gateway.</summary>
+    Online,
 }

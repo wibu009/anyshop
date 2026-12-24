@@ -7,6 +7,7 @@ using AnyShop.Modules.Inventory.Contracts;
 using AnyShop.Modules.Orders.Domain.Online;
 using AnyShop.Modules.Orders.Domain.Orders;
 using AnyShop.Modules.Orders.Domain.Pricing;
+using AnyShop.Modules.Payments.Contracts;
 using AnyShop.Modules.Storefront.Contracts;
 using Microsoft.EntityFrameworkCore;
 using System.Collections.ObjectModel;
@@ -14,7 +15,7 @@ using System.Collections.ObjectModel;
 namespace AnyShop.Modules.Orders.Application.Online;
 
 /// <summary>The steps that a cart and an online order have in common, so both show the same total (rule 1.3).</summary>
-internal sealed class OnlineSeller(IInventory inventory, ISettings settings, IWebShop shop, IPayoutAccount payout, Currency currency)
+internal sealed class OnlineSeller(IInventory inventory, ISettings settings, IWebShop shop, IPayoutAccount payout, IGatewayPayments gateway, Currency currency)
 {
     public async Task<Result<Guid>> FindLocationAsync(CancellationToken ct) =>
         await shop.IsOpenAsync(ct) && await inventory.FindOnlineLocationAsync(ct) is { } location
@@ -73,10 +74,20 @@ internal sealed class OnlineSeller(IInventory inventory, ISettings settings, IWe
         .. await settings.GetAsync(WebShop.Pickup, ct) ? [DeliveryMethod.Pickup] : Array.Empty<DeliveryMethod>(),
     ];
 
+    /// <returns>Null if the customer pays when the goods arrive.</returns>
+    public async Task<TimeSpan?> GetTimeToPayAsync(PaymentChoice payment, CancellationToken ct) => payment switch
+    {
+        PaymentChoice.BankTransfer => TimeSpan.FromHours((double)await settings.GetAsync(WebShop.HoursToPay, ct)),
+        PaymentChoice.Online => TimeSpan.FromMinutes((double)await settings.GetAsync(WebShop.MinutesToPay, ct)),
+        _ => null,
+    };
+
     public async Task<IReadOnlyList<PaymentChoice>> GetPaymentChoicesAsync(CancellationToken ct) =>
     [
         .. await settings.GetAsync(WebShop.PayOnReceipt, ct) ? [PaymentChoice.OnReceipt] : Array.Empty<PaymentChoice>(),
         .. await settings.GetAsync(WebShop.PayByTransfer, ct) && await payout.GetAsync(ct) is not null
             ? [PaymentChoice.BankTransfer] : Array.Empty<PaymentChoice>(),
+        .. await settings.GetAsync(WebShop.PayOnline, ct) && await gateway.FindNameAsync(ct) is not null
+            ? [PaymentChoice.Online] : Array.Empty<PaymentChoice>(),
     ];
 }

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { renderSVG } from 'uqr'
 import { NotFound } from './not-found'
-import { knownOrders, rememberOrder } from '../orders'
+import { knownOrders, rememberOrder, startPayment } from '../orders'
 import { Link } from '../router'
 import type { Stage, TrackedOrder } from '../types'
 import { useTitle } from '../use-title'
@@ -21,7 +21,7 @@ const messages: Record<Stage, [title: string, text: string]> = {
 
 function steps(order: TrackedOrder) {
   const all = [
-    ...(order.payment === 'BankTransfer' ? [['WaitingForPayment', 'Pay']] : []),
+    ...(order.payment !== 'OnReceipt' ? [['WaitingForPayment', 'Pay']] : []),
     ['Preparing', 'Get ready'],
     ...(order.delivery === 'Delivery' ? [['OnTheWay', 'Deliver']] : []),
     ['Done', 'Done'],
@@ -54,6 +54,35 @@ function Transfer({ order }: { order: TrackedOrder }) {
         ))}
       </dl>
       <p className="muted">Write the message exactly like this, so we find your payment. {order.payBefore && `Please pay before ${formatTime(order.payBefore)}.`}</p>
+    </section>
+  )
+}
+
+function PayOnline({ order, token, onChecked }: { order: TrackedOrder; token: string; onChecked: () => void }) {
+  const { busy, error, run } = useAction()
+  const { online } = order
+  if (!online) return null
+  return (
+    <section className="panel transfer">
+      <h2>Pay {formatMoney(order.amountDue, order.currency)}</h2>
+      {online.problem !== null && <p className="notice">The last try to pay did not work. {online.problem}</p>}
+      {online.isBeingChecked && (
+        <p>
+          Did you pay already? It can take a few minutes until we hear about it.{' '}
+          <button type="button" className="plain" disabled={busy} onClick={() => void run(async () => (await api.post('/web-shop/orders/check-payment', { token }), onChecked()))}>
+            Ask again now
+          </button>
+        </p>
+      )}
+      {online.gateway ? (
+        <button type="button" className="button" disabled={busy} onClick={() => void run(async () => window.location.assign(await startPayment(token)))}>
+          {online.problem !== null || online.isBeingChecked ? 'Try to pay again' : `Pay with ${online.gateway}`}
+        </button>
+      ) : (
+        <p className="notice">The shop cannot take payments here at the moment. Please contact it.</p>
+      )}
+      <ErrorBox error={error} />
+      {order.payBefore && <p className="muted">Please pay before {formatTime(order.payBefore)}.</p>}
     </section>
   )
 }
@@ -108,6 +137,7 @@ export function OrderPage({ token }: { token: string }) {
       <div className="two-columns">
         <div>
           <Transfer order={order} />
+          <PayOnline order={order} token={token} onChecked={() => setTurn((n) => n + 1)} />
           {order.shipment && (
             <p>
               Sent with {order.shipment.carrier}

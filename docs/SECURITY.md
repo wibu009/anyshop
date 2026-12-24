@@ -48,7 +48,10 @@ There are no customer accounts yet. An order is opened by a link with a random s
 - A repeated gateway notification is counted once.
 - A browser redirect is never proof of payment.
 - Gateway refunds go only to the original payment source. Cash and bank transfers follow rule 6.6 in [BUSINESS_RULES.md](BUSINESS_RULES.md). All refunds have a daily limit.
-- Custom connectors run as separate services with no database access. The server calls only approved hosts, never private network addresses.
+- Custom connectors run as separate services with no database access. The server calls only approved hosts, never private network addresses. The addresses of a gateway are in the configuration of the server, not in a form, and redirects are not followed.
+- The keys of a gateway are encrypted with AES-256 in GCM mode. The key for that is only on the server (`Secrets:Key`), so a stolen database or backup does not open them. Nothing returns them, not even in part.
+- What the gateway gets about an order is its number, the amount and the address of the customer's browser. It never sees the secret of the order's link.
+- The simulator takes any payment, so the application refuses to start with it outside Development.
 
 ## AI workers and bots
 

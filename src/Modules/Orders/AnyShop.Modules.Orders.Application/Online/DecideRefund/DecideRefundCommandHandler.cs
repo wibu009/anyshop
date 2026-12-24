@@ -21,7 +21,7 @@ internal sealed class DecideRefundCommandHandler(OnlineDesk desk, ITransferRefun
             return rejected.IsSuccess ? order.Value.Id : rejected.Error;
         }
 
-        var balance = await refunds.ApproveAsync(command.Id, ct);
+        var balance = await refunds.ApproveAsync(command.Id, order.Value.Owed, ct);
         if (!balance.IsSuccess)
         {
             return balance.Error;

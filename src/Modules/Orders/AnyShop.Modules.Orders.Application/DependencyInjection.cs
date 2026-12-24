@@ -1,3 +1,4 @@
+using AnyShop.Common.Application.Outbox;
 using AnyShop.Common.Application;
 using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Orders.Application.CounterSales;
@@ -28,6 +29,9 @@ public static class DependencyInjection
             .AddScoped<OnlineOrderReader>()
             .AddScoped<OrderDebt>()
             .AddSingleton<PhoneGuesses>()
+            .AddScoped<OnlinePayments>()
+            .AddScoped<IOutboxHandler, GatewayPaymentWorker>()
+            .AddScoped<IOutboxHandler, GatewayRefundWorker>()
             .AddScoped<OwedCash>()
             .AddScoped<IOrderWorker, OrderWorker>()
             .AddScoped<IShopActivity, ShopActivity>()

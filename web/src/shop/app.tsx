@@ -5,6 +5,7 @@ import { CheckoutPage } from './pages/checkout-page'
 import { ContentPage } from './pages/content-page'
 import { NotFound } from './pages/not-found'
 import { OrderPage } from './pages/order-page'
+import { PaidPage } from './pages/paid-page'
 import { ProductPage } from './pages/product-page'
 import { ProductsPage } from './pages/products-page'
 import { TrackPage } from './pages/track-page'
@@ -28,6 +29,7 @@ function Page() {
   })
   if (rest.length > 0) return <NotFound />
   if (name === 'product' && item) return <ProductPage key={item} slug={item} />
+  if (name === 'paid' && item) return <PaidPage key={item} number={item} />
   if (item) return <NotFound />
   switch (name) {
     case '':

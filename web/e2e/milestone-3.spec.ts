@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test'
-import { approveAndPublish, open, openAsOwner, openShift, sandbox, signIn } from './helpers'
+import { approveAndPublish, open, openAsOwner, openShift, sandbox, signIn, stockOf } from './helpers'
 
 // The milestone 3 acceptance check in docs/ROADMAP.md: three kinds of shops, one code base, and a shift that adds up.
 
@@ -132,10 +132,8 @@ test('a clothing shop makes variants and exchanges a size', async ({ page, brows
   await expect(page.getByRole('row', { name: /Payment Exchange/ })).toContainText('150,000 VND')
   await expect(page.getByRole('row', { name: /Payment Cash/ })).toContainText('20,000 VND')
 
-  await open(page, 'Stock')
-  const column = (await page.getByRole('columnheader').allInnerTexts()).indexOf(sandbox)
-  await expect(page.getByRole('row', { name: `TE-${id}-S-DO` }).getByRole('cell').nth(column)).toHaveText('2')
-  await expect(page.getByRole('row', { name: `TE-${id}-M-DO` }).getByRole('cell').nth(column)).toHaveText('1')
+  await expect(await stockOf(page, `TE-${id}-S-DO`)).toHaveText('2')
+  await expect(await stockOf(page, `TE-${id}-M-DO`)).toHaveText('1')
 })
 
 test('a phone shop follows every serial number', async ({ page, browser }) => {
@@ -275,9 +273,7 @@ test('stock is counted while the shop stays open, and broken goods leave it', as
   await expect(page.getByText('Taken out of stock.')).toBeVisible()
 
   // 10 received, 1 sold, 2 missing, 1 damaged.
-  await open(page, 'Stock')
-  const column = (await page.getByRole('columnheader').allInnerTexts()).indexOf(sandbox)
-  await expect(page.getByRole('row', { name: book }).getByRole('cell').nth(column)).toHaveText('6')
+  await expect(await stockOf(page, book)).toHaveText('6')
 })
 
 test('two quick scans both reach the cart, and the sale waits for them', async ({ page, browser }) => {
