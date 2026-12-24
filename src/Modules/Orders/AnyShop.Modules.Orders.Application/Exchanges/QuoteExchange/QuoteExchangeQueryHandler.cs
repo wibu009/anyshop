@@ -27,7 +27,7 @@ internal sealed class QuoteExchangeQueryHandler(IReadDb db, ReturnDesk desk, ICu
             return goodsReturn.Error;
         }
 
-        var lines = await seller.QuoteAsync(order.LocationId, SaleContent.Create(query.Lines!, query.Discount, null), ct);
+        var lines = await seller.QuoteAsync(query.LocationId ?? order.LocationId, SaleContent.Create(query.Lines!, query.Discount, null), ct);
         if (!lines.IsSuccess)
         {
             return lines.Error;

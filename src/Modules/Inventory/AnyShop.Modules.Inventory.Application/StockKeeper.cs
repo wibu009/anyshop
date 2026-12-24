@@ -82,6 +82,43 @@ internal sealed class StockKeeper(IStockRepository stock, ICatalog catalog, ICur
         return problems;
     }
 
+    /// <summary>
+    /// Moves goods between two locations. The average cost stays, because the shop has the same goods as before. Refused if
+    /// there is not enough that nobody holds.
+    /// </summary>
+    public async Task<Result> MoveAsync(Guid sourceId, Guid fromId, Guid toId, IReadOnlyCollection<StockLine> lines, CancellationToken ct)
+    {
+        var levels = (await GetLevelsAsync(lines, ct)).ToList();
+        var units = await GetUnitsAsync(lines, ct);
+        foreach (var line in lines)
+        {
+            if (line.UnitId is { } unitId && !units[unitId].TryMove(fromId, toId))
+            {
+                return StockErrors.SerialNotInStock(units[unitId].Serial);
+            }
+
+            var from = levels.SingleOrDefault(l => l.VariantId == line.Variant.Id && l.LocationId == fromId);
+            if (from?.TryRemove(line.Quantity, leaveReserved: true) != true)
+            {
+                return StockErrors.Insufficient(line.Variant.Label, line.Variant.Sku, Math.Max(0, from?.Available ?? 0), line.Quantity);
+            }
+
+            var to = levels.SingleOrDefault(l => l.VariantId == line.Variant.Id && l.LocationId == toId);
+            if (to is null)
+            {
+                to = StockLevel.Empty(line.Variant.Id, toId);
+                stock.Add(to);
+                levels.Add(to);
+            }
+
+            to.Add(line.Quantity);
+            Record(line, fromId, -line.Quantity, MovementReason.Transfer, sourceId);
+            Record(line, toId, line.Quantity, MovementReason.Transfer, sourceId);
+        }
+
+        return Result.Success;
+    }
+
     /// <summary>Brings goods in at the cost of each line, which moves the average cost (rules 4.2 and 4.4).</summary>
     public async Task BringInAsync(
         MovementReason reason, Guid sourceId, Guid locationId, IReadOnlyCollection<StockLine> lines, CancellationToken ct)

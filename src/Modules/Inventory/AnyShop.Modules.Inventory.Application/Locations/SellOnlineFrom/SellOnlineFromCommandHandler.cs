@@ -20,10 +20,15 @@ internal sealed class SellOnlineFromCommandHandler(ILocationRepository locations
             return AccessErrors.PeopleOnly;
         }
 
-        var all = await locations.GetAllAsync(ct);
+        var all = await locations.LockAllAsync(ct);
         if (all.SingleOrDefault(l => l.Id == command.LocationId) is not { } chosen || !access.Get().CanUse(chosen.Id))
         {
             return LocationErrors.NotChosen;
+        }
+
+        if (chosen.ClosedAt is not null)
+        {
+            return LocationErrors.Closed;
         }
 
         if (!chosen.SellsOnline)

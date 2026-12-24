@@ -38,17 +38,24 @@ internal sealed class ReturnDesk(
 
     /// <summary>Calculates a return without saving it.</summary>
     public async Task<Result<Return>> PrepareAsync(
-        Order order, Guid returnId, IReadOnlyList<ReturnedItem> items, bool allowLate, string fingerprint, CancellationToken ct) =>
+        Order order, Guid returnId, IReadOnlyList<ReturnedItem> items, bool allowLate, string fingerprint, CancellationToken ct, Guid? locationId = null) =>
         order.TakeBack(returnId, items, await returns.GetReturnedQuantitiesAsync(order.Id, ct), allowLate, currency, currentActor.Get(),
-            fingerprint, clock.GetUtcNow());
+            fingerprint, clock.GetUtcNow(), locationId);
 
     /// <summary>Saves the return and puts resellable goods back into stock. The order must be locked.</summary>
+    /// <param name="locationId">Where the goods are now, if it is not where they were sold.</param>
     /// <param name="alsoLock">Variants that the caller needs later. All are locked at once, in a fixed order (rule 3.5).</param>
     public async Task<Result<Return>> TakeBackAsync(
         Order order, Guid returnId, IReadOnlyList<ReturnedItem> items, bool allowLate, string fingerprint, IEnumerable<Guid> alsoLock,
-        CancellationToken ct)
+        CancellationToken ct, Guid? locationId = null)
     {
-        var prepared = await PrepareAsync(order, returnId, items, allowLate, fingerprint, ct);
+        var place = await inventory.CheckLocationAsync(locationId ?? order.LocationId, ct);
+        if (!place.IsSuccess)
+        {
+            return place.Error;
+        }
+
+        var prepared = await PrepareAsync(order, returnId, items, allowLate, fingerprint, ct, locationId);
         if (!prepared.IsSuccess)
         {
             return prepared;

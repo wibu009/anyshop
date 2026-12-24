@@ -14,10 +14,14 @@ namespace AnyShop.Modules.Inventory.Application;
 internal sealed class InventoryService(
     StockKeeper keeper, Reservations reservations, IStockRepository stock, ILocationRepository locations, ICurrentAccess access, IReadDb db, IUnitOfWork unitOfWork) : IInventory
 {
-    public async Task<Result> CheckLocationAsync(Guid locationId, CancellationToken ct) =>
-        !await locations.ExistsAsync(locationId, ct) ? LocationErrors.NotChosen
-        : access.Get().CanUse(locationId) ? Result.Success
-        : LocationErrors.NotYours;
+    public async Task<Result> CheckLocationAsync(Guid locationId, CancellationToken ct, bool alsoClosed = false) =>
+        await locations.FindAsync(locationId, ct) is not { } location ? LocationErrors.NotChosen
+        : !access.Get().CanUse(locationId) ? LocationErrors.NotYours
+        : location.ClosedAt is not null && !alsoClosed ? LocationErrors.Closed
+        : Result.Success;
+
+    public Task<string?> FindAddressAsync(Guid locationId, CancellationToken ct) =>
+        db.Query<Location>().Where(l => l.Id == locationId).Select(l => l.Address).SingleOrDefaultAsync(ct);
 
     public Task<Guid?> FindLocationAsync(string name, CancellationToken ct) =>
         db.Query<Location>().Where(l => l.Name == name).Select(l => (Guid?)l.Id).SingleOrDefaultAsync(ct);
@@ -95,6 +99,8 @@ internal sealed class InventoryService(
     public async Task<IReadOnlyList<UnitInfo>> FindFreeUnitsAsync(Guid locationId, Guid variantId, int count, CancellationToken ct) =>
         [.. (await db.Query<StockUnit>()
             .Where(u => u.VariantId == variantId && u.LocationId == locationId && u.Status == UnitStatus.InStock && u.Price == null)
+            // An order at another location may still wait for this very piece.
+            .Where(u => !db.Query<StockReservation>().Any(r => r.UnitId == u.Id && r.ClosedAt == null))
             .OrderBy(u => u.Id).Take(count).ToListAsync(ct)).Select(ToInfo)];
 
     public async Task<Result> ReserveAsync(Guid orderId, Guid locationId, IReadOnlyCollection<StockLine> lines, CancellationToken ct)

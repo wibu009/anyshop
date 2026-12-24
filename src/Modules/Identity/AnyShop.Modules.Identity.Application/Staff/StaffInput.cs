@@ -25,7 +25,7 @@ internal sealed class StaffInput(IRoleRepository roles, IInventory inventory)
 
         foreach (var id in ids)
         {
-            var location = await inventory.CheckLocationAsync(id, ct);
+            var location = await inventory.CheckLocationAsync(id, ct, alsoClosed: true);
             if (!location.IsSuccess)
             {
                 return location.Error;

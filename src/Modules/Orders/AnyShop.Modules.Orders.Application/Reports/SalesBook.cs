@@ -29,7 +29,7 @@ internal sealed class SalesBook(IReadDb db, Currency currency) : IBookSource, IO
 
         lines.AddRange((await sold.Where(o => o.DeliveryFee != 0).Select(o => new { o.Id, o.Number, o.HandedOverAt, o.DeliveryFee }).ToListAsync(ct))
             .Select(o => new BookLine(Book.Sales, o.HandedOverAt!.Value, o.Number, "Delivery", "Delivery fee") { OrderId = o.Id, Net = o.DeliveryFee }));
-        foreach (var x in await ReturnedGoods.Between(db, db.Query<Order>(), from, before, decimals)
+        foreach (var x in await ReturnedGoods.Between(db, db.Query<Return>(), from, before, decimals)
             .GroupBy(x => new { x.ReturnId, x.At, x.OrderId, x.Number, x.WasSold, x.TaxRate }).Select(g => new { g.Key, Amount = g.Sum(x => x.Amount), Tax = g.Sum(x => x.TaxAmount), Cost = g.Sum(x => x.Cost) }).ToListAsync(ct))
         {
             lines.Add(new BookLine(Book.Sales, x.Key.At, x.Key.Number, "Return", x.Key.WasSold ? "Goods came back" : "Broken or lost on the way to the customer")

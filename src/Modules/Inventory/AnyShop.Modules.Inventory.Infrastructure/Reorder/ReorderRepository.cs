@@ -14,5 +14,8 @@ internal sealed class ReorderRepository(AnyShopDbContext db) : IReorderRepositor
     public async Task<IReadOnlyList<ReorderSuggestion>> GetOpenAsync(IReadOnlyCollection<Guid> variantIds, CancellationToken ct) =>
         await db.Set<ReorderSuggestion>().Where(s => s.Status == SuggestionStatus.Open && variantIds.Contains(s.VariantId)).ToListAsync(ct);
 
+    public async Task<IReadOnlyList<ReorderSuggestion>> GetOpenAtAsync(Guid locationId, CancellationToken ct) =>
+        await db.Set<ReorderSuggestion>().Where(s => (s.Status == SuggestionStatus.Open || s.Status == SuggestionStatus.Accepted) && s.LocationId == locationId).ToListAsync(ct);
+
     public void Add(ReorderSuggestion suggestion) => db.Add(suggestion);
 }

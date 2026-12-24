@@ -30,8 +30,9 @@ This is the source of truth for how selling works. If another document disagrees
 - 3.4 Normal sales cannot make available stock negative. Only the offline sync path may do so (see 8).
 - 3.5 When an operation touches several variants, lock their stock rows in a fixed order to avoid deadlocks.
 - 3.6 A stock count records the expected quantity when counting starts, then posts the difference while keeping movements made during the count.
-- 3.7 A transfer between locations has two steps: sent and received. Goods in between are in transit and cannot be sold.
-- 3.8 A serial number is unique within its variant. A unit is in one place and one state at a time: in stock, reserved, sold, damaged, lost or in transit. A unit that left can be received again, for example a used phone that the shop buys back, at its new cost.
+- 3.7 A transfer between locations has two steps: sent and received. Goods in between are in transit and cannot be sold. They still belong to the shop: the average cost, the stock report and the books stay the same. Whatever does not arrive is written off as lost.
+- 3.8 A serial number is unique within its variant. A unit is in one place and one state at a time: in stock, reserved, sold, damaged or lost. Between two locations, its place is "on the way". A unit that left can be received again, for example a used phone that the shop buys back, at its new cost.
+- 3.10 A location is never deleted. It can close when it holds no goods, no cash shift, no open orders, no count and no till that may sell without a connection, and when nothing is on its way there. The location of the web shop cannot close.
 - 3.9 Goods that get damaged or lost in the shop leave the stock with a write-off that says why.
 - 3.10 An AI worker can suggest what to order again. A suggestion changes no stock and orders nothing. A person accepts or dismisses it, and the goods count when they are received.
 
@@ -81,6 +82,7 @@ An order has three separate statuses because payment and delivery do not happen 
 ## 7. Returns, exchanges and shifts
 
 - 7.1 A return is its own document linked to the original lines. It can be partial, and the total returned can never exceed the quantity sold.
+- 7.1a A customer can bring goods to any open location. They go into the stock there, and cash comes out of the drawer there. The reports of a location count a return where the goods came back, whoever sold them.
 - 7.2 Returned goods are inspected: resellable goods go back to available stock; damaged goods do not.
 - 7.3 A return and its refund are separate. Goods can come back before the money is sent, or the other way round.
 - 7.4 An exchange is a return plus a new sale, with one amount to collect or refund. Both are saved in one transaction. The returned goods pay for the new ones as far as they go, recorded as the method `Exchange` on both orders. Only the difference moves as money, in cash or by bank transfer.

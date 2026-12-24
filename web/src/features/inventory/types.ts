@@ -5,6 +5,28 @@ export interface Location {
   name: string
   /** The web shop sells the stock of this location. */
   sellsOnline: boolean
+  /** For the receipts. */
+  address: string | null
+  /** Only for the history. Nothing new can happen there. */
+  isClosed: boolean
+}
+
+/** Where goods are between two locations. */
+export const inTransitId = '00000000-0000-0000-0000-000000000001'
+
+export interface Transfer {
+  id: string
+  from: string
+  to: string
+  note: string | null
+  sentAt: string
+  sentBy: Actor
+  closedAt: string | null
+  closedBy: Actor | null
+  cameBack: boolean
+  canReceive: boolean
+  canTakeBack: boolean
+  lines: { id: string; name: string; sku: string; serial: string | null; quantity: Decimal; arrived: Decimal | null }[]
 }
 
 export interface StockLevel {

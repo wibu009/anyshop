@@ -100,6 +100,7 @@ export interface OrderLink {
 
 export interface GoodsReturn {
   id: string
+  locationId: string
   amount: Decimal
   exchangedFor: OrderLink | null
   createdAt: string

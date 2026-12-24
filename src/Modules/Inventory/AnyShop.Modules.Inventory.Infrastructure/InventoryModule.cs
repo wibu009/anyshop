@@ -8,6 +8,7 @@ using AnyShop.Modules.Inventory.Domain.Locations;
 using AnyShop.Modules.Inventory.Domain.Reorder;
 using AnyShop.Modules.Inventory.Domain.Stock;
 using AnyShop.Modules.Inventory.Domain.Suppliers;
+using AnyShop.Modules.Inventory.Domain.Transfers;
 using AnyShop.Modules.Inventory.Domain.WriteOffs;
 using AnyShop.Modules.Inventory.Infrastructure.Counts;
 using AnyShop.Modules.Inventory.Infrastructure.GoodsReceipts;
@@ -15,6 +16,7 @@ using AnyShop.Modules.Inventory.Infrastructure.Locations;
 using AnyShop.Modules.Inventory.Infrastructure.Reorder;
 using AnyShop.Modules.Inventory.Infrastructure.Stock;
 using AnyShop.Modules.Inventory.Infrastructure.Suppliers;
+using AnyShop.Modules.Inventory.Infrastructure.Transfers;
 using AnyShop.Modules.Inventory.Infrastructure.WriteOffs;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -31,6 +33,7 @@ public static class InventoryModule
             .AddScoped<ISupplierRepository, SupplierRepository>()
             .AddScoped<IGoodsReceiptRepository, GoodsReceiptRepository>()
             .AddScoped<IWriteOffRepository, WriteOffRepository>()
+            .AddScoped<ITransferRepository, TransferRepository>()
             .AddScoped<ICountRepository, CountRepository>()
             .AddScoped<IStockRepository, StockRepository>()
             .AddScoped<IReorderRepository, ReorderRepository>();

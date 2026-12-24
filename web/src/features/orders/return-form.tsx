@@ -6,7 +6,7 @@ import { isAllowed, SaleRules, useConfirmations, type ConfirmedRule } from './sa
 import type { ExchangeQuote, Order, SaleLine } from './types'
 import { can, useUser } from '../account/user-context'
 import { useCatalog } from '../catalog/use-catalog'
-import type { StockLevel } from '../inventory/types'
+import type { Location, StockLevel } from '../inventory/types'
 import { CounterPayment, useCounterPayment, type PaymentPart } from '../payments/counter-payment'
 import { ShiftSelect, useShift } from '../payments/shift-select'
 import { api } from '../../shared/api/client'
@@ -30,6 +30,7 @@ interface ReturnBody {
   lines: ReturnedLine[]
   cashShiftId?: string
   allowLate: boolean
+  locationId?: string
   /** The shop owes the money until a refund to a bank account is approved. */
   refundLater?: boolean
 }
@@ -44,6 +45,7 @@ interface ExchangeBody extends PaymentPart {
   cashShiftId?: string
   confirmedRules?: ConfirmedRule[]
   allowLate: boolean
+  locationId?: string
 }
 
 /** Takes goods back for cash, or for other goods. */
@@ -53,6 +55,11 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
   const isTransferred = order.payments.some((p) => p.method === 'BankTransfer')
   const catalog = useCatalog()
   const levels = useLoad<StockLevel[]>('/stock-levels')
+  const open = useLoad<Location[]>('/locations').data?.filter((l) => !l.isClosed)
+  const [chosenPlace, setPlace] = useState('')
+  // Usually where the goods were sold, unless that shop is closed by now.
+  const locationId = chosenPlace || (!open || open.some((l) => l.id === order.locationId) ? order.locationId : (open[0]?.id ?? order.locationId))
+  const place = locationId === order.locationId ? {} : { locationId }
   const goodsReturn = useSafeSubmit<ReturnBody, Order>(`return of order ${order.id}`, '/returns')
   const exchange = useSafeSubmit<ExchangeBody, Order>(`exchange of order ${order.id}`, '/exchanges')
   const [chosen, setChosen] = useState<ReturnedLine[]>([])
@@ -69,7 +76,7 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
   const [quoteError, setQuoteError] = useState<unknown>()
   const content = useMemo(() => (isExchange ? readCart(cart) : undefined), [cart, isExchange])
   const lastError = goodsReturn.error ?? exchange.error
-  const shift = useShift(order.locationId, lastError)
+  const shift = useShift(locationId, lastError)
 
   // The server calculates what the customer gets back or has to pay.
   useEffect(() => {
@@ -80,7 +87,7 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
     const fail = (e: unknown) => current && setQuoteError(e)
     if (chosen.length > 0 && chosen.every((l) => l.quantity.trim())) {
       if (content) {
-        const body = { orderId: order.id, returnedLines: chosen, ...content }
+        const body = { orderId: order.id, returnedLines: chosen, ...content, locationId }
         api.post<ExchangeQuote>('/exchanges/quote', body).then((q) => current && setQuote(q), fail)
       } else if (!isExchange) {
         api
@@ -91,7 +98,7 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
     return () => {
       current = false
     }
-  }, [chosen, content, isExchange, order.id, lastError])
+  }, [chosen, content, isExchange, order.id, locationId, lastError])
 
   const reset = () => {
     setChosen([])
@@ -113,7 +120,7 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
   const change = (id: string, patch: Partial<ReturnedLine>) =>
     setChosen((all) => all.map((l) => (l.orderLineId === id ? { ...l, ...patch } : l)))
   const settle = () => {
-    const late = { orderId: order.id, allowLate: isLate && allowLate }
+    const late = { orderId: order.id, allowLate: isLate && allowLate, ...place }
     const shared = { ...late, ...(shift.id && { cashShiftId: shift.id }) }
     if (!isExchange) return goodsReturn.submit(refundLater ? { ...late, lines: chosen, refundLater } : { ...shared, lines: chosen }, returned)
     if (!content || !quote) return undefined
@@ -202,6 +209,17 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
           )}
           {chosen.length > 0 && (
             <>
+              {open && open.length > 1 && (
+                <Field label={t('The goods are here')}>
+                  <select value={locationId} onChange={(e) => setPlace(e.target.value)}>
+                    {open.map((l) => (
+                      <option key={l.id} value={l.id}>
+                        {l.name}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              )}
               <p>
                 <label>
                   <input type="checkbox" checked={isExchange} onChange={(e) => setIsExchange(e.target.checked)} />{' '}{t('The customer takes something else instead')}
@@ -214,7 +232,7 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
                   onScanning={setIsScanning}
                   catalog={catalog}
                   levels={levels.data}
-                  locationId={order.locationId}
+                  locationId={locationId}
                   quote={quote?.sale}
                 />
               )}

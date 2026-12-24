@@ -10,9 +10,10 @@ namespace AnyShop.Modules.Orders.Application.Returns.ReturnGoods;
 /// bank account.
 /// </param>
 /// <param name="AllowLate">Accept the goods although the time to return them is over.</param>
+/// <param name="LocationId">Where the customer brings the goods, if it is not the location that sold them.</param>
 [Requires(Permission.TakeReturns)]
 public sealed record ReturnGoodsCommand(
-    Guid Id, Guid OrderId, List<ReturnLineInput>? Lines, Guid? CashShiftId = null, bool AllowLate = false, bool RefundLater = false)
+    Guid Id, Guid OrderId, List<ReturnLineInput>? Lines, Guid? CashShiftId = null, bool AllowLate = false, bool RefundLater = false, Guid? LocationId = null)
     : ICommand<SaveOutcome>, ITransactionalCommand
 {
     string ITransactionalCommand.LockKey => $"return:{Id}";

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { can, useUser } from '../../account/user-context'
 import type { Product, Variant } from '../../catalog/types'
 import { useCatalog } from '../../catalog/use-catalog'
-import type { Location, StockLevel } from '../types'
+import { inTransitId, type Location, type StockLevel } from '../types'
 import { api } from '../../../shared/api/client'
 import { useAction } from '../../../shared/hooks/use-action'
 import { useLoad } from '../../../shared/hooks/use-load'
@@ -56,6 +56,12 @@ export function StockPage() {
   const locations = useLoad<Location[]>('/locations')
   const levels = useLoad<StockLevel[]>('/stock-levels')
 
+  const has = (id: string) => levels.data?.some((l) => l.locationId === id && l.onHand !== '0')
+  const places = [
+    ...(locations.data?.filter((l) => !l.isClosed || has(l.id)) ?? []),
+    ...(has(inTransitId) ? [{ id: inTransitId, name: t('On the way#goods') }] : []),
+  ]
+
   const describe = (product: Product) =>
     catalog.types
       ?.find((t) => t.id === product.productTypeId)
@@ -84,7 +90,7 @@ export function StockPage() {
               <th>{t('SKU')}</th>
               <th className="number">{t('Price ({shopCurrency})', { shopCurrency: shopCurrency() })}</th>
               <th className="number">{t('Average cost')}</th>
-              {locations.data?.map((l) => (
+              {places.map((l) => (
                 <th key={l.id} className="number">
                   {l.name}
                 </th>
@@ -110,7 +116,7 @@ export function StockPage() {
                   )}
                 </td>
                 <td className="number">{item.hasSerials ? t('Per piece') : item.averageCost ? formatMoney(item.averageCost) : '—'}</td>
-                {locations.data?.map((l) => {
+                {places.map((l) => {
                   const level = levels.data?.find((x) => x.variantId === item.id && x.locationId === l.id)
                   return (
                     <td key={l.id} className="number">

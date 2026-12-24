@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Inventory.Application.Reports;
 
-/// <summary>The stock ledger at its cost, and what was bought.</summary>
+/// <summary>The stock ledger at its cost, and what was bought. Goods that only change their location are not in it.</summary>
 internal sealed class GoodsBook(IReadDb db, ICatalog catalog, Currency currency) : IBookSource
 {
     public async Task<IReadOnlyList<BookLine>> GetAsync(DateTimeOffset from, DateTimeOffset before, CancellationToken ct)
@@ -19,7 +19,7 @@ internal sealed class GoodsBook(IReadDb db, ICatalog catalog, Currency currency)
         var suppliers = await db.Query<Supplier>().ToDictionaryAsync(s => s.Id, s => s.Name, ct);
         var writeOffs = await db.Query<StockWriteOff>().Where(w => w.CreatedAt >= from && w.CreatedAt < before).Select(w => new { w.Id, w.Reason, w.Note }).ToDictionaryAsync(w => w.Id, ct);
         var known = receipts.ToDictionary(r => r.Id);
-        var moves = await db.Query<StockMovement>().Where(m => m.CreatedAt >= from && m.CreatedAt < before).OrderBy(m => m.Id).ToListAsync(ct);
+        var moves = await db.Query<StockMovement>().Where(m => m.CreatedAt >= from && m.CreatedAt < before && m.Reason != MovementReason.Transfer).OrderBy(m => m.Id).ToListAsync(ct);
         var variants = await LoadAsync([.. moves.Select(m => m.VariantId).Distinct()], ct);
         return
         [
@@ -53,7 +53,7 @@ internal sealed class GoodsBook(IReadDb db, ICatalog catalog, Currency currency)
     public async Task<IReadOnlyList<BookLine>> GetOpeningAsync(DateTimeOffset before, CancellationToken ct)
     {
         var decimals = currency.Decimals;
-        var levels = await db.Query<StockMovement>().Where(m => m.CreatedAt < before).GroupBy(m => m.VariantId)
+        var levels = await db.Query<StockMovement>().Where(m => m.CreatedAt < before && m.Reason != MovementReason.Transfer).GroupBy(m => m.VariantId)
             .Select(g => new { g.Key, Quantity = g.Sum(m => m.Quantity), Value = g.Sum(m => Math.Round(m.Quantity * m.UnitCost, decimals)) }).Where(g => g.Quantity != 0 || g.Value != 0).ToListAsync(ct);
         var variants = await LoadAsync([.. levels.Select(l => l.Key)], ct);
         return levels.ConvertAll(l => new BookLine(Book.Goods, before, "", "Opening", "Opening balance")

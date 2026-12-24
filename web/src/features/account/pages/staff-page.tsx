@@ -67,7 +67,7 @@ function StaffForm(props: { initial?: Staff; roles: Role[]; locations: Location[
             <input type="checkbox" checked={allLocations} onChange={(e) => setAllLocations(e.target.checked)} />{' '}{t('All locations, also new ones')}
           </label>
           {!allLocations &&
-            locations.map((l) => (
+            locations.filter((l) => !l.isClosed || initial?.locationIds.includes(l.id)).map((l) => (
               <div key={l.id}>
                 <label>
                   <input

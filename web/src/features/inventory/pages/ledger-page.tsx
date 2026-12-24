@@ -1,5 +1,6 @@
 import { can, useUser } from '../../account/user-context'
 import { useCatalog } from '../../catalog/use-catalog'
+import { locationName } from '../location-select'
 import type { Location, Movement } from '../types'
 import { useLoad } from '../../../shared/hooks/use-load'
 import { usePages } from '../../../shared/hooks/use-pages'
@@ -41,7 +42,7 @@ export function LedgerPage() {
               <tr key={m.id}>
                 <td>{formatTime(m.createdAt)}</td>
                 <td>{catalog.find(m.variantId)?.name}</td>
-                <td>{locations.data?.find((l) => l.id === m.locationId)?.name}</td>
+                <td>{locationName(locations.data, m.locationId)}</td>
                 <td>
                   {(m.reason === 'Sale' && can(user, 'Sell', 'TakeReturns', 'ViewOrders')) ||
                   (m.reason === 'Count' && can(user, 'AdjustStock')) ? (

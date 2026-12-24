@@ -11,6 +11,7 @@ export const permissionNames: Record<string, string> = {
   ViewLedger: t('See the stock ledger'),
   ViewCosts: t('See costs and profit'),
   ReceiveGoods: t('Receive goods and manage suppliers'),
+  MoveStock: t('Send goods to another location, and receive what arrives. What is missing then is written off'),
   AdjustStock: t('Count stock, write off damaged and lost goods'),
   ManageProducts: t('Add products, change prices and barcodes'),
   PrepareConfiguration: t('Prepare changes of the configuration'),

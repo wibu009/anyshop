@@ -12,6 +12,7 @@ import { toColumns } from '../../features/reports/columns'
 import { formatDay, periods } from '../../features/reports/period'
 import type { SalesReport } from '../../features/reports/types'
 import { api } from '../../shared/api/client'
+import type { Transfer } from '../../features/inventory/types'
 import { useLoad } from '../../shared/hooks/use-load'
 import { formatMoney, formatNumber, shopCurrency } from '../../shared/lib/format'
 import { t } from '../../shared/i18n/t'
@@ -81,6 +82,11 @@ function OnlineTasks({ show }: { show: (tasks: Task[]) => React.ReactNode }) {
 function OwedTasks({ show }: { show: (tasks: Task[]) => React.ReactNode }) {
   const { data } = useLoad<OwedSale[]>('/orders/owed')
   return show([{ count: data?.length ?? 0, text: t('Counter sales with money to pay back'), href: 'online-orders' }])
+}
+
+function TransferTasks({ show }: { show: (tasks: Task[]) => React.ReactNode }) {
+  const { data } = useLoad<Transfer[]>('/stock-transfers?open=true')
+  return show([{ count: data?.filter((x) => x.canReceive).length ?? 0, text: t('Deliveries from another location to receive'), href: 'transfers' }])
 }
 
 function OfflineTasks({ show }: { show: (tasks: Task[]) => React.ReactNode }) {
@@ -194,6 +200,7 @@ function ToDo() {
         {can(user, 'ConfirmPayments', 'ApproveRefunds') && <OwedTasks show={showTasks} />}
         {can(user, 'ReviewOfflineSales') && user.type === 'Human' && <OfflineTasks show={showTasks} />}
         {can(user, 'ReceiveGoods') && <ReorderTasks show={showTasks} />}
+        {can(user, 'MoveStock') && <TransferTasks show={showTasks} />}
         {can(user, 'ManageCash') && <Shifts />}
       </ul>
       <p className="muted all-done">{t('Nothing needs you right now.')}</p>

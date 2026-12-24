@@ -3,7 +3,7 @@ import { ColumnChart } from '../column-chart'
 import { toColumns } from '../columns'
 import { formatDay, periods, type Period } from '../period'
 import type { LastSales, MoneyReport, SalesReport, StockReport } from '../types'
-import type { Location } from '../../inventory/types'
+import { inTransitId, type Location } from '../../inventory/types'
 import { useLoad } from '../../../shared/hooks/use-load'
 import { downloadCsv } from '../../../shared/lib/csv'
 import { formatMoney, formatNumber, formatSheetTime, formatTime, shopCurrency } from '../../../shared/lib/format'
@@ -331,7 +331,7 @@ export function ReportsPage() {
       <h1>{t('Reports')}</h1>
       <div className="row">
         <Field label={t('Report')}>
-          <select value={kind} onChange={(e) => setKind(e.target.value as Kind)}>
+          <select value={kind} onChange={(e) => (setKind(e.target.value as Kind), setLocationId((id) => (id === inTransitId ? '' : id)))}>
             {Object.entries(kinds).map(([key, name]) => (
               <option key={key} value={key}>
                 {name}
@@ -366,6 +366,7 @@ export function ReportsPage() {
                   {l.name}
                 </option>
               ))}
+              {kind === 'stock' && <option value={inTransitId}>{t('On the way#goods')}</option>}
             </select>
           </Field>
         )}

@@ -4,6 +4,7 @@ using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Catalog.Contracts;
+using AnyShop.Modules.Inventory.Domain.Locations;
 using AnyShop.Modules.Inventory.Domain.Reorder;
 using AnyShop.Modules.Inventory.Domain.Stock;
 using Microsoft.EntityFrameworkCore;
@@ -34,11 +35,12 @@ internal sealed class SuggestReorderCommandHandler(
         }
 
         var ids = inputs.Select(s => s.VariantId).ToList();
-        var known = (await db.Query<StockLevel>().Where(l => ids.Contains(l.VariantId)).Select(l => new { l.VariantId, l.LocationId }).ToListAsync(ct))
+        var known = (await db.Query<StockLevel>().Where(l => ids.Contains(l.VariantId)
+                && db.Query<Location>().Any(p => p.Id == l.LocationId && p.Id != Location.InTransitId && p.ClosedAt == null)).Select(l => new { l.VariantId, l.LocationId }).ToListAsync(ct))
             .Select(l => (l.VariantId, l.LocationId)).ToHashSet();
         if (inputs.Any(s => !known.Contains((s.VariantId, s.LocationId))))
         {
-            return Error.InvalidField("suggestions", "A product was never in stock at its location. Use only the IDs that you got.");
+            return Error.InvalidField("suggestions", "A product was never in stock at its location, or the location is closed. Use only the IDs that you got.");
         }
 
         var variants = await catalog.GetVariantsAsync([.. ids.Distinct()], ct);

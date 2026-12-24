@@ -25,7 +25,7 @@ internal sealed class ExchangeGoodsCommandHandler(
         var fingerprint = RequestFingerprint.Of(new
         {
             Exchange = command.OrderId, Returned = items, Lines = sale.SortedLines, command.ExpectedDifference, sale.Discount, sale.DiscountReason,
-            command.CashShiftId, command.CashReceived, command.Transfer,
+            command.CashShiftId, command.CashReceived, command.Transfer, command.LocationId,
         });
         if ((await orders.FindAsync(command.Id, ct))?.Fingerprint is { } existing)
         {
@@ -42,7 +42,7 @@ internal sealed class ExchangeGoodsCommandHandler(
             return OrderErrors.NotFound;
         }
 
-        var taken = await desk.TakeBackAsync(oldOrder, command.Id, items, command.AllowLate, fingerprint, sale.VariantIds, ct);
+        var taken = await desk.TakeBackAsync(oldOrder, command.Id, items, command.AllowLate, fingerprint, sale.VariantIds, ct, command.LocationId);
         if (!taken.IsSuccess)
         {
             return taken.Error;
@@ -55,7 +55,7 @@ internal sealed class ExchangeGoodsCommandHandler(
             return variants.Error;
         }
 
-        var ordered = await seller.TakeOrderAsync(command.Id, oldOrder.LocationId, sale, variants.Value, taken.Value.Id, fingerprint, ct);
+        var ordered = await seller.TakeOrderAsync(command.Id, taken.Value.LocationId, sale, variants.Value, taken.Value.Id, fingerprint, ct);
         if (!ordered.IsSuccess)
         {
             return ordered.Error;
@@ -77,7 +77,7 @@ internal sealed class ExchangeGoodsCommandHandler(
     {
         var credit = Math.Min(returned, newOrder.Total);
         var refund = await payments.RefundAsync(
-            new ReturnRefund(oldOrder.Id, command.Id, oldOrder.LocationId, command.CashShiftId, returned - credit, credit), ct);
+            new ReturnRefund(oldOrder.Id, command.Id, newOrder.LocationId, command.CashShiftId, returned - credit, credit), ct);
         if (!refund.IsSuccess)
         {
             return refund.Error;

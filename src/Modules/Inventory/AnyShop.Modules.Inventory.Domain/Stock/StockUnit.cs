@@ -72,6 +72,18 @@ public sealed class StockUnit
         return true;
     }
 
+    /// <summary>It goes to another location. An order that holds it keeps it where it is.</summary>
+    public bool TryMove(Guid fromId, Guid toId)
+    {
+        if (!IsInStockAt(fromId))
+        {
+            return false;
+        }
+
+        LocationId = toId;
+        return true;
+    }
+
     /// <param name="orderId">Only if it is sold.</param>
     public bool TryLeave(Guid locationId, UnitStatus reason, Guid? orderId)
     {

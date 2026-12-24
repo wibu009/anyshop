@@ -11,4 +11,7 @@ public enum MovementReason
 
     /// <summary>The difference that a stock count found.</summary>
     Count,
+
+    /// <summary>To or from another location of the shop. The shop as a whole has the same goods as before.</summary>
+    Transfer,
 }

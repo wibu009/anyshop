@@ -31,7 +31,7 @@ internal sealed class SyncSaleCommandHandler(
             return OfflineErrors.TillNotFound;
         }
 
-        var location = await inventory.CheckLocationAsync(till.LocationId, ct);
+        var location = await inventory.CheckLocationAsync(till.LocationId, ct, alsoClosed: true);
         if (!location.IsSuccess)
         {
             return location.Error;

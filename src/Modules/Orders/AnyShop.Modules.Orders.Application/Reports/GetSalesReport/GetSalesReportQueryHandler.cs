@@ -66,7 +66,9 @@ internal sealed class GetSalesReportQueryHandler(IReadDb db, ISettings settings,
             sums.Cost += x.Cost;
         }
 
-        var returnLines = ReturnedGoods.Between(db, orders, period.Start, period.End, decimals);
+        // Where the goods came back, like their stock and their money (rule 7.1a).
+        var returns = db.Query<Return>().Where(r => (query.LocationId == null || r.LocationId == query.LocationId) && (locationIds == null || locationIds.Contains(r.LocationId)));
+        var returnLines = ReturnedGoods.Between(db, returns, period.Start, period.End, decimals);
         foreach (var x in await returnLines.GroupBy(x => new { x.At.Year, x.At.Month, x.At.Day, x.At.Hour, Quarter = x.At.Minute / 15 })
             .Select(g => new { g.Key, Amount = g.Sum(x => x.Amount), Tax = g.Sum(x => x.TaxAmount), Cost = g.Sum(x => x.Cost) }).ToListAsync(ct))
         {
