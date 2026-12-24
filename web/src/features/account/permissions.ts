@@ -11,6 +11,7 @@ export const permissionNames: Record<string, string> = {
   ViewLedger: t('See the stock ledger'),
   ViewCosts: t('See costs and profit'),
   ReceiveGoods: t('Receive goods and manage suppliers'),
+  PaySuppliers: t('Pay suppliers, and see what the shop owes them'),
   MoveStock: t('Send goods to another location, and receive what arrives. What is missing then is written off'),
   AdjustStock: t('Count stock, write off damaged and lost goods'),
   ManageProducts: t('Add products, change prices and barcodes'),
@@ -23,6 +24,6 @@ export const permissionNames: Record<string, string> = {
   ApproveRefunds: t('Approve refunds to bank accounts that someone else asked for'),
   ReviewOfflineSales: t('Decide about sales without a connection that do not fit'),
   ViewReports: t('See reports about sales, money and stock'),
-  KeepBooks: t('See and download the books with all costs, write down expenses, close periods'),
+  KeepBooks: t('See and download the books with all costs, write down expenses and money that moved, close periods'),
   ViewAuditLog: t('See the audit log of the whole shop, also of other locations'),
 }

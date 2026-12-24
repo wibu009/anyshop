@@ -27,6 +27,28 @@ internal sealed class ExpenseConfiguration : IEntityTypeConfiguration<Expense>
     }
 }
 
+internal sealed class MoneyMoveConfiguration : IEntityTypeConfiguration<MoneyMove>
+{
+    public void Configure(EntityTypeBuilder<MoneyMove> builder)
+    {
+        builder.ToTable("money_moves");
+        builder.Property(m => m.Id).ValueGeneratedNever();
+        builder.Property(m => m.Kind).HasConversion<string>().HasMaxLength(20);
+        builder.Property(m => m.PaidFrom).HasConversion<string>().HasMaxLength(20);
+        builder.Property(m => m.Partner).HasMaxLength(200);
+        builder.Property(m => m.Text).HasMaxLength(200);
+        builder.Property(m => m.Document).HasMaxLength(100);
+        builder.Property(m => m.Fingerprint).HasMaxLength(64);
+        builder.Ignore(m => m.CashIn);
+        builder.Ignore(m => m.BankIn);
+        builder.HasIndex(m => m.Day);
+        builder.HasIndex(m => m.SupplierId);
+        builder.HasIndex(m => m.ReversesId).IsUnique();
+        builder.HasOne<MoneyMove>().WithOne().HasForeignKey<MoneyMove>(m => m.ReversesId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasActor(m => m.Actor);
+    }
+}
+
 internal sealed class ClosedPeriodConfiguration : IEntityTypeConfiguration<ClosedPeriod>
 {
     public void Configure(EntityTypeBuilder<ClosedPeriod> builder)

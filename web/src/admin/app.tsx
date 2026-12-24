@@ -6,6 +6,7 @@ import { NewPasswordForm } from '../features/account/new-password-form'
 import { AccountPage } from '../features/account/pages/account-page'
 import { BooksPage } from '../features/accounting/pages/books-page'
 import { ExpensesPage } from '../features/accounting/pages/expenses-page'
+import { MoneyPage } from '../features/accounting/pages/money-page'
 import { AiPage } from '../features/account/pages/ai-page'
 import { AuditLogPage } from '../features/account/pages/audit-log-page'
 import { CancelChangePage } from '../features/account/pages/cancel-change-page'
@@ -30,6 +31,8 @@ import { CountsPage } from '../features/inventory/pages/counts-page'
 import { LedgerPage } from '../features/inventory/pages/ledger-page'
 import { ReceivePage } from '../features/inventory/pages/receive-page'
 import { StockPage } from '../features/inventory/pages/stock-page'
+import { SendBackPage } from '../features/inventory/pages/send-back-page'
+import { SupplierPage } from '../features/inventory/pages/supplier-page'
 import { SuppliersPage } from '../features/inventory/pages/suppliers-page'
 import { CarriersPage } from '../features/online/pages/carriers-page'
 import { DeliveriesPage } from '../features/online/pages/deliveries-page'
@@ -100,6 +103,8 @@ function Page({ path, onAccountChanged }: { path: string[]; onAccountChanged: ()
       return <BooksPage />
     case 'expenses':
       return <ExpensesPage />
+    case 'money':
+      return <MoneyPage />
     case 'reorder':
       return <ReorderPage />
     case 'ai':
@@ -130,6 +135,10 @@ function Page({ path, onAccountChanged }: { path: string[]; onAccountChanged: ()
       return id ? <ShiftPage key={id} id={id} /> : <CashPage />
     case 'suppliers':
       return <SuppliersPage />
+    case 'supplier':
+      return id ? <SupplierPage key={id} id={id} /> : <SuppliersPage />
+    case 'send-back':
+      return <SendBackPage />
     case 'deliveries':
       return <DeliveriesPage />
     case 'carriers':

@@ -117,8 +117,37 @@ export interface Expense {
   taxRate: Decimal
   tax: Decimal
   paidFrom: 'Bank' | 'Drawer' | 'Owner'
+  /** A drawer paid it, so taking it back needs one, too. */
+  movesCash: boolean
   reversesId: string | null
   isReversed: boolean
   createdAt: string
   actor: Actor
+}
+
+/** Money that went from one account to another, or to a supplier. */
+export interface MoneyMove {
+  id: string
+  day: string
+  kind: string
+  amount: Decimal
+  fee: Decimal
+  paidFrom: string | null
+  partner: string | null
+  text: string | null
+  document: string | null
+  movesCash: boolean
+  reversesId: string | null
+  isReversed: boolean
+  createdAt: string
+  actor: Actor
+}
+
+export interface Money {
+  from: string
+  to: string
+  /** The day of the shop. This computer can be in another time zone. */
+  today: string
+  balances: { account: string; amount: Decimal }[]
+  moves: MoneyMove[]
 }

@@ -1,13 +1,15 @@
 import { useState } from 'react'
 import type { Expenses } from '../types'
 import { lastPeriods } from '../book-period'
-import { api } from '../../../shared/api/client'
-import { useAction } from '../../../shared/hooks/use-action'
+import { DrawerSelect, useDrawers } from '../drawers'
+import { ReverseMove } from '../reverse-move'
 import { useLoad } from '../../../shared/hooks/use-load'
+import { useSafeSubmit } from '../../../shared/hooks/use-safe-submit'
 import { formatMoney, formatNumber, shopCurrency } from '../../../shared/lib/format'
 import { ErrorBox } from '../../../shared/ui/error-box'
 import { Field, fieldError } from '../../../shared/ui/field'
 import { MoneyInput } from '../../../shared/ui/money-input'
+import { UnansweredNotice } from '../../../shared/ui/unanswered-notice'
 import { t } from '../../../shared/i18n/t'
 
 const kinds: Record<string, string> = {
@@ -29,25 +31,28 @@ export function ExpensesPage() {
   const [chosenDay, setDay] = useState<string>()
   const day = chosenDay ?? today
   const [entry, setEntry] = useState(empty)
-  // Kept until the expense has arrived, so sending it again after an error does not write it twice.
-  const [id, setId] = useState(() => crypto.randomUUID())
-  const { busy, error, run } = useAction()
+  const [drawer, setDrawer] = useState('')
+  const drawers = useDrawers()
+  // It can move cash, so it survives a lost answer and a reload, and never counts twice.
+  const expense = useSafeSubmit<object, void>('expense', '/expenses')
+  const { busy, error } = expense
+  const reload = async () => void (await Promise.all([expenses.reload(), drawers.reload()]))
+  const done = () => {
+    setEntry((now) => ({ ...empty, kind: now.kind, paidFrom: now.paidFrom }))
+    void reload()
+  }
   const set = (field: keyof typeof empty) => (e: { target: { value: string } }) => setEntry((now) => ({ ...now, [field]: e.target.value }))
   return (
     <>
       <h1>{t('Expenses')}</h1>
       <p className="muted">{t('What you paid for other things than goods, such as rent and electricity. Goods count when you receive them. It all ends up in the {link}.', { link: <a href="#/books">{t('books')}</a> })}</p>
+      {expense.unanswered && <UnansweredNotice what={t('expense')} onRetry={() => void expense.retry(done)} onDiscard={expense.discard} />}
       <form
         className="card wide"
         onSubmit={(e) => {
           e.preventDefault()
-          void run(async () => {
-            const { partner, document, taxRate, ...rest } = entry
-            await api.post('/expenses', { id, day, ...rest, ...(partner && { partner }), ...(document && { document }), ...(taxRate && { taxRate }) })
-            setId(crypto.randomUUID())
-            setEntry({ ...empty, kind: entry.kind, paidFrom: entry.paidFrom })
-            await expenses.reload()
-          })
+          const { partner, document, taxRate, ...rest } = entry
+          void expense.submit({ day, ...rest, ...(partner && { partner }), ...(document && { document }), ...(taxRate && { taxRate }), ...(entry.paidFrom === 'Drawer' && drawer && { cashShiftId: drawer }) }, done)
         }}
       >
         <div className="expense-form">
@@ -87,9 +92,17 @@ export function ExpensesPage() {
           <Field label={t('Number of the invoice (optional)')} error={fieldError(error, 'document')}>
             <input value={entry.document} onChange={set('document')} maxLength={60} />
           </Field>
+          {entry.paidFrom === 'Drawer' && (
+            <DrawerSelect
+              drawers={drawers}
+              value={drawer}
+              onChange={setDrawer}
+              error={fieldError(error, 'cashShiftId')}
+              other={<option value="">{t('Somebody took it out already, on the page “Cash shifts”')}</option>}
+            />
+          )}
         </div>
-        {entry.paidFrom === 'Drawer' && <p className="muted">{t('Take the cash out of the drawer on the page “Cash shifts”, too. The cash book gets it from there.')}</p>}
-        <button disabled={busy}>{t('Write it down')}</button>
+        <button disabled={busy || expense.unanswered}>{t('Write it down')}</button>
         <ErrorBox error={error} />
       </form>
       <div className="expense-month">
@@ -141,22 +154,7 @@ export function ExpensesPage() {
                   <td className="number">{formatMoney(e.total, shopCurrency())}</td>
                   <td>
                     {!e.reversesId && !e.isReversed && (
-                      <button
-                        type="button"
-                        className="plain"
-                        disabled={busy}
-                        aria-label={t('Reverse {text}', { text: e.text })}
-                        onClick={() => {
-                          const reason = prompt(t('What was wrong? The entry stays, and another one takes it back.'))
-                          if (reason?.trim())
-                            void run(async () => {
-                              await api.post(`/expenses/${e.id}/reverse`, { id: crypto.randomUUID(), reason })
-                              await expenses.reload()
-                            })
-                        }}
-                      >
-                        {t('Reverse')}
-                      </button>
+                      <ReverseMove path={`/expenses/${e.id}/reverse`} name={e.text} movesCash={e.movesCash} onDone={reload} />
                     )}
                   </td>
                 </tr>

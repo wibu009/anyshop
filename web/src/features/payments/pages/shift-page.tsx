@@ -91,6 +91,21 @@ function CloseForm({ shiftId, onSaved }: { shiftId: string; onSaved: () => Promi
   )
 }
 
+/** What the server writes when cash moves together with something else. What a person typed stays as it is. */
+const automatic: Record<string, string> = {
+  'Cash taken to the bank': t('Cash taken to the bank'),
+  'Cash taken from the bank': t('Cash taken from the bank'),
+  'Paid to a supplier': t('Paid to a supplier'),
+  'A supplier paid back': t('A supplier paid back'),
+  'Cash from deliveries': t('Cash from deliveries'),
+  Corrected: t('Corrected'),
+}
+
+function describeReason(reason: string) {
+  const [first = '', ...rest] = reason.split(': ')
+  return automatic[first] ? [automatic[first], ...rest].join(': ') : reason
+}
+
 export function ShiftPage({ id }: { id: string }) {
   const { data: shift, error, reload } = useLoad<CashShift>(`/cash-shifts/${id}`)
   if (!shift) return <ErrorBox error={error} />
@@ -156,7 +171,7 @@ export function ShiftPage({ id }: { id: string }) {
               {shift.movements.map((m) => (
                 <tr key={m.id}>
                   <td>{formatTime(m.createdAt)}</td>
-                  <td>{m.reason}</td>
+                  <td>{describeReason(m.reason)}</td>
                   <td className="number">
                     {m.kind === 'Added' ? '+' : '−'}
                     {formatMoney(m.amount)}

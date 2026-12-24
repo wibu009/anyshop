@@ -10,4 +10,7 @@ public enum UnitStatus
     Sold,
     Damaged,
     Lost,
+
+    /// <summary>The supplier has it again.</summary>
+    SentBack,
 }

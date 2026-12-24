@@ -144,6 +144,8 @@ The rules behind these tables are in [BUSINESS_RULES.md](BUSINESS_RULES.md). Tab
 | `design_wishes` | What people ask the AI to change in a draft, and its answer | M12 |
 | `reorder_suggestions` | What a worker suggests to order again, and who decided | M7 |
 | `expenses` | What the shop paid for other things than goods, append-only | M16 |
+| `money_moves` | Money between accounts and to suppliers, append-only. An entry that moves cash has a cash movement with the same ID | M22 |
+| `supplier_returns`, `supplier_return_lines` | Goods that went back to a supplier, append-only | M22 |
 | `closed_periods` | Days whose books somebody closed, with what they added up to | M16 |
 | `temporary_notes` | What all servers have to remember for minutes | M17 |
 | `server_keys` | Keys for the session cookies, encrypted | M17 |
@@ -163,7 +165,7 @@ The server validates attribute values against the product type. A test must be a
 
 - A counter sale saves its order, lines, payment and movements in one transaction.
 - Every operation that changes stock first locks the rows of its variants, in ID order. This also protects the stock levels and the moving average cost. A row version on `stock_levels` and `stock_units` makes the save fail if code ever forgets that lock.
-- Rows are locked in one order everywhere: the order, its variants, the cash shift, the daily refund limit, the payments. Sales share the lock on the shift. Closing it, and taking cash out of it, waits for them.
+- Rows are locked in one order everywhere: the order, its variants, the books, the cash shift, the daily refund limit, the payments. Sales share the lock on the shift. Closing it, and taking cash out of it, waits for them.
 - Database triggers reject updates and deletes on the ledger, payments, refunds and other finished documents.
 - Calls to gateways, carriers and invoice providers happen after the transaction commits, through an outbox table: the request is saved with the business change, then sent and retried by a background worker.
 - Every external call can be repeated safely.

@@ -14,6 +14,9 @@ internal sealed class ReceiveGoodsCommandValidator(Currency currency) : IValidat
     {
         RequestFingerprint.CheckId(checks, command.Id);
         checks.OptionalText(command.SupplierReference, "supplierReference", "The supplier's document number", 100);
+        checks.That(command.PaidFrom is null || Enum.IsDefined(command.PaidFrom.Value), "paidFrom", "Choose how you pay.");
+        // Without one, nobody could correct the payment later.
+        checks.That(command.PaidFrom is null || command.SupplierId is not null, "supplierId", "Choose the supplier that gets the money. If you have none, add one, such as “Market”.");
         var lines = checks.Items(command.Lines, "lines");
         checks.That(lines.Count is > 0 and <= MaxLines, "lines", $"A receipt needs 1 to {MaxLines} lines.");
         if (lines.Count > MaxLines)

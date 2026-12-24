@@ -53,10 +53,10 @@ public static class BookKinds
     public static IReadOnlyDictionary<Book, IReadOnlyList<string>> All { get; } = new Dictionary<Book, IReadOnlyList<string>>
     {
         [Book.Sales] = ["Sale", "Delivery", "Return"],
-        [Book.Purchases] = ["Receipt"],
-        [Book.Expenses] = ["Rent", "Wages", "Utilities", "Transport", "Marketing", "Supplies", "Repairs", "Fees", "Taxes", "Other"],
-        [Book.Money] = ["Payment", "Refund", CashAdded, CashRemoved, CashDifference, CashFloat, "Payout", "Expense"],
-        [Book.Goods] = ["Receipt", "Sale", "Return", "WriteOff", "Count"],
+        [Book.Purchases] = ["Receipt", "Return"],
+        [Book.Expenses] = ["Rent", "Wages", "Utilities", "Transport", "Marketing", "Supplies", "Repairs", "Fees", "Taxes", "Other", "PriceDifference"],
+        [Book.Money] = ["Payment", "Refund", CashAdded, CashRemoved, CashDifference, CashFloat, "Payout", "Expense", "Transfer", "Supplier", "Owner"],
+        [Book.Goods] = ["Receipt", "Sale", "Return", "WriteOff", "Count", "SupplierReturn"],
     };
 }
 
@@ -105,7 +105,7 @@ public static class MoneyAccounts
     /// <summary>What carriers collected and did not pay out yet.</summary>
     public const string Carrier = "Carrier";
 
-    /// <summary>What went through a payment gateway. The shop does not see when it pays out.</summary>
+    /// <summary>What went through a payment gateway and was not paid out yet, as far as somebody wrote it down.</summary>
     public const string Gateway = "Gateway";
 
     /// <summary>Cash of a till without a connection that belongs to no cash shift. It is in "Cash" as soon as somebody puts it into a drawer.</summary>

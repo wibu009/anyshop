@@ -49,6 +49,16 @@ BEGIN
             LEFT JOIN stock_reservations r ON r.unit_id = u.id AND r.closed_at IS NULL
             WHERE (u.status = 'Reserved' AND r.order_id IS DISTINCT FROM u.order_id) OR (u.status = 'InStock' AND r.id IS NOT NULL AND r.location_id = u.location_id)
         UNION ALL
+        SELECT 'cash that the books moved but a drawer did not, or by another amount', count(*) FROM
+            (SELECT id, cash_shift_id, CASE WHEN kind IN ('BankToCash', 'SupplierRefund') THEN amount ELSE -amount END AS amount FROM money_moves WHERE cash_shift_id IS NOT NULL
+                UNION ALL SELECT id, cash_shift_id, -total FROM expenses WHERE cash_shift_id IS NOT NULL) b
+            LEFT JOIN cash_movements m ON m.id = b.id AND m.cash_shift_id = b.cash_shift_id
+            WHERE b.amount IS DISTINCT FROM CASE WHEN m.kind = 'Added' THEN m.amount ELSE -m.amount END
+        UNION ALL
+        SELECT 'goods receipts that say they were paid without a payment', count(*) FROM goods_receipts r
+            WHERE r.paid_from IN ('Bank', 'Drawer', 'Owner') AND EXISTS (SELECT 1 FROM goods_receipt_lines WHERE goods_receipt_id = r.id AND quantity * unit_cost >= 1)
+                AND NOT EXISTS (SELECT 1 FROM money_moves m WHERE m.id = r.id)
+        UNION ALL
         SELECT 'approved refunds without the same amount paid back', count(*) FROM refund_requests q
             LEFT JOIN refunds r ON r.id = q.id WHERE q.status = 'Approved' AND r.amount IS DISTINCT FROM q.amount
         UNION ALL
@@ -72,10 +82,10 @@ BEGIN
                 'orders', 'stock_reservations', 'refund_requests', 'shipments', 'order_contacts',
                 'gateway_setups', 'gateway_payments', 'gateway_refunds', 'offline_tills', 'offline_sales', 'stock_transfers', 'delivery_steps')
         UNION ALL
-        SELECT 'missing locks on finished records', 10 - count(*) FROM pg_trigger
+        SELECT 'missing locks on finished records', 13 - count(*) FROM pg_trigger
             WHERE tgname = 'append_only' AND tgenabled = 'O' AND tgrelid::regclass::text IN (
                 'stock_movements', 'payments', 'refunds', 'order_lines', 'returns', 'return_lines', 'audit_entries', 'configuration_versions',
-                'delivery_settlements', 'delivery_settlement_payments')
+                'delivery_settlements', 'delivery_settlement_payments', 'money_moves', 'supplier_returns', 'supplier_return_lines')
     ) checks WHERE wrong <> 0;
     IF problem IS NOT NULL THEN
         RAISE EXCEPTION 'The books are not correct: %', problem;

@@ -50,7 +50,7 @@ const sections: Section[] = [
       ['transfers', t('Move goods'), (u) => can(u, 'MoveStock')],
       ['count', t('Count stock'), (u) => can(u, 'AdjustStock')],
       ['write-off', t('Damaged or lost'), (u) => can(u, 'AdjustStock')],
-      ['suppliers', t('Suppliers'), (u) => can(u, 'ReceiveGoods')],
+      ['suppliers', t('Suppliers'), (u) => can(u, 'ReceiveGoods', 'PaySuppliers', 'KeepBooks')],
       ['ledger', t('Stock ledger'), (u) => can(u, 'ViewLedger')],
     ],
   },
@@ -63,7 +63,7 @@ const sections: Section[] = [
       ['web-shop', t('Web shop'), (u) => can(u, 'PrepareConfiguration')],
     ],
   },
-  { name: t('Reports'), sign: 'reports', entries: [['reports', t('Reports'), (u) => can(u, 'ViewReports')], ['books', t('Books'), (u) => can(u, 'KeepBooks')], ['expenses', t('Expenses'), (u) => can(u, 'KeepBooks')]] },
+  { name: t('Reports'), sign: 'reports', entries: [['reports', t('Reports'), (u) => can(u, 'ViewReports')], ['money', t('Money'), (u) => can(u, 'KeepBooks')], ['books', t('Books'), (u) => can(u, 'KeepBooks')], ['expenses', t('Expenses'), (u) => can(u, 'KeepBooks')]] },
   {
     name: t('Set up'),
     sign: 'setup',
@@ -92,7 +92,7 @@ const sections: Section[] = [
 ]
 
 /** Pages that have no entry of their own belong to the page they are opened from. */
-const parents: Record<string, string> = { products: 'stock', receipt: 'orders', 'ai-workers': 'ai', 'ai-assistants': 'ai', 'ai-employees': 'ai' }
+const parents: Record<string, string> = { products: 'stock', receipt: 'orders', 'ai-workers': 'ai', 'ai-assistants': 'ai', 'ai-employees': 'ai', supplier: 'suppliers', 'send-back': 'suppliers' }
 
 const shownTo = (user: User) =>
   sections.map((s) => ({ ...s, entries: s.entries.filter(([, , isShown]) => isShown(user)) })).filter((s) => s.entries.length > 0)

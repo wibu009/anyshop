@@ -25,8 +25,9 @@ public sealed class LayerTests
     [Theory]
     [MemberData(nameof(Projects), "Domain")]
     public void Domain_depends_on_no_framework_and_no_other_layer(string project) =>
-        AssertNoDependency(project, EntityFramework, AspNetCore, "Npgsql", "Microsoft.Extensions",
-            "AnyShop.Common.Application", "AnyShop.Common.Infrastructure", "AnyShop.Common.Presentation");
+        AssertNoDependency(project, [EntityFramework, AspNetCore, "Npgsql", "Microsoft.Extensions",
+            "AnyShop.Common.Application", "AnyShop.Common.Infrastructure", "AnyShop.Common.Presentation",
+            .. ModuleNames.SelectMany(m => LayersOf(m, "Contracts", "Application", "Infrastructure", "Presentation"))]);
 
     [Theory]
     [MemberData(nameof(Projects), "Contracts")]

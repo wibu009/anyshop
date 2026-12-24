@@ -192,7 +192,19 @@
       "key": "e",
       "title": "Expenses without GST",
       "sum": "expenses.net",
-      "note": "Without income tax and value added tax that you paid, because they are no cost."
+      "note": "Without income tax and value added tax that you paid, because they are no cost. Goods that went back count with what the supplier gave for them.",
+      "kinds": [
+        "Rent",
+        "Wages",
+        "Utilities",
+        "Transport",
+        "Marketing",
+        "Supplies",
+        "Repairs",
+        "Fees",
+        "Taxes",
+        "Other"
+      ]
     },
     {
       "key": "b5",

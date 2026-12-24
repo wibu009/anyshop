@@ -18,6 +18,7 @@ public static class DependencyInjection
             .AddHandlers(typeof(DependencyInjection).Assembly)
             .AddScoped<IBookSource, MoneyBook>()
             .AddScoped<ILocationUse, OpenShifts>()
+            .AddScoped<IDrawers, Drawers>()
             .AddScoped<DailyRefunds>()
             .AddScoped<IPayments, PaymentService>()
             .AddScoped<ITransferRefunds, TransferRefunds>()

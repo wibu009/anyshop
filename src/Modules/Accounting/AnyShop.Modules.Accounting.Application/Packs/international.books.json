@@ -220,7 +220,7 @@
         "Bank"
       ],
       "opening": true,
-      "note": "It has what AnyShop knows: transfers of customers, payouts of carriers and expenses. What you paid to suppliers, cash that you took to the bank, money of the owner and payouts of a payment gateway are missing. Compare it with the statement of your bank."
+      "note": "It has what AnyShop knows: transfers of customers, payouts, expenses, and what somebody wrote down on the page \"Money\", such as payments to suppliers and cash that went to the bank. Compare it with the statement of your bank."
     },
     {
       "title": "Money by account",
@@ -245,7 +245,7 @@
         }
       ],
       "opening": true,
-      "note": "It has what AnyShop knows: transfers of customers, payouts of carriers and expenses. What you paid to suppliers, cash that you took to the bank, money of the owner and payouts of a payment gateway are missing. Compare it with the statement of your bank."
+      "note": "It has what AnyShop knows: transfers of customers, payouts, expenses, and what somebody wrote down on the page \"Money\", such as payments to suppliers and cash that went to the bank. Compare it with the statement of your bank."
     },
     {
       "title": "Stock by product",

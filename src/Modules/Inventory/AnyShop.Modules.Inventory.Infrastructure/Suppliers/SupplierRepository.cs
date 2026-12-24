@@ -9,4 +9,8 @@ internal sealed class SupplierRepository(AnyShopDbContext db) : ISupplierReposit
     public Task<Supplier?> FindAsync(Guid id, CancellationToken ct) => db.Set<Supplier>().SingleOrDefaultAsync(s => s.Id == id, ct);
 
     public void Add(Supplier supplier) => db.Add(supplier);
+
+    public Task<SupplierReturn?> FindReturnAsync(Guid id, CancellationToken ct) => db.Set<SupplierReturn>().SingleOrDefaultAsync(r => r.Id == id, ct);
+
+    public void Add(SupplierReturn goodsReturn) => db.Add(goodsReturn);
 }
