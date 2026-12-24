@@ -1,0 +1,71 @@
+{
+  "key": "page-menu",
+  "kind": "Page",
+  "name": "Menu",
+  "description": "A price list on a chalkboard, and where to find you. For a café, a hairdresser or a repair shop.",
+  "changes": [
+    {
+      "section": "pages",
+      "key": "home",
+      "value": {
+        "title": "Home",
+        "inMenu": false,
+        "blocks": [
+          {
+            "type": "hero",
+            "title": "Sit down, it is ready",
+            "text": "Freshly made every day until it is gone.",
+            "button": "Order to take away",
+            "link": "/products",
+            "layout": "right"
+          },
+          {
+            "type": "prices",
+            "title": "Today",
+            "layout": "board",
+            "columns": "2",
+            "items": [
+              {
+                "name": "Hot",
+                "isGroup": true
+              },
+              {
+                "name": "First dish",
+                "price": "45,000",
+                "detail": "What is in it"
+              },
+              {
+                "name": "Second dish",
+                "price": "55,000"
+              },
+              {
+                "name": "Cold",
+                "isGroup": true
+              },
+              {
+                "name": "First drink",
+                "price": "25,000"
+              },
+              {
+                "name": "Second drink",
+                "price": "30,000"
+              }
+            ]
+          },
+          {
+            "type": "products",
+            "title": "To take home",
+            "count": 4
+          },
+          {
+            "type": "contact",
+            "title": "Come by",
+            "address": "Your address",
+            "hours": "Monday to Saturday, 7 to 20",
+            "background": "tint"
+          }
+        ]
+      }
+    }
+  ]
+}

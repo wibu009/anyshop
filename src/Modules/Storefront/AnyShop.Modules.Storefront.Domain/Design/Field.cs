@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -15,6 +16,9 @@ public abstract record Field(string Key, string Name, string Group, string Descr
 {
     /// <summary>The kind of input on the screen.</summary>
     public abstract string Kind { get; }
+
+    /// <summary>The input is only shown while another field has one of these values. The value itself is always allowed.</summary>
+    public Condition? OnlyIf { get; init; }
 
     public abstract JsonNode Default { get; }
 
@@ -42,6 +46,9 @@ public sealed record ChoiceField(string Key, string Name, string Group, string D
 }
 
 public sealed record Choice(string Value, string Name);
+
+/// <summary>Another field has one of these values.</summary>
+public sealed record Condition(string Field, IReadOnlyList<string> Values);
 
 public sealed partial record ColorField(string Key, string Name, string Group, string Description, string DefaultValue) : Field(Key, Name, Group, Description)
 {
@@ -134,6 +141,20 @@ public sealed partial record VideoField(string Key, string Name, string Group, s
 
     [GeneratedRegex(@"\Ahttps://(www\.youtube\.com/watch\?v=[\w-]{6,20}|youtu\.be/[\w-]{6,20}|vimeo\.com/\d{4,12})\z", RegexOptions.ECMAScript)]
     private static partial Regex Pattern();
+}
+
+/// <summary>A moment, such as the end of a sale. Visitors all over the world see it at the same time.</summary>
+public sealed record MomentField(string Key, string Name, string Group, string Description) : Field(Key, Name, Group, Description)
+{
+    private const string Format = "yyyy-MM-dd'T'HH:mm:ss'Z'";
+
+    public override string Kind => "Moment";
+    public override JsonNode Default => "";
+    public override string Requirement => "empty, or a moment in UTC such as 2027-01-31T17:00:00Z";
+    public override JsonObject Schema => new() { ["type"] = "string", ["description"] = Requirement };
+
+    public override bool Accepts(JsonNode? value) =>
+        Text(value) is { } text && (text.Length == 0 || DateTime.TryParseExact(text, Format, CultureInfo.InvariantCulture, DateTimeStyles.None, out _));
 }
 
 /// <summary>The key of a product type, to show its products.</summary>

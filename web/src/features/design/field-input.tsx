@@ -77,6 +77,12 @@ function ListInput({ field, value, types, onChange }: Props) {
   )
 }
 
+/** The input of a browser wants the time of the place where the person is. */
+function toLocal(moment: string) {
+  const date = new Date(moment)
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+}
+
 /** The input follows from the kind of field, so something new on the server needs no change here. */
 function FieldInput(props: Props) {
   const { field, value, types, onChange } = props
@@ -134,6 +140,15 @@ function FieldInput(props: Props) {
             ))}
           </select>
         )
+      case 'Moment':
+        return (
+          <input
+            id={id}
+            type="datetime-local"
+            value={text && toLocal(text)}
+            onChange={(e) => onChange(e.target.value ? new Date(e.target.value).toISOString().replace(/\.\d+Z$/, 'Z') : '')}
+          />
+        )
       case 'LongText':
         return <textarea id={id} rows={4} value={text} maxLength={field.maxLength ?? undefined} onChange={(e) => onChange(e.target.value)} />
       case 'Image':
@@ -162,9 +177,11 @@ function FieldInput(props: Props) {
 /** All fields, in their groups. */
 export function FieldInputs(props: { fields: Field[]; value: Item; types: ProductType[]; onChange: (key: string, value: unknown) => void }) {
   const { fields, value, types, onChange } = props
-  const groups = [...new Set(fields.map((f) => f.group))]
+  const valueOf = (key: string) => String(value[key] ?? fields.find((f) => f.key === key)?.default)
+  const shown = fields.filter((f) => !f.onlyIf || f.onlyIf.values.includes(valueOf(f.onlyIf.field)))
+  const groups = [...new Set(shown.map((f) => f.group))]
   const inputs = (group: string) =>
-    fields
+    shown
       .filter((f) => f.group === group)
       .map((f) => <FieldInput key={f.key} field={f} value={value[f.key] ?? f.default} types={types} onChange={(next) => onChange(f.key, next)} />)
   if (groups.length === 1) return inputs(groups[0]!)

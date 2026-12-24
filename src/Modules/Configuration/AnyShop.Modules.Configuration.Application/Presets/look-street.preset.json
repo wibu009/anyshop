@@ -20,10 +20,10 @@
         "headerText": "#0e0e0e",
         "footerBackground": "#0e0e0e",
         "footerText": "#ffffff",
-        "headingFont": "archivo",
+        "headingFont": "anton",
         "bodyFont": "inter",
         "headingScale": 1.44,
-        "headingWeight": 800,
+        "headingWeight": 400,
         "headingCase": "upper",
         "letterSpacing": -0.03,
         "lineHeight": 1.45,
@@ -38,7 +38,8 @@
         "hover": "swap",
         "motion": "lively",
         "productPage": "gallery",
-        "pageWidth": 1440
+        "pageWidth": 1440,
+        "headingStyle": "plain"
       }
     }
   ]

@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { NotFound } from './not-found'
 import { addToCart } from '../cart'
+import { ProductGrid } from '../components/product-grid'
+import { knownProduct } from '../known-products'
 import { ProductPicture } from '../components/picture'
 import { PriceRange } from '../components/product-card'
 import { RichText } from '../components/rich-text'
 import { Link } from '../router'
 import { useShop } from '../shop-context'
-import type { Product, ProductVariant } from '../types'
+import type { Product, ProductList, ProductVariant } from '../types'
 import { useTitle } from '../use-title'
 import { ApiError } from '../../shared/api/client'
 import { useLoad } from '../../shared/hooks/use-load'
@@ -110,6 +112,18 @@ function BuyForm({ product }: { product: Product }) {
   )
 }
 
+function Related({ product }: { product: Product }) {
+  const { data } = useLoad<ProductList>(`/web-shop/products?kind=${encodeURIComponent(product.kindKey)}&size=6&inStock=true`)
+  const others = data?.products.filter((p) => p.slug !== product.slug).slice(0, 5) ?? []
+  if (others.length < 2) return null
+  return (
+    <section className="inner related" aria-label="More like this">
+      <h2>More like this</h2>
+      <ProductGrid products={others} layout="scroll" />
+    </section>
+  )
+}
+
 export function ProductPage({ slug }: { slug: string }) {
   const { theme } = useShop().front
   const { data: product, error } = useLoad<Product>(`/web-shop/products/${encodeURIComponent(slug)}`)
@@ -117,46 +131,67 @@ export function ProductPage({ slug }: { slug: string }) {
   useTitle(product?.name, product?.description.slice(0, 160))
   if (error instanceof ApiError && error.status === 404) return <NotFound what="product" />
   if (error) return <p className="notice">The product could not be loaded. Check your connection and try again.</p>
-  if (!product) return <div className="loading" aria-busy="true" />
+  const hint = knownProduct(slug)
+  if (!product) {
+    return hint ? (
+      <div className="inner product-page" data-layout={theme.productPage} aria-busy="true">
+        <div className="pictures main-picture">
+          <ProductPicture id={hint.imageIds[0]} name={hint.name} kind={hint.kind} isMain />
+        </div>
+        <div className="facts">
+          <p className="eyebrow">{hint.kind}</p>
+          <h1>{hint.name}</h1>
+          <p className="big-price">
+            <PriceRange price={hint.price} priceTo={hint.priceTo} />
+          </p>
+        </div>
+      </div>
+    ) : (
+      <div className="loading" aria-busy="true" />
+    )
+  }
 
   const showsAll = theme.productPage === 'gallery'
   const pictures = showsAll ? product.imageIds : product.imageIds.slice(shown, shown + 1)
   return (
-    <div className="inner product-page" data-layout={theme.productPage}>
-      <div className="pictures">
-        {pictures.length === 0 ? <ProductPicture name={product.name} isMain /> : pictures.map((id) => <ProductPicture key={id} id={id} name={product.name} isMain />)}
-        {!showsAll && product.imageIds.length > 1 && (
-          <div className="thumbnails">
-            {product.imageIds.map((id, i) => (
-              <button key={id} type="button" aria-label={`Picture ${i + 1} of ${product.imageIds.length}`} aria-pressed={i === shown} onClick={() => setShown(i)}>
-                <ProductPicture id={id} name="" />
-              </button>
-            ))}
-          </div>
-        )}
+    <>
+      <div className="inner product-page" data-layout={theme.productPage}>
+        <div className="pictures main-picture">
+          {pictures.length === 0 ? <ProductPicture name={product.name} kind={product.kind} isMain /> : pictures.map((id) => <ProductPicture key={id} id={id} name={product.name} isMain />)}
+          {!showsAll && product.imageIds.length > 1 && (
+            <div className="thumbnails">
+              {product.imageIds.map((id, i) => (
+                <button key={id} type="button" aria-label={`Picture ${i + 1} of ${product.imageIds.length}`} aria-pressed={i === shown} onClick={() => setShown(i)}>
+                  <ProductPicture id={id} name="" />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="facts">
+          <p className="eyebrow">
+            <Link href={`/products?kind=${product.kindKey}`}>{product.kind}</Link>
+          </p>
+          <h1>{product.name}</h1>
+          <BuyForm key={product.slug} product={product} />
+          {product.description && (
+            <div className="prose">
+              <RichText text={product.description} />
+            </div>
+          )}
+          {product.facts.length > 0 && (
+            <dl>
+              {product.facts.map((fact) => (
+                <div key={fact.name}>
+                  <dt>{fact.name}</dt>
+                  <dd>{/^-?\d+(\.\d+)?$/.test(fact.value) && fact.value.length > 4 ? formatNumber(fact.value) : fact.value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </div>
       </div>
-      <div className="facts">
-        <p className="eyebrow">
-          <Link href={`/products?kind=${product.kindKey}`}>{product.kind}</Link>
-        </p>
-        <h1>{product.name}</h1>
-        <BuyForm key={product.slug} product={product} />
-        {product.description && (
-          <div className="prose">
-            <RichText text={product.description} />
-          </div>
-        )}
-        {product.facts.length > 0 && (
-          <dl>
-            {product.facts.map((fact) => (
-              <div key={fact.name}>
-                <dt>{fact.name}</dt>
-                <dd>{/^-?\d+(\.\d+)?$/.test(fact.value) && fact.value.length > 4 ? formatNumber(fact.value) : fact.value}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
-      </div>
-    </div>
+      <Related product={product} />
+    </>
   )
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Falling } from './components/falling'
 import { Shell } from './components/shell'
 import { CartPage } from './pages/cart-page'
 import { CheckoutPage } from './pages/checkout-page'
@@ -89,6 +90,7 @@ export function App() {
             <Page />
           </ErrorBoundary>
         </Shell>
+        <Falling what={String(theme.falling)} />
       </ShopContext>
     </div>
   )

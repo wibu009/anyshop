@@ -175,35 +175,35 @@ function Money({ query, name, locations }: { query: string; name: string; locati
       {data.methods?.length === 0 && <p>No money moved in this time.</p>}
       {data.methods && data.methods.length > 0 && (
         <>
-        <div className="table">
-          <table>
-            <thead>
-              <tr>
-                <th>How</th>
-                <th className="number">Received</th>
-                <th className="number">Paid back</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.methods.map((m) => (
-                <tr key={m.method}>
-                  <td>{methods[m.method] ?? m.method}</td>
-                  <td className="number">{formatMoney(m.received)}</td>
-                  <td className="number">{formatMoney(m.paidBack)}</td>
+          <div className="table">
+            <table>
+              <thead>
+                <tr>
+                  <th>How</th>
+                  <th className="number">Received</th>
+                  <th className="number">Paid back</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <button
-          type="button"
-          className="secondary"
-          onClick={() =>
-            downloadCsv(`Money ${name}`, [['How', 'Received', 'Paid back'], ...data.methods!.map((m) => [methods[m.method] ?? m.method, m.received, m.paidBack])])
-          }
-        >
-          Download money
-        </button>
+              </thead>
+              <tbody>
+                {data.methods.map((m) => (
+                  <tr key={m.method}>
+                    <td>{methods[m.method] ?? m.method}</td>
+                    <td className="number">{formatMoney(m.received)}</td>
+                    <td className="number">{formatMoney(m.paidBack)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() =>
+              downloadCsv(`Money ${name}`, [['How', 'Received', 'Paid back'], ...data.methods!.map((m) => [methods[m.method] ?? m.method, m.received, m.paidBack])])
+            }
+          >
+            Download money
+          </button>
         </>
       )}
       <h2>Closed cash shifts</h2>

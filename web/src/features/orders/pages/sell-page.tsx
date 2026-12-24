@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { addToCart, emptyCart, readCart, type Cart } from '../cart'
-import { CartEditor } from '../cart-editor'
+import { CartPicker } from '../cart-editor'
 import { ProductTiles } from '../product-tiles'
+import { SaleSlip } from '../sale-slip'
 import type { Order, Quote, SaleLine } from '../types'
 import { useCatalog } from '../../catalog/use-catalog'
 import { LocationSelect } from '../../inventory/location-select'
@@ -11,10 +12,9 @@ import { api } from '../../../shared/api/client'
 import { useLoad } from '../../../shared/hooks/use-load'
 import { useSafeSubmit } from '../../../shared/hooks/use-safe-submit'
 import type { Discount } from '../../../shared/lib/discount'
-import { formatMoney, formatNumber } from '../../../shared/lib/format'
+import { formatMoney } from '../../../shared/lib/format'
 import { ErrorBox } from '../../../shared/ui/error-box'
-import { Field, fieldError } from '../../../shared/ui/field'
-import { MoneyInput } from '../../../shared/ui/money-input'
+import { fieldError } from '../../../shared/ui/field'
 import { UnansweredNotice } from '../../../shared/ui/unanswered-notice'
 
 interface SellBody {
@@ -69,6 +69,11 @@ export function SellPage() {
     }
   }, [content, locationId, sale.error])
 
+  const changeCart = (update: (cart: Cart) => Cart) => {
+    setSold(undefined)
+    setCart(update)
+  }
+
   const done = (order: Order) => {
     setSold(order)
     setCart(emptyCart)
@@ -101,57 +106,30 @@ export function SellPage() {
         }}
       >
         <fieldset className="counter" disabled={sale.busy || sale.unanswered} style={{ border: 0, padding: 0, margin: 0 }}>
-          <div className="card wide">
-          <LocationSelect
-            locations={locations.data}
-            value={locationId}
-            onChange={setLocationId}
-          />
-          {locationId && (
-            <>
-              <ShiftSelect shift={shift} />
-              <CartEditor
-                cart={cart}
-                onChange={(update) => {
-                  setSold(undefined)
-                  setCart(update)
-                }}
-                onScanning={setIsScanning}
-                catalog={catalog}
-                levels={levels.data}
-                locationId={locationId}
-                quote={quote}
-              />
-              <ProductTiles
-                items={catalog.items}
-                onChoose={(item) => {
-                  setSold(undefined)
-                  setCart((now) => addToCart(now, item))
-                }}
-              />
-            </>
-          )}
+          <div className="shelf">
+            <div className="shelf-top">
+              <LocationSelect locations={locations.data} value={locationId} onChange={setLocationId} />
+              {locationId && <ShiftSelect shift={shift} />}
+            </div>
+            {locationId && (
+              <>
+                <CartPicker cart={cart} onChange={changeCart} onScanning={setIsScanning} catalog={catalog} levels={levels.data} locationId={locationId} />
+                <ProductTiles items={catalog.items} cart={cart} onChoose={(item) => changeCart((now) => addToCart(now, item))} />
+              </>
+            )}
           </div>
-          <aside className="slip">
-          <ul className="slip-lines">
-            {quote?.lines.map((line, i) => (
-              <li key={i}>
-                <span>
-                  {formatNumber(line.quantity)} × {catalog.find(line.variantId)?.name}
-                </span>
-                <span>{formatMoney(line.lineTotal)}</span>
-              </li>
-            ))}
-          </ul>
-          <ErrorBox error={quoteError ?? sale.error} />
-          <p className="total">Total: {quote ? formatMoney(quote.total, quote.currency) : '—'}</p>
-          {quote && (
-            <Field label="Cash received (optional, shows the change)" error={fieldError(sale.error, 'cashReceived')}>
-              <MoneyInput value={cashReceived} onChange={setCashReceived} />
-            </Field>
-          )}
-          <button disabled={!quote || !locationId || isScanning}>Take cash and complete sale</button>
-          </aside>
+          <SaleSlip
+            cart={cart}
+            onChange={changeCart}
+            catalog={catalog}
+            locationId={locationId}
+            quote={quote}
+            error={quoteError ?? sale.error}
+            cashReceived={cashReceived}
+            onCash={setCashReceived}
+            cashError={fieldError(sale.error, 'cashReceived')}
+            isReady={Boolean(quote && locationId) && !isScanning}
+          />
         </fieldset>
       </form>
     </>

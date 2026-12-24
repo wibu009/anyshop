@@ -1,0 +1,44 @@
+{
+  "key": "look-velvet",
+  "kind": "Look",
+  "name": "Velvet",
+  "description": "Dark plum and gold with fine letters. For jewellery, watches, wine and perfume.",
+  "changes": [
+    {
+      "section": "theme",
+      "key": "theme",
+      "value": {
+        "page": "#1d1118",
+        "surface": "#2a1a23",
+        "text": "#f6ebe2",
+        "muted": "#cbb4ad",
+        "line": "#5b4049",
+        "accent": "#dcb878",
+        "onAccent": "#1d1118",
+        "highlight": "#e9a59b",
+        "headerBackground": "#1d1118",
+        "headerText": "#f6ebe2",
+        "footerBackground": "#140b10",
+        "footerText": "#f6ebe2",
+        "headingFont": "cormorant",
+        "bodyFont": "be-vietnam",
+        "headingScale": 1.52,
+        "headingWeight": 500,
+        "letterSpacing": 0,
+        "radius": 0,
+        "buttonStyle": "outline",
+        "buttonShape": "square",
+        "header": "center",
+        "columns": 3,
+        "imageShape": "3/4",
+        "frame": "arch",
+        "cardAlign": "center",
+        "backdrop": "glow",
+        "motion": "calm",
+        "hover": "zoom",
+        "spacing": 1.4,
+        "footer": "center"
+      }
+    }
+  ]
+}

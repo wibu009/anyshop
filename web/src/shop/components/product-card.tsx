@@ -1,6 +1,11 @@
+import { useState } from 'react'
+import { Icon } from './icon'
 import { ProductPicture } from './picture'
+import { addToCart } from '../cart'
+import { rememberProduct } from '../known-products'
 import { Link } from '../router'
 import { useShop } from '../shop-context'
+import { prepareTransition } from '../transition'
 import type { ProductSummary } from '../types'
 import { formatMoney, shopCurrency } from '../../shared/lib/format'
 
@@ -13,14 +18,41 @@ export function PriceRange({ price, priceTo }: { price: string; priceTo: string 
   )
 }
 
+/** For products without a choice. All others need their page. */
+function QuickAdd({ product }: { product: ProductSummary }) {
+  const [added, setAdded] = useState(0)
+  if (!product.variantId || !product.isInStock) return null
+  const { variantId, slug, name, imageIds } = product
+  return (
+    <button
+      type="button"
+      className="quick-add"
+      aria-label={`Put ${name} into the cart`}
+      data-added={added > 0}
+      onClick={() => {
+        addToCart({ variantId, slug, name, options: '', imageId: imageIds[0] ?? null, quantity: 1 })
+        setAdded((n) => n + 1)
+      }}
+    >
+      <Icon key={added} name={added > 0 ? 'check' : 'plus'} />
+    </button>
+  )
+}
+
 export function ProductCard({ product }: { product: ProductSummary }) {
   const { theme } = useShop().front
   const second = theme.hover === 'swap' ? product.imageIds[1] : undefined
   return (
-    <article className="product-card">
-      <Link href={`/product/${product.slug}`}>
+    <article className="product-card" data-sold-out={!product.isInStock}>
+      <Link
+        href={`/product/${product.slug}`}
+        onClick={(e) => {
+          rememberProduct(product)
+          prepareTransition(e.currentTarget.querySelector('.picture'))
+        }}
+      >
         <span className="card-picture">
-          <ProductPicture id={product.imageIds[0]} name={product.name} />
+          <ProductPicture id={product.imageIds[0]} name={product.name} kind={product.kind} />
           {second && (
             <span className="second-picture">
               <ProductPicture id={second} name={product.name} />
@@ -34,6 +66,7 @@ export function ProductCard({ product }: { product: ProductSummary }) {
           <PriceRange price={product.price} priceTo={product.priceTo} />
         </span>
       </Link>
+      {theme.quickAdd === true && <QuickAdd product={product} />}
     </article>
   )
 }

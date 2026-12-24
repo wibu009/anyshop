@@ -1,0 +1,66 @@
+{
+  "key": "page-poster",
+  "kind": "Page",
+  "name": "Poster",
+  "description": "One huge title, products like a parade, and words that pass by. For fashion, shoes and young brands.",
+  "changes": [
+    {
+      "section": "pages",
+      "key": "home",
+      "value": {
+        "title": "Home",
+        "inMenu": false,
+        "blocks": [
+          {
+            "type": "hero",
+            "title": "Made to be worn",
+            "text": "The new collection is here. Not much of it, and it will not come again.",
+            "button": "Look at it",
+            "link": "/products",
+            "layout": "poster",
+            "width": "full",
+            "space": "small"
+          },
+          {
+            "type": "ticker",
+            "size": "large",
+            "background": "accent",
+            "space": "small",
+            "width": "full",
+            "items": [
+              {
+                "text": "New in"
+              },
+              {
+                "text": "Small series"
+              },
+              {
+                "text": "Try it on in the shop"
+              }
+            ]
+          },
+          {
+            "type": "products",
+            "title": "Just arrived",
+            "count": 9,
+            "layout": "feature",
+            "titleStyle": "huge",
+            "button": "Everything"
+          },
+          {
+            "type": "word",
+            "text": "NEW",
+            "fill": "outline",
+            "width": "full",
+            "space": "none"
+          },
+          {
+            "type": "kinds",
+            "layout": "list",
+            "space": "large"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "key": "look-arcade",
+  "kind": "Look",
+  "name": "Arcade",
+  "description": "Neon in a dark room. For games, computers and gadgets.",
+  "changes": [
+    {
+      "section": "theme",
+      "key": "theme",
+      "value": {
+        "page": "#0c0a1d",
+        "surface": "#17142f",
+        "text": "#eeedff",
+        "muted": "#aaa5d6",
+        "line": "#3b3570",
+        "accent": "#3df0c2",
+        "onAccent": "#06140f",
+        "highlight": "#ff6fb1",
+        "headerBackground": "#0c0a1d",
+        "headerText": "#eeedff",
+        "footerBackground": "#07061a",
+        "footerText": "#d9d6ff",
+        "headingFont": "chakra-petch",
+        "bodyFont": "chakra-petch",
+        "headingScale": 1.36,
+        "headingWeight": 700,
+        "headingCase": "upper",
+        "letterSpacing": 0.02,
+        "headingStyle": "print",
+        "radius": 0,
+        "buttonStyle": "glow",
+        "pattern": "stars",
+        "header": "split",
+        "columns": 4,
+        "imageShape": "4/5",
+        "card": "panel",
+        "frame": "cut",
+        "motion": "lively",
+        "hover": "lift"
+      }
+    }
+  ]
+}

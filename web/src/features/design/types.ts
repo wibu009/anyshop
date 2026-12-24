@@ -6,7 +6,7 @@ export interface Field {
   name: string
   group: string
   description: string
-  kind: 'Choice' | 'Color' | 'Number' | 'YesNo' | 'Text' | 'LongText' | 'Link' | 'Image' | 'Video' | 'ProductType' | 'List'
+  kind: 'Choice' | 'Color' | 'Number' | 'YesNo' | 'Text' | 'LongText' | 'Link' | 'Image' | 'Video' | 'ProductType' | 'Moment' | 'List'
   default: unknown
   choices: { value: string; name: string }[] | null
   min: number | string | null
@@ -16,6 +16,8 @@ export interface Field {
   maxLength: number | null
   maxItems: number | null
   fields: Field[] | null
+  /** The input is only shown while another field has one of these values. */
+  onlyIf: { field: string; values: string[] } | null
 }
 
 export interface BlockDefinition {

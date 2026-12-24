@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { FieldInputs } from '../field-input'
 import { LookChoices } from '../looks'
+import { surprise } from '../palette'
+import { PaletteMaker } from '../palette-maker'
 import { PagesPanel } from '../pages-panel'
 import { blocksOf, complete, type Design, type DesignFields, type Media } from '../types'
 import { useHistory } from '../use-history'
@@ -11,6 +13,12 @@ import { useAction } from '../../../shared/hooks/use-action'
 import { useLoad } from '../../../shared/hooks/use-load'
 import { readStored, session, store } from '../../../shared/lib/storage'
 import { ErrorBox } from '../../../shared/ui/error-box'
+
+/** What belongs to the shop and not to a look. */
+const keepLogo = (now: Item, next: Item): Item => ({
+  ...next,
+  ...Object.fromEntries(['logo', 'logoHeight', 'announcement', 'footerNote'].flatMap((key) => (now[key] === undefined ? [] : [[key, now[key]]]))),
+})
 
 const widths = { Phone: 390, Tablet: 820, Computer: 1280 }
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
@@ -37,22 +45,26 @@ function changesTo(design: Design, published: Design): Change[] {
 }
 
 /** The real web shop in a frame. It gets the design by message, so nothing has to be saved to see it. */
-function Preview(props: { draft: unknown; path: string; width: number; selected?: number; onSelect: (block: number, page: string) => void }) {
-  const { draft, path, width, selected, onSelect } = props
+function Preview(props: { draft: unknown; path: string; width: number; selected?: number; onSelect: (block: number, page: string) => void; onMove: (page: string, block: number, item: number, change: Item) => void }) {
+  const { draft, path, width, selected, onSelect, onMove } = props
   const frame = useRef<HTMLIFrameElement>(null)
   const box = useRef<HTMLDivElement>(null)
   const [space, setSpace] = useState(800)
   const [isReady, setIsReady] = useState(false)
   const send = useCallback((message: object) => frame.current?.contentWindow?.postMessage(message, window.location.origin), [])
   useEffect(() => {
-    const receive = (e: MessageEvent<{ type?: string; block?: number; path?: string }>) => {
+    const receive = (e: MessageEvent<{ type?: string; block?: number; path?: string; item?: number; change?: Item }>) => {
       if (e.source !== frame.current?.contentWindow || e.origin !== window.location.origin) return
       if (e.data.type === 'ready') setIsReady(true)
-      if (e.data.type === 'select-block' && e.data.block !== undefined) onSelect(e.data.block, e.data.path === '/' ? 'home' : (e.data.path ?? '').slice(1))
+      const { type, block, item, change } = e.data
+      if (block === undefined) return
+      const page = e.data.path === '/' ? 'home' : (e.data.path ?? '').slice(1)
+      if (type === 'select-block') onSelect(block, page)
+      if (type === 'move-item' && item !== undefined && change) onMove(page, block, item, change)
     }
     window.addEventListener('message', receive)
     return () => window.removeEventListener('message', receive)
-  }, [onSelect])
+  }, [onSelect, onMove])
   useEffect(() => {
     const observer = new ResizeObserver(([entry]) => setSpace(entry!.contentRect.width))
     observer.observe(box.current!)
@@ -238,9 +250,23 @@ export function DesignPage({ draftId }: { draftId?: string }) {
         </div>
         {tab === 'look' ? (
           <>
-            <h2>Ready looks</h2>
-            <LookChoices presets={presets.data} fields={fields.data.theme} onChoose={(theme) => change('look', (d) => ({ ...d, theme: { ...theme, ...(d.theme.logo !== undefined && { logo: d.theme.logo }) } }))} />
+            <div className="panel-title">
+              <h2>Ready looks</h2>
+              <button
+                type="button"
+                className="secondary"
+                title="A ready look with new colors. Click until you like it, or undo."
+                onClick={() => {
+                  const looks = presets.data!.flatMap((p) => (p.kind === 'Look' && p.theme ? [p.theme] : []))
+                  change(`surprise ${Date.now()}`, (d) => ({ ...d, theme: keepLogo(d.theme, surprise(looks)) }))
+                }}
+              >
+                Surprise me
+              </button>
+            </div>
+            <LookChoices presets={presets.data} fields={fields.data.theme} onChoose={(theme) => change('look', (d) => ({ ...d, theme: keepLogo(d.theme, theme) }))} />
             <h2>Your own</h2>
+            <PaletteMaker accent={String(design.theme.accent ?? '#1d4d4f')} onChoose={(colors) => change('palette', (d) => ({ ...d, theme: { ...d.theme, ...colors } }))} />
             <label className="inline-check">
               <input type="checkbox" checked={showsProducts} onChange={(e) => setShowsProducts(e.target.checked)} /> Show the product list in the preview
             </label>
@@ -257,6 +283,7 @@ export function DesignPage({ draftId }: { draftId?: string }) {
             types={types.data}
             pages={design.pages}
             pageKey={pageKey}
+            presets={presets.data}
             selected={selected}
             onSelect={setSelected}
             onOpen={(key) => {
@@ -272,6 +299,14 @@ export function DesignPage({ draftId }: { draftId?: string }) {
         path={showsProducts ? '/products?preview=1' : `/${pageKey === 'home' ? '' : pageKey}?preview=1`}
         width={widths[device]}
         selected={tab === 'pages' ? selected : undefined}
+        onMove={(page, block, item, moved) =>
+          change(`${page} ${block} ${item} move`, (d) => {
+            const old = d.pages[page]
+            if (!old) return d
+            const blocks = blocksOf(old).map((b, i) => (i === block ? { ...b, items: (b.items as Item[]).map((x, j) => (j === item ? { ...x, ...moved } : x)) } : b))
+            return { ...d, pages: { ...d.pages, [page]: { ...old, blocks } } }
+          })
+        }
         onSelect={(block, page) => {
           // Links work in the preview, so it may show another page than the one that is open here.
           if (page !== 'home' && !design.pages[page]) return

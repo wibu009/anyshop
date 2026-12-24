@@ -8,15 +8,17 @@ export interface Display {
   size: string
 }
 
-export const accents = { cobalt: '#2447b5', pine: '#0b6646', brick: '#a5321f', plum: '#7b2a72', ink: '#2b303b' }
+export const accents = ['calm', 'rooms', 'cobalt', 'pine', 'brick', 'plum', 'ink']
 
 const key = 'anyshop.display'
-const standard: Display = { scheme: 'auto', density: 'roomy', accent: 'cobalt', size: '16' }
+const standard: Display = { scheme: 'auto', density: 'roomy', accent: 'calm', size: '16' }
 const listeners = new Set<() => void>()
 
 function read(): Display {
   try {
-    return { ...standard, ...(JSON.parse(localStorage.getItem(key) ?? '{}') as Partial<Display>) }
+    const saved = { ...standard, ...(JSON.parse(localStorage.getItem(key) ?? '{}') as Partial<Display>) }
+    // A color that this version does not have any more.
+    return accents.includes(saved.accent) ? saved : { ...saved, accent: 'calm' }
   } catch {
     return standard
   }
@@ -31,6 +33,9 @@ function apply() {
   root.dataset.accent = display.accent
   root.style.fontSize = `${display.size}px`
 }
+
+/** The room that is open gives the frame its color. */
+export const enterRoom = (room: string) => void (document.documentElement.dataset.room = room)
 
 export function changeDisplay(change: Partial<Display>) {
   display = { ...display, ...change }

@@ -20,10 +20,10 @@
         "headerText": "#3a1029",
         "footerBackground": "#5b1240",
         "footerText": "#fde3ef",
-        "headingFont": "bricolage",
+        "headingFont": "baloo",
         "bodyFont": "manrope",
         "headingScale": 1.36,
-        "headingWeight": 700,
+        "headingWeight": 800,
         "radius": 26,
         "shadow": "soft",
         "buttonShape": "pill",
@@ -34,7 +34,9 @@
         "cardAlign": "center",
         "hover": "tint",
         "motion": "lively",
-        "pattern": "dots"
+        "pattern": "none",
+        "frame": "scallop",
+        "backdrop": "glow"
       }
     }
   ]

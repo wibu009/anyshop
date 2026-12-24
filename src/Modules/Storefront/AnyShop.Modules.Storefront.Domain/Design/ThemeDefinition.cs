@@ -9,7 +9,10 @@ public static class ThemeDefinition
         new("manrope", "Manrope, modern"), new("space-grotesk", "Space Grotesk, technical"), new("bricolage", "Bricolage Grotesque, lively"),
         new("archivo", "Archivo, strong"), new("lora", "Lora, bookish"), new("fraunces", "Fraunces, warm and old"),
         new("playfair", "Playfair Display, elegant"), new("source-serif", "Source Serif, serious"), new("jetbrains-mono", "JetBrains Mono, typewriter"),
-        new("baloo", "Baloo 2, round"),
+        new("baloo", "Baloo 2, round"), new("nunito", "Nunito, soft"), new("lexend", "Lexend, very easy to read"),
+        new("oswald", "Oswald, narrow"), new("anton", "Anton, like a poster"), new("unbounded", "Unbounded, wide and new"),
+        new("chakra-petch", "Chakra Petch, like a machine"), new("bungee", "Bungee, like a neon sign"), new("cormorant", "Cormorant, fine and precious"),
+        new("dancing-script", "Dancing Script, handwriting"), new("patrick-hand", "Patrick Hand, a felt pen"),
     ];
 
     public static readonly IReadOnlyList<Field> Fields =
@@ -34,6 +37,9 @@ public static class ThemeDefinition
         new NumberField("headingWeight", "Weight of headings", "Text", "", 600, 300, 900, 100),
         new NumberField("letterSpacing", "Space between letters in headings", "Text", "", -0.01m, -0.05m, 0.2m, 0.01m, "em"),
         new ChoiceField("headingCase", "Letters of headings", "Text", "", "normal", [new("normal", "As written"), new("upper", "Capital letters")]),
+        new ChoiceField("headingStyle", "Headings", "Text", "", "plain",
+            [new("plain", "Plain"), new("marker", "Marked with a felt pen"), new("outline", "Only the outline"), new("print", "Like two colors printed apart"), new("fade", "From the text color to the accent")]),
+        new YesNoField("textTools", "Visitors can make the text larger", "Text", "A button in the header. Good for older people.", false),
         new NumberField("lineHeight", "Space between lines", "Text", "", 1.6m, 1.3m, 2, 0.05m, "×"),
 
         new NumberField("radius", "Round corners", "Shapes", "", 6, 0, 32, 1, "px"),
@@ -42,9 +48,12 @@ public static class ThemeDefinition
             [new("none", "None"), new("soft", "Soft"), new("deep", "Deep"), new("hard", "Hard, like a print"), new("glow", "Glow in the accent color")]),
         new ChoiceField("buttonShape", "Shape of buttons", "Shapes", "", "same", [new("same", "Like everything else"), new("square", "Square"), new("pill", "Pill")]),
         new ChoiceField("buttonStyle", "Style of buttons", "Shapes", "", "solid",
-            [new("solid", "Filled"), new("outline", "Outline"), new("underline", "Underlined text"), new("raised", "Raised, like a key")]),
+            [new("solid", "Filled"), new("outline", "Outline"), new("underline", "Underlined text"), new("raised", "Raised, like a key"), new("sticker", "A sticker with a hard shadow"), new("glow", "Glowing")]),
         new ChoiceField("pattern", "Pattern of the page", "Shapes", "", "none",
-            [new("none", "None"), new("dots", "Dots"), new("grid", "Grid"), new("lines", "Lines"), new("grain", "Paper grain")]),
+            [new("none", "None"), new("dots", "Dots"), new("grid", "Grid"), new("lines", "Lines"), new("grain", "Paper grain"), new("checks", "Checks, like a tablecloth"), new("waves", "Waves"),
+                new("confetti", "Confetti"), new("stars", "Stars")]),
+        new ChoiceField("backdrop", "Light on the page", "Shapes", "", "flat",
+            [new("flat", "None"), new("glow", "Two soft lights in the accent and the highlight"), new("fade", "A tint of the accent at the top")]),
 
         new NumberField("pageWidth", "Width of the page", "Layout", "", 1200, 880, 1680, 40, "px"),
         new NumberField("spacing", "Space between parts", "Layout", "", 1, 0.6m, 1.8m, 0.1m, "×"),
@@ -68,13 +77,27 @@ public static class ThemeDefinition
         new ChoiceField("imageFit", "Pictures", "Products", "", "cover", [new("cover", "Fill the shape"), new("contain", "Show the whole picture")]),
         new ChoiceField("productPage", "Page of a product", "Products", "", "side",
             [new("side", "Pictures beside the text"), new("reverse", "Text beside the pictures"), new("stage", "Large picture on top"), new("gallery", "All pictures below each other")]),
+        new ChoiceField("frame", "Frame of pictures", "Products", "", "none",
+            [
+                new("none", "None"), new("arch", "Arch"), new("circle", "Circle"), new("blob", "Pebble"), new("cut", "Cut corners"), new("photo", "A photo with tape"),
+                new("stamp", "Postage stamp"), new("scallop", "Scalloped edge"),
+            ]),
+        new YesNoField("crooked", "Cards lie a little crooked", "Products", "As if somebody put them there by hand.", false),
+        new ChoiceField("covers", "Products without a picture", "Products", "", "drawn",
+            [new("drawn", "A drawn cover in the colors of the shop"), new("letters", "The first letters of the name")]),
+        new YesNoField("quickAdd", "Button on cards that puts it into the cart", "Products", "Only for products without a choice, such as a size.", true),
         new YesNoField("showType", "Show the kind of product on cards", "Products", "", true),
         new YesNoField("showStock", "Say when only a few are left", "Products", "Never shows more than what one customer can order.", true),
 
         new ChoiceField("motion", "Motion", "Motion", "Visitors who asked their device for less motion never see any.", "calm",
             [new("none", "None"), new("calm", "Calm"), new("lively", "Lively")]),
+        new ChoiceField("falling", "Something falls from the sky", "Motion", "For a season or a holiday.", "none",
+            [
+                new("none", "Nothing"), new("snow", "Snow"), new("peach", "Peach blossoms"), new("apricot", "Apricot blossoms"), new("leaves", "Leaves"), new("hearts", "Hearts"),
+                new("confetti", "Confetti"), new("bubbles", "Bubbles"),
+            ]),
         new ChoiceField("hover", "Products under the pointer", "Motion", "", "zoom",
-            [new("none", "Nothing"), new("zoom", "The picture grows"), new("lift", "The card rises"), new("swap", "The second picture appears"), new("tint", "A tint of the accent color")]),
+            [new("none", "Nothing"), new("zoom", "The picture grows"), new("lift", "The card rises"), new("swap", "The second picture appears"), new("tint", "A tint of the accent color"), new("wiggle", "It wiggles")]),
     ];
 
     /// <summary>Pairs that people have to be able to read.</summary>

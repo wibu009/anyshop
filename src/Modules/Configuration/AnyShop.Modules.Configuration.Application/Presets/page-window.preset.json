@@ -1,0 +1,61 @@
+{
+  "key": "page-window",
+  "kind": "Page",
+  "name": "Shop window",
+  "description": "The classic one: a strong opening, the kinds of products, what is new, and good reasons.",
+  "changes": [
+    {
+      "section": "pages",
+      "key": "home",
+      "value": {
+        "title": "Home",
+        "inMenu": false,
+        "blocks": [
+          {
+            "type": "hero",
+            "title": "Good things, close to you",
+            "text": "Find what is new this week, or come by and look around.",
+            "button": "See all products",
+            "link": "/products",
+            "layout": "window"
+          },
+          {
+            "type": "kinds",
+            "title": "What are you looking for?",
+            "layout": "tiles"
+          },
+          {
+            "type": "products",
+            "title": "New in the shop",
+            "count": 8,
+            "button": "All products"
+          },
+          {
+            "type": "points",
+            "title": "Why people come back",
+            "layout": "row",
+            "background": "tint",
+            "edge": "wave",
+            "items": [
+              {
+                "icon": "truck",
+                "title": "At your door",
+                "text": "Say here how fast you deliver, and from which amount it is free."
+              },
+              {
+                "icon": "return",
+                "title": "Easy to return",
+                "text": "Say here for how long goods can come back."
+              },
+              {
+                "icon": "phone",
+                "title": "Ask a person",
+                "text": "Say here how customers reach you."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

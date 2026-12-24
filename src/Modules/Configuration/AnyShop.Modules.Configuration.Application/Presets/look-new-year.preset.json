@@ -1,0 +1,43 @@
+{
+  "key": "look-new-year",
+  "kind": "Look",
+  "name": "Lunar New Year",
+  "description": "Red and gold, and apricot blossoms fall. For the weeks before the holiday, in any shop.",
+  "changes": [
+    {
+      "section": "theme",
+      "key": "theme",
+      "value": {
+        "page": "#9e1218",
+        "surface": "#b11c22",
+        "text": "#fff4d8",
+        "muted": "#fcd9b0",
+        "line": "#cf5a44",
+        "accent": "#f8cb4a",
+        "onAccent": "#43090b",
+        "highlight": "#ffd97a",
+        "headerBackground": "#8a0d13",
+        "headerText": "#fff4d8",
+        "footerBackground": "#6f070d",
+        "footerText": "#fff4d8",
+        "headingFont": "playfair",
+        "bodyFont": "be-vietnam",
+        "headingScale": 1.44,
+        "headingWeight": 700,
+        "radius": 14,
+        "buttonShape": "pill",
+        "header": "center",
+        "columns": 4,
+        "imageShape": "4/5",
+        "card": "panel",
+        "cardAlign": "center",
+        "frame": "none",
+        "falling": "apricot",
+        "backdrop": "glow",
+        "motion": "calm",
+        "hover": "lift",
+        "footer": "center"
+      }
+    }
+  ]
+}

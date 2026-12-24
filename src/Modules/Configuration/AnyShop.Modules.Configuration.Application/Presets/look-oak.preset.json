@@ -1,0 +1,43 @@
+{
+  "key": "look-oak",
+  "kind": "Look",
+  "name": "Oak and linen",
+  "description": "Much air, wide pictures and quiet colors. For furniture, lamps and things for the home.",
+  "changes": [
+    {
+      "section": "theme",
+      "key": "theme",
+      "value": {
+        "page": "#ece6da",
+        "surface": "#f6f2ea",
+        "text": "#2a2a22",
+        "muted": "#5e5c4d",
+        "line": "#cfc6b4",
+        "accent": "#434d30",
+        "onAccent": "#ffffff",
+        "highlight": "#8f4a22",
+        "headerBackground": "#ece6da",
+        "headerText": "#2a2a22",
+        "footerBackground": "#2a2a22",
+        "footerText": "#ece6da",
+        "headingFont": "manrope",
+        "bodyFont": "manrope",
+        "headingScale": 1.42,
+        "headingWeight": 400,
+        "letterSpacing": -0.04,
+        "radius": 3,
+        "buttonStyle": "underline",
+        "header": "split",
+        "columns": 3,
+        "imageShape": "4/3",
+        "productList": "editorial",
+        "productPage": "stage",
+        "motion": "calm",
+        "hover": "zoom",
+        "spacing": 1.6,
+        "pageWidth": 1440,
+        "footer": "minimal"
+      }
+    }
+  ]
+}

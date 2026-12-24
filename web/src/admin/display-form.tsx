@@ -22,7 +22,7 @@ export function DisplayForm() {
       <Options name="scheme" label="Brightness" options={[['auto', 'Like the device'], ['light', 'Light'], ['dark', 'Dark']]} />
       <Options name="density" label="Space" options={[['roomy', 'Roomy, for touch'], ['dense', 'Dense, for a mouse']]} />
       <Options name="size" label="Size of the text" options={[['14', 'Small'], ['16', 'Normal'], ['18', 'Large'], ['20', 'Very large']]} />
-      <Options name="accent" label="Color" options={Object.keys(accents).map((name) => [name, name[0]!.toUpperCase() + name.slice(1)])} />
+      <Options name="accent" label="Color" options={accents.map((name) => [name, name === 'calm' ? 'Calm' : name === 'rooms' ? 'One for each section' : name[0]!.toUpperCase() + name.slice(1)])} />
     </div>
   )
 }

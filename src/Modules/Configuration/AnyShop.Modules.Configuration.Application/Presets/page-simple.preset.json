@@ -1,0 +1,73 @@
+{
+  "key": "page-simple",
+  "kind": "Page",
+  "name": "Simple and large",
+  "description": "Few words, large ways into the shop and answers to questions. For older customers, a pharmacy or a grocery.",
+  "changes": [
+    {
+      "section": "pages",
+      "key": "home",
+      "value": {
+        "title": "Home",
+        "inMenu": false,
+        "blocks": [
+          {
+            "type": "hero",
+            "title": "What do you need today?",
+            "text": "Choose a kind of product below, or call us. We are happy to help.",
+            "button": "All products",
+            "link": "/products",
+            "layout": "center",
+            "showProducts": false,
+            "space": "small"
+          },
+          {
+            "type": "kinds",
+            "layout": "list",
+            "space": "small"
+          },
+          {
+            "type": "products",
+            "title": "Often bought",
+            "count": 6,
+            "layout": "theme",
+            "onlyInStock": true
+          },
+          {
+            "type": "steps",
+            "title": "This is how it works",
+            "layout": "big",
+            "items": [
+              {
+                "title": "Choose",
+                "text": "Tap on a product to see everything about it."
+              },
+              {
+                "title": "Order",
+                "text": "Your name, your phone number and your address are enough."
+              },
+              {
+                "title": "Pay when it arrives",
+                "text": "In cash, at your door."
+              }
+            ]
+          },
+          {
+            "type": "questions",
+            "title": "Questions",
+            "items": [
+              {
+                "question": "Can I order by phone?",
+                "answer": "Write your phone number here."
+              },
+              {
+                "question": "How much is the delivery?",
+                "answer": "Write your fees here."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

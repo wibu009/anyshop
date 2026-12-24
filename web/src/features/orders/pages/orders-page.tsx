@@ -33,8 +33,16 @@ export function OrdersPage() {
                 </td>
                 <td>{formatTime(order.createdAt)}</td>
                 <td>{order.channel === 'Online' ? 'Web shop' : 'Counter'}</td>
-                <td>{order.status}</td>
-                <td>{order.paymentStatus}</td>
+                <td>
+                  <span className="state" data-tone={order.status === 'Completed' ? 'good' : order.status === 'Cancelled' ? undefined : 'wait'}>
+                    {order.status}
+                  </span>
+                </td>
+                <td>
+                  <span className="state" data-tone={{ Paid: 'good', Unpaid: 'wait', PartiallyPaid: 'wait' }[order.paymentStatus]}>
+                    {order.paymentStatus.replace(/(?<=[a-z])(?=[A-Z])/g, ' ')}
+                  </span>
+                </td>
                 <td className="number">{formatMoney(order.total, order.currency)}</td>
                 <td>
                   <ActorName actor={order.actor} />

@@ -1,0 +1,75 @@
+{
+  "key": "page-story",
+  "kind": "Page",
+  "name": "Story",
+  "description": "Who makes it and how, before anything is sold. For handmade things, farms and small brands.",
+  "changes": [
+    {
+      "section": "pages",
+      "key": "home",
+      "value": {
+        "title": "Home",
+        "inMenu": false,
+        "blocks": [
+          {
+            "type": "hero",
+            "eyebrow": "Made by hand",
+            "title": "Every piece has a maker",
+            "text": "Say in two sentences who you are and why you do this.",
+            "button": "See the pieces",
+            "link": "/products",
+            "layout": "left",
+            "height": "tall"
+          },
+          {
+            "type": "text",
+            "title": "How it began",
+            "text": "Write here how it began. **One honest story** is worth more than ten slogans.",
+            "align": "center",
+            "width": "narrow",
+            "background": "tint",
+            "edge": "torn"
+          },
+          {
+            "type": "steps",
+            "title": "How it is made",
+            "layout": "line",
+            "items": [
+              {
+                "title": "The material",
+                "text": "Where it comes from."
+              },
+              {
+                "title": "The work",
+                "text": "What the hands do."
+              },
+              {
+                "title": "The waiting",
+                "text": "Why it takes its time."
+              },
+              {
+                "title": "The finish",
+                "text": "How you check it."
+              }
+            ]
+          },
+          {
+            "type": "products",
+            "title": "From the workshop",
+            "count": 5,
+            "layout": "feature"
+          },
+          {
+            "type": "call",
+            "title": "Something special?",
+            "text": "We also make single pieces.",
+            "button": "Write to us",
+            "link": "/products",
+            "layout": "bar",
+            "background": "accent"
+          }
+        ]
+      }
+    }
+  ]
+}
