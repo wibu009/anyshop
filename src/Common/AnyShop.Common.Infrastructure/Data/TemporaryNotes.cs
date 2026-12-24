@@ -1,7 +1,6 @@
 using AnyShop.Common.Application.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace AnyShop.Common.Infrastructure.Data;
 
@@ -27,28 +26,28 @@ internal sealed class TemporaryNoteConfiguration : IEntityTypeConfiguration<Temp
     }
 }
 
-internal sealed class TemporaryNotes(IServiceScopeFactory scopes, TimeProvider clock) : ITemporaryNotes
+internal sealed class TemporaryNotes(SideConnections connections, TimeProvider clock) : ITemporaryNotes
 {
     /// <summary>Every new note clears away a few old ones, so the table stays small without a worker.</summary>
     private const int ClearedAtOnce = 100;
 
     public async Task<Guid> AddAsync(string kind, string owner, string? text, TimeSpan lifetime, int most, CancellationToken ct)
     {
-        await using var scope = scopes.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<AnyShopDbContext>();
+        await using var db = connections.Open();
         var note = await SaveAsync(db, kind, owner, text, lifetime, ct);
-        await db.Database.ExecuteSqlAsync(
-            $"""
-            DELETE FROM temporary_notes WHERE id IN (SELECT id FROM temporary_notes WHERE kind = {kind} AND owner = {owner}
-                                                     ORDER BY expires_at DESC OFFSET {most} FOR UPDATE SKIP LOCKED)
-            """, ct);
+        // Counting thousands of notes for every new one would make a flood worse, so a large limit is only checked now and then.
+        if (Random.Shared.Next(Math.Max(1, most / 100)) == 0)
+        {
+            await db.Database.ExecuteSqlAsync(
+                $"DELETE FROM temporary_notes WHERE id IN (SELECT id FROM temporary_notes WHERE kind = {kind} AND owner = {owner} ORDER BY expires_at DESC OFFSET {most})", ct);
+        }
+
         return note;
     }
 
     public async Task<TemporaryNote?> TakeAsync(Guid id, string kind, string owner, CancellationToken ct)
     {
-        await using var scope = scopes.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<AnyShopDbContext>();
+        await using var db = connections.Open();
         // Of two requests at the same moment, only one gets the row back.
         var taken = await db.Set<TemporaryNoteRow>().FromSql($"DELETE FROM temporary_notes WHERE id = {id} RETURNING *").AsNoTracking().ToListAsync(ct);
         return taken is [var note] && note.Kind == kind && note.Owner == owner && clock.GetUtcNow() < note.ExpiresAt ? new TemporaryNote(note.Text) : null;
@@ -56,8 +55,7 @@ internal sealed class TemporaryNotes(IServiceScopeFactory scopes, TimeProvider c
 
     public async Task<bool> MayTryAsync(string kind, string owner, int most, TimeSpan window, CancellationToken ct)
     {
-        await using var scope = scopes.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<AnyShopDbContext>();
+        await using var db = connections.Open();
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         // Otherwise many tries at the same moment would all see the same number.
         await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({$"{kind}:{owner}"}, 0))", ct);

@@ -7,7 +7,7 @@ namespace AnyShop.Common.Application.Data;
 public interface ITemporaryNotes
 {
     /// <param name="owner">Whose note it is. Everybody has their own limit, so nobody pushes out the notes of others.</param>
-    /// <param name="most">So many notes of the owner stay. The oldest ones go first.</param>
+    /// <param name="most">About so many notes of the owner stay. The oldest ones go first.</param>
     Task<Guid> AddAsync(string kind, string owner, string? text, TimeSpan lifetime, int most, CancellationToken ct);
 
     /// <summary>Takes a note away, so it counts once. Nothing if it is unknown, used, too old, or belongs to somebody else.</summary>

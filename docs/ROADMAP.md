@@ -175,7 +175,7 @@ The goal is one thin, working path. It may look plain.
 
 - [x] Several servers can work side by side on one database: sessions, passkeys, limits, background work and starting together
 - [x] An address where a load balancer asks whether a server works
-- [x] The web shop looks up the stock of the products on the page, not of the whole shop
+- [x] A list of the web shop looks up the stock of the products on the page, not of the whole shop
 - [x] What to change for a bigger computer or for more servers (`docs/OPERATIONS.md`)
 
 **Acceptance check:** three servers start at the same moment on an empty database. Somebody signs in on one and works on the others. One server asks for a passkey and another one gets the answer. A limit counts the tries on all of them.

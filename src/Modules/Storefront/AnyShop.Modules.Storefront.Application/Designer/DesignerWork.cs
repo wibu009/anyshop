@@ -110,7 +110,14 @@ internal sealed class DesignerWork(IServiceScopeFactory scopes, IDesignerAi ai, 
         await services.GetRequiredService<IUnitOfWork>().InTransactionAsync<bool>(IDraftEditor.LockKey, async () =>
         {
             var isDayOver = await accounts.CountTodayAsync(account.Id, ct) >= account.MostPerDay;
-            foreach (var wish in await wishes.GetOpenAsync(ct))
+            var open = await wishes.GetOpenAsync(ct);
+            // One wish after another, also if several servers look for work.
+            if (open.Any(w => w.Status == WishStatus.Working && w.DesignerId == account.Id && now - w.MovedAt <= DesignWish.Patience))
+            {
+                return true;
+            }
+
+            foreach (var wish in open)
             {
                 if (await drafts.FindAsync(wish.DraftId, ct) is not { IsOpen: true })
                 {

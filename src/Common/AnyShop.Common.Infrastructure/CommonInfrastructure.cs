@@ -12,10 +12,11 @@ namespace AnyShop.Common.Infrastructure;
 
 public static class CommonInfrastructure
 {
+    /// <param name="configureSide">The same database, with a few connections of their own.</param>
     /// <param name="secretKey">What opens the secrets in the database. Without it, none can be saved.</param>
     /// <param name="mappings">Assemblies with the entity configurations of the modules.</param>
     public static IServiceCollection AddCommonInfrastructure(
-        this IServiceCollection services, Action<DbContextOptionsBuilder> configureDatabase, string? secretKey, params Assembly[] mappings)
+        this IServiceCollection services, Action<DbContextOptionsBuilder> configureDatabase, Action<DbContextOptionsBuilder> configureSide, string? secretKey, params Assembly[] mappings)
     {
         services.AddSingleton(new ModuleAssemblies([typeof(CommonInfrastructure).Assembly, .. mappings]));
         services.AddDbContext<AnyShopDbContext>(configureDatabase);
@@ -25,6 +26,7 @@ public static class CommonInfrastructure
         var secrets = new SecretBox(secretKey);
         services.AddSingleton<ISecretBox>(secrets);
         services.AddServerKeys(secrets);
+        services.AddSingleton(provider => new SideConnections(configureSide, provider.GetRequiredService<ModuleAssemblies>()));
         services.AddSingleton<ITemporaryNotes, TemporaryNotes>();
         services.AddScoped<IOutbox, Outbox.Outbox>();
         services.AddScoped<IOutboxProcessor, OutboxProcessor>();

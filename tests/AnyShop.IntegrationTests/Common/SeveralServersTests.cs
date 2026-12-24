@@ -125,6 +125,35 @@ public sealed class SeveralServersTests : IAsyncLifetime
         var answer = await visitor.GetAsync(new Uri("/api/health", UriKind.Relative), TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
         Assert.Equal("Healthy", await answer.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        foreach (var method in new[] { HttpMethod.Head, HttpMethod.Options })
+        {
+            using var request = new HttpRequestMessage(method, "/api/health");
+            Assert.Equal(HttpStatusCode.OK, (await visitor.SendAsync(request, TestContext.Current.CancellationToken)).StatusCode);
+        }
+    }
+
+    /// <summary>Requests that hold a connection and need a second one would all wait for each other.</summary>
+    [Fact]
+    public async Task Many_requests_with_few_connections_do_not_stop_the_server()
+    {
+        await using var small = new ShopFactory(new Npgsql.NpgsqlConnectionStringBuilder(_database.ConnectionString) { MaxPoolSize = 4 }.ConnectionString);
+        using var visitor = small.CreateBrowser();
+        await visitor.GetAsync(new Uri("/api/health", UriKind.Relative), TestContext.Current.CancellationToken);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var replies = await Task.WhenAll(Enumerable.Range(0, 12).Select(i => visitor.SendAsync(HttpMethod.Post, "/api/web-shop/orders/find",
+            new { number = "W-000001", phone = $"09012345{i:00}", trackingToken = WebShopClient.NewToken() })));
+        Assert.All(replies, r => Assert.True(r.Status < HttpStatusCode.InternalServerError, r.Body));
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), $"It took {watch.Elapsed}.");
+    }
+
+    [Theory]
+    [InlineData("10.0.0.9, 10.1.0.0/16", 1, 1)]
+    [InlineData("", 0, 0)]
+    public void The_proxies_can_be_one_text(string proxies, int addresses, int networks)
+    {
+        using var server = new ShopFactory(_database.ConnectionString) { Settings = { ["Shop:TrustedProxies"] = proxies } };
+        var options = server.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<Microsoft.AspNetCore.Builder.ForwardedHeadersOptions>>().Value;
+        Assert.Equal((addresses, networks), (options.KnownProxies.Count, options.KnownIPNetworks.Count));
     }
 
     private Task<int> CountAsync(string table) => _database.QueryAsync<int>($"SELECT count(*)::int FROM {table}");

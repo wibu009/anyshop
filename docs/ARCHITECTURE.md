@@ -81,7 +81,7 @@ Modules call each other directly through contracts, because a counter sale must 
 
 The application keeps nothing in its memory that another request needs, so any number of servers can work side by side (`docs/OPERATIONS.md`, "Grow"). To keep it that way:
 
-- What has to be remembered for minutes goes through `ITemporaryNotes`: questions for a passkey, and limits that count for the whole shop. It saves apart from the transaction of the request.
+- What has to be remembered for minutes goes through `ITemporaryNotes`: questions for a passkey, and limits that count for the whole shop. It saves apart from the transaction of the request, with connections of its own (`SideConnections`): a request that waits for a second connection can stop a whole server.
 - The keys for the session cookies are in `server_keys`, encrypted with `Secrets:Key`.
 - Work in the background takes its next piece with a row lock and `SKIP LOCKED`, or checks everything again under a lock. It never relies on being alone.
 - Rules that need order use locks of PostgreSQL, never a lock of C#.

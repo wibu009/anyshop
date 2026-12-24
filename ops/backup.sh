@@ -26,7 +26,7 @@ trap 'rm -rf "$work"' EXIT
 # Stopping the script has to stop the dump as well, and must not leave a readable copy.
 trap 'trap "" HUP INT TERM; [ -z "$child" ] || { kill "$child" 2>/dev/null; wait "$child" 2>/dev/null; }; exit 1' HUP INT TERM
 
-pg_dump --format=custom --no-owner ${BACKUP_SNAPSHOT:+--snapshot="$BACKUP_SNAPSHOT"} --file="$work/$name" "$DATABASE_URL" &
+pg_dump --format=custom --no-owner --exclude-table-data=temporary_notes ${BACKUP_SNAPSHOT:+--snapshot="$BACKUP_SNAPSHOT"} --file="$work/$name" "$DATABASE_URL" &
 child=$!
 wait "$child"
 child=

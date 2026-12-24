@@ -13,7 +13,7 @@ internal sealed class PhoneGuesses(ITemporaryNotes notes)
     private const int MaxTries = 10;
     private static readonly TimeSpan Window = TimeSpan.FromHours(1);
 
-    /// <summary>Only a hash is kept, because anybody can type the number of somebody who never bought here.</summary>
+    /// <summary>The hash only makes every number equally long. It can be guessed, so backups leave these notes out.</summary>
     public Task<bool> MayTryAsync(string phone, CancellationToken ct) =>
         notes.MayTryAsync("find-order", Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(phone))), MaxTries, Window, ct);
 }

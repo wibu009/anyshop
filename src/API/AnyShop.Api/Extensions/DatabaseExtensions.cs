@@ -11,6 +11,7 @@ using AnyShop.Modules.Storefront.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using System.Reflection;
+using Npgsql;
 
 namespace AnyShop.Api.Extensions;
 
@@ -29,7 +30,11 @@ internal static class DatabaseExtensions
     ];
 
     public static IServiceCollection AddAnyShopDatabase(this IServiceCollection services, string connectionString, string? secretKey) =>
-        services.AddCommonInfrastructure(options => Configure(options, connectionString), secretKey, Mappings);
+        services.AddCommonInfrastructure(options => Configure(options, connectionString), options => Configure(options, SideOf(connectionString)), secretKey, Mappings);
+
+    /// <summary>Another name makes another pool.</summary>
+    private static string SideOf(string connectionString) =>
+        new NpgsqlConnectionStringBuilder(connectionString) { ApplicationName = "AnyShop notes", MinPoolSize = 0, MaxPoolSize = 4 }.ConnectionString;
 
     private static void Configure(DbContextOptionsBuilder options, string connectionString) =>
         options
