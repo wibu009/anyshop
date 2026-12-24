@@ -7,6 +7,8 @@ import { useLoad } from '../../../shared/hooks/use-load'
 import { formatNumber, formatTime } from '../../../shared/lib/format'
 import { splitValues } from '../../../shared/lib/lines'
 import { ErrorBox } from '../../../shared/ui/error-box'
+import { t } from '../../../shared/i18n/t'
+import { say } from '../../../shared/i18n/say'
 
 const saved = (line: CountLine) => (line.countedSerials?.length === 0 ? '0' : line.countedSerials?.join('\n')) ?? line.counted ?? ''
 
@@ -52,7 +54,7 @@ export function CountPage({ id }: { id: string }) {
     void run(async () => {
       await saving.current.last
       if (action === 'post' && saving.current.failed.size > 0) {
-        throw new Error('Some numbers are not saved. Count those products again, then finish.')
+        throw new Error(t('Some numbers are not saved. Count those products again, then finish.'))
       }
       await api.post<Count>(`/stock-counts/${id}/${action}`)
       await count.reload()
@@ -60,29 +62,28 @@ export function CountPage({ id }: { id: string }) {
 
   return (
     <>
-      <h1>Stock count</h1>
+      <h1>{t('Stock count')}</h1>
       <p>
-        {count.data.status}, started {formatTime(count.data.startedAt)}.
-        {isOpen &&
-          ' Go from shelf to shelf and enter what is there right now. Every number is saved when you leave its field, so the shop can go on selling. Leave a product empty if nobody counted it: then it stays as it is.'}
+        {t('{status}, started {startedAt}.{isOpen}', { status: say(count.data.status), startedAt: formatTime(count.data.startedAt), isOpen: isOpen &&
+          ' ' + t('Go from shelf to shelf and enter what is there right now. Every number is saved when you leave its field, so the shop can go on selling. Leave a product empty if nobody counted it: then it stays as it is.') })}
       </p>
       <ErrorBox error={catalog.error ?? count.error} />
       <div className="table">
         <table>
           <thead>
             <tr>
-              <th>Product</th>
-              <th>SKU</th>
-              <th className="number">Expected at the start</th>
-              <th>Counted</th>
-              {!isOpen && <th className="number">Corrected by</th>}
+              <th>{t('Product')}</th>
+              <th>{t('SKU')}</th>
+              <th className="number">{t('Expected at the start')}</th>
+              <th>{t('Counted')}</th>
+              {!isOpen && <th className="number">{t('Corrected by')}</th>}
             </tr>
           </thead>
           <tbody>
             {lines.map((line) => {
               const item = catalog.find(line.variantId)
               const field = {
-                'aria-label': `Counted ${item?.name}`,
+                'aria-label': t('Counted {name}', { name: item?.name }),
                 value: entered[line.variantId] ?? saved(line),
                 onChange: (e: { target: { value: string } }) => setEntered((all) => ({ ...all, [line.variantId]: e.target.value })),
                 onBlur: () => save(line),
@@ -97,14 +98,14 @@ export function CountPage({ id }: { id: string }) {
                   </td>
                   <td>
                     {!isOpen ? (
-                      (line.countedSerials?.join(', ') ?? (line.counted ? formatNumber(line.counted) : 'Not counted'))
+                      (line.countedSerials?.join(', ') ?? (line.counted ? formatNumber(line.counted) : t('Not counted')))
                     ) : line.expectedSerials ? (
-                      <textarea rows={3} placeholder="Serial numbers, or 0 for none" {...field} />
+                      <textarea rows={3} placeholder={t('Serial numbers, or 0 for none')} {...field} />
                     ) : (
                       <input inputMode="numeric" {...field} />
                     )}
                     {isOpen && field.value.trim() !== '' && (
-                      <div className="muted">{isUnsaved(line) ? 'Not saved yet' : 'Saved'}</div>
+                      <div className="muted">{isUnsaved(line) ? t('Not saved yet') : t('Saved')}</div>
                     )}
                   </td>
                   {!isOpen && <td className="number">{line.difference && formatNumber(line.difference)}</td>}
@@ -117,10 +118,10 @@ export function CountPage({ id }: { id: string }) {
       {isOpen && (
         <p>
           <button type="button" disabled={busy} onClick={() => act('post')}>
-            Finish and correct stock
+            {t('Finish and correct stock')}
           </button>{' '}
           <button type="button" className="secondary" disabled={busy} onClick={() => act('cancel')}>
-            Cancel count
+            {t('Cancel count')}
           </button>
         </p>
       )}

@@ -7,13 +7,15 @@ import { useLoad } from '../../../shared/hooks/use-load'
 import { formatMoney, formatNumber, formatTime } from '../../../shared/lib/format'
 import { ActorName } from '../../../shared/ui/actor-name'
 import { ErrorBox } from '../../../shared/ui/error-box'
+import { t } from '../../../shared/i18n/t'
+import { say } from '../../../shared/i18n/say'
 
-const methods: Record<string, string> = { BankTransfer: 'Bank transfer', CashOnDelivery: 'Cash to the carrier', Gateway: 'Online' }
-const conditions: Record<string, string> = { Resellable: 'back in stock', Damaged: 'damaged' }
+const methods: Record<string, string> = { BankTransfer: t('Bank transfer'), CashOnDelivery: t('Cash to the carrier'), Gateway: t('Online') }
+const conditions: Record<string, string> = { Resellable: t('back in stock'), Damaged: 'damaged' }
 
 function returnedText(line: OrderLine) {
   if (line.returnedQuantity === '0') return '—'
-  return line.returnableQuantity === '0' ? 'Returned' : `${formatNumber(line.returnedQuantity)} returned`
+  return line.returnableQuantity === '0' ? t('Returned') : `${formatNumber(line.returnedQuantity)} returned`
 }
 
 export function OrderPage({ id }: { id: string }) {
@@ -30,14 +32,14 @@ export function OrderPage({ id }: { id: string }) {
 
   return (
     <>
-      <h1>Order {order.number}</h1>
+      <h1>{t('Order {number}', { number: order.number })}</h1>
       <ErrorBox error={error} />
       <dl>
-        <dt>Time</dt>
+        <dt>{t('Time')}</dt>
         <dd>{formatTime(order.createdAt)}</dd>
         {!order.online && (
           <>
-            <dt>{order.offline ? 'Sent by' : 'Sold by'}</dt>
+            <dt>{order.offline ? t('Sent by') : t('Sold by')}</dt>
             <dd>
               <ActorName actor={order.actor} />
               {order.offline && `, ${formatTime(order.offline.receivedAt)}`}
@@ -46,21 +48,21 @@ export function OrderPage({ id }: { id: string }) {
         )}
         {order.offline && (
           <>
-            <dt>Sold without a connection</dt>
+            <dt>{t('Sold without a connection')}</dt>
             <dd>
-              By <ActorName actor={order.offline.soldBy} /> at {order.offline.till}, as the till says
+              {t('By')}{' '}<ActorName actor={order.offline.soldBy} />{' '}{t('at {till}, as the till says', { till: order.offline.till })}
             </dd>
           </>
         )}
-        <dt>Order status</dt>
-        <dd>{order.status}</dd>
-        <dt>Payment status</dt>
-        <dd>{order.paymentStatus}</dd>
-        <dt>Fulfillment status</dt>
-        <dd>{order.fulfillmentStatus}</dd>
+        <dt>{t('Order status')}</dt>
+        <dd>{say(order.status)}</dd>
+        <dt>{t('Payment status')}</dt>
+        <dd>{say(order.paymentStatus)}</dd>
+        <dt>{t('Fulfillment status')}</dt>
+        <dd>{say(order.fulfillmentStatus)}</dd>
         {order.exchangedFrom && (
           <>
-            <dt>Exchanged for goods from</dt>
+            <dt>{t('Exchanged for goods from')}</dt>
             <dd>
               <a href={`#/orders/${order.exchangedFrom.id}`}>{order.exchangedFrom.number}</a>
             </dd>
@@ -68,9 +70,9 @@ export function OrderPage({ id }: { id: string }) {
         )}
         {order.discount !== '0' && (
           <>
-            <dt>Before discounts</dt>
+            <dt>{t('Before discounts')}</dt>
             <dd>{formatMoney(order.subtotal, order.currency)}</dd>
-            <dt>Discounts</dt>
+            <dt>{t('Discounts')}</dt>
             <dd>
               {formatMoney(order.discount, order.currency)}
               {order.discountReason && ` (${order.discountReason})`}
@@ -79,14 +81,14 @@ export function OrderPage({ id }: { id: string }) {
         )}
         {order.rules.length > 0 && (
           <>
-            <dt>Rules of the shop</dt>
+            <dt>{t('Rules of the shop')}</dt>
             <dd>
               {order.rules.map((rule) => (
                 <div key={rule.key}>
                   {rule.name}
                   {rule.amount !== '0' && `, −${formatMoney(rule.amount, order.currency)}`}
                   {rule.text && `: ${rule.text}`}
-                  {rule.do === 'Confirm' && ' (confirmed)'}
+                  {rule.do === 'Confirm' && ' ' + t('(confirmed)')}
                 </div>
               ))}
             </dd>
@@ -94,46 +96,46 @@ export function OrderPage({ id }: { id: string }) {
         )}
         {order.tax !== '0' && (
           <>
-            <dt>Tax {order.pricesIncludeTax ? 'included' : 'added'}</dt>
+            <dt>{t('Tax {part}', { part: order.pricesIncludeTax ? t('included') : t('added') })}</dt>
             <dd>{formatMoney(order.tax, order.currency)}</dd>
           </>
         )}
-        <dt>Total</dt>
+        <dt>{t('Total')}</dt>
         <dd>{formatMoney(order.total, order.currency)}</dd>
         {change?.cashReceived && change.change && (
           <>
-            <dt>Cash received and change</dt>
+            <dt>{t('Cash received and change')}</dt>
             <dd>
-              {formatMoney(change.cashReceived, order.currency)}, {formatMoney(change.change, order.currency)} back
+              {t('{cashReceived}, {change} back', { cashReceived: formatMoney(change.cashReceived, order.currency), change: formatMoney(change.change, order.currency) })}
             </dd>
           </>
         )}
         {order.returnableUntil && (
           <>
-            <dt>Goods can come back until</dt>
+            <dt>{t('Goods can come back until')}</dt>
             <dd>{formatTime(order.returnableUntil)}</dd>
           </>
         )}
       </dl>
       <p>
-        <a href={`#/receipt/${order.id}`}>Print the receipt</a>
+        <a href={`#/receipt/${order.id}`}>{t('Print the receipt')}</a>
       </p>
 
       {order.online && <OnlineWork order={order} online={order.online} onChanged={setChanged} />}
 
-      <h2>Products</h2>
+      <h2>{t('Products')}</h2>
       <div className="table">
         <table>
           <thead>
             <tr>
-              <th>Returned</th>
-              <th>Product</th>
-              <th>SKU</th>
-              <th className="number">Quantity</th>
-              <th className="number">Price</th>
-              <th className="number">Line total</th>
-              <th className="number">Cost per piece</th>
-              <th className="number">Profit at sale</th>
+              <th>{t('Returned')}</th>
+              <th>{t('Product')}</th>
+              <th>{t('SKU')}</th>
+              <th className="number">{t('Quantity')}</th>
+              <th className="number">{t('Price')}</th>
+              <th className="number">{t('Line total')}</th>
+              <th className="number">{t('Cost per piece')}</th>
+              <th className="number">{t('Profit at sale')}</th>
             </tr>
           </thead>
           <tbody>
@@ -142,7 +144,7 @@ export function OrderPage({ id }: { id: string }) {
                 <td>{returnedText(line)}</td>
                 <td>
                   {line.productName}
-                  <div className="muted">{[line.options, line.serial && `Serial number: ${line.serial}`].filter(Boolean).join(', ')}</div>
+                  <div className="muted">{[line.options, line.serial && t('Serial number: {serial}', { serial: line.serial })].filter(Boolean).join(', ')}</div>
                 </td>
                 <td>{line.sku}</td>
                 <td className="number">{formatNumber(line.quantity)}</td>
@@ -162,7 +164,7 @@ export function OrderPage({ id }: { id: string }) {
       )}
       {can(user, 'TakeReturns') && order.fulfillmentStatus === 'Fulfilled' && !order.online?.isOnTheWay && order.lines.some((l) => l.returnableQuantity !== '0') && (
         <>
-          <h2>Return or exchange</h2>
+          <h2>{t('Return or exchange')}</h2>
           <ReturnForm
             key={order.lines.map((l) => l.returnedQuantity).join()}
             order={order}
@@ -175,22 +177,22 @@ export function OrderPage({ id }: { id: string }) {
         </>
       )}
 
-      <h2>Payments and refunds</h2>
+      <h2>{t('Payments and refunds')}</h2>
       <div className="table">
         <table>
           <thead>
             <tr>
-              <th>Time</th>
-              <th>Kind</th>
-              <th>Method</th>
-              <th className="number">Amount</th>
-              <th>By</th>
+              <th>{t('Time')}</th>
+              <th>{t('Kind')}</th>
+              <th>{t('Method')}</th>
+              <th className="number">{t('Amount')}</th>
+              <th>{t('By')}</th>
             </tr>
           </thead>
           <tbody>
             {[
-              ...order.payments.map((p) => ({ ...p, kind: 'Payment', sign: '' })),
-              ...order.refunds.map((r) => ({ ...r, reference: null, kind: 'Refund', sign: '−' })),
+              ...order.payments.map((p) => ({ ...p, kind: t('Payment'), sign: '' })),
+              ...order.refunds.map((r) => ({ ...r, reference: null, kind: t('Refund'), sign: '−' })),
             ].map((m) => (
               <tr key={m.id}>
                 <td>{formatTime(m.createdAt)}</td>
@@ -214,7 +216,7 @@ export function OrderPage({ id }: { id: string }) {
 
       {order.returns.length > 0 && (
         <>
-          <h2>Returns</h2>
+          <h2>{t('Returns')}</h2>
           <ul>
             {order.returns.map((r) => (
               <li key={r.id}>
@@ -222,10 +224,10 @@ export function OrderPage({ id }: { id: string }) {
                 {r.lines
                   .map((l) => `${formatNumber(l.quantity)} × ${lineName(l.orderLineId)} (${conditions[l.condition] ?? l.condition})`)
                   .join(', ')}
-                , {formatMoney(r.amount, order.currency)}, taken back by <ActorName actor={r.actor} />
+                {t(', {amount}, taken back by', { amount: formatMoney(r.amount, order.currency) })}{' '}<ActorName actor={r.actor} />
                 {r.exchangedFor && (
                   <>
-                    , exchanged for <a href={`#/orders/${r.exchangedFor.id}`}>{r.exchangedFor.number}</a>
+                    {t(', exchanged for {link}', { link: <a href={`#/orders/${r.exchangedFor.id}`}>{r.exchangedFor.number}</a> })}
                   </>
                 )}
               </li>

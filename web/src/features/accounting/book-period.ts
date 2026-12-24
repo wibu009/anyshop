@@ -1,4 +1,6 @@
 import type { PackDefinition } from './types'
+import { t } from '../../shared/i18n/t'
+import { language } from '../../shared/i18n/language'
 
 export interface BookPeriod {
   name: string
@@ -17,9 +19,9 @@ export function lastPeriods(kind: PackDefinition['period'], today: string, count
     const from = day(year, start - i * length, 1)
     const name =
       kind === 'year' ? from.slice(0, 4)
-      : kind === 'quarter' ? `Quarter ${Math.floor((Number(from.slice(5, 7)) - 1) / 3) + 1}, ${from.slice(0, 4)}`
-      : new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(from))
+      : kind === 'quarter' ? t('Quarter {Math}, {from}', { Math: Math.floor((Number(from.slice(5, 7)) - 1) / 3) + 1, from: from.slice(0, 4) })
+      : new Intl.DateTimeFormat(language, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(from))
     const to = day(year, start - (i - 1) * length, 0)
-    return { name: i === 0 ? `${name}, until today` : name, from, to: to > today ? today : to }
+    return { name: i === 0 ? t('{name}, until today', { name }) : name, from, to: to > today ? today : to }
   })
 }

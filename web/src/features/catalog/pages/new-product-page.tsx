@@ -9,6 +9,7 @@ import { splitValues } from '../../../shared/lib/lines'
 import { ErrorBox } from '../../../shared/ui/error-box'
 import { Field, fieldError } from '../../../shared/ui/field'
 import { MoneyInput } from '../../../shared/ui/money-input'
+import { t } from '../../../shared/i18n/t'
 
 export function NewProductPage() {
   const types = useLoad<ProductType[]>('/product-types')
@@ -48,11 +49,11 @@ export function NewProductPage() {
 
   return (
     <>
-      <h1>New product</h1>
+      <h1>{t('New product')}</h1>
       <ErrorBox error={types.error} />
       {offered?.length === 0 && (
         <p>
-          Create a <a href="#/product-types">product type</a> first.
+          {t('Create a {link} first.', { link: <a href="#/product-types">{t('product type')}</a> })}
         </p>
       )}
       <form
@@ -62,7 +63,7 @@ export function NewProductPage() {
           void save()
         }}
       >
-        <Field label="Product type" error={fieldError(error, 'productTypeId')}>
+        <Field label={t('Product type')} error={fieldError(error, 'productTypeId')}>
           <select
             value={typeId}
             onChange={(e) => {
@@ -72,7 +73,7 @@ export function NewProductPage() {
             }}
             required
           >
-            <option value="">Choose…</option>
+            <option value="">{t('Choose…')}</option>
             {offered?.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.name}
@@ -82,7 +83,7 @@ export function NewProductPage() {
         </Field>
         {type && (
           <>
-            <Field label="Name" error={fieldError(error, 'name')}>
+            <Field label={t('Name')} error={fieldError(error, 'name')}>
               <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={200} />
             </Field>
             <AttributeFields
@@ -97,27 +98,26 @@ export function NewProductPage() {
               onChange={setOptions}
               errorOf={(key) => fieldError(error, `options.${key}`)}
             />
-            <Field label="SKU" error={fieldError(error, 'sku')}>
+            <Field label={t('SKU')} error={fieldError(error, 'sku')}>
               <input value={sku} onChange={(e) => setSku(e.target.value)} required maxLength={64} />
             </Field>
             {Object.values(options).every((text) => splitValues(text).length < 2) && (
-              <Field label="Barcode (optional)" error={fieldError(error, 'barcode')}>
+              <Field label={t('Barcode (optional)')} error={fieldError(error, 'barcode')}>
                 <input value={barcode} onChange={(e) => setBarcode(e.target.value)} maxLength={64} />
               </Field>
             )}
-            <Field label="Selling price" error={fieldError(error, 'price')}>
+            <Field label={t('Selling price')} error={fieldError(error, 'price')}>
               <MoneyInput value={price} onChange={setPrice} required />
             </Field>
-            <button disabled={busy}>Create product</button>
+            <button disabled={busy}>{t('Create product')}</button>
           </>
         )}
         <ErrorBox error={error} />
       </form>
       {saved && (
         <div className="success" role="status">
-          Created “{saved.name}”
-          {saved.variants.length > 1 && ` with ${saved.variants.length} variants`}. <a href={`#/products/${saved.id}`}>See it</a> or{' '}
-          <a href="#/receive">receive stock</a>
+          {t('Created “{name}”{variants}. {link} or', { name: saved.name, variants: saved.variants.length > 1 && ' ' + t('with {variants} variants', { variants: saved.variants.length }), link: <a href={`#/products/${saved.id}`}>{t('See it')}</a> })}{' '}
+          <a href="#/receive">{t('receive stock')}</a>
         </div>
       )}
     </>

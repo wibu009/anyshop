@@ -51,6 +51,12 @@ Both ways write the same configuration through drafts, so a quick start is a sta
 - **Pictures:** JPEG, PNG, WebP and GIF. The browser makes them smaller before sending them, which also removes hidden data such as the place of a photo. SVG is refused, because it can contain code.
 - **Videos** stay at YouTube or Vimeo. Their player loads only after a click, so nobody follows a visitor before that.
 
+## Language and brightness
+
+Everybody chooses the language and light or dark colors on their own device. A web shop first looks the way its owner designed it. If a visitor wants it dark (or light), all colors are made again from the accent. The switch "Visitors can switch between light and dark" in the designer turns this off, for example if your logo cannot be read on both.
+
+What you write yourself, such as names of products and pages, stays in the language you wrote it in.
+
 ## Books for the accountant
 
 The page "Books" has forms for several countries. "Change the form" makes a copy that belongs to the shop: titles, columns, rates and limits. For another country, start from "International". An AI assistant can write forms too, in the section `books`. Nobody verifies these forms, so an accountant has to check them.

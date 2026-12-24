@@ -11,6 +11,7 @@ import { Field, fieldError } from '../../../shared/ui/field'
 import { MoneyInput } from '../../../shared/ui/money-input'
 import { OlderButton } from '../../../shared/ui/older-button'
 import { UnansweredNotice } from '../../../shared/ui/unanswered-notice'
+import { t } from '../../../shared/i18n/t'
 
 export function CashPage() {
   const shifts = usePages<CashShiftSummary>('/cash-shifts', (s) => s.id)
@@ -23,12 +24,12 @@ export function CashPage() {
 
   return (
     <>
-      <h1>Cash shifts</h1>
+      <h1>{t('Cash shifts')}</h1>
       <p className="muted">
-        All cash belongs to a shift: from the money that is in the drawer when you open it until you count it at the end.
+        {t('All cash belongs to a shift: from the money that is in the drawer when you open it until you count it at the end.')}
       </p>
       {opening.unanswered && (
-        <UnansweredNotice what="cash shift" onRetry={() => void opening.retry(show)} onDiscard={opening.discard} />
+        <UnansweredNotice what={t('cash shift')} onRetry={() => void opening.retry(show)} onDiscard={opening.discard} />
       )}
       <form
         className="card"
@@ -38,13 +39,13 @@ export function CashPage() {
         }}
       >
         <LocationSelect locations={locations.data} value={locationId} onChange={setLocationId} error={fieldError(opening.error, 'locationId')} />
-        <Field label="Cash register" error={fieldError(opening.error, 'register')}>
+        <Field label={t('Cash register')} error={fieldError(opening.error, 'register')}>
           <input value={register} onChange={(e) => setRegister(e.target.value)} maxLength={50} />
         </Field>
-        <Field label="Cash in the drawer now" error={fieldError(opening.error, 'openingFloat')}>
+        <Field label={t('Cash in the drawer now')} error={fieldError(opening.error, 'openingFloat')}>
           <MoneyInput value={openingFloat} onChange={setOpeningFloat} required />
         </Field>
-        <button disabled={opening.busy || opening.unanswered}>Open shift</button>
+        <button disabled={opening.busy || opening.unanswered}>{t('Open shift')}</button>
         <ErrorBox error={opening.error} />
       </form>
       <ErrorBox error={shifts.error ?? locations.error} />
@@ -52,13 +53,13 @@ export function CashPage() {
         <table>
           <thead>
             <tr>
-              <th>Opened</th>
-              <th>Location</th>
-              <th>Register</th>
-              <th>Closed</th>
-              <th className="number">Expected</th>
-              <th className="number">Counted</th>
-              <th className="number">Difference</th>
+              <th>{t('Opened')}</th>
+              <th>{t('Location')}</th>
+              <th>{t('Register')}</th>
+              <th>{t('Closed')}</th>
+              <th className="number">{t('Expected')}</th>
+              <th className="number">{t('Counted')}</th>
+              <th className="number">{t('Difference')}</th>
             </tr>
           </thead>
           <tbody>
@@ -69,7 +70,7 @@ export function CashPage() {
                 </td>
                 <td>{locations.data?.find((l) => l.id === s.locationId)?.name}</td>
                 <td>{s.register}</td>
-                <td>{s.closedAt ? formatTime(s.closedAt) : 'Open'}</td>
+                <td>{s.closedAt ? formatTime(s.closedAt) : t('Open')}</td>
                 <td className="number">{s.expectedCash && formatMoney(s.expectedCash)}</td>
                 <td className="number">{s.countedCash && formatMoney(s.countedCash)}</td>
                 <td className="number">{s.difference && formatMoney(s.difference)}</td>

@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react'
 import type { Front, FrontPage, Kind } from './types'
+import { t } from '../shared/i18n/t'
 
 export interface ShopState {
   front: Front
@@ -14,6 +15,6 @@ export const ShopContext = createContext<ShopState | null>(null)
 
 export function useShop() {
   const shop = useContext(ShopContext)
-  if (!shop) throw new Error('The shop is not loaded.')
+  if (!shop) throw new Error(t('The shop is not loaded.'))
   return shop
 }

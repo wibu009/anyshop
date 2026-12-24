@@ -1,5 +1,6 @@
 import type { ProductTypeItem } from './types'
 import { Field } from '../../shared/ui/field'
+import { t } from '../../shared/i18n/t'
 
 /** One field per option, such as size. Every combination of the values becomes a variant. */
 export function OptionFields(props: {
@@ -10,7 +11,7 @@ export function OptionFields(props: {
 }) {
   const { options, values, onChange, errorOf } = props
   return options.map((option) => (
-    <Field key={option.key} label={`${option.name} (separate values with commas)`} error={errorOf?.(option.key)}>
+    <Field key={option.key} label={t('{name} (separate values with commas)', { name: option.name })} error={errorOf?.(option.key)}>
       <input
         value={values[option.key] ?? ''}
         placeholder={option.values?.join(', ')}

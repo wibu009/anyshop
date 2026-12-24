@@ -4,6 +4,7 @@ import { can, useUser } from '../account/user-context'
 import { useLoad } from '../../shared/hooks/use-load'
 import { ErrorBox } from '../../shared/ui/error-box'
 import { Field } from '../../shared/ui/field'
+import { t } from '../../shared/i18n/t'
 
 /**
  * The cash register that a page works with. The ID of the shift on the screen always goes to the server: if that
@@ -29,22 +30,22 @@ export function ShiftSelect({ shift }: { shift: ReturnType<typeof useShift> }) {
   if (open.length === 0) {
     return (
       <p className="warning">
-        No cash shift is open at this location.{' '}
+        {t('No cash shift is open at this location.')}{' '}
         {can(user, 'ManageCash') ? (
           <>
-            <a href="#/cash">Open one</a> before taking or paying out cash.
+            {t('{link} before taking or paying out cash.', { link: <a href="#/cash">{t('Open one')}</a> })}
           </>
         ) : (
-          'Ask someone who may open one, before taking or paying out cash.'
+          t('Ask someone who may open one, before taking or paying out cash.')
         )}
       </p>
     )
   }
-  if (open.length === 1) return <p className="muted">Cash register: {open[0]!.register}</p>
+  if (open.length === 1) return <p className="muted">{t('Cash register: {register}', { register: open[0]!.register })}</p>
   return (
-    <Field label="Cash register">
+    <Field label={t('Cash register')}>
       <select value={shift.id ?? ''} onChange={(e) => shift.choose(e.target.value)} required>
-        <option value="">Choose…</option>
+        <option value="">{t('Choose…')}</option>
         {open.map((s) => (
           <option key={s.id} value={s.id}>
             {s.register}

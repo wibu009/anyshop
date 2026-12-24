@@ -17,6 +17,7 @@ import { ErrorBox } from '../../shared/ui/error-box'
 import { Field, fieldError } from '../../shared/ui/field'
 import { MoneyInput } from '../../shared/ui/money-input'
 import { UnansweredNotice } from '../../shared/ui/unanswered-notice'
+import { t } from '../../shared/i18n/t'
 
 interface ReturnedLine {
   orderLineId: string
@@ -51,8 +52,8 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
   const user = useUser()
   const catalog = useCatalog()
   const levels = useLoad<StockLevel[]>('/stock-levels')
-  const goodsReturn = useSafeSubmit<ReturnBody, Order>(`return of order ${order.id}`, '/returns')
-  const exchange = useSafeSubmit<ExchangeBody, Order>(`exchange of order ${order.id}`, '/exchanges')
+  const goodsReturn = useSafeSubmit<ReturnBody, Order>(t('return of order {id}', { id: order.id }), '/returns')
+  const exchange = useSafeSubmit<ExchangeBody, Order>(t('exchange of order {id}', { id: order.id }), '/exchanges')
   const [chosen, setChosen] = useState<ReturnedLine[]>([])
   const [isExchange, setIsExchange] = useState(false)
   const [cart, setCart] = useState<Cart>(emptyCart)
@@ -99,7 +100,7 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
   }
   const returned = () => {
     reset()
-    onSaved(refundLater ? 'Goods are taken back. The shop owes the customer the money.' : 'Goods are taken back and the cash is refunded.')
+    onSaved(refundLater ? t('Goods are taken back. The shop owes the customer the money.') : t('Goods are taken back and the cash is refunded.'))
   }
   const exchanged = (newOrder: Order) => {
     reset()
@@ -164,12 +165,11 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
                             : all.filter((l) => l.orderLineId !== line.id),
                         )
                       }
-                    />{' '}
-                    Return {name}
+                    />{' '}{t('Return {name}', { name })}
                   </label>
                   {row && (
                     <>
-                      <Field label={`How many, up to ${formatNumber(line.returnableQuantity)}`}>
+                      <Field label={t('How many, up to {returnableQuantity}', { returnableQuantity: formatNumber(line.returnableQuantity) })}>
                         <input
                           value={row.quantity}
                           inputMode="numeric"
@@ -177,10 +177,10 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
                           onChange={(e) => change(line.id, { quantity: e.target.value })}
                         />
                       </Field>
-                      <Field label="Condition">
+                      <Field label={t('Condition')}>
                         <select value={row.condition} onChange={(e) => change(line.id, { condition: e.target.value })}>
-                          <option value="Resellable">Can be sold again</option>
-                          <option value="Damaged">Damaged, does not go back into stock</option>
+                          <option value="Resellable">{t('Can be sold again')}</option>
+                          <option value="Damaged">{t('Damaged, does not go back into stock')}</option>
                         </select>
                       </Field>
                     </>
@@ -190,22 +190,19 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
             })}
           {isLate && !can(user, 'AllowLateReturns') && (
             <p className="warning">
-              Goods of this order could come back until {formatTime(order.returnableUntil!)}. Only a person whose role allows it can
-              make an exception.
+              {t('Goods of this order could come back until {returnableUntil}. Only a person whose role allows it can make an exception.', { returnableUntil: formatTime(order.returnableUntil!) })}
             </p>
           )}
           {isLate && can(user, 'AllowLateReturns') && (
             <label className="warning">
-              <input type="checkbox" checked={allowLate} onChange={(e) => setAllowLate(e.target.checked)} /> Goods of this
-              order could come back until {formatTime(order.returnableUntil!)}. Make an exception.
+              <input type="checkbox" checked={allowLate} onChange={(e) => setAllowLate(e.target.checked)} />{' '}{t('Goods of this order could come back until {returnableUntil}. Make an exception.', { returnableUntil: formatTime(order.returnableUntil!) })}
             </label>
           )}
           {chosen.length > 0 && (
             <>
               <p>
                 <label>
-                  <input type="checkbox" checked={isExchange} onChange={(e) => setIsExchange(e.target.checked)} /> The customer
-                  takes something else instead
+                  <input type="checkbox" checked={isExchange} onChange={(e) => setIsExchange(e.target.checked)} />{' '}{t('The customer takes something else instead')}
                 </label>
               </p>
               {isExchange && (
@@ -222,8 +219,7 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
               {order.online && !isExchange && (
                 <p>
                   <label>
-                    <input type="checkbox" checked={refundLater} onChange={(e) => setRefundLater(e.target.checked)} /> Pay the money back
-                    later on this page, not in cash
+                    <input type="checkbox" checked={refundLater} onChange={(e) => setRefundLater(e.target.checked)} />{' '}{t('Pay the money back later on this page, not in cash')}
                   </label>
                 </p>
               )}
@@ -231,25 +227,25 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
             </>
           )}
           <ErrorBox error={quoteError ?? catalog.error ?? lastError} />
-          {refund !== undefined && <p className="total">Give back: {formatMoney(refund, order.currency)}</p>}
+          {refund !== undefined && <p className="total">{t('Give back: {refund}', { refund: formatMoney(refund, order.currency) })}</p>}
           {quote && (
             <>
               <SaleRules rules={quote.sale.rules} currency={quote.sale.currency} confirmed={confirmed} onConfirm={setConfirmed} />
               <p className="muted">
-                Returned goods {formatMoney(quote.returned)}, new goods {formatMoney(quote.sale.total)}
+                {t('Returned goods {returned}, new goods {total}', { returned: formatMoney(quote.returned), total: formatMoney(quote.sale.total) })}
               </p>
               <p className="total">
-                {paysBack ? 'Give back' : 'To pay'}: {formatMoney(quote.difference.replace('-', ''), order.currency)}
+                {paysBack ? t('Give back') : t('To pay')}: {formatMoney(quote.difference.replace('-', ''), order.currency)}
               </p>
               {!paysBack && quote.difference !== '0' && (
-                <Field label="Cash received (optional, shows the change)" error={fieldError(exchange.error, 'cashReceived')}>
+                <Field label={t('Cash received (optional, shows the change)')} error={fieldError(exchange.error, 'cashReceived')}>
                   <MoneyInput value={cashReceived} onChange={setCashReceived} />
                 </Field>
               )}
             </>
           )}
           <button disabled={isExchange ? !quote || isScanning || !isAllowed(quote.sale.rules, confirmed) : refund === undefined}>
-            {isExchange ? 'Complete exchange' : refundLater ? 'Take the goods back' : 'Take back and refund cash'}
+            {isExchange ? t('Complete exchange') : refundLater ? t('Take the goods back') : t('Take back and refund cash')}
           </button>
         </fieldset>
       </form>

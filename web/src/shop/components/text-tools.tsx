@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { local, readStored, store } from '../../shared/lib/storage'
+import { t } from '../../shared/i18n/t'
 
 const key = 'anyshop.text-size'
 const sizes = [100, 118, 138]
@@ -23,8 +24,8 @@ export function TextTools() {
     <button
       type="button"
       className="text-tools"
-      aria-label={next > size ? 'Larger text' : 'Normal text size'}
-      title={next > size ? 'Larger text' : 'Normal text size'}
+      aria-label={next > size ? t('Larger text') : t('Normal text size')}
+      title={next > size ? t('Larger text') : t('Normal text size')}
       onClick={() => {
         apply(next)
         store(local, key, next === 100 ? undefined : next)

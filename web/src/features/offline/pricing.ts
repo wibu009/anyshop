@@ -1,4 +1,5 @@
 import type { Discount } from '../../shared/lib/discount'
+import { t } from '../../shared/i18n/t'
 
 export interface PricedLine {
   quantity: string
@@ -32,7 +33,7 @@ interface Scaled {
 }
 
 export function read(text: string): Scaled {
-  if (!/^\d{1,12}(\.\d{1,6})?$/.test(text)) throw new PricingError(`“${text}” is not a number.`)
+  if (!/^\d{1,12}(\.\d{1,6})?$/.test(text)) throw new PricingError(t('“{text}” is not a number.', { text }))
   const [whole = '0', fraction = ''] = text.split('.')
   return { digits: BigInt(whole + fraction), scale: fraction.length }
 }
@@ -62,20 +63,20 @@ export function priceSale(lines: PricedLine[], orderDiscount: Discount | undefin
   const write = (units: bigint) => writeUnits(units, currencyDecimals)
   const percentOf = (units: bigint, percent: string) => {
     const { digits, scale } = read(percent)
-    if (digits > 100n * power(scale)) throw new PricingError('A discount can be at most 100%.')
+    if (digits > 100n * power(scale)) throw new PricingError(t('A discount can be at most 100%.'))
     return divide(units * digits, 100n * power(scale))
   }
   const discountOf = (units: bigint, discount: Discount | undefined) => {
     if (discount?.percent !== undefined) return percentOf(units, discount.percent)
     if (discount?.amount === undefined) return 0n
     const amount = read(discount.amount)
-    if (amount.scale > currencyDecimals) throw new PricingError(`The discount can have at most ${currencyDecimals} decimal places.`)
+    if (amount.scale > currencyDecimals) throw new PricingError(t('The discount can have at most {currencyDecimals} decimal places.', { currencyDecimals }))
     return toUnits(amount)
   }
 
   const gross = lines.map((line) => {
     const [price, quantity] = [read(line.unitPrice), read(line.quantity)]
-    if (quantity.digits === 0n) throw new PricingError('A quantity must be more than 0.')
+    if (quantity.digits === 0n) throw new PricingError(t('A quantity must be more than 0.'))
     return toUnits({ digits: price.digits * quantity.digits, scale: price.scale + quantity.scale })
   })
   const ruled = lines.map((line, i) => {
@@ -87,12 +88,12 @@ export function priceSale(lines: PricedLine[], orderDiscount: Discount | undefin
   const reduced = full.map((amount, i) => amount - lineDiscounts[i]!)
   const subtotal = sum(reduced)
   const discount = discountOf(subtotal, orderDiscount)
-  if (reduced.some((amount) => amount < 0n) || discount > subtotal) throw new PricingError('A discount cannot be more than the price.')
+  if (reduced.some((amount) => amount < 0n) || discount > subtotal) throw new PricingError(t('A discount cannot be more than the price.'))
 
   // Exactly the allowed percentage on every line can be a little more in total, because each line is rounded.
   const allowed = [percentOf(sum(full), rules.maxDiscountPercent), sum(full.map((amount) => percentOf(amount, rules.maxDiscountPercent)))]
   if (allowed.every((most) => sum(lineDiscounts) + discount > most)) {
-    throw new PricingError(`All discounts together can take at most ${rules.maxDiscountPercent}% off this sale.`)
+    throw new PricingError(t('All discounts together can take at most {maxDiscountPercent}% off this sale.', { maxDiscountPercent: rules.maxDiscountPercent }))
   }
 
   // Each part is the difference between two rounded running totals, so all parts add up exactly (rule 1.5).

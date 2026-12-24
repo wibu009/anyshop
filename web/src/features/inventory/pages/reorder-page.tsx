@@ -6,6 +6,7 @@ import { useLoad } from '../../../shared/hooks/use-load'
 import { formatNumber, formatTime } from '../../../shared/lib/format'
 import { ActorName } from '../../../shared/ui/actor-name'
 import { ErrorBox } from '../../../shared/ui/error-box'
+import { t } from '../../../shared/i18n/t'
 
 interface Suggestion {
   id: string
@@ -59,7 +60,7 @@ export function ReorderPage() {
       </td>
       <td className="number">
         {formatNumber(s.onHand)}
-        {s.reserved !== '0' && <div className="muted">{formatNumber(s.reserved)} reserved</div>}
+        {s.reserved !== '0' && <div className="muted">{t('{reserved} reserved', { reserved: formatNumber(s.reserved) })}</div>}
       </td>
       <td className="number">
         <strong>{formatNumber(s.quantity)}</strong>
@@ -68,23 +69,22 @@ export function ReorderPage() {
   )
   return (
     <>
-      <h1>What to reorder</h1>
+      <h1>{t('What to reorder')}</h1>
       <p className="muted">
-        An AI looks at what was sold and what is left. You decide. Ordering at the supplier is up to you, and the goods count once you receive them.
-        The owner adds it on the page “AI”.
+        {t('An AI looks at what was sold and what is left. You decide. Ordering at the supplier is up to you, and the goods count once you receive them. The owner adds it on the page “AI”.')}
       </p>
       <ErrorBox error={loadError ?? error} />
-      {data && open.length === 0 && <p>There is nothing to decide.</p>}
+      {data && open.length === 0 && <p>{t('There is nothing to decide.')}</p>}
       {open.length > 0 && (
         <div className="table">
           <table>
             <thead>
               <tr>
-                <th>Product</th>
-                <th className="number">In stock now</th>
-                <th className="number">Order</th>
-                <th>Why</th>
-                <th>Suggested by</th>
+                <th>{t('Product')}</th>
+                <th className="number">{t('In stock now')}</th>
+                <th className="number">{t('To order')}</th>
+                <th>{t('Why')}</th>
+                <th>{t('Suggested by')}</th>
                 <th />
               </tr>
             </thead>
@@ -98,11 +98,11 @@ export function ReorderPage() {
                     <div className="muted">{formatTime(s.createdAt)}</div>
                   </td>
                   <td>
-                    <button type="button" disabled={busy} aria-label={`Accept ${s.name}`} onClick={() => decide(s.id, 'accept')}>
-                      Accept
+                    <button type="button" disabled={busy} aria-label={t('Accept {name}', { name: s.name })} onClick={() => decide(s.id, 'accept')}>
+                      {t('Accept')}
                     </button>{' '}
-                    <button type="button" className="secondary" disabled={busy} aria-label={`Dismiss ${s.name}`} onClick={() => decide(s.id, 'dismiss')}>
-                      Dismiss
+                    <button type="button" className="secondary" disabled={busy} aria-label={t('Dismiss {name}', { name: s.name })} onClick={() => decide(s.id, 'dismiss')}>
+                      {t('Dismiss')}
                     </button>
                   </td>
                 </tr>
@@ -111,28 +111,28 @@ export function ReorderPage() {
           </table>
         </div>
       )}
-      {data !== undefined && data.moreOpen > 0 && <p className="muted">{data.moreOpen} more will show up once you have decided about these.</p>}
+      {data !== undefined && data.moreOpen > 0 && <p className="muted">{t('{moreOpen} more will show up once you have decided about these.', { moreOpen: data.moreOpen })}</p>}
       {accepted.length > 0 && (
         <>
-          <h2>To order</h2>
-          <p className="muted">Mark the goods once you have ordered them. The worker then knows that they are on their way.</p>
+          <h2>{t('To order')}</h2>
+          <p className="muted">{t('Mark the goods once you have ordered them. The worker then knows that they are on their way.')}</p>
           <p>
             <button type="button" className="secondary" onClick={() => void navigator.clipboard.writeText(list).then(() => (setCopied(list), setCopyFailed(false)), () => setCopyFailed(true))}>
-              {copied === list ? 'Copied' : 'Copy as a list for the supplier'}
+              {copied === list ? t('Copied') : t('Copy as a list for the supplier')}
             </button>{' '}
             <button type="button" disabled={busy} onClick={() => send('/reorder-suggestions/ordered', { ids: accepted.map((s) => s.id) })}>
-              All of these are ordered
+              {t('All of these are ordered')}
             </button>
           </p>
-          {copyFailed && <textarea aria-label="List for the supplier" readOnly rows={8} value={list} />}
+          {copyFailed && <textarea aria-label={t('List for the supplier')} readOnly rows={8} value={list} />}
           <div className="table">
             <table>
               <thead>
                 <tr>
-                  <th>Product</th>
-                  <th className="number">In stock now</th>
-                  <th className="number">Order</th>
-                  <th>Accepted by</th>
+                  <th>{t('Product')}</th>
+                  <th className="number">{t('In stock now')}</th>
+                  <th className="number">{t('To order')}</th>
+                  <th>{t('Accepted by')}</th>
                   <th />
                 </tr>
               </thead>
@@ -145,8 +145,8 @@ export function ReorderPage() {
                       <div className="muted">{s.decidedAt && formatTime(s.decidedAt)}</div>
                     </td>
                     <td>
-                      <button type="button" className="secondary" disabled={busy} aria-label={`${s.name} is ordered`} onClick={() => send('/reorder-suggestions/ordered', { ids: [s.id] })}>
-                        Ordered
+                      <button type="button" className="secondary" disabled={busy} aria-label={t('{name} is ordered', { name: s.name })} onClick={() => send('/reorder-suggestions/ordered', { ids: [s.id] })}>
+                        {t('Ordered')}
                       </button>
                     </td>
                   </tr>
@@ -158,7 +158,7 @@ export function ReorderPage() {
       )}
       {ordered.length > 0 && (
         <details>
-          <summary>Ordered in the last 4 weeks</summary>
+          <summary>{t('Ordered in the last 4 weeks')}</summary>
           <ul>
             {ordered.map((s) => (
               <li key={s.id}>

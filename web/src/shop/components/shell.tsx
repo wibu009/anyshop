@@ -7,6 +7,8 @@ import { useCart } from '../cart'
 import { Link, navigate, useLocation } from '../router'
 import { useShop } from '../shop-context'
 import { shopName } from '../../shared/lib/format'
+import { t } from '../../shared/i18n/t'
+import { BrightnessButton, LanguageChoice } from './comfort'
 
 function Brand() {
   const { front } = useShop()
@@ -20,9 +22,9 @@ function Brand() {
 function MenuLinks({ onClick }: { onClick?: () => void }) {
   const { front } = useShop()
   const { pathname } = useLocation()
-  const links = [{ href: '/products', title: 'Products' }, ...front.pages.filter((p) => p.inMenu && p.key !== 'home').map((p) => ({ href: `/${p.key}`, title: p.title }))]
+  const links = [{ href: '/products', title: t('Products') }, ...front.pages.filter((p) => p.inMenu && p.key !== 'home').map((p) => ({ href: `/${p.key}`, title: p.title }))]
   return (
-    <nav aria-label="Shop">
+    <nav aria-label={t('Shop')}>
       {links.map((link) => (
         <Link key={link.href} href={link.href} aria-current={pathname === link.href ? 'page' : undefined} onClick={onClick}>
           {link.title}
@@ -44,8 +46,8 @@ function SearchForm({ onSearch }: { onSearch?: () => void }) {
         onSearch?.()
       }}
     >
-      <input type="search" aria-label="Search products" placeholder="Search" value={text} maxLength={100} onChange={(e) => setText(e.target.value)} />
-      <button aria-label="Search">
+      <input type="search" aria-label={t('Search products')} placeholder={t('Search')} value={text} maxLength={100} onChange={(e) => setText(e.target.value)} />
+      <button aria-label={t('Search')}>
         <Icon name="search" />
       </button>
     </form>
@@ -55,7 +57,7 @@ function SearchForm({ onSearch }: { onSearch?: () => void }) {
 function CartLink() {
   const count = useCart().reduce((sum, item) => sum + item.quantity, 0)
   return (
-    <Link className="cart-link" href="/cart" aria-label={`Cart, ${count} ${count === 1 ? 'piece' : 'pieces'}`}>
+    <Link className="cart-link" href="/cart" aria-label={t('Cart, {count} {part}', { count, part: count === 1 ? t('piece') : t('pieces') })}>
       <Icon name="cart" />
       {count > 0 && <span className="count">{count}</span>}
     </Link>
@@ -68,11 +70,11 @@ function MenuDialog() {
   const close = () => dialog.current?.close()
   return (
     <>
-      <button type="button" className="menu-button" aria-label="Menu" onClick={() => dialog.current?.showModal()}>
+      <button type="button" className="menu-button" aria-label={t('Menu')} onClick={() => dialog.current?.showModal()}>
         <Icon name="menu" />
       </button>
-      <dialog ref={dialog} className="menu-dialog" aria-label="Menu" onClick={(e) => e.target === dialog.current && close()}>
-        <button type="button" className="plain" aria-label="Close the menu" onClick={close}>
+      <dialog ref={dialog} className="menu-dialog" aria-label={t('Menu')} onClick={(e) => e.target === dialog.current && close()}>
+        <button type="button" className="plain" aria-label={t('Close the menu')} onClick={close}>
           <Icon name="close" />
         </button>
         <SearchForm onSearch={close} />
@@ -97,11 +99,11 @@ export function Shell({ children }: { children: ReactNode }) {
   return (
     <>
       <a className="skip" href="#content" onClick={(e) => (e.preventDefault(), main.current?.focus())}>
-        Go to the content
+        {t('Go to the content')}
       </a>
       {!front.isOpen && (
         <p className="preview-note">
-          The web shop is closed. Only you see it, because you are signed in. <a href="/admin/#/web-shop">Open it</a>
+          {t('The web shop is closed. Only you see it, because you are signed in. {link}', { link: <a href="/admin/#/web-shop">{t('Open it')}</a> })}
         </p>
       )}
       {theme.announcement && <p className="announcement">{String(theme.announcement)}</p>}
@@ -113,6 +115,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <div className="tools">
             <SearchForm />
             {theme.textTools === true && <TextTools />}
+            <BrightnessButton />
             <CartLink />
           </div>
         </div>
@@ -126,8 +129,8 @@ export function Shell({ children }: { children: ReactNode }) {
             <strong className="brand">{shopName()}</strong>
             <RichText text={String(theme.footerNote ?? '')} />
           </div>
-          <nav aria-label="Footer">
-            <Link href="/products">Products</Link>
+          <nav aria-label={t('Footer')}>
+            <Link href="/products">{t('Products')}</Link>
             {front.pages
               .filter((p) => p.inFooter && p.key !== 'home')
               .map((p) => (
@@ -135,8 +138,9 @@ export function Shell({ children }: { children: ReactNode }) {
                   {p.title}
                 </Link>
               ))}
-            <Link href="/track">Where is my order?</Link>
+            <Link href="/track">{t('Where is my order?')}</Link>
           </nav>
+          <LanguageChoice />
         </div>
       </footer>
     </>

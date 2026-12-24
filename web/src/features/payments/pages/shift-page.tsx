@@ -11,10 +11,11 @@ import { ErrorBox } from '../../../shared/ui/error-box'
 import { Field, fieldError } from '../../../shared/ui/field'
 import { MoneyInput } from '../../../shared/ui/money-input'
 import { UnansweredNotice } from '../../../shared/ui/unanswered-notice'
+import { t } from '../../../shared/i18n/t'
 
 function MoveCashForm({ shiftId, onSaved }: { shiftId: string; onSaved: () => Promise<void> }) {
   const movement = useSafeSubmit<{ cashShiftId: string; kind: string; amount: string; reason: string }, CashShift>(
-    `cash movement of shift ${shiftId}`,
+    t('cash movement of shift {shiftId}', { shiftId }),
     '/cash-movements',
   )
   const [kind, setKind] = useState('Added')
@@ -33,23 +34,23 @@ function MoveCashForm({ shiftId, onSaved }: { shiftId: string; onSaved: () => Pr
         void movement.submit({ cashShiftId: shiftId, kind, amount, reason }, done)
       }}
     >
-      <h3>Add or remove cash</h3>
+      <h3>{t('Add or remove cash')}</h3>
       {movement.unanswered && (
-        <UnansweredNotice what="cash movement" onRetry={() => void movement.retry(done)} onDiscard={movement.discard} />
+        <UnansweredNotice what={t('cash movement')} onRetry={() => void movement.retry(done)} onDiscard={movement.discard} />
       )}
-      <Field label="Kind" error={fieldError(movement.error, 'kind')}>
+      <Field label={t('Kind')} error={fieldError(movement.error, 'kind')}>
         <select value={kind} onChange={(e) => setKind(e.target.value)}>
-          <option value="Added">Put into the drawer</option>
-          <option value="Removed">Taken out of the drawer</option>
+          <option value="Added">{t('Put into the drawer')}</option>
+          <option value="Removed">{t('Taken out of the drawer')}</option>
         </select>
       </Field>
-      <Field label="Amount" error={fieldError(movement.error, 'amount')}>
+      <Field label={t('Amount')} error={fieldError(movement.error, 'amount')}>
         <MoneyInput value={amount} onChange={setAmount} required />
       </Field>
-      <Field label="Reason" error={fieldError(movement.error, 'reason')}>
+      <Field label={t('Reason')} error={fieldError(movement.error, 'reason')}>
         <input value={reason} onChange={(e) => setReason(e.target.value)} required maxLength={200} />
       </Field>
-      <button disabled={movement.busy || movement.unanswered}>Save movement</button>
+      <button disabled={movement.busy || movement.unanswered}>{t('Save movement')}</button>
       <ErrorBox error={movement.error} />
     </form>
   )
@@ -65,26 +66,26 @@ function CloseForm({ shiftId, onSaved }: { shiftId: string; onSaved: () => Promi
       className="card"
       onSubmit={(e) => {
         e.preventDefault()
-        if (!confirm('Close this shift? A closed shift cannot be changed any more.')) return
+        if (!confirm(t('Close this shift? A closed shift cannot be changed any more.'))) return
         void run(async () => {
           await api.post<CashShift>(`/cash-shifts/${shiftId}/close`, { countedCash, note })
           await onSaved()
         })
       }}
     >
-      <h3>Close the shift</h3>
+      <h3>{t('Close the shift')}</h3>
       {sales.length > 0 && (
         <p className="warning">
-          This browser has sales that are not sent yet. <a href="#/till">Send them first</a>, or their cash will not belong to the shift.
+          {t('This browser has sales that are not sent yet. {link}, or their cash will not belong to the shift.', { link: <a href="#/till">{t('Send them first')}</a> })}
         </p>
       )}
-      <Field label="Counted cash" error={fieldError(error, 'countedCash')}>
+      <Field label={t('Counted cash')} error={fieldError(error, 'countedCash')}>
         <MoneyInput value={countedCash} onChange={setCountedCash} required />
       </Field>
-      <Field label="Note (optional)" error={fieldError(error, 'note')}>
+      <Field label={t('Note (optional)')} error={fieldError(error, 'note')}>
         <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
       </Field>
-      <button disabled={busy || sales.length > 0}>Close shift</button>
+      <button disabled={busy || sales.length > 0}>{t('Close shift')}</button>
       <ErrorBox error={error} />
     </form>
   )
@@ -96,41 +97,40 @@ export function ShiftPage({ id }: { id: string }) {
   const money = (value: string) => formatMoney(value, shopCurrency())
   return (
     <>
-      <h1>Cash shift: {shift.register}</h1>
+      <h1>{t('Cash shift: {register}', { register: shift.register })}</h1>
       <ErrorBox error={error} />
       <p>
-        Opened {formatTime(shift.openedAt)} by <ActorName actor={shift.openedBy} />.
+        {t('Opened {openedAt} by', { openedAt: formatTime(shift.openedAt) })}{' '}<ActorName actor={shift.openedBy} />.
         {shift.closedAt && shift.closedBy && (
           <>
-            {' '}
-            Closed {formatTime(shift.closedAt)} by <ActorName actor={shift.closedBy} />.
+            {' '}{t('Closed {closedAt} by', { closedAt: formatTime(shift.closedAt) })}{' '}<ActorName actor={shift.closedBy} />.
           </>
         )}
       </p>
       <dl>
-        <dt>In the drawer at the start</dt>
+        <dt>{t('In the drawer at the start')}</dt>
         <dd>{money(shift.cash.openingFloat)}</dd>
-        <dt>Cash sales</dt>
+        <dt>{t('Cash sales')}</dt>
         <dd>{money(shift.cash.sales)}</dd>
-        <dt>Cash refunds</dt>
+        <dt>{t('Cash refunds')}</dt>
         <dd>{money(shift.cash.refunds)}</dd>
-        <dt>Cash added</dt>
+        <dt>{t('Cash added')}</dt>
         <dd>{money(shift.cash.added)}</dd>
-        <dt>Cash removed</dt>
+        <dt>{t('Cash removed')}</dt>
         <dd>{money(shift.cash.removed)}</dd>
-        <dt>Expected in the drawer</dt>
+        <dt>{t('Expected in the drawer')}</dt>
         <dd className="total">{money(shift.cash.expected)}</dd>
         {shift.countedCash && shift.difference && (
           <>
-            <dt>Counted</dt>
+            <dt>{t('Counted')}</dt>
             <dd>{money(shift.countedCash)}</dd>
-            <dt>Difference</dt>
+            <dt>{t('Difference')}</dt>
             <dd className="total">{money(shift.difference)}</dd>
           </>
         )}
         {shift.closingNote && (
           <>
-            <dt>Note</dt>
+            <dt>{t('Note')}</dt>
             <dd>{shift.closingNote}</dd>
           </>
         )}
@@ -140,10 +140,10 @@ export function ShiftPage({ id }: { id: string }) {
           <table>
             <thead>
               <tr>
-                <th>Time</th>
-                <th>Reason</th>
-                <th className="number">Amount</th>
-                <th>By</th>
+                <th>{t('Time')}</th>
+                <th>{t('Reason')}</th>
+                <th className="number">{t('Amount')}</th>
+                <th>{t('By')}</th>
               </tr>
             </thead>
             <tbody>

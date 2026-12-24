@@ -5,6 +5,7 @@ import { useSensitiveAction } from './use-sensitive-action'
 import { api } from '../../shared/api/client'
 import { ErrorBox } from '../../shared/ui/error-box'
 import { Field, fieldError } from '../../shared/ui/field'
+import { t } from '../../shared/i18n/t'
 
 export function NewPasswordForm({ onChanged }: { onChanged?: () => void }) {
   const [password, setPassword] = useState('')
@@ -24,7 +25,7 @@ export function NewPasswordForm({ onChanged }: { onChanged?: () => void }) {
           })
         }}
       >
-        <Field label="New password, at least 10 characters" error={fieldError(error, 'password')}>
+        <Field label={t('New password, at least 10 characters')} error={fieldError(error, 'password')}>
           <input
             type="password"
             autoComplete="new-password"
@@ -34,7 +35,7 @@ export function NewPasswordForm({ onChanged }: { onChanged?: () => void }) {
             minLength={10}
           />
         </Field>
-        <button disabled={busy}>Change password</button>
+        <button disabled={busy}>{t('Change password')}</button>
         <ErrorBox error={error} />
       </form>
       <OutcomeNotice outcome={outcome} />

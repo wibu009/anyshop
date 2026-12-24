@@ -14,8 +14,36 @@ namespace AnyShop.Modules.Accounting.Application.Packs;
 /// <param name="About">For whom it is, and what to know.</param>
 /// <param name="Notice">In the language of the country: nobody has verified this form.</param>
 /// <param name="Sources">Where the form and the rates come from.</param>
+/// <param name="Words">Kinds and descriptions in the language of the form, by their English text.</param>
 public sealed record BookPack(
-    string Name, string Period, IReadOnlyList<SheetDefinition> Sheets, IReadOnlyList<FigureDefinition> Figures, string? Country = null, string? About = null, string? Notice = null, IReadOnlyList<string>? Sources = null);
+    string Name, string Period, IReadOnlyList<SheetDefinition> Sheets, IReadOnlyList<FigureDefinition> Figures, string? Country = null, string? About = null, string? Notice = null, IReadOnlyList<string>? Sources = null,
+    IReadOnlyDictionary<string, string>? Words = null)
+{
+    /// <summary>The descriptions of AnyShop are English. {0} stands for any text, such as a number.</summary>
+    public string? Say(string? text)
+    {
+        if (text is null || Words is null)
+        {
+            return text;
+        }
+
+        if (Words.TryGetValue(text, out var word))
+        {
+            return word;
+        }
+
+        foreach (var (from, to) in Words)
+        {
+            var hole = from.IndexOf("{0}", StringComparison.Ordinal);
+            if (hole >= 0 && text.Length > from.Length - 3 && text.StartsWith(from[..hole], StringComparison.Ordinal) && text.EndsWith(from[(hole + 3)..], StringComparison.Ordinal))
+            {
+                return to.Replace("{0}", text[hole..^(from.Length - hole - 3)], StringComparison.Ordinal);
+            }
+        }
+
+        return text;
+    }
+}
 
 /// <param name="Book">Which lines it shows.</param>
 /// <param name="By">One row for each line, or added up by day, month, taxRate, kind, account or product.</param>
@@ -118,6 +146,7 @@ internal static class PackFile
 
         Check(pack.Country is null or { Length: 2 }, "The country has two letters.");
         Check(pack.About is null or { Length: <= 2000 } && pack.Notice is null or { Length: <= 1000 }, "The description can have at most 2,000 characters, and the notice 1,000.");
+        Check(pack.Words is null || (pack.Words.Count <= 200 && pack.Words.All(w => w.Key.Length is > 0 and <= 200 && w.Value is { Length: <= 200 })), "There can be at most 200 words with 200 characters.");
         Check(pack.Sources is null || (pack.Sources.Count <= 20 && pack.Sources.All(s => s is { Length: <= 500 })), "There can be at most 20 sources with 500 characters.");
         Check(pack.Name?.Trim() is { Length: > 0 and <= 120 }, "Give it a name of at most 120 characters.");
         Check(pack.Period is "month" or "quarter" or "year", "The period is month, quarter or year.");

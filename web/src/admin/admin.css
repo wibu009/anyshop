@@ -546,3 +546,13 @@ button.place:hover:not(:disabled) { border-color: var(--ink); background: var(--
 .expense-month { max-width: 20rem; margin-top: 1.5rem; }
 .pack-columns { display: grid; gap: .5rem; margin: .5rem 0; }
 .pack-columns > div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; gap: .5rem; align-items: center; }
+
+/* Language and brightness */
+.comfort { display: flex; align-items: center; gap: .25rem; flex: none; }
+.comfort select { width: auto; min-height: 2rem; padding-block: 0; border-color: transparent; background-color: transparent; color: var(--soft); }
+.comfort select:hover { color: var(--ink); }
+.comfort button { display: grid; place-items: center; width: 2.25rem; min-height: 2.25rem; padding: 0; color: var(--soft); }
+.comfort button:hover { color: var(--ink); }
+main.alone + .comfort { justify-content: center; margin-top: 1rem; }
+.who .comfort { display: none; margin-inline-start: -.5rem; }
+@media (max-width: 60rem) { .top > .comfort { display: none; } .who .comfort { display: flex; } }

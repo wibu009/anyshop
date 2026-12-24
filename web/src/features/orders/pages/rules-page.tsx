@@ -8,6 +8,8 @@ import { useAction } from '../../../shared/hooks/use-action'
 import { useLoad } from '../../../shared/hooks/use-load'
 import { shopDecimals } from '../../../shared/lib/format'
 import { ErrorBox } from '../../../shared/ui/error-box'
+import { t } from '../../../shared/i18n/t'
+import { say } from '../../../shared/i18n/say'
 
 interface ShopRule {
   key: string
@@ -34,30 +36,30 @@ export function RulesPage() {
   if (editing)
     return (
       <>
-        <h1>{editing.key ? `Change “${editing.value.name}”` : 'New rule'}</h1>
+        <h1>{editing.key ? t('Change “{name}”', { name: editing.value.name }) : t('New rule')}</h1>
         <RuleBuilder ruleKey={editing.key} start={editing.value} taken={rules.data?.map((r) => r.key) ?? []} onCancel={() => edit()} />
       </>
     )
   return (
     <>
-      <h1>Shop rules</h1>
-      <p className="muted">Your own rules for selling, without code. They work at the counter, in the web shop and on tills without a connection. A change is a draft first, and counts for new sales once you publish it.</p>
+      <h1>{t('Shop rules')}</h1>
+      <p className="muted">{t('Your own rules for selling, without code. They work at the counter, in the web shop and on tills without a connection. A change is a draft first, and counts for new sales once you publish it.')}</p>
       <ErrorBox error={rules.error ?? types.error ?? error} />
-      {rules.data?.length === 0 && <p>There are none yet. Start with one of these.</p>}
+      {rules.data?.length === 0 && <p>{t('There are none yet. Start with one of these.')}</p>}
       {rules.data && rules.data.length > 0 && (
         <ul className="rule-list">
           {rules.data.map((rule) => (
             <li key={rule.key}>
               <div>
                 <h2>{rule.name}</h2>
-                {rule.problem ? <p className="error">This rule does not count, because this version of AnyShop cannot read it. {rule.problem} Remove it, or make it again.</p> : <p>{rule.sentence}</p>}
+                {rule.problem ? <p className="error">{t('This rule does not count, because this version of AnyShop cannot read it. {problem} Remove it, or make it again.', { problem: say(rule.problem) })}</p> : <p>{say(rule.sentence)}</p>}
               </div>
               <div className="tools">
-                <button type="button" className="secondary" disabled={rule.problem !== null} aria-label={`Change ${rule.name}`} onClick={() => edit({ key: rule.key, value: rule.value })}>
-                  Change
+                <button type="button" className="secondary" disabled={rule.problem !== null} aria-label={t('Change {name}', { name: rule.name })} onClick={() => edit({ key: rule.key, value: rule.value })}>
+                  {t('Change')}
                 </button>
-                <button type="button" className="plain" disabled={busy} aria-label={`Remove ${rule.name}`} onClick={() => void run(() => createDraft(`Remove the rule “${rule.name}”`.slice(0, 200), [{ section: 'rules', key: rule.key, value: null }]))}>
-                  Remove
+                <button type="button" className="plain" disabled={busy} aria-label={t('Remove {name}', { name: rule.name })} onClick={() => void run(() => createDraft(t('Remove the rule “{name}”', { name: rule.name }).slice(0, 200), [{ section: 'rules', key: rule.key, value: null }]))}>
+                  {t('Remove')}
                 </button>
               </div>
             </li>

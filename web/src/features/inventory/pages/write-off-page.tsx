@@ -7,6 +7,7 @@ import { useSafeSubmit } from '../../../shared/hooks/use-safe-submit'
 import { ErrorBox } from '../../../shared/ui/error-box'
 import { Field, fieldError } from '../../../shared/ui/field'
 import { UnansweredNotice } from '../../../shared/ui/unanswered-notice'
+import { t } from '../../../shared/i18n/t'
 
 interface WriteOffBody {
   locationId: string
@@ -34,8 +35,8 @@ export function WriteOffPage() {
 
   return (
     <>
-      <h1>Damaged or lost goods</h1>
-      <p className="muted">Takes goods out of stock that can no longer be sold. The entry stays in the stock ledger.</p>
+      <h1>{t('Damaged or lost goods')}</h1>
+      <p className="muted">{t('Takes goods out of stock that can no longer be sold. The entry stays in the stock ledger.')}</p>
       <ErrorBox error={catalog.error ?? locations.error} />
       {writeOff.unanswered && (
         <UnansweredNotice what="write-off" onRetry={() => void writeOff.retry(done)} onDiscard={writeOff.discard} />
@@ -50,7 +51,7 @@ export function WriteOffPage() {
         }}
       >
         <LocationSelect locations={locations.data} value={locationId} onChange={setLocationId} error={fieldError(writeOff.error, 'locationId')} />
-        <Field label="Product">
+        <Field label={t('Product')}>
           <select
             value={variantId}
             onChange={(e) => {
@@ -59,7 +60,7 @@ export function WriteOffPage() {
             }}
             required
           >
-            <option value="">Choose…</option>
+            <option value="">{t('Choose…')}</option>
             {catalog.items.map((v) => (
               <option key={v.id} value={v.id}>
                 {v.name} ({v.sku})
@@ -67,24 +68,24 @@ export function WriteOffPage() {
             ))}
           </select>
         </Field>
-        <Field label={hasSerials ? 'Serial number' : 'Quantity'} error={fieldError(writeOff.error, hasSerials ? 'lines.0.serial' : 'lines.0.quantity')}>
+        <Field label={hasSerials ? t('Serial number') : t('Quantity')} error={fieldError(writeOff.error, hasSerials ? 'lines.0.serial' : 'lines.0.quantity')}>
           <input value={amount} onChange={(e) => setAmount(e.target.value)} required inputMode={hasSerials ? 'text' : 'numeric'} />
         </Field>
-        <Field label="What happened" error={fieldError(writeOff.error, 'reason')}>
+        <Field label={t('What happened')} error={fieldError(writeOff.error, 'reason')}>
           <select value={reason} onChange={(e) => setReason(e.target.value)}>
-            <option>Damaged</option>
-            <option>Lost</option>
+            <option>{t('Damaged')}</option>
+            <option>{t('Lost')}</option>
           </select>
         </Field>
-        <Field label="Note (optional)" error={fieldError(writeOff.error, 'note')}>
+        <Field label={t('Note (optional)')} error={fieldError(writeOff.error, 'note')}>
           <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
         </Field>
-        <button disabled={writeOff.busy || writeOff.unanswered}>Take out of stock</button>
+        <button disabled={writeOff.busy || writeOff.unanswered}>{t('Take out of stock')}</button>
         <ErrorBox error={writeOff.error} />
       </form>
       {saved && (
         <div className="success" role="status">
-          Taken out of stock. <a href="#/ledger">See the stock ledger</a>
+          {t('Taken out of stock. {link}', { link: <a href="#/ledger">{t('See the stock ledger')}</a> })}
         </div>
       )}
     </>

@@ -29,6 +29,7 @@ public static class ThemeDefinition
         new ColorField("headerText", "Text in the header", "Colors", "", "#1f1d1a"),
         new ColorField("footerBackground", "Footer", "Colors", "", "#1f2a2a"),
         new ColorField("footerText", "Text in the footer", "Colors", "", "#f1eee6"),
+        new YesNoField("brightness", "Visitors can switch between light and dark", "Colors", "A button in the header. The other colors are made from the accent, so everything can still be read. Your logo should be readable on both.", true),
 
         new ChoiceField("headingFont", "Font of headings", "Text", "", "fraunces", Fonts),
         new ChoiceField("bodyFont", "Font of the text", "Text", "", "be-vietnam", Fonts),

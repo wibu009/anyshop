@@ -14,21 +14,23 @@ import type { SalesReport } from '../../features/reports/types'
 import { api } from '../../shared/api/client'
 import { useLoad } from '../../shared/hooks/use-load'
 import { formatMoney, formatNumber, shopCurrency } from '../../shared/lib/format'
+import { t } from '../../shared/i18n/t'
+import { language } from '../../shared/i18n/language'
 
 /** How a figure differs from the same day of the week before, because a Saturday is not a Monday. */
 function Change({ now, before, day }: { now: string; before?: string; day: string }) {
-  if (!before || Number(before) <= 0) return <small className="muted">Nothing to compare with</small>
+  if (!before || Number(before) <= 0) return <small className="muted">{t('Nothing to compare with')}</small>
   const change = Math.round((Number(now) / Number(before) - 1) * 100)
   return (
     <small data-tone={change > 0 ? 'good' : change < 0 ? 'bad' : undefined}>
-      {change >= 0 ? `+${change}` : `−${-change}`}% <span className="muted">to last {formatDay(day, { weekday: 'long' })}</span>
+      {change >= 0 ? `+${change}` : `−${-change}`}% <span className="muted">{t('to last {day}', { day: formatDay(day, { weekday: 'long' }) })}</span>
     </small>
   )
 }
 
 /** What the shop earned today, next to the same day a week before. */
 function Figures({ now, before }: { now: SalesReport['days'][number]; before?: SalesReport['days'][number] }) {
-  const figures: [name: string, key: 'net' | 'profit' | 'orders' | 'returned'][] = [['Net sales', 'net'], ['Gross profit', 'profit'], ['Orders', 'orders'], ['Came back', 'returned']]
+  const figures: [name: string, key: 'net' | 'profit' | 'orders' | 'returned'][] = [[t('Net sales'), 'net'], [t('Gross profit'), 'profit'], [t('Orders'), 'orders'], [t('Came back'), 'returned']]
   return (
     <div className="figures">
       {figures.map(([name, key]) => {
@@ -52,7 +54,7 @@ function useLastDays() {
   const [days, setDays] = useState<SalesReport['days']>()
   useEffect(() => {
     if (!today) return
-    const { from } = periods.find(([name]) => name === 'Last 30 days')![1](today)
+    const { from } = periods.find(([name]) => name === t('Last 30 days'))![1](today)
     api.get<SalesReport>(`/reports/sales?from=${from}&to=${today}`).then((report) => setDays(report.days.slice(-14)), () => undefined)
   }, [today])
   return days
@@ -71,15 +73,15 @@ function OnlineTasks({ show }: { show: (tasks: Task[]) => React.ReactNode }) {
   const urgent = steps.filter(([, tone]) => tone === 'bad').length
   const waiting = steps.filter(([text, tone]) => tone === 'wait' && text.startsWith('Pack')).length
   return show([
-    { count: urgent, text: 'Online orders with a problem', href: 'online-orders', isUrgent: true },
-    { count: waiting, text: 'Orders to pack', href: 'online-orders' },
+    { count: urgent, text: t('Online orders with a problem'), href: 'online-orders', isUrgent: true },
+    { count: waiting, text: t('Orders to pack'), href: 'online-orders' },
   ])
 }
 
 function OfflineTasks({ show }: { show: (tasks: Task[]) => React.ReactNode }) {
   const { data } = useLoad<unknown[]>('/offline-sales?open=true')
   const count = data?.length ?? 0
-  return show([{ count, text: 'Offline sales to look at', href: 'offline-sales', isUrgent: true }])
+  return show([{ count, text: t('Offline sales to look at'), href: 'offline-sales', isUrgent: true }])
 }
 
 function ReorderTasks({ show }: { show: (tasks: Task[]) => React.ReactNode }) {
@@ -87,8 +89,8 @@ function ReorderTasks({ show }: { show: (tasks: Task[]) => React.ReactNode }) {
   const open = (data?.suggestions.filter((s) => s.status === 'Open').length ?? 0) + (data?.moreOpen ?? 0)
   const accepted = data?.suggestions.filter((s) => s.status === 'Accepted').length ?? 0
   return show([
-    { count: open, text: 'Suggestions to reorder', href: 'reorder' },
-    { count: accepted, text: 'Products to order at the supplier', href: 'reorder' },
+    { count: open, text: t('Suggestions to reorder'), href: 'reorder' },
+    { count: accepted, text: t('Products to order at the supplier'), href: 'reorder' },
   ])
 }
 
@@ -107,9 +109,9 @@ function Recent() {
   const { data } = useLoad<OrderSummary[]>('/orders')
   if (!data?.length) return null
   return (
-    <section aria-label="Last orders">
+    <section aria-label={t('Last orders')}>
       <h2>
-        Last orders <a href="#/orders">All orders</a>
+        {t('Last orders {link}', { link: <a href="#/orders">{t('All orders')}</a> })}
       </h2>
       <OrderTable orders={data.slice(0, 8)} />
     </section>
@@ -122,7 +124,7 @@ function Shifts() {
   return (
     <li>
       <a href="#/cash">
-        <span>{data.length === 0 ? 'No cash shift is open' : `Cash shift open: ${data.map((s) => s.register).join(', ')}`}</span>
+        <span>{data.length === 0 ? t('No cash shift is open') : t('Cash shift open: {data}', { data: data.map((s) => s.register).join(', ') })}</span>
         <Sign name="arrow" />
       </a>
     </li>
@@ -134,15 +136,15 @@ export function HomePage() {
   const user = useUser()
   const seesReports = can(user, 'ViewReports')
   const actions: [href: string, text: string, isShown: boolean][] = [
-    ['new-product', 'New product', can(user, 'ManageProducts')],
-    ['receive', 'Receive goods', can(user, 'ReceiveGoods')],
-    ['sell', 'New sale', can(user, 'Sell')],
+    ['new-product', t('New product'), can(user, 'ManageProducts')],
+    ['receive', t('Receive goods'), can(user, 'ReceiveGoods')],
+    ['sell', t('New sale'), can(user, 'Sell')],
   ]
   return (
     <div className="home">
       <div className="page-head">
-        <h1>Today</h1>
-        <span className="muted">{new Date().toLocaleDateString('en', { weekday: 'long', day: 'numeric', month: 'long' })}</span>
+        <h1>{t('Today')}</h1>
+        <span className="muted">{new Date().toLocaleDateString(language, { weekday: 'long', day: 'numeric', month: 'long' })}</span>
         <ul className="quick">
           {actions
             .filter(([, , isShown]) => isShown)
@@ -168,7 +170,7 @@ function Earnings({ todo }: { todo: ReactNode }) {
     <>
       {now ? <Figures now={now} before={days!.at(-8)} /> : <div className="figures" aria-busy="true" style={{ minHeight: '6.25rem' }} />}
       <div className="today">
-        {days ? <ColumnChart title="Net sales of the last 14 days" columns={toColumns(days)} /> : <div className="chart" aria-busy="true" style={{ minHeight: '20rem' }} />}
+        {days ? <ColumnChart title={t('Net sales of the last 14 days')} columns={toColumns(days)} /> : <div className="chart" aria-busy="true" style={{ minHeight: '20rem' }} />}
         {todo}
       </div>
     </>
@@ -179,16 +181,16 @@ function ToDo() {
   const user = useUser()
   const till = useTill()
   return (
-    <section className="panel" aria-label="To do">
-      <h2>To do</h2>
+    <section className="panel" aria-label={t('To do')}>
+      <h2>{t('To do')}</h2>
       <ul className="tasks">
-        {till.sales.length > 0 && showTasks([{ count: till.sales.length, text: 'Sales in this browser that are not sent', href: 'till', isUrgent: true }])}
+        {till.sales.length > 0 && showTasks([{ count: till.sales.length, text: t('Sales in this browser that are not sent'), href: 'till', isUrgent: true }])}
         {can(user, 'ManageOnlineOrders', 'ConfirmPayments', 'ApproveRefunds') && <OnlineTasks show={showTasks} />}
         {can(user, 'ReviewOfflineSales') && user.type === 'Human' && <OfflineTasks show={showTasks} />}
         {can(user, 'ReceiveGoods') && <ReorderTasks show={showTasks} />}
         {can(user, 'ManageCash') && <Shifts />}
       </ul>
-      <p className="muted all-done">Nothing needs you right now.</p>
+      <p className="muted all-done">{t('Nothing needs you right now.')}</p>
     </section>
   )
 }

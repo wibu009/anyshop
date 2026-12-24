@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Sign } from './sign'
 import { can } from '../features/account/user-context'
 import type { User } from '../features/account/types'
+import { t } from '../shared/i18n/t'
 
 type Entry = [key: string, label: string, isShown: (user: User) => boolean]
 
@@ -16,72 +17,72 @@ const isOwnerInPerson = (user: User) => user.isOwner && user.type === 'Human'
 
 /** What the person may use, in the order of a day in the shop. The server checks every request again. */
 const sections: Section[] = [
-  { name: 'Home', sign: 'home', entries: [['home', 'Today', () => true]] },
+  { name: t('Home'), sign: 'home', entries: [['home', t('Today'), () => true]] },
   {
-    name: 'Counter',
+    name: t('Counter'),
     sign: 'counter',
     entries: [
-      ['sell', 'Sell', (u) => can(u, 'Sell')],
-      ['orders', 'Orders', (u) => can(u, 'Sell', 'TakeReturns', 'ViewOrders')],
-      ['cash', 'Cash shifts', (u) => can(u, 'ManageCash')],
-      ['till', 'Till without a connection', (u) => can(u, 'Sell')],
-      ['offline-sales', 'Offline sales', (u) => isOwnerInPerson(u) || (u.type === 'Human' && can(u, 'ReviewOfflineSales'))],
+      ['sell', t('Sell'), (u) => can(u, 'Sell')],
+      ['orders', t('Orders'), (u) => can(u, 'Sell', 'TakeReturns', 'ViewOrders')],
+      ['cash', t('Cash shifts'), (u) => can(u, 'ManageCash')],
+      ['till', t('Till without a connection'), (u) => can(u, 'Sell')],
+      ['offline-sales', t('Offline sales'), (u) => isOwnerInPerson(u) || (u.type === 'Human' && can(u, 'ReviewOfflineSales'))],
     ],
   },
   {
-    name: 'Online',
+    name: t('Online'),
     sign: 'online',
     entries: [
-      ['online-orders', 'Online orders', (u) => can(u, 'ManageOnlineOrders', 'ConfirmPayments', 'ApproveRefunds')],
-      ['delivery-cash', 'Money from carriers', (u) => can(u, 'ConfirmPayments')],
+      ['online-orders', t('Online orders'), (u) => can(u, 'ManageOnlineOrders', 'ConfirmPayments', 'ApproveRefunds')],
+      ['delivery-cash', t('Money from carriers'), (u) => can(u, 'ConfirmPayments')],
     ],
   },
   {
-    name: 'Goods',
+    name: t('Goods'),
     sign: 'goods',
     entries: [
-      ['stock', 'Stock', () => true],
-      ['new-product', 'New product', (u) => can(u, 'ManageProducts')],
-      ['receive', 'Receive goods', (u) => can(u, 'ReceiveGoods')],
-      ['reorder', 'What to reorder', (u) => can(u, 'ReceiveGoods')],
-      ['count', 'Count stock', (u) => can(u, 'AdjustStock')],
-      ['write-off', 'Damaged or lost', (u) => can(u, 'AdjustStock')],
-      ['suppliers', 'Suppliers', (u) => can(u, 'ReceiveGoods')],
-      ['ledger', 'Stock ledger', (u) => can(u, 'ViewLedger')],
+      ['stock', t('Stock'), () => true],
+      ['new-product', t('New product'), (u) => can(u, 'ManageProducts')],
+      ['receive', t('Receive goods'), (u) => can(u, 'ReceiveGoods')],
+      ['reorder', t('What to reorder'), (u) => can(u, 'ReceiveGoods')],
+      ['count', t('Count stock'), (u) => can(u, 'AdjustStock')],
+      ['write-off', t('Damaged or lost'), (u) => can(u, 'AdjustStock')],
+      ['suppliers', t('Suppliers'), (u) => can(u, 'ReceiveGoods')],
+      ['ledger', t('Stock ledger'), (u) => can(u, 'ViewLedger')],
     ],
   },
   {
-    name: 'Shop',
+    name: t('Shop'),
     sign: 'shop',
     entries: [
-      ['design', 'Design', (u) => can(u, 'PrepareConfiguration')],
-      ['pictures', 'Pictures', (u) => can(u, 'ManageProducts', 'PrepareConfiguration')],
-      ['web-shop', 'Web shop', (u) => can(u, 'PrepareConfiguration')],
+      ['design', t('Design'), (u) => can(u, 'PrepareConfiguration')],
+      ['pictures', t('Pictures'), (u) => can(u, 'ManageProducts', 'PrepareConfiguration')],
+      ['web-shop', t('Web shop'), (u) => can(u, 'PrepareConfiguration')],
     ],
   },
-  { name: 'Reports', sign: 'reports', entries: [['reports', 'Reports', (u) => can(u, 'ViewReports')], ['books', 'Books', (u) => can(u, 'KeepBooks')], ['expenses', 'Expenses', (u) => can(u, 'KeepBooks')]] },
+  { name: t('Reports'), sign: 'reports', entries: [['reports', t('Reports'), (u) => can(u, 'ViewReports')], ['books', t('Books'), (u) => can(u, 'KeepBooks')], ['expenses', t('Expenses'), (u) => can(u, 'KeepBooks')]] },
   {
-    name: 'Set up',
+    name: t('Set up'),
     sign: 'setup',
     entries: [
-      ['quick-start', 'Quick start', (u) => can(u, 'PrepareConfiguration')],
-      ['product-types', 'Product types', (u) => can(u, 'PrepareConfiguration')],
-      ['rules', 'Shop rules', (u) => can(u, 'PrepareConfiguration')],
-      ['settings', 'Shop settings', (u) => can(u, 'PrepareConfiguration')],
-      ['configuration', 'Configuration', (u) => can(u, 'PrepareConfiguration', 'PublishConfiguration')],
-      ['gateways', 'Payment gateways', isOwnerInPerson],
+      ['quick-start', t('Quick start'), (u) => can(u, 'PrepareConfiguration')],
+      ['product-types', t('Product types'), (u) => can(u, 'PrepareConfiguration')],
+      ['rules', t('Shop rules'), (u) => can(u, 'PrepareConfiguration')],
+      ['settings', t('Shop settings'), (u) => can(u, 'PrepareConfiguration')],
+      ['configuration', t('Configuration'), (u) => can(u, 'PrepareConfiguration', 'PublishConfiguration')],
+      ['gateways', t('Payment gateways'), isOwnerInPerson],
     ],
   },
   {
-    name: 'People',
+    name: t('People'),
     sign: 'people',
     entries: [
-      ['staff', 'Staff', isOwnerInPerson],
-      ['roles', 'Roles', isOwnerInPerson],
-      ['security', 'Security', isOwnerInPerson],
+      ['staff', t('Staff'), isOwnerInPerson],
+      ['roles', t('Roles'), isOwnerInPerson],
+      ['security', t('Security'), isOwnerInPerson],
       ['ai', 'AI', isOwnerInPerson],
-      ['audit-log', 'Audit log', (u) => can(u, 'ViewAuditLog')],
-      ['account', 'My account', () => true],
+      ['audit-log', t('Audit log'), (u) => can(u, 'ViewAuditLog')],
+      ['account', t('My account'), () => true],
     ],
   },
 ]
@@ -103,7 +104,7 @@ export function Rail({ user, current }: { user: User; current?: string }) {
     links.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' })
   }, [active?.name])
   return (
-    <nav ref={links} aria-label="Main" className="rail-links">
+    <nav ref={links} aria-label={t('Main')} className="rail-links">
       {shown.map((section) => (
         <a key={section.name} href={`#/${section.entries[0]![0]}`} aria-current={section === active ? 'true' : undefined}>
           <Sign name={section.sign} />
@@ -165,12 +166,12 @@ export function GoTo({ user }: { user: User }) {
   }
   return (
     <>
-      <button type="button" className="secondary go-to" aria-label="Go to a page" onClick={show}>
+      <button type="button" className="secondary go-to" aria-label={t('Go to a page')} onClick={show}>
         <Sign name="search" />
-        <span>Find a page</span>
-        <kbd>Ctrl K</kbd>
+        <span>{t('Find a page')}</span>
+        <kbd>{t('Ctrl K')}</kbd>
       </button>
-      <dialog ref={dialog} className="go-to-dialog" aria-label="Go to a page">
+      <dialog ref={dialog} className="go-to-dialog" aria-label={t('Go to a page')}>
         <form
           onSubmit={(e) => {
             e.preventDefault()
@@ -178,8 +179,8 @@ export function GoTo({ user }: { user: User }) {
           }}
         >
           <input
-            aria-label="Name of the page"
-            placeholder="Where to?"
+            aria-label={t('Name of the page')}
+            placeholder={t('Where to?')}
             value={text}
             autoFocus
             onChange={(e) => {
@@ -201,7 +202,7 @@ export function GoTo({ user }: { user: User }) {
               </button>
             ))}
           </div>
-          {found.length === 0 && <p className="muted">No page has this name.</p>}
+          {found.length === 0 && <p className="muted">{t('No page has this name.')}</p>}
         </form>
       </dialog>
     </>

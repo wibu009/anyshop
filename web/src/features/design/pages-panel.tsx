@@ -3,6 +3,8 @@ import { FieldInputs } from './field-input'
 import { blocksOf, type DesignFields } from './types'
 import type { ProductType } from '../catalog/types'
 import type { Item, Preset } from '../configuration/types'
+import { t } from '../../shared/i18n/t'
+import { say } from '../../shared/i18n/say'
 
 interface Props {
   fields: DesignFields
@@ -40,13 +42,13 @@ function NewPage({ taken, onAdd }: { taken: string[]; onAdd: (key: string, title
       }}
     >
       <label>
-        New page
-        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="About us" maxLength={80} required />
+        {t('New page')}
+        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t('About us')} maxLength={80} required />
       </label>
       <button className="secondary" disabled={!key || taken.includes(key)}>
-        Add page
+        {t('Add page')}
       </button>
-      {key && <small className="muted">{taken.includes(key) ? 'There is a page with this address already.' : `Its address is /${key}`}</small>}
+      {key && <small className="muted">{taken.includes(key) ? t('There is a page with this address already.') : t('Its address is /{key}', { key })}</small>}
     </form>
   )
 }
@@ -57,7 +59,7 @@ export function PagesPanel({ fields, types, pages, pageKey, presets, selected, o
   const blocks = page ? blocksOf(page) : []
   const block = selected === undefined ? undefined : blocks[selected]
   const definition = fields.blocks.find((b) => b.type === block?.type)
-  const setPage = (what: string, edit: (page: Item) => Item) => onChange(`${pageKey} ${what}`, (all) => ({ ...all, [pageKey]: edit(all[pageKey] ?? { title: 'Home', inMenu: false, blocks: [] }) }))
+  const setPage = (what: string, edit: (page: Item) => Item) => onChange(`${pageKey} ${what}`, (all) => ({ ...all, [pageKey]: edit(all[pageKey] ?? { title: t('Home'), inMenu: false, blocks: [] }) }))
   const setBlocks = (what: string, edit: (blocks: Item[]) => Item[]) => setPage(what, (p) => ({ ...p, blocks: edit(blocksOf(p)) }))
   const move = (index: number, by: number) => {
     setBlocks(`move ${index}`, (all) => {
@@ -74,13 +76,13 @@ export function PagesPanel({ fields, types, pages, pageKey, presets, selected, o
       <>
         <div className="tools">
           <button type="button" className="secondary" onClick={() => onSelect(undefined)}>
-            All blocks
+            {t('All blocks')}
           </button>
           <button type="button" className="plain" disabled={selected === 0} onClick={() => move(selected!, -1)}>
-            Up
+            {t('Up')}
           </button>
           <button type="button" className="plain" disabled={selected === blocks.length - 1} onClick={() => move(selected!, 1)}>
-            Down
+            {t('Down')}
           </button>
           <button
             type="button"
@@ -90,7 +92,7 @@ export function PagesPanel({ fields, types, pages, pageKey, presets, selected, o
               onSelect(selected! + 1)
             }}
           >
-            Copy
+            {t('Copy')}
           </button>
           <button
             type="button"
@@ -100,11 +102,11 @@ export function PagesPanel({ fields, types, pages, pageKey, presets, selected, o
               onSelect(undefined)
             }}
           >
-            Remove
+            {t('Remove')}
           </button>
         </div>
-        <h2>{definition.name}</h2>
-        <p className="muted">{definition.description}</p>
+        <h2>{say(definition.name)}</h2>
+        <p className="muted">{say(definition.description)}</p>
         <FieldInputs
           key={`${pageKey}-${selected}`}
           fields={definition.fields}
@@ -119,9 +121,9 @@ export function PagesPanel({ fields, types, pages, pageKey, presets, selected, o
   return (
     <>
       <div className="design-field">
-        <label htmlFor="page-choice">Page</label>
+        <label htmlFor="page-choice">{t('Page')}</label>
         <select id="page-choice" value={pageKey} onChange={(e) => onOpen(e.target.value)}>
-          {!pages.home && <option value="home">Start page (not designed yet)</option>}
+          {!pages.home && <option value="home">{t('Start page (not designed yet)')}</option>}
           {Object.entries(pages)
             .sort(([a], [b]) => (a === 'home' ? -1 : b === 'home' ? 1 : a.localeCompare(b)))
             .map(([key, p]) => (
@@ -131,8 +133,8 @@ export function PagesPanel({ fields, types, pages, pageKey, presets, selected, o
             ))}
         </select>
       </div>
-      <h2>Blocks</h2>
-      {blocks.length === 0 && <p className="muted">This page is empty. Add the first block.</p>}
+      <h2>{t('Blocks')}</h2>
+      {blocks.length === 0 && <p className="muted">{t('This page is empty. Add the first block.')}</p>}
       <ol className="block-list">
         {blocks.map((b, index) => (
           <li key={index}>
@@ -140,62 +142,62 @@ export function PagesPanel({ fields, types, pages, pageKey, presets, selected, o
               <strong>{fields.blocks.find((d) => d.type === b.type)?.name ?? String(b.type)}</strong>
               <span className="muted">{String(b.title ?? '').slice(0, 40)}</span>
             </button>
-            <button type="button" className="plain" aria-label={`Move block ${index + 1} up`} disabled={index === 0} onClick={() => (move(index, -1), onSelect(undefined))}>
+            <button type="button" className="plain" aria-label={t('Move block {index} up', { index: index + 1 })} disabled={index === 0} onClick={() => (move(index, -1), onSelect(undefined))}>
               ↑
             </button>
-            <button type="button" className="plain" aria-label={`Move block ${index + 1} down`} disabled={index === blocks.length - 1} onClick={() => (move(index, 1), onSelect(undefined))}>
+            <button type="button" className="plain" aria-label={t('Move block {index} down', { index: index + 1 })} disabled={index === blocks.length - 1} onClick={() => (move(index, 1), onSelect(undefined))}>
               ↓
             </button>
           </li>
         ))}
       </ol>
       <details key={blocks.length === 0 ? 'empty' : 'full'} className="field-group" open={blocks.length === 0}>
-        <summary>Start from a ready page</summary>
-        <p className="muted">It replaces the blocks of this page. You can undo it.</p>
+        <summary>{t('Start from a ready page')}</summary>
+        <p className="muted">{t('It replaces the blocks of this page. You can undo it.')}</p>
         <div className="page-choices">
           {presets
             .filter((p) => p.kind === 'Page' && p.home)
             .map((preset) => (
               <button key={preset.key} type="button" className="secondary" onClick={() => setPage(`ready ${preset.key}`, (p) => ({ ...p, blocks: structuredClone(blocksOf(preset.home!)) }))}>
-                <strong>{preset.name}</strong>
-                <span className="muted">{preset.description}</span>
+                <strong>{say(preset.name)}</strong>
+                <span className="muted">{say(preset.description)}</span>
               </button>
             ))}
         </div>
       </details>
       <details className="field-group" open={blocks.length === 0}>
-        <summary>Add a block</summary>
+        <summary>{t('Add a block')}</summary>
         <div className="block-choices">
           {fields.blocks.map((d) => (
             <button
               key={d.type}
               type="button"
               className="secondary"
-              title={d.description}
+              title={say(d.description)}
               onClick={() => {
                 setBlocks('add', (all) => [...all, { type: d.type, ...('title' in Object.fromEntries(d.fields.map((f) => [f.key, 1])) && { title: d.name }) }])
                 onSelect(blocks.length)
               }}
             >
-              {d.name}
+              {say(d.name)}
             </button>
           ))}
         </div>
       </details>
       {page && (
         <details className="field-group">
-          <summary>About this page</summary>
+          <summary>{t('About this page')}</summary>
           <FieldInputs fields={fields.page} value={page} types={types} onChange={(key, value) => setPage(key, (p) => ({ ...p, [key]: value }))} />
           {pageKey !== 'home' && !pageKey.includes(':') && (
             <button
               type="button"
               className="secondary"
               onClick={() => {
-                onChange('remove page', (all) => Object.fromEntries(Object.entries(all).filter(([key]) => key !== pageKey)))
+                onChange(t('remove page'), (all) => Object.fromEntries(Object.entries(all).filter(([key]) => key !== pageKey)))
                 onOpen('home')
               }}
             >
-              Remove this page
+              {t('Remove this page')}
             </button>
           )}
         </details>
@@ -203,7 +205,7 @@ export function PagesPanel({ fields, types, pages, pageKey, presets, selected, o
       <NewPage
         taken={Object.keys(pages)}
         onAdd={(key, title) => {
-          onChange('add page', (all) => ({ ...all, [key]: { title, blocks: [] } }))
+          onChange(t('add page'), (all) => ({ ...all, [key]: { title, blocks: [] } }))
           onOpen(key)
         }}
       />

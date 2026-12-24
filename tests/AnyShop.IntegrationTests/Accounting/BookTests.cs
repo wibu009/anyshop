@@ -337,6 +337,17 @@ public sealed class BookTests : IAsyncLifetime
         Assert.DoesNotContain("\"History\"", await new StreamReader(zip.GetEntry("xl/workbook.xml")!.Open()).ReadToEndAsync());
     }
 
+    /// <summary>An accountant in Vietnam does not have to read English.</summary>
+    [Fact]
+    public async Task A_form_describes_everything_in_its_own_language()
+    {
+        await SellAllKindsAsync();
+        await SpendAsync(50_000, "Rent", text: "Quầy hàng");
+        var books = await BooksAsync("vn-household-income");
+        var texts = books.Sheets.SelectMany(s => s.Rows).SelectMany(r => r.Cells).Select(c => c.Text).OfType<string>().ToHashSet();
+        Assert.Superset(new HashSet<string> { "Bán tại quầy", "Đơn từ web bán hàng", "Hàng bán bị trả lại", "Khách trả tiền", "Tiền thuê", "Quầy hàng", "Số dư đầu kỳ", "Bỏ vào két Main trước ca" }, texts);
+    }
+
     /// <summary>Two people at the same moment: an expense never slips into books that are being closed.</summary>
     [Fact]
     public async Task An_expense_and_a_closing_wait_for_each_other()

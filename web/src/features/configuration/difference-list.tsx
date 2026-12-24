@@ -4,8 +4,10 @@ import { OptionFields } from '../catalog/option-fields'
 import { readProductType } from '../catalog/read-product-type'
 import type { AttributeDefinition, ProductTypeItem } from '../catalog/types'
 import type { Difference, Problem } from './types'
+import { t } from '../../shared/i18n/t'
+import { say } from '../../shared/i18n/say'
 
-const kindLabels = { Added: 'New', Changed: 'Changed', Removed: 'Removed' }
+const kindLabels = { Added: t('New'), Changed: t('Changed'), Removed: t('Removed') }
 
 /** The form people will get when they add a product of this type. */
 function ProductTypePreview({ item }: { item: ProductTypeItem }) {
@@ -16,10 +18,10 @@ function ProductTypePreview({ item }: { item: ProductTypeItem }) {
   )
   return (
     <fieldset className="preview">
-      <legend>Preview of the “New product” form for {item.name}</legend>
+      <legend>{t('Preview of the “New product” form for {name}', { name: item.name })}</legend>
       <AttributeFields attributes={attributes} values={values} onChange={setValues} />
       <OptionFields options={item.options ?? []} values={options} onChange={setOptions} />
-      {attributes.length + (item.options?.length ?? 0) === 0 && <p className="muted">Only a name, SKU and price.</p>}
+      {attributes.length + (item.options?.length ?? 0) === 0 && <p className="muted">{t('Only a name, SKU and price.')}</p>}
     </fieldset>
   )
 }
@@ -30,20 +32,20 @@ function ProductTypePreview({ item }: { item: ProductTypeItem }) {
  */
 export function DifferenceList(props: { differences: Difference[]; problems?: Problem[]; preview?: boolean }) {
   const { differences, problems = [], preview = false } = props
-  if (differences.length === 0) return <p>Nothing changes.</p>
+  if (differences.length === 0) return <p>{t('Nothing changes.')}</p>
   return differences.map((d) => {
     const isBroken = problems.some((p) => p.section === d.section && p.key === d.key)
     return (
       <section className="card wide difference" key={`${d.section}/${d.key}`}>
         <h3>
-          {kindLabels[d.kind]}: {d.title}
+          {kindLabels[d.kind]}: {say(d.title)}
         </h3>
         <p className="muted">
-          Key <code>{d.key}</code>
+          {t('Key {code}', { code: <code>{d.key}</code> })}
         </p>
         {d.warnings.map((warning) => (
           <p className="warning" key={warning}>
-            {warning}
+            {say(warning)}
           </p>
         ))}
         {d.lines.length > 0 ? (
@@ -52,29 +54,29 @@ export function DifferenceList(props: { differences: Difference[]; problems?: Pr
               <thead>
                 <tr>
                   <th />
-                  <th>Now</th>
-                  <th>After</th>
+                  <th>{t('Now')}</th>
+                  <th>{t('After')}</th>
                 </tr>
               </thead>
               <tbody>
                 {d.lines.map((line) => (
                   <tr key={line.label} className={line.before === line.after ? 'muted' : undefined}>
-                    <td>{line.label}</td>
-                    <td>{line.before ?? '—'}</td>
-                    <td>{line.after ?? '—'}</td>
+                    <td>{say(line.label)}</td>
+                    <td>{say(line.before) ?? '—'}</td>
+                    <td>{say(line.after) ?? '—'}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         ) : (
-          <p>This item has mistakes, so it cannot be described. Look at the exact values.</p>
+          <p>{t('This item has mistakes, so it cannot be described. Look at the exact values.')}</p>
         )}
         {preview && !isBroken && d.section === 'productTypes' && d.after && (
           <ProductTypePreview item={readProductType(d.after)} />
         )}
         <details open={d.lines.length === 0}>
-          <summary>Exact values</summary>
+          <summary>{t('Exact values')}</summary>
           <pre>{JSON.stringify({ now: d.before, after: d.after }, null, 2)}</pre>
         </details>
       </section>
@@ -86,10 +88,10 @@ export function ProblemList({ problems }: { problems: Problem[] }) {
   if (problems.length === 0) return null
   return (
     <div className="error" role="alert">
-      <strong>Fix this first:</strong>
+      <strong>{t('Fix this first:')}</strong>
       <ul>
         {problems.map((p) => (
-          <li key={`${p.section}/${p.key}/${p.field}/${p.message}`}>{p.message}</li>
+          <li key={`${p.section}/${p.key}/${p.field}/${p.message}`}>{say(p.message)}</li>
         ))}
       </ul>
     </div>

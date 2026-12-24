@@ -3,6 +3,7 @@ import type { User } from '../account/types'
 import type { CashShiftSummary } from '../payments/types'
 import type { ReceiptOrder } from '../orders/receipt'
 import type { Shop } from '../../shared/lib/format'
+import { t } from '../../shared/i18n/t'
 
 /** What the browser remembers of the shop, from the last time it had a connection. */
 export interface Remembered {
@@ -41,13 +42,13 @@ const open = () =>
       request.result.createObjectStore('sales', { keyPath: 'sale.id' })
     }
     request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error ?? new Error('This browser cannot store anything.'))
+    request.onerror = () => reject(request.error ?? new Error(t('This browser cannot store anything.')))
   })
 
 const result = <T>(request: IDBRequest<T>) =>
   new Promise<T>((resolve, reject) => {
     request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error ?? new Error('This browser could not read its storage.'))
+    request.onerror = () => reject(request.error ?? new Error(t('This browser could not read its storage.')))
   })
 
 /** Does all of the work or nothing of it, and waits until it is saved. */
@@ -57,7 +58,7 @@ async function change<T>(work: (state: IDBObjectStore, sales: IDBObjectStore) =>
     const transaction = database.transaction(['state', 'sales'], 'readwrite', { durability: 'strict' })
     const saved = new Promise<void>((resolve, reject) => {
       transaction.oncomplete = () => resolve()
-      transaction.onabort = () => reject(transaction.error ?? new Error('This browser could not save it. Its storage may be full.'))
+      transaction.onabort = () => reject(transaction.error ?? new Error(t('This browser could not save it. Its storage may be full.')))
     })
     const value = await work(transaction.objectStore('state'), transaction.objectStore('sales'))
     await saved

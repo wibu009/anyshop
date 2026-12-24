@@ -18,6 +18,7 @@ import { formatMoney } from '../../../shared/lib/format'
 import { ErrorBox } from '../../../shared/ui/error-box'
 import { fieldError } from '../../../shared/ui/field'
 import { UnansweredNotice } from '../../../shared/ui/unanswered-notice'
+import { t } from '../../../shared/i18n/t'
 
 interface SellBody {
   locationId: string
@@ -34,9 +35,8 @@ function SoldNotice({ order }: { order: Order }) {
   const change = order.payments.find((p) => p.change && p.change !== '0')?.change
   return (
     <div className="success" role="status">
-      Sold. Order <a href={`#/orders/${order.id}`}>{order.number}</a>, {formatMoney(order.total, order.currency)} in cash.
-      {change && <strong> Give {formatMoney(change, order.currency)} back.</strong>}{' '}
-      <a href={`#/receipt/${order.id}`}>Print the receipt</a>
+      {t('Sold. Order {link}, {total} in cash.{change}', { link: <a href={`#/orders/${order.id}`}>{order.number}</a>, total: formatMoney(order.total, order.currency), change: change && <strong>{' '}{t('Give {change} back.', { change: formatMoney(change, order.currency) })}</strong> })}{' '}
+      <a href={`#/receipt/${order.id}`}>{t('Print the receipt')}</a>
     </div>
   )
 }
@@ -88,7 +88,7 @@ export function SellPage() {
 
   return (
     <>
-      <h1>Sell at the counter</h1>
+      <h1>{t('Sell at the counter')}</h1>
       <ErrorBox error={catalog.error ?? locations.error ?? levels.error} />
       {sale.unanswered && <UnansweredNotice what="sale" onRetry={() => void sale.retry(done)} onDiscard={sale.discard} />}
       <form

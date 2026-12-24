@@ -7,6 +7,7 @@ import { ApiError } from '../../shared/api/client'
 import { useLoad } from '../../shared/hooks/use-load'
 import { useTitle } from '../use-title'
 import { shopName } from '../../shared/lib/format'
+import { t } from '../../shared/i18n/t'
 
 export function Blocks({ page }: { page: FrontPage }) {
   const { front } = useShop()
@@ -18,7 +19,7 @@ function PublishedPage({ pageKey }: { pageKey: string }) {
   const { data, error } = useLoad<FrontPage>(`/web-shop/pages/${encodeURIComponent(pageKey)}`)
   useTitle(pageKey === 'home' ? undefined : data?.page.title, data?.page.description)
   if (error instanceof ApiError && error.status === 404) return pageKey === 'home' ? <PlainHome /> : <NotFound />
-  if (error) return <p className="notice">The page could not be loaded. Check your connection and try again.</p>
+  if (error) return <p className="notice">{t('The page could not be loaded. Check your connection and try again.')}</p>
   return data ? <Blocks page={data} /> : <div className="loading" aria-busy="true" />
 }
 
@@ -29,10 +30,10 @@ function PlainHome() {
   const { kinds } = useShop()
   useTitle()
   const blocks: Block[] = [
-    { ...standard, type: 'hero', eyebrow: '', title: shopName(), text: '', button: 'See all products', link: '/products', layout: 'type', height: 'normal' },
-    { ...standard, type: 'products', title: 'New', kind: '', sort: 'newest', count: 12, layout: 'theme', button: '' },
+    { ...standard, type: 'hero', eyebrow: '', title: shopName(), text: '', button: t('See all products'), link: '/products', layout: 'type', height: 'normal' },
+    { ...standard, type: 'products', title: t('New'), kind: '', sort: 'newest', count: 12, layout: 'theme', button: '' },
     ...(kinds.length > 1
-      ? [{ ...standard, type: 'kinds', title: 'What are you looking for?', layout: 'chips', items: kinds.map((k) => ({ kind: k.key, label: k.name })) }]
+      ? [{ ...standard, type: 'kinds', title: t('What are you looking for?'), layout: 'chips', items: kinds.map((k) => ({ kind: k.key, label: k.name })) }]
       : []),
   ]
   return <Blocks page={{ key: 'home', page: { title: shopName(), description: '', blocks }, images: [] }} />

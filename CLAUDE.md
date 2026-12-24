@@ -10,7 +10,7 @@ These docs are a starting point, not a cage. Use your judgment for small choices
 
 ## Language
 
-- Everything in the repository is in English: code, comments, file names, commits, pull requests, docs, logs and default UI text.
+- Everything in the repository is in English: code, comments, file names, commits, pull requests, docs, logs and default UI text. The only exceptions are translations (`web/src/shared/i18n/*.json`) and what a form of a country needs (`*.books.json`).
 - Reply to the owner in casual Vietnamese, in plain words. Lead with the conclusion.
 
 ## Never break these

@@ -22,6 +22,7 @@ This is the full picture, not a to-do list for one release. The [roadmap](ROADMA
 | Staff | Roles, permissions, audit log | Commission, timekeeping | |
 | AI assistant | | Prepares configuration drafts through MCP | |
 | AI workers | | Reorder suggestions, design of the web shop, product descriptions, reply drafts, unusual order alerts | |
+| Languages | English and Vietnamese, light and dark |
 | Reports | Revenue, gross profit, stock, shift totals, books for the accountant, expenses | Slow-moving stock, spreadsheet export | |
 | Integrations | | | E-invoices, marketplaces, messaging, accounting |
 | Operations | Backup, restore, import, export | | |

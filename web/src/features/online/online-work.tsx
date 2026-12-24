@@ -13,6 +13,8 @@ import { ErrorBox } from '../../shared/ui/error-box'
 import { Field, fieldError } from '../../shared/ui/field'
 import { MoneyInput } from '../../shared/ui/money-input'
 import { UnansweredNotice } from '../../shared/ui/unanswered-notice'
+import { t } from '../../shared/i18n/t'
+import { say } from '../../shared/i18n/say'
 
 interface Props {
   order: Order
@@ -20,11 +22,11 @@ interface Props {
   onChanged: (order: Order) => void
 }
 
-const shipmentStates = { OnTheWay: 'On the way', Delivered: 'Delivered', Failed: 'Delivery failed, on the way back', CameBack: 'Back in the shop' }
+const shipmentStates = { OnTheWay: t('On the way'), Delivered: t('Delivered'), Failed: t('Delivery failed, on the way back'), CameBack: t('Back in the shop') }
 
 /** Keeps a request with money or goods until the server gives a clear answer, also over a reload. */
 function useOrderRequest<TBody extends object>(name: string, path: string, { order, onChanged }: Props) {
-  const request = useSafeSubmit<TBody, Order>(`${name} of order ${order.id}`, path)
+  const request = useSafeSubmit<TBody, Order>(t('{name} of order {id}', { name, id: order.id }), path)
   return {
     ...request,
     send: (body: TBody) => void request.submit(body, onChanged),
@@ -45,16 +47,16 @@ function TransferForm(props: Props) {
         send({ orderId: order.id, amount, ...(reference.trim() && { reference }) })
       }}
     >
-      <h3>Money arrived on the bank account</h3>
+      <h3>{t('Money arrived on the bank account')}</h3>
       {notice}
-      <p className="muted">Only what you see on the account, even if it is too much or too little.</p>
-      <Field label="Amount" error={fieldError(error, 'amount')}>
+      <p className="muted">{t('Only what you see on the account, even if it is too much or too little.')}</p>
+      <Field label={t('Amount')} error={fieldError(error, 'amount')}>
         <MoneyInput value={amount} onChange={setAmount} required />
       </Field>
-      <Field label="Reference of the bank (optional)" error={fieldError(error, 'reference')}>
+      <Field label={t('Reference of the bank (optional)')} error={fieldError(error, 'reference')}>
         <input value={reference} onChange={(e) => setReference(e.target.value)} maxLength={200} />
       </Field>
-      <button disabled={busy || unanswered}>Record the transfer</button>
+      <button disabled={busy || unanswered}>{t('Record the transfer')}</button>
       <ErrorBox error={error} />
     </form>
   )
@@ -74,16 +76,16 @@ function SendForm(props: Props) {
         send({ orderId: order.id, carrier, ...(trackingCode.trim() && { trackingCode }) })
       }}
     >
-      <h3>Send it</h3>
+      <h3>{t('Send it')}</h3>
       {notice}
-      {online.due !== '0' && <p>The carrier has to collect {formatMoney(online.due, order.currency)}.</p>}
-      <Field label="Carrier" error={fieldError(error, 'carrier')}>
+      {online.due !== '0' && <p>{t('The carrier has to collect {due}.', { due: formatMoney(online.due, order.currency) })}</p>}
+      <Field label={t('Carrier')} error={fieldError(error, 'carrier')}>
         <input value={carrier} onChange={(e) => setCarrier(e.target.value)} required maxLength={100} />
       </Field>
-      <Field label="Tracking code (optional)" error={fieldError(error, 'trackingCode')}>
+      <Field label={t('Tracking code (optional)')} error={fieldError(error, 'trackingCode')}>
         <input value={trackingCode} onChange={(e) => setTrackingCode(e.target.value)} maxLength={100} />
       </Field>
-      <button disabled={busy || unanswered}>The carrier has the goods</button>
+      <button disabled={busy || unanswered}>{t('The carrier has the goods')}</button>
       <ErrorBox error={error} />
     </form>
   )
@@ -110,17 +112,17 @@ function HandOverForm({ order, online, onChanged }: Props) {
         })
       }}
     >
-      <h3>The customer is here</h3>
+      <h3>{t('The customer is here')}</h3>
       {pays && (
         <>
-          <p className="total">{formatMoney(online.due, order.currency)} to pay</p>
+          <p className="total">{t('{due} to pay', { due: formatMoney(online.due, order.currency) })}</p>
           <ShiftSelect shift={shift} />
-          <Field label="Cash received (optional, shows the change)" error={fieldError(error, 'cashReceived')}>
+          <Field label={t('Cash received (optional, shows the change)')} error={fieldError(error, 'cashReceived')}>
             <MoneyInput value={cashReceived} onChange={setCashReceived} />
           </Field>
         </>
       )}
-      <button disabled={busy}>{pays ? 'Take cash and hand over' : 'Hand over'}</button>
+      <button disabled={busy}>{pays ? t('Take cash and hand over') : t('Hand over')}</button>
       <ErrorBox error={error} />
     </form>
   )
@@ -146,10 +148,10 @@ function ShipmentCard(props: Props & { shipment: Shipment }) {
           {shipmentStates[shipment.status]}
         </span>{' '}
         <span className="muted">
-          Sent {formatTime(shipment.sentAt)} by <ActorName actor={shipment.actor} />
+          {t('Sent {sentAt} by', { sentAt: formatTime(shipment.sentAt) })}{' '}<ActorName actor={shipment.actor} />
         </span>
       </p>
-      {shipment.failureReason && <p>Why it failed: {shipment.failureReason}</p>}
+      {shipment.failureReason && <p>{t('Why it failed: {failureReason}', { failureReason: shipment.failureReason })}</p>}
       {isOpen && (
         <form
           onSubmit={(e) => {
@@ -158,11 +160,11 @@ function ShipmentCard(props: Props & { shipment: Shipment }) {
           }}
         >
           {shipment.toCollect !== '0' && (
-            <Field label="What the customer paid to the carrier" error={fieldError(error, 'collected')}>
+            <Field label={t('What the customer paid to the carrier')} error={fieldError(error, 'collected')}>
               <MoneyInput value={collected} onChange={setCollected} required />
             </Field>
           )}
-          <button disabled={busy}>Delivered</button>
+          <button disabled={busy}>{t('Delivered')}</button>
         </form>
       )}
       {isOpen && shipment.status === 'OnTheWay' && (
@@ -172,11 +174,11 @@ function ShipmentCard(props: Props & { shipment: Shipment }) {
             report({ report: 'Failed', reason })
           }}
         >
-          <Field label="Or: why did it fail?" error={fieldError(error, 'reason')}>
-            <input value={reason} onChange={(e) => setReason(e.target.value)} required maxLength={200} placeholder="Nobody at home" />
+          <Field label={t('Or: why did it fail?')} error={fieldError(error, 'reason')}>
+            <input value={reason} onChange={(e) => setReason(e.target.value)} required maxLength={200} placeholder={t('Nobody at home')} />
           </Field>
           <button className="secondary" disabled={busy}>
-            The delivery failed
+            {t('The delivery failed')}
           </button>
         </form>
       )}
@@ -184,7 +186,7 @@ function ShipmentCard(props: Props & { shipment: Shipment }) {
         <>
           <p>
             <button type="button" className="secondary" disabled={busy} onClick={() => report({ report: 'TryAgain' })}>
-              The carrier tries again
+              {t('The carrier tries again')}
             </button>
           </p>
           <form
@@ -193,19 +195,19 @@ function ShipmentCard(props: Props & { shipment: Shipment }) {
               back.send({ lines: order.lines.map((l) => ({ orderLineId: l.id, quantity: l.quantity, condition: conditions[l.id] ?? 'Resellable' })) })
             }}
           >
-            <h3>The goods are back in the shop</h3>
-            <p className="muted">Only now they go back into stock. The order is then cancelled, and money that the customer paid is owed back.</p>
+            <h3>{t('The goods are back in the shop')}</h3>
+            <p className="muted">{t('Only now they go back into stock. The order is then cancelled, and money that the customer paid is owed back.')}</p>
             {back.notice}
             {order.lines.map((line) => (
               <Field key={line.id} label={[line.productName, line.options, line.serial].filter(Boolean).join(', ')}>
                 <select value={conditions[line.id] ?? 'Resellable'} onChange={(e) => setConditions((all) => ({ ...all, [line.id]: e.target.value }))}>
-                  <option value="Resellable">Can be sold again</option>
-                  <option value="Damaged">Damaged, does not go back into stock</option>
-                  <option value="Lost">The carrier lost it</option>
+                  <option value="Resellable">{t('Can be sold again')}</option>
+                  <option value="Damaged">{t('Damaged, does not go back into stock')}</option>
+                  <option value="Lost">{t('The carrier lost it')}</option>
                 </select>
               </Field>
             ))}
-            <button disabled={back.busy || back.unanswered}>Close the delivery</button>
+            <button disabled={back.busy || back.unanswered}>{t('Close the delivery')}</button>
             <ErrorBox error={back.error} />
           </form>
         </>
@@ -221,27 +223,26 @@ function RefundCard({ order, request, onChanged }: { order: Order; request: Refu
   const decide = (decision: string) => void run(async () => onChanged(await api.post<Order>(`/refund-requests/${request.id}/${decision}`)))
   return (
     <section className="card">
-      <h3>Refund of {formatMoney(request.amount, order.currency)}</h3>
+      <h3>{t('Refund of {amount}', { amount: formatMoney(request.amount, order.currency) })}</h3>
       <p>
-        {request.destination === null ? 'Your role does not show the bank account. ' : request.destination && <>To: {request.destination}. </>}
+        {request.destination === null ? t('Your role does not show the bank account.') + ' ' : request.destination && <>{t('To: {destination}.', { destination: request.destination })}{' '}</>}
         <span className="muted">
-          Asked for by <ActorName actor={request.requestedBy} />, {formatTime(request.requestedAt)}.
+          {t('Asked for by')}{' '}<ActorName actor={request.requestedBy} />, {formatTime(request.requestedAt)}.
           {request.decidedBy && (
             <>
-              {' '}
-              {request.status} by <ActorName actor={request.decidedBy} />.
+              {' '}{t('{status} by', { status: say(request.status) })}{' '}<ActorName actor={request.decidedBy} />.
             </>
           )}
         </span>
       </p>
       {request.status === 'Waiting' && can(user, 'ApproveRefunds') && (
         <>
-          <p className="muted">Send the money first, then approve. Someone else than the person who asked has to do it.</p>
+          <p className="muted">{t('Send the money first, then approve. Someone else than the person who asked has to do it.')}</p>
           <button type="button" disabled={busy} onClick={() => decide('approve')}>
-            Money is sent, approve
+            {t('Money is sent, approve')}
           </button>{' '}
           <button type="button" className="secondary" disabled={busy} onClick={() => decide('reject')}>
-            Reject
+            {t('Reject')}
           </button>
         </>
       )}
@@ -251,8 +252,8 @@ function RefundCard({ order, request, onChanged }: { order: Order; request: Refu
   )
 }
 
-const tryStates = { Open: 'Not finished', Paid: 'Paid', Failed: 'Did not work', Held: 'Paid, but the gateway keeps the money back', Abandoned: 'No result' }
-const wayBack = { Waiting: 'On its way back', Done: 'Paid back', Refused: 'The gateway refused it' }
+const tryStates = { Open: t('Not finished'), Paid: t('Paid'), Failed: t('Did not work'), Held: t('Paid, but the gateway keeps the money back'), Abandoned: t('No result') }
+const wayBack = { Waiting: t('On its way back'), Done: t('Paid back'), Refused: t('The gateway refused it') }
 
 /** What happened at the payment gateway, and the way back for the money. */
 function GatewayCard(props: Props & { payment: GatewayPayment }) {
@@ -274,25 +275,24 @@ function GatewayCard(props: Props & { payment: GatewayPayment }) {
       </h3>
       <p>
         {formatMoney(payment.status === 'Paid' ? payment.receivedAmount : payment.amount, order.currency)}, {formatTime(payment.startedAt)}
-        {payment.number && <>, number {payment.number}</>}
+        {payment.number && <>{t(', number {number}', { number: payment.number })}</>}
       </p>
       {payment.detail && <p className="muted">{payment.detail}</p>}
       {refunds.map((refund) => (
         <div key={refund.id}>
           <p>
-            <span className="state" data-tone={refund.status === 'Done' ? 'good' : refund.needsPerson || refund.status === 'Refused' ? 'bad' : 'wait'}>
+            {t('{span} {amount}, asked for by', { span: <span className="state" data-tone={refund.status === 'Done' ? 'good' : refund.needsPerson || refund.status === 'Refused' ? 'bad' : 'wait'}>
               {wayBack[refund.status]}
-            </span>{' '}
-            {formatMoney(refund.amount, order.currency)}, asked for by <ActorName actor={refund.requestedBy} />, {formatTime(refund.requestedAt)}
+            </span>, amount: formatMoney(refund.amount, order.currency) })}{' '}<ActorName actor={refund.requestedBy} />, {formatTime(refund.requestedAt)}
           </p>
           {refund.detail && <p className="muted">{refund.detail}</p>}
           {refund.needsPerson && can(user, 'ApproveRefunds') && (
             <p>
               <button type="button" className="secondary" disabled={decision.busy} onClick={() => decide(refund.id, true)}>
-                The portal shows that it was paid back
+                {t('The portal shows that it was paid back')}
               </button>{' '}
               <button type="button" className="secondary" disabled={decision.busy} onClick={() => decide(refund.id, false)}>
-                It was not paid back
+                {t('It was not paid back')}
               </button>
             </p>
           )}
@@ -308,10 +308,10 @@ function GatewayCard(props: Props & { payment: GatewayPayment }) {
             send({ paymentId: payment.id, amount })
           }}
         >
-          <Field label="Pay back the way it came" error={fieldError(error, 'amount')}>
+          <Field label={t('Pay back the way it came')} error={fieldError(error, 'amount')}>
             <MoneyInput value={amount} onChange={setAmount} required />
           </Field>
-          <button disabled={busy || unanswered}>Pay back with {payment.gateway}</button>
+          <button disabled={busy || unanswered}>{t('Pay back with {gateway}', { gateway: payment.gateway })}</button>
           <ErrorBox error={error} />
         </form>
       )}
@@ -332,15 +332,15 @@ function RefundForm(props: Props) {
         send({ orderId: order.id, amount, destination })
       }}
     >
-      <h3>The shop owes the customer {formatMoney(online.owed, order.currency)}</h3>
+      <h3>{t('The shop owes the customer {owed}', { owed: formatMoney(online.owed, order.currency) })}</h3>
       {notice}
-      <Field label="Amount to pay back" error={fieldError(error, 'amount')}>
+      <Field label={t('Amount to pay back')} error={fieldError(error, 'amount')}>
         <MoneyInput value={amount} onChange={setAmount} required />
       </Field>
-      <Field label="Bank account of the customer" error={fieldError(error, 'destination')}>
+      <Field label={t('Bank account of the customer')} error={fieldError(error, 'destination')}>
         <input value={destination} onChange={(e) => setDestination(e.target.value)} required maxLength={300} />
       </Field>
-      <button disabled={busy || unanswered}>Ask for the refund</button>
+      <button disabled={busy || unanswered}>{t('Ask for the refund')}</button>
       <ErrorBox error={error} />
     </form>
   )
@@ -351,7 +351,7 @@ function CancelForm({ order, onChanged }: Props) {
   const { busy, error, run } = useAction()
   return (
     <details>
-      <summary>Cancel this order</summary>
+      <summary>{t('Cancel this order')}</summary>
       <form
         className="card"
         onSubmit={(e) => {
@@ -359,10 +359,10 @@ function CancelForm({ order, onChanged }: Props) {
           void run(async () => onChanged(await api.post<Order>(`/online-orders/${order.id}/cancel`, { reason })))
         }}
       >
-        <Field label="Reason. The customer sees it" error={fieldError(error, 'reason')}>
+        <Field label={t('Reason. The customer sees it')} error={fieldError(error, 'reason')}>
           <input value={reason} onChange={(e) => setReason(e.target.value)} required maxLength={200} />
         </Field>
-        <button disabled={busy}>Cancel the order</button>
+        <button disabled={busy}>{t('Cancel the order')}</button>
         <ErrorBox error={error} />
       </form>
     </details>
@@ -373,10 +373,10 @@ function KeepCard({ order, online, onChanged }: Props) {
   const { busy, error, run } = useAction()
   return (
     <section className="card">
-      <h3>Is this order real?</h3>
-      <p>Nobody has paid for it. Without a decision it ends {formatTime(online.confirmBefore!)}, and its goods are free again.</p>
+      <h3>{t('Is this order real?')}</h3>
+      <p>{t('Nobody has paid for it. Without a decision it ends {confirmBefore}, and its goods are free again.', { confirmBefore: formatTime(online.confirmBefore!) })}</p>
       <button type="button" disabled={busy} onClick={() => void run(async () => onChanged(await api.post<Order>(`/online-orders/${order.id}/keep`)))}>
-        Keep it
+        {t('Keep it')}
       </button>
       <ErrorBox error={error} />
     </section>
@@ -397,42 +397,42 @@ export function OnlineWork(props: Props) {
   const canUseBank = !online.gatewayPayments.some((p) => p.refundable !== '0' && !online.gatewayRefunds.some((r) => r.paymentId === p.id && r.status === 'Refused'))
   return (
     <>
-      <h2>Customer</h2>
+      <h2>{t('Customer')}</h2>
       <dl>
-        <dt>Name</dt>
+        <dt>{t('Name')}</dt>
         <dd>{contact.name}</dd>
         {!contact.isRemoved && (
           <>
-            <dt>Phone</dt>
+            <dt>{t('Phone')}</dt>
             <dd>{contact.isMasked ? contact.phone : <a href={`tel:${contact.phone}`}>{contact.phone}</a>}</dd>
           </>
         )}
         {contact.email && (
           <>
-            <dt>Email</dt>
+            <dt>{t('Email')}</dt>
             <dd>{contact.email}</dd>
           </>
         )}
         {contact.address && (
           <>
-            <dt>Address</dt>
+            <dt>{t('Address')}</dt>
             <dd className="lines">{contact.address}</dd>
           </>
         )}
         {contact.note && (
           <>
-            <dt>Note</dt>
+            <dt>{t('Note')}</dt>
             <dd className="lines">{contact.note}</dd>
           </>
         )}
-        <dt>Wants</dt>
+        <dt>{t('Wants')}</dt>
         <dd>
-          {online.delivery === 'Pickup' ? 'To pick it up' : `Delivery${online.deliveryFee === '0' ? '' : `, ${formatMoney(online.deliveryFee, order.currency)}`}`};{' '}
-          {{ BankTransfer: 'pays by bank transfer', Online: 'pays online', OnReceipt: 'pays on receipt' }[online.payment]}
+          {online.delivery === 'Pickup' ? t('To pick it up') : `Delivery${online.deliveryFee === '0' ? '' : `, ${formatMoney(online.deliveryFee, order.currency)}`}`};{' '}
+          {{ BankTransfer: t('pays by bank transfer'), Online: t('pays online'), OnReceipt: t('pays on receipt') }[online.payment]}
         </dd>
         {isOpen && online.due !== '0' && (
           <>
-            <dt>Still to pay</dt>
+            <dt>{t('Still to pay')}</dt>
             <dd>
               {formatMoney(online.due, order.currency)}
               {online.payBefore && ` until ${formatTime(online.payBefore)}`}
@@ -441,12 +441,12 @@ export function OnlineWork(props: Props) {
         )}
         {online.cancelReason && (
           <>
-            <dt>Cancelled because</dt>
+            <dt>{t('Cancelled because')}</dt>
             <dd>{online.cancelReason}</dd>
           </>
         )}
       </dl>
-      {contact.isMasked && !contact.isRemoved && <p className="muted">Your role does not show the full contact details.</p>}
+      {contact.isMasked && !contact.isRemoved && <p className="muted">{t('Your role does not show the full contact details.')}</p>}
       <div className="columns">
         {online.confirmBefore && manages && <KeepCard {...props} />}
         {isOpen && !isPacked && !waitsForMoney && manages && (online.delivery === 'Delivery' ? <SendForm {...props} /> : <HandOverForm {...props} />)}
@@ -455,7 +455,7 @@ export function OnlineWork(props: Props) {
         ))}
         {can(user, 'ConfirmPayments') && online.payment === 'BankTransfer' && (
           <details open={waitsForMoney}>
-            <summary>{waitsForMoney ? 'Did the money arrive?' : 'More money arrived'}</summary>
+            <summary>{waitsForMoney ? t('Did the money arrive?') : t('More money arrived')}</summary>
             <TransferForm key={online.due} {...props} />
           </details>
         )}
@@ -470,18 +470,18 @@ export function OnlineWork(props: Props) {
       {isOpen && !isPacked && manages && <CancelForm {...props} />}
       {!isOpen && !contact.isRemoved && can(user, 'ViewContacts') && (
         <details>
-          <summary>Remove the personal details</summary>
-          <p className="muted">If the customer asks for it. The order and its amounts stay.</p>
+          <summary>{t('Remove the personal details')}</summary>
+          <p className="muted">{t('If the customer asks for it. The order and its amounts stay.')}</p>
           <button
             type="button"
             className="secondary"
             disabled={removal.busy}
             onClick={() =>
-              confirm('Remove name, phone, address and bank account of this customer? This cannot be undone.') &&
+              confirm(t('Remove name, phone, address and bank account of this customer? This cannot be undone.')) &&
               void removal.run(async () => onChanged(await api.post<Order>(`/online-orders/${order.id}/remove-contact`)))
             }
           >
-            Remove them
+            {t('Remove them')}
           </button>
           <ErrorBox error={removal.error} />
           {removal.dialog}

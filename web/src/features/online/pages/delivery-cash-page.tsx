@@ -9,6 +9,7 @@ import { ErrorBox } from '../../../shared/ui/error-box'
 import { Field, fieldError } from '../../../shared/ui/field'
 import { MoneyInput } from '../../../shared/ui/money-input'
 import { UnansweredNotice } from '../../../shared/ui/unanswered-notice'
+import { t } from '../../../shared/i18n/t'
 
 /** Customers paid the carrier. Until the carrier pays it out, it owes the money to the shop. */
 export function DeliveryCashPage() {
@@ -32,16 +33,16 @@ export function DeliveryCashPage() {
   }
   return (
     <>
-      <h1>Money from carriers</h1>
-      <p className="muted">Customers paid these orders to the carrier. Choose the ones that a payout covers, and enter what arrived.</p>
+      <h1>{t('Money from carriers')}</h1>
+      <p className="muted">{t('Customers paid these orders to the carrier. Choose the ones that a payout covers, and enter what arrived.')}</p>
       <ErrorBox error={owed.error} />
       {payout.unanswered && <UnansweredNotice what="payout" onRetry={() => void payout.retry(done)} onDiscard={payout.discard} />}
       {isSaved && (
         <div className="success" role="status">
-          The payout is recorded.
+          {t('The payout is recorded.')}
         </div>
       )}
-      {owed.data?.length === 0 && <p>No carrier owes the shop money.</p>}
+      {owed.data?.length === 0 && <p>{t('No carrier owes the shop money.')}</p>}
       {owed.data && owed.data.length > 0 && (
         <form
           onSubmit={(e) => {
@@ -55,10 +56,10 @@ export function DeliveryCashPage() {
               <thead>
                 <tr>
                   <th />
-                  <th>Order</th>
-                  <th>Carrier</th>
-                  <th>Paid by the customer</th>
-                  <th className="number">Amount</th>
+                  <th>{t('Order')}</th>
+                  <th>{t('Carrier')}</th>
+                  <th>{t('Paid by the customer')}</th>
+                  <th className="number">{t('Amount')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -67,7 +68,7 @@ export function DeliveryCashPage() {
                     <td>
                       <input
                         type="checkbox"
-                        aria-label={`Payout covers ${p.number}`}
+                        aria-label={t('Payout covers {number}', { number: p.number })}
                         checked={chosen.includes(p.paymentId)}
                         onChange={(e) => setChosen((all) => (e.target.checked ? [...all, p.paymentId] : all.filter((x) => x !== p.paymentId)))}
                       />
@@ -88,13 +89,13 @@ export function DeliveryCashPage() {
           {payments.length > 0 && (
             <div className="card">
               <p className="total">{formatMoney(expected, shopCurrency())}</p>
-              <Field label="What arrived at the shop" error={fieldError(error, 'received')}>
+              <Field label={t('What arrived at the shop')} error={fieldError(error, 'received')}>
                 <MoneyInput value={received} onChange={setReceived} required />
               </Field>
-              <Field label="Why, if it is another amount. For example the fee of the carrier" error={fieldError(error, 'note')}>
+              <Field label={t('Why, if it is another amount. For example the fee of the carrier')} error={fieldError(error, 'note')}>
                 <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} />
               </Field>
-              <button disabled={busy || payout.unanswered}>Record the payout</button>
+              <button disabled={busy || payout.unanswered}>{t('Record the payout')}</button>
               <ErrorBox error={error} />
             </div>
           )}
@@ -103,17 +104,17 @@ export function DeliveryCashPage() {
 
       {settlements.data && settlements.data.length > 0 && (
         <>
-          <h2>Payouts</h2>
+          <h2>{t('Payouts')}</h2>
           <div className="table">
             <table>
               <thead>
                 <tr>
-                  <th>Time</th>
-                  <th className="number">Orders</th>
-                  <th className="number">Customers paid</th>
-                  <th className="number">Arrived</th>
-                  <th>Note</th>
-                  <th>By</th>
+                  <th>{t('Time')}</th>
+                  <th className="number">{t('Orders')}</th>
+                  <th className="number">{t('Customers paid')}</th>
+                  <th className="number">{t('Arrived')}</th>
+                  <th>{t('Note')}</th>
+                  <th>{t('By')}</th>
                 </tr>
               </thead>
               <tbody>

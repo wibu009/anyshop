@@ -10,6 +10,7 @@ import { ErrorBox } from '../../../shared/ui/error-box'
 import { Field, fieldError } from '../../../shared/ui/field'
 import { MoneyInput } from '../../../shared/ui/money-input'
 import { UnansweredNotice } from '../../../shared/ui/unanswered-notice'
+import { t } from '../../../shared/i18n/t'
 
 interface ReceiveBody {
   locationId: string
@@ -66,10 +67,10 @@ export function ReceivePage() {
 
   return (
     <>
-      <h1>Receive goods</h1>
+      <h1>{t('Receive goods')}</h1>
       <ErrorBox error={catalog.error ?? locations.error ?? suppliers.error} />
       {receipt.unanswered && (
-        <UnansweredNotice what="goods receipt" onRetry={() => void receipt.retry(done)} onDiscard={receipt.discard} />
+        <UnansweredNotice what={t('goods receipt')} onRetry={() => void receipt.retry(done)} onDiscard={receipt.discard} />
       )}
       <form
         className="card wide"
@@ -85,9 +86,9 @@ export function ReceivePage() {
           error={fieldError(receipt.error, 'locationId')}
         />
         <div className="row">
-          <Field label="Supplier (optional)" error={fieldError(receipt.error, 'supplierId')}>
+          <Field label={t('Supplier (optional)')} error={fieldError(receipt.error, 'supplierId')}>
             <select value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>
-              <option value="">None</option>
+              <option value="">{t('None')}</option>
               {suppliers.data
                 ?.filter((s) => !s.isArchived)
                 .map((s) => (
@@ -97,7 +98,7 @@ export function ReceivePage() {
                 ))}
             </select>
           </Field>
-          <Field label="Number on their document (optional)" error={fieldError(receipt.error, 'supplierReference')}>
+          <Field label={t('Number on their document (optional)')} error={fieldError(receipt.error, 'supplierReference')}>
             <input value={reference} onChange={(e) => setReference(e.target.value)} maxLength={100} />
           </Field>
         </div>
@@ -105,9 +106,9 @@ export function ReceivePage() {
           const item = catalog.find(row.variantId)
           return (
             <div className="row" key={row.id}>
-              <Field label="Product">
+              <Field label={t('Product')}>
                 <select value={row.variantId} onChange={(e) => change(row.id, { variantId: e.target.value })} required>
-                  <option value="">Choose…</option>
+                  <option value="">{t('Choose…')}</option>
                   {catalog.items
                     .filter((v) => !v.isArchived)
                     .map((v) => (
@@ -118,12 +119,12 @@ export function ReceivePage() {
                 </select>
               </Field>
               {item?.hasSerials ? (
-                <Field label="Serial numbers, one per line" error={fieldError(receipt.error, `lines.${index}.serials`)}>
+                <Field label={t('Serial numbers, one per line')} error={fieldError(receipt.error, `lines.${index}.serials`)}>
                   <textarea value={row.serials} rows={4} onChange={(e) => change(row.id, { serials: e.target.value })} required />
-                  <small className="muted">{splitValues(row.serials).length} pieces</small>
+                  <small className="muted">{t('{length} pieces', { length: splitValues(row.serials).length })}</small>
                 </Field>
               ) : (
-                <Field label="Quantity" error={fieldError(receipt.error, `lines.${index}.quantity`)}>
+                <Field label={t('Quantity')} error={fieldError(receipt.error, `lines.${index}.quantity`)}>
                   <input
                     value={row.quantity}
                     onChange={(e) => change(row.id, { quantity: e.target.value })}
@@ -132,17 +133,17 @@ export function ReceivePage() {
                   />
                 </Field>
               )}
-              <Field label="Cost per piece" error={fieldError(receipt.error, `lines.${index}.unitCost`)}>
+              <Field label={t('Cost per piece')} error={fieldError(receipt.error, `lines.${index}.unitCost`)}>
                 <MoneyInput value={row.unitCost} onChange={(unitCost) => change(row.id, { unitCost })} required />
               </Field>
               {item?.hasSerials && can(user, 'ManageProducts') && (
-                <Field label="Own selling price (optional)" error={fieldError(receipt.error, `lines.${index}.price`)}>
+                <Field label={t('Own selling price (optional)')} error={fieldError(receipt.error, `lines.${index}.price`)}>
                   <MoneyInput value={row.price} onChange={(price) => change(row.id, { price })} />
                 </Field>
               )}
               {rows.length > 1 && (
                 <button type="button" className="secondary" onClick={() => setRows((all) => all.filter((r) => r.id !== row.id))}>
-                  Remove
+                  {t('Remove')}
                 </button>
               )}
             </div>
@@ -154,15 +155,15 @@ export function ReceivePage() {
             className="secondary"
             onClick={() => setRows((all) => [...all, emptyRow(Math.max(...all.map((r) => r.id)) + 1)])}
           >
-            Add another product
+            {t('Add another product')}
           </button>
         </p>
-        <button disabled={receipt.busy || receipt.unanswered}>Receive</button>
+        <button disabled={receipt.busy || receipt.unanswered}>{t('Receive')}</button>
         <ErrorBox error={receipt.error} />
       </form>
       {saved && (
         <div className="success" role="status">
-          Goods received. <a href="#/stock">See stock</a>
+          {t('Goods received. {link}', { link: <a href="#/stock">{t('See stock')}</a> })}
         </div>
       )}
     </>

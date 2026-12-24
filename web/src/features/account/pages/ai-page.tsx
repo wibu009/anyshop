@@ -8,6 +8,7 @@ import type { AiAssistant, AiJob, AiWorker } from '../types'
 import type { Configuration } from '../../configuration/types'
 import { useLoad } from '../../../shared/hooks/use-load'
 import { ErrorBox } from '../../../shared/ui/error-box'
+import { t } from '../../../shared/i18n/t'
 
 /** One job of AIs: what it is, who does it, and a button for one more. */
 function Job({ id, title, text, add, onAdd, isEmpty, children }: { id: string; title: string; text: ReactNode; add: string; onAdd: () => void; isEmpty: boolean; children: ReactNode }) {
@@ -22,7 +23,7 @@ function Job({ id, title, text, add, onAdd, isEmpty, children }: { id: string; t
           {add}
         </button>
       </header>
-      {isEmpty ? <p className="nobody">No AI does this yet.</p> : children}
+      {isEmpty ? <p className="nobody">{t('No AI does this yet.')}</p> : children}
     </section>
   )
 }
@@ -31,22 +32,22 @@ function Job({ id, title, text, add, onAdd, isEmpty, children }: { id: string; t
 function PlaceChoice({ canKeepSecrets, onChoose, onCancel }: { canKeepSecrets: boolean; onChoose: (place: 'shop' | 'outside') => void; onCancel: () => void }) {
   return (
     <section aria-labelledby="place">
-      <h2 id="place">Where should it work?</h2>
+      <h2 id="place">{t('Where should it work?')}</h2>
       <div className="team">
         <button type="button" className="place" disabled={!canKeepSecrets} onClick={() => onChoose('shop')}>
-          <strong>In this shop</strong>
-          <span>You choose a provider such as Claude, OpenAI, Gemini or DeepSeek and enter its key, or use a local AI without a key.</span>
-          <span className="muted">Good at colors, texts and the order of things. It cannot see the page.</span>
-          {!canKeepSecrets && <span className="error">The server cannot keep a key yet. Whoever runs it has to set Secrets:Key first.</span>}
+          <strong>{t('In this shop')}</strong>
+          <span>{t('You choose a provider such as Claude, OpenAI, Gemini or DeepSeek and enter its key, or use a local AI without a key.')}</span>
+          <span className="muted">{t('Good at colors, texts and the order of things. It cannot see the page.')}</span>
+          {!canKeepSecrets && <span className="error">{t('The server cannot keep a key yet. Whoever runs it has to set Secrets:Key first.')}</span>}
         </button>
         <button type="button" className="place" onClick={() => onChoose('outside')}>
-          <strong>On your computer</strong>
-          <span>You start a script there, with an AI that you already have, such as Claude Code.</span>
-          <span className="muted">It also looks at pictures of the page. The computer has to be on.</span>
+          <strong>{t('On your computer')}</strong>
+          <span>{t('You start a script there, with an AI that you already have, such as Claude Code.')}</span>
+          <span className="muted">{t('It also looks at pictures of the page. The computer has to be on.')}</span>
         </button>
       </div>
       <button type="button" className="secondary" onClick={onCancel}>
-        Back
+        {t('Back')}
       </button>
     </section>
   )
@@ -98,23 +99,23 @@ export function AiPage() {
     return (
       <>
         <button type="button" className="plain" onClick={back}>
-          ← All jobs
+          {t('← All jobs')}
         </button>
-        <h1>Set up the shop in a chat</h1>
-        <p className="muted">Connect an AI that you already use, such as Claude Code or Cursor, and tell it what you want. It prepares a draft, and a person publishes it.</p>
+        <h1>{t('Set up the shop in a chat')}</h1>
+        <p className="muted">{t('Connect an AI that you already use, such as Claude Code or Cursor, and tell it what you want. It prepares a draft, and a person publishes it.')}</p>
         {isChatOff && (
           <p className="warning" role="status">
-            This is turned off, so no key works now. Turn on “AI assistant” under <a href="#/configuration">Configuration</a>.
+            {t('This is turned off, so no key works now. Turn on “AI assistant” under {link}.', { link: <a href="#/configuration">{t('Configuration')}</a> })}
           </p>
         )}
         {chatKey ? (
           <div className="success" role="status">
-            <p>Copy the key of “{chatKey.name}” now. It is shown only once. Give it only to the AI that you want to connect.</p>
+            <p>{t('Copy the key of “{name}” now. It is shown only once. Give it only to the AI that you want to connect.', { name: chatKey.name })}</p>
             <p>
-              Key: <code data-testid="new-key">{chatKey.key}</code>
+              {t('Key: {code}', { code: <code data-testid="new-key">{chatKey.key}</code> })}
             </p>
             <button type="button" className="secondary" onClick={() => setChatKey(undefined)}>
-              I copied it
+              {t('I copied it')}
             </button>
           </div>
         ) : (
@@ -131,8 +132,8 @@ export function AiPage() {
 
   return (
     <>
-      <h1>AI</h1>
-      <p className="muted">What an AI can do for your shop. It only prepares things, and a person decides. It never sees customers, payments or costs.</p>
+      <h1>{t('AI')}</h1>
+      <p className="muted">{t('What an AI can do for your shop. It only prepares things, and a person decides. It never sees customers, payments or costs.')}</p>
       <ErrorBox error={shop.error ?? outside.error ?? chats.error ?? configuration.error ?? workError} />
       {newKey && <NewKeyBox created={newKey} onDone={() => setNewKey(undefined)} />}
 
@@ -140,13 +141,13 @@ export function AiPage() {
         <>
           <Job
             id="job-design"
-            title="Design the web shop"
+            title={t('Design the web shop')}
             text={
               <>
-                People write what they want on the tab “Ask AI” in the <a href="#/design">designer</a>, and watch it change.
+                {t('People write what they want on the tab “Ask AI” in the {link}, and watch it change.', { link: <a href="#/design">{t('designer')}</a> })}
               </>
             }
-            add="Add an AI"
+            add={t('Add an AI')}
             onAdd={() => show('place')}
             isEmpty={team.designers.length + workersFor('Design').length === 0}
           >
@@ -159,13 +160,13 @@ export function AiPage() {
           </Job>
           <Job
             id="job-reorder"
-            title="Suggest what to order again"
+            title={t('Suggest what to order again')}
             text={
               <>
-                It looks at what was sold and what is left. You find its list under <a href="#/reorder">What to reorder</a>.
+                {t('It looks at what was sold and what is left. You find its list under {link}.', { link: <a href="#/reorder">{t('What to reorder')}</a> })}
               </>
             }
-            add="Add an AI"
+            add={t('Add an AI')}
             onAdd={() => show({ outside: 'Reorder' })}
             isEmpty={workersFor('Reorder').length === 0}
           >
@@ -173,17 +174,17 @@ export function AiPage() {
           </Job>
           <Job
             id="job-chat"
-            title="Set up the shop in a chat"
+            title={t('Set up the shop in a chat')}
             text={
               isChatOff ? (
                 <>
-                  Turned off. Turn on “AI assistant” under <a href="#/configuration">Configuration</a>.
+                  {t('Turned off. Turn on “AI assistant” under {link}.', { link: <a href="#/configuration">{t('Configuration')}</a> })}
                 </>
               ) : (
-                'You talk to an AI that you already use, such as Claude Code, Cursor or LM Studio. It connects through MCP and prepares kinds of products, settings, pages and events.'
+                t('You talk to an AI that you already use, such as Claude Code, Cursor or LM Studio. It connects through MCP and prepares kinds of products, settings, pages and events.')
               )
             }
-            add="Connect an AI"
+            add={t('Connect an AI')}
             onAdd={() => show('chat')}
             isEmpty={activeChats.length === 0}
           >
@@ -192,7 +193,7 @@ export function AiPage() {
           {work && <AiWorkList work={work} />}
           {former.length + formerChats.length > 0 && (
             <details>
-              <summary>No longer here ({former.length + formerChats.length})</summary>
+              <summary>{t('No longer here ({former})', { former: former.length + formerChats.length })}</summary>
               <div className="team">
                 {former.map(workerCard)}
                 {formerChats.map(chatCard)}
@@ -200,8 +201,7 @@ export function AiPage() {
             </details>
           )}
           <p className="muted">
-            AIs are told to say no to everything that is not about your shop, such as “write me a program”. Each has a limit for a day. The provider sends you the bill for those that work in this
-            shop, so set a monthly limit there, too.
+            {t('AIs are told to say no to everything that is not about your shop, such as “write me a program”. Each has a limit for a day. The provider sends you the bill for those that work in this shop, so set a monthly limit there, too.')}
           </p>
         </>
       )}

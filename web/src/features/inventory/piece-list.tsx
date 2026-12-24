@@ -8,8 +8,9 @@ import { formatMoney } from '../../shared/lib/format'
 import { ErrorBox } from '../../shared/ui/error-box'
 import { MoneyInput } from '../../shared/ui/money-input'
 import { OlderButton } from '../../shared/ui/older-button'
+import { t } from '../../shared/i18n/t'
 
-const statuses: Record<string, string> = { InStock: 'In stock' }
+const statuses: Record<string, string> = { InStock: t('In stock') }
 
 function PieceRow({ piece: loaded }: { piece: Piece }) {
   const [piece, setPiece] = useState(loaded)
@@ -36,14 +37,14 @@ function PieceRow({ piece: loaded }: { piece: Piece }) {
       <td className="number">{piece.unitCost ? formatMoney(piece.unitCost) : '—'}</td>
       <td className="number">
         {editing ? (
-          <MoneyInput aria-label={`Own price of ${piece.serial}`} value={price} onChange={setPrice} />
+          <MoneyInput aria-label={t('Own price of {serial}', { serial: piece.serial })} value={price} onChange={setPrice} />
         ) : (
           piece.price && formatMoney(piece.price)
         )}
       </td>
       <td>
         {editing ? (
-          <input aria-label={`Note on ${piece.serial}`} value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
+          <input aria-label={t('Note on {serial}', { serial: piece.serial })} value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
         ) : (
           piece.note
         )}
@@ -53,11 +54,11 @@ function PieceRow({ piece: loaded }: { piece: Piece }) {
         <button
           type="button"
           className="secondary"
-          aria-label={`${editing ? 'Save' : 'Edit'} ${piece.serial}`}
+          aria-label={`${editing ? t('Save') : t('Edit')} ${piece.serial}`}
           disabled={busy}
           onClick={() => (editing ? void save() : edit())}
         >
-          {editing ? 'Save' : 'Edit'}
+          {editing ? t('Save') : t('Edit')}
         </button>
       </td>
     </tr>
@@ -70,17 +71,17 @@ export function PieceList({ item }: { item: CatalogItem }) {
   if (pieces.items?.length === 0) return null
   return (
     <>
-      <h3>Pieces of {item.sku}</h3>
+      <h3>{t('Pieces of {sku}', { sku: item.sku })}</h3>
       <ErrorBox error={pieces.error} />
       <div className="table">
         <table>
           <thead>
             <tr>
-              <th>Serial number</th>
-              <th>Status</th>
-              <th className="number">Cost</th>
-              <th className="number">Own price</th>
-              <th>Note</th>
+              <th>{t('Serial number')}</th>
+              <th>{t('Status')}</th>
+              <th className="number">{t('Cost')}</th>
+              <th className="number">{t('Own price')}</th>
+              <th>{t('Note')}</th>
               <th />
             </tr>
           </thead>

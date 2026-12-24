@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { moods, paletteFrom, type Mood } from './palette'
+import { moods, paletteFrom, type Mood } from '../../shop/palette'
 import type { Item } from '../configuration/types'
+import { t } from '../../shared/i18n/t'
 
 /** One color is enough: the other eleven follow, and all of them can be read. */
 export function PaletteMaker({ accent, onChoose }: { accent: string; onChoose: (colors: Item) => void }) {
@@ -8,7 +9,7 @@ export function PaletteMaker({ accent, onChoose }: { accent: string; onChoose: (
   return (
     <div className="palette-maker">
       <label>
-        <input type="color" value={color} onChange={(e) => setColor(e.target.value)} /> All colors from this one
+        <input type="color" value={color} onChange={(e) => setColor(e.target.value)} />{' '}{t('All colors from this one')}
       </label>
       <div>
         {(Object.keys(moods) as Mood[]).map((mood) => {

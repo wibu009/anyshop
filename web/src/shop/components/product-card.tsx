@@ -9,16 +9,17 @@ import { prepareTransition } from '../transition'
 import type { ProductSummary } from '../types'
 import { percentOff } from '../../shared/lib/amounts'
 import { formatMoney, shopCurrency } from '../../shared/lib/format'
+import { t } from '../../shared/i18n/t'
 
 export function PriceRange({ price, priceTo, regularPrice }: { price: string; priceTo: string; regularPrice?: string | null }) {
   return (
     <span className="price">
-      {price !== priceTo && <span className="from">from </span>}
+      {price !== priceTo && <span className="from">{t('from')}{' '}</span>}
       {formatMoney(price, shopCurrency())}
       {regularPrice && (
         <>
           {' '}
-          <span className="hidden">instead of</span> <s>{formatMoney(regularPrice, shopCurrency())}</s>
+          <span className="hidden">{t('instead of')}</span> <s>{formatMoney(regularPrice, shopCurrency())}</s>
         </>
       )}
     </span>
@@ -33,12 +34,12 @@ function QuickAdd({ product }: { product: ProductSummary }) {
   return (
     <>
     <span className="hidden" role="status">
-      {added > 0 && `${name} is in the cart.`}
+      {added > 0 && t('{name} is in the cart.', { name })}
     </span>
     <button
       type="button"
       className="quick-add"
-      aria-label={`Put ${name} into the cart`}
+      aria-label={t('Put {name} into the cart', { name })}
       data-added={added > 0}
       onClick={() => {
         addToCart({ variantId, slug, name, options: '', imageId: imageIds[0] ?? null, quantity: 1 })
@@ -70,7 +71,7 @@ export function ProductCard({ product }: { product: ProductSummary }) {
               <ProductPicture id={second} name={product.name} />
             </span>
           )}
-          {!product.isInStock && <span className="badge">Sold out</span>}
+          {!product.isInStock && <span className="badge">{t('Sold out')}</span>}
           {product.isInStock && product.regularPrice && percentOff(product.price, product.regularPrice) > 0 && <span className="badge sale">−{percentOff(product.price, product.regularPrice)}%</span>}
         </span>
         <span className="card-text">

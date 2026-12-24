@@ -13,14 +13,15 @@ import { useTitle } from '../use-title'
 import { ApiError } from '../../shared/api/client'
 import { useLoad } from '../../shared/hooks/use-load'
 import { formatNumber } from '../../shared/lib/format'
+import { t } from '../../shared/i18n/t'
 
 const few = 3
 
 function Stock({ variant }: { variant: ProductVariant }) {
   const { theme } = useShop().front
   const left = Number(variant.available)
-  if (left === 0) return <p className="stock none">Sold out</p>
-  return <p className="stock">{theme.showStock === true && left <= few ? `Only ${left} left` : 'In stock'}</p>
+  if (left === 0) return <p className="stock none">{t('Sold out')}</p>
+  return <p className="stock">{theme.showStock === true && left <= few ? t('Only {left} left', { left }) : t('In stock')}</p>
 }
 
 function BuyForm({ product }: { product: Product }) {
@@ -87,11 +88,11 @@ function BuyForm({ product }: { product: Product }) {
         </fieldset>
       ))}
       {variant && <Stock variant={variant} />}
-      {!variant && missing.length === 0 && <p className="stock none">This combination does not exist. Choose another one.</p>}
+      {!variant && missing.length === 0 && <p className="stock none">{t('This combination does not exist. Choose another one.')}</p>}
       <div className="buy-row">
         {most > 1 && (
           <label className="amount">
-            <span>Quantity</span>
+            <span>{t('Quantity')}</span>
             <select value={quantity} onChange={(e) => setQuantity(Number(e.target.value))}>
               {Array.from({ length: most }, (_, i) => (
                 <option key={i} value={i + 1}>
@@ -102,13 +103,13 @@ function BuyForm({ product }: { product: Product }) {
           </label>
         )}
         <button className="button" disabled={!variant || most === 0}>
-          {missing.length > 0 ? `Choose ${missing.map((o) => o.name.toLowerCase()).join(' and ')}` : most === 0 ? 'Sold out' : 'Add to cart'}
+          {missing.length > 0 ? t('Choose {missing}', { missing: missing.map((o) => o.name.toLowerCase()).join(', ') }) : most === 0 ? t('Sold out') : t('Add to cart')}
         </button>
       </div>
       <p className="added" role="status" key={added}>
         {added > 0 && (
           <>
-            It is in your cart. <Link href="/cart">Go to the cart</Link>
+            {t('It is in your cart. {link}', { link: <Link href="/cart">{t('Go to the cart')}</Link> })}
           </>
         )}
       </p>
@@ -122,7 +123,7 @@ export function ProductPage({ slug }: { slug: string }) {
   const [shown, setShown] = useState(0)
   useTitle(product?.name, product?.description.slice(0, 160))
   if (error instanceof ApiError && error.status === 404) return <NotFound what="product" />
-  if (error) return <p className="notice">The product could not be loaded. Check your connection and try again.</p>
+  if (error) return <p className="notice">{t('The product could not be loaded. Check your connection and try again.')}</p>
   const hint = knownProduct(slug)
   if (!product) {
     return hint ? (
@@ -153,7 +154,7 @@ export function ProductPage({ slug }: { slug: string }) {
           {!showsAll && product.imageIds.length > 1 && (
             <div className="thumbnails">
               {product.imageIds.map((id, i) => (
-                <button key={id} type="button" aria-label={`Picture ${i + 1} of ${product.imageIds.length}`} aria-pressed={i === shown} onClick={() => setShown(i)}>
+                <button key={id} type="button" aria-label={t('Picture {i} of {imageIds}', { i: i + 1, imageIds: product.imageIds.length })} aria-pressed={i === shown} onClick={() => setShown(i)}>
                   <ProductPicture id={id} name="" />
                 </button>
               ))}

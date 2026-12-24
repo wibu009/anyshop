@@ -4,13 +4,14 @@ import { useShop } from '../shop-context'
 import type { ProductList } from '../types'
 import { useTitle } from '../use-title'
 import { useLoad } from '../../shared/hooks/use-load'
+import { t } from '../../shared/i18n/t'
 
 const size = 24
 const sorts = [
-  ['Newest', 'Newest first'],
-  ['Cheapest', 'Lowest price first'],
-  ['Dearest', 'Highest price first'],
-  ['Name', 'By name'],
+  ['Newest', t('Newest first')],
+  ['Cheapest', t('Lowest price first')],
+  ['Dearest', t('Highest price first')],
+  ['Name', t('By name')],
 ]
 
 export function ProductsPage() {
@@ -21,7 +22,7 @@ export function ProductsPage() {
   const filters = query.getAll('filter')
   const page = Math.max(1, Number(query.get('page')) || 1)
   const { data, error } = useLoad<ProductList>(`/web-shop/products?${query}&size=${size}`)
-  const title = search ? `Results for “${search}”` : (kind?.name ?? 'All products')
+  const title = search ? t('Results for “{search}”', { search }) : (kind?.name ?? t('All products'))
   useTitle(title)
 
   /** Everything about the list is in the address, so it can be shared and the back button works. */
@@ -50,8 +51,8 @@ export function ProductsPage() {
       <h1>{title}</h1>
       <div className="list-tools">
         {kinds.length > 1 && (
-          <div className="chips" role="group" aria-label="Kind of product">
-            {[{ key: '', name: 'All' }, ...kinds].map((k) => (
+          <div className="chips" role="group" aria-label={t('Kind of product')}>
+            {[{ key: '', name: t('All') }, ...kinds].map((k) => (
               <button
                 key={k.key}
                 type="button"
@@ -71,16 +72,16 @@ export function ProductsPage() {
         )}
         <label className="inline">
           <input type="checkbox" checked={query.get('inStock') === 'true'} onChange={(e) => set('inStock', e.target.checked ? 'true' : '')} />
-          In stock
+          {t('In stock')}
         </label>
         {(front.hasSale || query.get('onSale') === 'true') && (
           <label className="inline">
             <input type="checkbox" checked={query.get('onSale') === 'true'} onChange={(e) => set('onSale', e.target.checked ? 'true' : '')} />
-            Cheaper now
+            {t('Cheaper now')}
           </label>
         )}
         <label className="inline">
-          <span className="hidden">Order</span>
+          <span className="hidden">{t('Sort by')}</span>
           <select value={query.get('sort') ?? 'Newest'} onChange={(e) => set('sort', e.target.value === 'Newest' ? '' : e.target.value)}>
             {sorts.map(([value, label]) => (
               <option key={value} value={value}>
@@ -103,21 +104,21 @@ export function ProductsPage() {
           })}
         </fieldset>
       ))}
-      {error ? <p className="notice">The products could not be loaded. Check your connection and try again.</p> : null}
+      {error ? <p className="notice">{t('The products could not be loaded. Check your connection and try again.')}</p> : null}
       <p className="muted" role="status">
-        {data && (data.total === 0 ? 'Nothing fits. Try fewer words or filters.' : `${data.total} ${data.total === 1 ? 'product' : 'products'}`)}
+        {data && (data.total === 0 ? t('Nothing fits. Try fewer words or filters.') : `${data.total} ${data.total === 1 ? t('product') : t('products')}`)}
       </p>
       <ProductGrid products={data?.products ?? []} layout={page > 1 && front.theme.productList === 'editorial' ? 'grid' : String(front.theme.productList)} />
       {pages > 1 && (
-        <nav className="pages" aria-label="Pages of the list">
+        <nav className="pages" aria-label={t('Pages of the list')}>
           <button type="button" className="button second" disabled={page <= 1} onClick={() => go(page - 1)}>
-            Back
+            {t('Back')}
           </button>
           <span>
-            Page {page} of {pages}
+            {t('Page {page} of {pages}', { page, pages })}
           </span>
           <button type="button" className="button second" disabled={page >= pages} onClick={() => go(page + 1)}>
-            More
+            {t('More')}
           </button>
         </nav>
       )}

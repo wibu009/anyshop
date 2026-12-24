@@ -1,3 +1,4 @@
+import { language } from '../i18n/language'
 /** How this shop writes amounts. Comes from its published settings. */
 export interface Shop {
   name: string
@@ -52,7 +53,7 @@ export function formatMoney(value: string, currency?: string) {
 export const formatClock = (value: string) => new Date(value).toLocaleTimeString('en-GB', { timeZone: shop.timeZone })
 
 export const formatTime = (value: string) =>
-  new Date(value).toLocaleString('en', { dateStyle: 'medium', timeStyle: 'short', timeZone: shop.timeZone })
+  new Date(value).toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short', timeZone: shop.timeZone })
 
 /** The same moment, in a form that every spreadsheet understands. */
 export const formatSheetTime = (value: string) =>

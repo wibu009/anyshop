@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { contrast } from '../src/shop/color'
-import { moods, paletteFrom, type Mood } from '../src/features/design/palette'
+import { moods, paletteFrom, type Mood } from '../src/shop/palette'
 import { cashAmounts } from '../src/features/orders/cash-amounts'
 import { approveAndPublish, open, openAsOwner, openShift, publishType, sandbox, signIn } from './helpers'
 

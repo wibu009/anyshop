@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { Cart, SellItem } from './cart'
 import { pictureUrl } from '../design/pictures'
 import { formatMoney } from '../../shared/lib/format'
+import { t } from '../../shared/i18n/t'
 
 const most = 24
 const plain = (text: string) => text.toLowerCase().replaceAll('đ', 'd').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -12,8 +13,8 @@ export function ProductTiles({ items, cart, onChoose }: { items: SellItem[]; car
   const words = plain(text).split(/\s+/).filter(Boolean)
   const found = items.filter((item) => !item.isArchived && words.every((word) => plain(`${item.name} ${item.sku}`).includes(word)))
   return (
-    <section aria-label="Products to tap">
-      <input type="search" aria-label="Find a product to tap" placeholder="Find a product" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => {
+    <section aria-label={t('Products to tap')}>
+      <input type="search" aria-label={t('Find a product to tap')} placeholder={t('Find a product')} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => {
           if (e.key !== 'Enter') return
           e.preventDefault()
           // Enter takes the only product that fits.
@@ -35,7 +36,7 @@ export function ProductTiles({ items, cart, onChoose }: { items: SellItem[]; car
               <strong>
                 {formatMoney(item.salePrice ?? item.price)} {item.salePrice && (
                   <>
-                    <span className="spoken">instead of</span> <s className="muted">{formatMoney(item.price)}</s>
+                    <span className="spoken">{t('instead of')}</span> <s className="muted">{formatMoney(item.price)}</s>
                   </>
                 )}
               </strong>
@@ -43,8 +44,8 @@ export function ProductTiles({ items, cart, onChoose }: { items: SellItem[]; car
           )
         })}
       </div>
-      {found.length > most && <p className="muted">{found.length - most} more. Type a few letters.</p>}
-      {found.length === 0 && <p className="muted">No product fits.</p>}
+      {found.length > most && <p className="muted">{t('{found} more. Type a few letters.', { found: found.length - most })}</p>}
+      {found.length === 0 && <p className="muted">{t('No product fits.')}</p>}
     </section>
   )
 }

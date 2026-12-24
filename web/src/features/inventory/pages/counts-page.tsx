@@ -7,6 +7,8 @@ import { useLoad } from '../../../shared/hooks/use-load'
 import { formatTime } from '../../../shared/lib/format'
 import { ActorName } from '../../../shared/ui/actor-name'
 import { ErrorBox } from '../../../shared/ui/error-box'
+import { t } from '../../../shared/i18n/t'
+import { say } from '../../../shared/i18n/say'
 
 export function CountsPage() {
   const counts = useLoad<CountSummary[]>('/stock-counts')
@@ -16,10 +18,9 @@ export function CountsPage() {
   const { busy, error, run } = useAction()
   return (
     <>
-      <h1>Count stock</h1>
+      <h1>{t('Count stock')}</h1>
       <p className="muted">
-        The shop can stay open while you count. Sales and receipts in the meantime are kept, and only the difference to
-        what was on the shelf at the start is corrected.
+        {t('The shop can stay open while you count. Sales and receipts in the meantime are kept, and only the difference to what was on the shelf at the start is corrected.')}
       </p>
       <ErrorBox error={counts.error ?? locations.error} />
       <form
@@ -33,18 +34,18 @@ export function CountsPage() {
         }}
       >
         <LocationSelect locations={locations.data} value={locationId} onChange={setLocationId} />
-        <button disabled={busy}>Start counting</button>
+        <button disabled={busy}>{t('Start counting')}</button>
         <ErrorBox error={error} />
       </form>
-      <h2>Counts</h2>
+      <h2>{t('Counts')}</h2>
       <div className="table">
         <table>
           <thead>
             <tr>
-              <th>Started</th>
-              <th>Location</th>
-              <th>Status</th>
-              <th>By</th>
+              <th>{t('Started')}</th>
+              <th>{t('Location')}</th>
+              <th>{t('Status')}</th>
+              <th>{t('By')}</th>
             </tr>
           </thead>
           <tbody>
@@ -54,7 +55,7 @@ export function CountsPage() {
                   <a href={`#/count/${c.id}`}>{formatTime(c.startedAt)}</a>
                 </td>
                 <td>{locations.data?.find((l) => l.id === c.locationId)?.name}</td>
-                <td>{c.status}</td>
+                <td>{say(c.status)}</td>
                 <td>
                   <ActorName actor={c.actor} />
                 </td>

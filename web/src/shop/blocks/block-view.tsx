@@ -15,6 +15,7 @@ import { useShop } from '../shop-context'
 import { prepareTransition } from '../transition'
 import type { Block, BlockItem, PageImage, ProductList } from '../types'
 import { useLoad } from '../../shared/hooks/use-load'
+import { t } from '../../shared/i18n/t'
 
 interface Props {
   block: Block
@@ -55,7 +56,7 @@ function Fan({ kind }: { kind: string }) {
   if (data && shown.length === 0) return null
   const middle = (shown.length - 1) / 2
   return (
-    <ul className="fan" data-count={shown.length} aria-label="New in the shop">
+    <ul className="fan" data-count={shown.length} aria-label={t('New in the shop')}>
       {shown.map((product, i) => (
         <li key={product.slug} style={{ '--place': i - middle, '--far': Math.abs(i - middle) } as React.CSSProperties}>
           <Link
@@ -141,7 +142,7 @@ function Kinds({ block, describe, isFirst }: Props) {
           <li key={i}>
             <Link href={item.kind ? `/products?kind=${item.kind}` : '/products'}>
               {item.image || !['tiles', 'list'].includes(text(block, 'layout')) ? <Picture id={item.image} text={describe(item.image)} /> : <Peek kind={item.kind} />}
-              <span className="kind-name">{item.label || kinds.find((k) => k.key === item.kind)?.name || 'All products'}</span>
+              <span className="kind-name">{item.label || kinds.find((k) => k.key === item.kind)?.name || t('All products')}</span>
             </Link>
           </li>
         ))}
@@ -233,7 +234,7 @@ function Video({ block, isFirst }: Props) {
         ) : (
           <button
             type="button"
-            aria-label={`Play: ${title}`}
+            aria-label={t('Play: {title}', { title })}
             style={block.poster ? { backgroundImage: `url(${imageUrl(text(block, 'poster'))})` } : undefined}
             onClick={() => setIsPlaying(true)}
           >
@@ -274,7 +275,7 @@ function Contact({ block, describe, isFirst }: Props) {
       <div>
         <Title block={block} isFirst={isFirst} />
         {text(block, 'address') && <address className="lines">{text(block, 'address')}</address>}
-        {map && <Link href={map}>Show on a map</Link>}
+        {map && <Link href={map}>{t('Show on a map')}</Link>}
         {text(block, 'hours') && <p className="lines">{text(block, 'hours')}</p>}
         {phone && (
           <p>

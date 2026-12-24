@@ -5,6 +5,7 @@ import { api } from '../../shared/api/client'
 import { formatTime } from '../../shared/lib/format'
 import { ErrorBox } from '../../shared/ui/error-box'
 import { Field, fieldError } from '../../shared/ui/field'
+import { t } from '../../shared/i18n/t'
 
 interface Provider {
   key: string
@@ -39,7 +40,7 @@ export interface Team {
 }
 
 const otherModel = 'other'
-const styles = ['Calm and tidy. Few words, much space.', 'Loves bright colors and short jokes. Good for events.', 'Careful with texts: simple words, no exaggeration.']
+const styles = [t('Calm and tidy. Few words, much space.'), t('Loves bright colors and short jokes. Good for events.'), t('Careful with texts: simple words, no exaggeration.')]
 
 /** An AI that works in this shop with the key of its provider. */
 export function EmployeeForm({ team, employee, onSaved, onCancel }: { team: Team; employee?: Employee; onSaved: (team: Team) => void; onCancel: () => void }) {
@@ -76,11 +77,11 @@ export function EmployeeForm({ team, employee, onSaved, onCancel }: { team: Team
           void run(async () => onSaved(await api.put<Team>(`/ai-employees/${id}`, { ...access, name, style, model, mostPerDay: Number(mostPerDay) })))
         }}
       >
-        <h2>{employee ? `Change ${employee.name}` : 'An AI in this shop'}</h2>
-        <Field label="Name" error={fieldError(error, 'name')}>
-          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="Mai" required />
+        <h2>{employee ? t('Change {name}', { name: employee.name }) : t('An AI in this shop')}</h2>
+        <Field label={t('Name')} error={fieldError(error, 'name')}>
+          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder={t('Mai')} required />
         </Field>
-        <Field label="Provider" error={fieldError(error, 'provider')}>
+        <Field label={t('Provider')} error={fieldError(error, 'provider')}>
           <select value={provider.key} onChange={(e) => choose(team.providers.find((p) => p.key === e.target.value)!)}>
             {team.providers.map((p) => (
               <option key={p.key} value={p.key}>
@@ -90,29 +91,27 @@ export function EmployeeForm({ team, employee, onSaved, onCancel }: { team: Team
           </select>
         </Field>
         {isTyped && (
-          <Field label="Address" error={fieldError(error, 'address')}>
+          <Field label={t('Address')} error={fieldError(error, 'address')}>
             <input value={address} onChange={(e) => setAddress(e.target.value)} placeholder="https://openrouter.ai/api/v1" required />
           </Field>
         )}
         {!hasLocal && (
-          <p className="muted">An AI on a computer of yours, such as Ollama or LM Studio, works too. Whoever runs the server sets its address as Ai:LocalAddress, and then it is in this list.</p>
+          <p className="muted">{t('An AI on a computer of yours, such as Ollama or LM Studio, works too. Whoever runs the server sets its address as Ai:LocalAddress, and then it is in this list.')}</p>
         )}
-        {!provider.needsKey && <p className="muted">It needs no key and costs nothing, but it is slower. Take a model that can use tools, and give it a context of 32,000 tokens or more.</p>}
+        {!provider.needsKey && <p className="muted">{t('It needs no key and costs nothing, but it is slower. Take a model that can use tools, and give it a context of 32,000 tokens or more.')}</p>}
         {provider.needsKey && (
-          <Field label="Key" error={fieldError(error, 'key')}>
-            <input type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} placeholder={keepsKey ? 'Saved. Leave it empty to keep it.' : ''} required={!keepsKey} />
+          <Field label={t('Key')} error={fieldError(error, 'key')}>
+            <input type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} placeholder={keepsKey ? t('Saved. Leave it empty to keep it.') : ''} required={!keepsKey} />
           </Field>
         )}
         {provider.keysPage && (
           <p className="muted">
-            You make one at{' '}
-            <a href={provider.keysPage} target="_blank" rel="noopener noreferrer">
+            {t('You make one at {link}. Set a monthly limit there, too.', { link: <a href={provider.keysPage} target="_blank" rel="noopener noreferrer">
               {new URL(provider.keysPage).host}
-            </a>
-            . Set a monthly limit there, too.
+            </a> })}
           </p>
         )}
-        <Field label="Model" error={fieldError(error, 'model')}>
+        <Field label={t('Model')} error={fieldError(error, 'model')}>
           <select
             value={isTyping ? otherModel : model}
             onChange={(e) => {
@@ -121,7 +120,7 @@ export function EmployeeForm({ team, employee, onSaved, onCancel }: { team: Team
             }}
           >
             {provider.models.length > 0 && (
-              <optgroup label="Well known">
+              <optgroup label={t('Well known')}>
                 {provider.models.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.name}: {m.fits.toLowerCase()}
@@ -130,7 +129,7 @@ export function EmployeeForm({ team, employee, onSaved, onCancel }: { team: Team
               </optgroup>
             )}
             {loaded && (
-              <optgroup label="All of your key">
+              <optgroup label={t('All of your key')}>
                 {loaded
                   .filter((m) => !provider.models.some((known) => known.id === m))
                   .map((m) => (
@@ -138,29 +137,29 @@ export function EmployeeForm({ team, employee, onSaved, onCancel }: { team: Team
                   ))}
               </optgroup>
             )}
-            <option value={otherModel}>Type another one…</option>
+            <option value={otherModel}>{t('Type another one…')}</option>
           </select>
         </Field>
         {isTyping && (
-          <Field label="Name of the model">
+          <Field label={t('Name of the model')}>
             <input value={model} onChange={(e) => setModel(e.target.value)} maxLength={100} required />
           </Field>
         )}
         <p>
           <button type="button" className="secondary" disabled={busy || (provider.needsKey && !key && !keepsKey)} onClick={() => void run(async () => setLoaded(await api.post<string[]>('/ai-employees/models', { ...access, id })))}>
-            {loaded ? `${loaded.length} models loaded` : 'Load all models of this key'}
+            {loaded ? t('{loaded} models loaded', { loaded: loaded.length }) : t('Load all models of this key')}
           </button>
         </p>
-        <Field label="How it works (optional)" error={fieldError(error, 'style')}>
+        <Field label={t('How it works (optional)')} error={fieldError(error, 'style')}>
           <textarea rows={3} maxLength={500} value={style} onChange={(e) => setStyle(e.target.value)} placeholder={styles[team.designers.length % styles.length]} />
         </Field>
-        <Field label="Wishes in a day, at most" error={fieldError(error, 'mostPerDay')}>
+        <Field label={t('Wishes in a day, at most')} error={fieldError(error, 'mostPerDay')}>
           <input type="number" min={1} max={200} value={mostPerDay} onChange={(e) => setMostPerDay(e.target.value)} required />
         </Field>
         <div className="tools">
-          <button disabled={busy}>{busy ? 'Trying it…' : 'Try it and save'}</button>
+          <button disabled={busy}>{busy ? t('Trying it…') : t('Try it and save')}</button>
           <button type="button" className="secondary" onClick={onCancel}>
-            Back
+            {t('Back')}
           </button>
         </div>
         <ErrorBox error={error} />
@@ -176,7 +175,7 @@ export function EmployeeCard({ employee, team, now, onEdit, onChanged }: { emplo
   const provider = team.providers.find((p) => p.key === employee.provider)
   const model = provider?.models.find((m) => m.id === employee.model)?.name ?? employee.model
   const isDone = employee.doneToday >= employee.mostPerDay
-  const [state, tone] = employee.problem ? ['Cannot work', 'bad'] : employee.isPaused ? ['On a break', undefined] : now ? ['Works', 'wait'] : isDone ? ['Done for today', 'wait'] : ['Ready', 'good']
+  const [state, tone] = employee.problem ? [t('Cannot work'), 'bad'] : employee.isPaused ? [t('On a break'), undefined] : now ? [t('Works'), 'wait'] : isDone ? [t('Done for today'), 'wait'] : [t('Ready'), 'good']
   return (
     <section className="card" aria-label={employee.name}>
       <h3>{employee.name}</h3>
@@ -190,43 +189,43 @@ export function EmployeeCard({ employee, team, now, onEdit, onChanged }: { emplo
           “{now.text}” <span className="muted">{now.steps.at(-1)?.text}</span>
         </p>
       )}
-      {employee.problem && <p className="error">{employee.problem} Change it and save to start it anew.</p>}
+      {employee.problem && <p className="error">{t('{problem} Change it and save to start it anew.', { problem: employee.problem })}</p>}
       {employee.style && <p className="muted">{employee.style}</p>}
       <dl>
-        <dt>Works</dt>
-        <dd>In this shop</dd>
-        <dt>Model</dt>
+        <dt>{t('Works')}</dt>
+        <dd>{t('In this shop')}</dd>
+        <dt>{t('Model')}</dt>
         <dd>{model}</dd>
-        <dt>Provider</dt>
+        <dt>{t('Provider')}</dt>
         <dd>{provider?.name ?? employee.provider}</dd>
-        <dt>In 24 hours</dt>
+        <dt>{t('In 24 hours')}</dt>
         <dd>
-          {employee.doneToday} of {employee.mostPerDay} wishes
+          {t('{doneToday} of {mostPerDay} wishes', { doneToday: employee.doneToday, mostPerDay: employee.mostPerDay })}
         </dd>
-        <dt>Here since</dt>
+        <dt>{t('Here since')}</dt>
         <dd>{formatTime(employee.createdAt)}</dd>
       </dl>
       <div className="tools">
-        <button type="button" className="secondary" disabled={busy} aria-label={`Change ${employee.name}`} onClick={onEdit}>
-          Change
+        <button type="button" className="secondary" disabled={busy} aria-label={t('Change {name}', { name: employee.name })} onClick={onEdit}>
+          {t('Change')}
         </button>
         <button
           type="button"
           className="secondary"
           disabled={busy}
-          aria-label={employee.isPaused ? `Call ${employee.name} back` : `Give ${employee.name} a break`}
+          aria-label={employee.isPaused ? t('Call {name} back', { name: employee.name }) : t('Give {name} a break', { name: employee.name })}
           onClick={() => void run(async () => onChanged(await api.post<Team>(`/ai-employees/${employee.id}/${employee.isPaused ? 'call-back' : 'pause'}`, {})))}
         >
-          {employee.isPaused ? 'Call back' : 'Break'}
+          {employee.isPaused ? t('Call back') : t('Break')}
         </button>
         <button
           type="button"
           className="plain"
           disabled={busy}
-          aria-label={`Remove ${employee.name}`}
-          onClick={() => confirm(`Remove ${employee.name}${provider?.needsKey === false ? '' : ' and forget the key'}?`) && void run(async () => onChanged(await api.post<Team>(`/ai-employees/${employee.id}/remove`, {})))}
+          aria-label={t('Remove {name}', { name: employee.name })}
+          onClick={() => confirm(t('Remove {name}{part}?', { name: employee.name, part: provider?.needsKey === false ? '' : t(' and forget the key') })) && void run(async () => onChanged(await api.post<Team>(`/ai-employees/${employee.id}/remove`, {})))}
         >
-          Remove
+          {t('Remove')}
         </button>
       </div>
       <ErrorBox error={error} />

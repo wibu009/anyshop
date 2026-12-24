@@ -4,6 +4,7 @@ import { api } from '../../../shared/api/client'
 import { useAction } from '../../../shared/hooks/use-action'
 import { ErrorBox } from '../../../shared/ui/error-box'
 import { Field } from '../../../shared/ui/field'
+import { t } from '../../../shared/i18n/t'
 
 export function SignInPage({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
   const { busy, error, run } = useAction()
@@ -11,7 +12,7 @@ export function SignInPage({ onSignedIn }: { onSignedIn: () => Promise<void> }) 
   const [password, setPassword] = useState('')
   return (
     <main className="alone">
-      <h1>Sign in to AnyShop</h1>
+      <h1>{t('Sign in to AnyShop')}</h1>
       <form
         className="card"
         onSubmit={(e) => {
@@ -22,10 +23,10 @@ export function SignInPage({ onSignedIn }: { onSignedIn: () => Promise<void> }) 
           })
         }}
       >
-        <Field label="Email">
+        <Field label={t('Email')}>
           <input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
         </Field>
-        <Field label="Password">
+        <Field label={t('Password')}>
           <input
             type="password"
             autoComplete="current-password"
@@ -34,7 +35,7 @@ export function SignInPage({ onSignedIn }: { onSignedIn: () => Promise<void> }) 
             required
           />
         </Field>
-        <button disabled={busy}>Sign in</button>
+        <button disabled={busy}>{t('Sign in')}</button>
         {canUsePasskeys() && (
           <p>
             <button
@@ -48,7 +49,7 @@ export function SignInPage({ onSignedIn }: { onSignedIn: () => Promise<void> }) 
                 })
               }
             >
-              Use a passkey
+              {t('Use a passkey')}
             </button>
           </p>
         )}

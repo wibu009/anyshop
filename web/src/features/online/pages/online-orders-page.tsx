@@ -5,6 +5,7 @@ import { usePages } from '../../../shared/hooks/use-pages'
 import { formatMoney, formatTime } from '../../../shared/lib/format'
 import { ErrorBox } from '../../../shared/ui/error-box'
 import { OlderButton } from '../../../shared/ui/older-button'
+import { t } from '../../../shared/i18n/t'
 
 function OrderTable({ isOpen }: { isOpen: boolean }) {
   const orders = usePages<OnlineOrderSummary>(`/online-orders?open=${isOpen}`, (o) => o.id)
@@ -17,17 +18,17 @@ function OrderTable({ isOpen }: { isOpen: boolean }) {
   return (
     <>
       <ErrorBox error={orders.error} />
-      {orders.items?.length === 0 && <p>{isOpen ? 'Nothing to do. New orders from the web shop appear here.' : 'There are no online orders yet.'}</p>}
+      {orders.items?.length === 0 && <p>{isOpen ? t('Nothing to do. New orders from the web shop appear here.') : t('There are no online orders yet.')}</p>}
       {orders.items && orders.items.length > 0 && (
         <div className="table">
           <table>
             <thead>
               <tr>
-                <th>Number</th>
-                <th>Next step</th>
-                <th>Customer</th>
-                <th>Ordered</th>
-                <th className="number">Total</th>
+                <th>{t('Number')}</th>
+                <th>{t('Next step')}</th>
+                <th>{t('Customer')}</th>
+                <th>{t('Ordered')}</th>
+                <th className="number">{t('Total')}</th>
               </tr>
             </thead>
             <tbody>
@@ -42,8 +43,8 @@ function OrderTable({ isOpen }: { isOpen: boolean }) {
                       <span className="state" data-tone={tone}>
                         {step}
                       </span>
-                      {order.payBefore && <div className="muted">until {formatTime(order.payBefore)}</div>}
-                      {order.confirmBefore && <div className="muted">ends {formatTime(order.confirmBefore)}</div>}
+                      {order.payBefore && <div className="muted">{t('until {payBefore}', { payBefore: formatTime(order.payBefore) })}</div>}
+                      {order.confirmBefore && <div className="muted">{t('ends {confirmBefore}', { confirmBefore: formatTime(order.confirmBefore) })}</div>}
                     </td>
                     <td>
                       {order.customer}
@@ -67,13 +68,13 @@ export function OnlineOrdersPage() {
   const [isOpen, setIsOpen] = useState(true)
   return (
     <>
-      <h1>Online orders</h1>
-      <div className="tabs" role="group" aria-label="Which orders">
+      <h1>{t('Online orders')}</h1>
+      <div className="tabs" role="group" aria-label={t('Which orders')}>
         <button type="button" className="secondary" aria-pressed={isOpen} onClick={() => setIsOpen(true)}>
-          To do
+          {t('To do')}
         </button>
         <button type="button" className="secondary" aria-pressed={!isOpen} onClick={() => setIsOpen(false)}>
-          All
+          {t('All')}
         </button>
       </div>
       <OrderTable key={String(isOpen)} isOpen={isOpen} />

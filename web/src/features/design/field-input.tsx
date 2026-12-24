@@ -7,6 +7,8 @@ import type { Product, ProductType } from '../catalog/types'
 import type { Item } from '../configuration/types'
 import { useLoad } from '../../shared/hooks/use-load'
 import { fromWall, toWall } from '../../shared/lib/shop-time'
+import { t } from '../../shared/i18n/t'
+import { say } from '../../shared/i18n/say'
 
 interface Props {
   field: Field
@@ -20,12 +22,12 @@ function ImageInput({ value, onChange, label }: { value: string; onChange: (valu
   return (
     <div className="image-input">
       {value && <img src={pictureUrl(value)} alt="" />}
-      <button type="button" className="secondary" aria-label={`Choose: ${label}`} onClick={() => setIsChoosing(true)}>
-        {value ? 'Change' : 'Choose a picture'}
+      <button type="button" className="secondary" aria-label={t('Choose: {label}', { label })} onClick={() => setIsChoosing(true)}>
+        {value ? t('Change') : t('Choose a picture')}
       </button>
       {value && (
-        <button type="button" className="plain" aria-label={`Remove: ${label}`} onClick={() => onChange('')}>
-          Remove
+        <button type="button" className="plain" aria-label={t('Remove: {label}', { label })} onClick={() => onChange('')}>
+          {t('Remove')}
         </button>
       )}
       {isChoosing && (
@@ -53,28 +55,28 @@ function ListInput({ field, value, types, onChange }: Props) {
   }
   return (
     <fieldset className="list-input">
-      <legend>{field.name}</legend>
+      <legend>{say(field.name)}</legend>
       {items.map((item, index) => (
         <details key={index} open={items.length < 4}>
           <summary>
-            {index + 1}. {String(item.title ?? item.question ?? item.label ?? item.text ?? item.name ?? item.caption ?? (item.percent === undefined ? '' : `${String(item.percent)}% off`)).slice(0, 40)}
+            {index + 1}. {String(item.title ?? item.question ?? item.label ?? item.text ?? item.name ?? item.caption ?? (item.percent === undefined ? '' : t('{percent}% off', { percent: String(item.percent) }))).slice(0, 40)}
           </summary>
           <FieldInputs fields={field.fields ?? []} value={item} types={types} onChange={(key, next) => replace(index, (old) => ({ ...old, [key]: next }))} />
           <div className="tools">
             <button type="button" className="plain" disabled={index === 0} onClick={() => move(index, -1)}>
-              Up
+              {t('Up')}
             </button>
             <button type="button" className="plain" disabled={index === items.length - 1} onClick={() => move(index, 1)}>
-              Down
+              {t('Down')}
             </button>
             <button type="button" className="plain" onClick={() => replace(index, () => undefined)}>
-              Remove
+              {t('Remove')}
             </button>
           </div>
         </details>
       ))}
       <button type="button" className="secondary" disabled={items.length >= (field.maxItems ?? 0)} onClick={() => onChange([...items, {}])}>
-        Add to {field.name.toLowerCase()}
+        {t('Add to {name}', { name: say(field.name).toLowerCase() })}
       </button>
     </fieldset>
   )
@@ -98,7 +100,7 @@ function ProductInput({ id, value, onChange }: { id: string; value: string; onCh
         id={id}
         list={`${id}-products`}
         value={typed ?? (chosen ? labelOf(chosen) : '')}
-        placeholder="Type a name"
+        placeholder={t('Type a name')}
         aria-invalid={!value}
         onChange={(e) => {
           setTyped(e.target.value)
@@ -110,7 +112,7 @@ function ProductInput({ id, value, onChange }: { id: string; value: string; onCh
       <datalist id={`${id}-products`}>
         {[...labels.keys()].map((label) => <option key={label} value={label} />)}
       </datalist>
-      {data && !value && <small className="field-error">Choose a product from the list.</small>}
+      {data && !value && <small className="field-error">{t('Choose a product from the list.')}</small>}
     </>
   )
 }
@@ -150,7 +152,7 @@ function FieldInput(props: Props) {
             />
             <output htmlFor={id}>
               {text}
-              {field.unit}
+              {say(field.unit)}
             </output>
           </span>
         )
@@ -161,7 +163,7 @@ function FieldInput(props: Props) {
           <select id={id} value={text} onChange={(e) => onChange(e.target.value)}>
             {field.choices?.map((choice) => (
               <option key={choice.value} value={choice.value}>
-                {choice.name}
+                {say(choice.name)}
               </option>
             ))}
           </select>
@@ -169,7 +171,7 @@ function FieldInput(props: Props) {
       case 'ProductType':
         return (
           <select id={id} value={text} onChange={(e) => onChange(e.target.value)}>
-            <option value="">{field.onlyIf ? 'Choose…' : 'All products'}</option>
+            <option value="">{field.onlyIf ? t('Choose…') : t('All products')}</option>
             {types.filter((t) => !t.isArchived).map((type) => (
               <option key={type.key} value={type.key}>
                 {type.name}
@@ -184,14 +186,14 @@ function FieldInput(props: Props) {
       case 'LongText':
         return <textarea id={id} rows={4} value={text} maxLength={field.maxLength ?? undefined} onChange={(e) => onChange(e.target.value)} />
       case 'Image':
-        return <ImageInput value={text} onChange={onChange} label={field.name} />
+        return <ImageInput value={text} onChange={onChange} label={say(field.name)} />
       default:
         return (
           <input
             id={id}
             value={text}
             maxLength={field.maxLength ?? 500}
-            placeholder={field.kind === 'Link' ? '/products or https://…' : field.kind === 'Video' ? 'https://www.youtube.com/watch?v=…' : undefined}
+            placeholder={field.kind === 'Link' ? t('/products or https://…') : field.kind === 'Video' ? 'https://www.youtube.com/watch?v=…' : undefined}
             onChange={(e) => onChange(field.kind === 'Link' || field.kind === 'Video' ? e.target.value.trim() : e.target.value)}
           />
         )
@@ -199,9 +201,9 @@ function FieldInput(props: Props) {
   }
   return (
     <div className="design-field" data-kind={field.kind}>
-      <label htmlFor={id}>{field.name}</label>
+      <label htmlFor={id}>{say(field.name)}</label>
       {input()}
-      {field.description && <small className="muted">{field.description}</small>}
+      {field.description && <small className="muted">{say(field.description)}</small>}
     </div>
   )
 }
@@ -219,7 +221,7 @@ export function FieldInputs(props: { fields: Field[]; value: Item; types: Produc
   if (groups.length === 1) return inputs(groups[0]!)
   return groups.map((group, i) => (
     <details key={group} className="field-group" open={i === 0}>
-      <summary>{group}</summary>
+      <summary>{say(group)}</summary>
       {inputs(group)}
     </details>
   ))

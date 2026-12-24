@@ -8,12 +8,13 @@ import { formatMoney, formatNumber, shopCurrency } from '../../../shared/lib/for
 import { ErrorBox } from '../../../shared/ui/error-box'
 import { Field, fieldError } from '../../../shared/ui/field'
 import { MoneyInput } from '../../../shared/ui/money-input'
+import { t } from '../../../shared/i18n/t'
 
 const kinds: Record<string, string> = {
-  Rent: 'Rent', Wages: 'Wages', Utilities: 'Electricity, water, internet', Transport: 'Transport', Marketing: 'Advertising', Supplies: 'Bags, paper and other supplies', Repairs: 'Repairs', Fees: 'Fees',
-  Taxes: 'Taxes that are a cost, such as for the shop sign', PaidTaxes: 'Income tax and VAT that you paid (no cost)', Other: 'Something else',
+  Rent: t('Rent'), Wages: t('Wages'), Utilities: t('Electricity, water, internet'), Transport: t('Transport'), Marketing: t('Advertising'), Supplies: t('Bags, paper and other supplies'), Repairs: t('Repairs'), Fees: t('Fees'),
+  Taxes: t('Taxes that are a cost, such as for the shop sign'), PaidTaxes: t('Income tax and VAT that you paid (no cost)'), Other: t('Something else'),
 }
-const payers: Record<string, string> = { Bank: 'The bank account of the shop', Drawer: 'Cash from a drawer', Owner: 'The owner, privately' }
+const payers: Record<string, string> = { Bank: t('The bank account of the shop'), Drawer: t('Cash from a drawer'), Owner: t('The owner, privately') }
 
 const empty = { kind: 'Rent', text: '', partner: '', document: '', total: '', taxRate: '', paidFrom: 'Bank' }
 
@@ -34,8 +35,8 @@ export function ExpensesPage() {
   const set = (field: keyof typeof empty) => (e: { target: { value: string } }) => setEntry((now) => ({ ...now, [field]: e.target.value }))
   return (
     <>
-      <h1>Expenses</h1>
-      <p className="muted">What you paid for other things than goods, such as rent and electricity. Goods count when you receive them. It all ends up in the <a href="#/books">books</a>.</p>
+      <h1>{t('Expenses')}</h1>
+      <p className="muted">{t('What you paid for other things than goods, such as rent and electricity. Goods count when you receive them. It all ends up in the {link}.', { link: <a href="#/books">{t('books')}</a> })}</p>
       <form
         className="card wide"
         onSubmit={(e) => {
@@ -50,10 +51,10 @@ export function ExpensesPage() {
         }}
       >
         <div className="expense-form">
-          <Field label="Day on the document" error={fieldError(error, 'day')}>
+          <Field label={t('Day on the document')} error={fieldError(error, 'day')}>
             <input type="date" value={day} max={today} onChange={(e) => setDay(e.target.value)} required />
           </Field>
-          <Field label="What for" error={fieldError(error, 'kind')}>
+          <Field label={t('What for')} error={fieldError(error, 'kind')}>
             <select value={entry.kind} onChange={set('kind')}>
               {Object.entries(kinds).map(([key, name]) => (
                 <option key={key} value={key}>
@@ -62,16 +63,16 @@ export function ExpensesPage() {
               ))}
             </select>
           </Field>
-          <Field label="Description" error={fieldError(error, 'text')}>
-            <input value={entry.text} onChange={set('text')} maxLength={200} required placeholder="Rent for December" />
+          <Field label={t('Description')} error={fieldError(error, 'text')}>
+            <input value={entry.text} onChange={set('text')} maxLength={200} required placeholder={t('Rent for December')} />
           </Field>
-          <Field label="Amount, with tax" error={fieldError(error, 'total')}>
+          <Field label={t('Amount, with tax')} error={fieldError(error, 'total')}>
             <MoneyInput value={entry.total} onChange={(total) => setEntry((now) => ({ ...now, total }))} required />
           </Field>
-          <Field label="Tax rate in % (optional)" error={fieldError(error, 'taxRate')}>
+          <Field label={t('Tax rate in % (optional)')} error={fieldError(error, 'taxRate')}>
             <input type="number" min={0} max={100} step="any" value={entry.taxRate} onChange={set('taxRate')} placeholder="0" />
           </Field>
-          <Field label="Paid from" error={fieldError(error, 'paidFrom')}>
+          <Field label={t('Paid from')} error={fieldError(error, 'paidFrom')}>
             <select value={entry.paidFrom} onChange={set('paidFrom')}>
               {Object.entries(payers).map(([key, name]) => (
                 <option key={key} value={key}>
@@ -80,19 +81,19 @@ export function ExpensesPage() {
               ))}
             </select>
           </Field>
-          <Field label="Paid to (optional)" error={fieldError(error, 'partner')}>
+          <Field label={t('Paid to (optional)')} error={fieldError(error, 'partner')}>
             <input value={entry.partner} onChange={set('partner')} maxLength={200} />
           </Field>
-          <Field label="Number of the invoice (optional)" error={fieldError(error, 'document')}>
+          <Field label={t('Number of the invoice (optional)')} error={fieldError(error, 'document')}>
             <input value={entry.document} onChange={set('document')} maxLength={60} />
           </Field>
         </div>
-        {entry.paidFrom === 'Drawer' && <p className="muted">Take the cash out of the drawer on the page “Cash shifts”, too. The cash book gets it from there.</p>}
-        <button disabled={busy}>Write it down</button>
+        {entry.paidFrom === 'Drawer' && <p className="muted">{t('Take the cash out of the drawer on the page “Cash shifts”, too. The cash book gets it from there.')}</p>}
+        <button disabled={busy}>{t('Write it down')}</button>
         <ErrorBox error={error} />
       </form>
       <div className="expense-month">
-        <Field label="Month">
+        <Field label={t('Month')}>
           <select value={month} onChange={(e) => setMonth(Number(e.target.value))}>
             {months.map((m, i) => (
               <option key={m.name} value={i}>
@@ -103,17 +104,17 @@ export function ExpensesPage() {
         </Field>
       </div>
       <ErrorBox error={expenses.error} />
-      {expenses.data?.expenses.length === 0 && <p>Nobody wrote anything down for this month.</p>}
+      {expenses.data?.expenses.length === 0 && <p>{t('Nobody wrote anything down for this month.')}</p>}
       {expenses.data && expenses.data.expenses.length > 0 && (
         <div className="table">
           <table>
             <thead>
               <tr>
-                <th>Day</th>
-                <th>What for</th>
-                <th>Paid to</th>
-                <th className="number">Tax</th>
-                <th className="number">Amount</th>
+                <th>{t('Day')}</th>
+                <th>{t('What for')}</th>
+                <th>{t('Paid to')}</th>
+                <th className="number">{t('Tax')}</th>
+                <th className="number">{t('Amount')}</th>
                 <th />
               </tr>
             </thead>
@@ -125,8 +126,8 @@ export function ExpensesPage() {
                     {e.text}
                     <div className="muted">
                       {kinds[e.kind] ?? e.kind}
-                      {e.reversesId && ', reverses another entry'}
-                      {e.isReversed && ', reversed'}
+                      {e.reversesId && t(', reverses another entry')}
+                      {e.isReversed && t(', reversed')}
                     </div>
                   </td>
                   <td>
@@ -144,9 +145,9 @@ export function ExpensesPage() {
                         type="button"
                         className="plain"
                         disabled={busy}
-                        aria-label={`Reverse ${e.text}`}
+                        aria-label={t('Reverse {text}', { text: e.text })}
                         onClick={() => {
-                          const reason = prompt('What was wrong? The entry stays, and another one takes it back.')
+                          const reason = prompt(t('What was wrong? The entry stays, and another one takes it back.'))
                           if (reason?.trim())
                             void run(async () => {
                               await api.post(`/expenses/${e.id}/reverse`, { id: crypto.randomUUID(), reason })
@@ -154,7 +155,7 @@ export function ExpensesPage() {
                             })
                         }}
                       >
-                        Reverse
+                        {t('Reverse')}
                       </button>
                     )}
                   </td>

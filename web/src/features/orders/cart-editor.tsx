@@ -9,6 +9,7 @@ import { api } from '../../shared/api/client'
 import { useLoad } from '../../shared/hooks/use-load'
 import { formatMoney, formatNumber } from '../../shared/lib/format'
 import { Field } from '../../shared/ui/field'
+import { t } from '../../shared/i18n/t'
 
 type OfferedPiece = Pick<Piece, 'serial' | 'note'>
 
@@ -29,10 +30,10 @@ function SerialInput({ line, name, pieces, onChange }: SerialProps & { pieces?: 
   return (
     <>
       <input
-        aria-label={`Serial number of ${name}`}
+        aria-label={t('Serial number of {name}', { name })}
         value={line.serial}
         list={listId}
-        placeholder="Serial number"
+        placeholder={t('Serial number')}
         onChange={(e) => onChange(e.target.value)}
       />
       <datalist id={listId}>
@@ -74,10 +75,10 @@ export function CartPicker({ cart, onChange, onScanning, catalog, levels, locati
     try {
       const found = offline ? offline.scan(scanned) : await api.get<Scan>(`/counter-sales/scan?locationId=${locationId}&code=${encodeURIComponent(scanned)}`)
       const item = catalog.find(found.variantId)
-      if (!item) throw new Error('This product is new. Reload the page and scan it again.')
+      if (!item) throw new Error(t('This product is new. Reload the page and scan it again.'))
       onChange((now) => addToCart(now, item, found.serial ?? ''))
     } catch (e) {
-      setFailed((all) => [...all, `${scanned}: ${e instanceof Error ? e.message : 'Something went wrong.'}`])
+      setFailed((all) => [...all, `${scanned}: ${e instanceof Error ? e.message : t('Something went wrong.')}`])
     }
   }
 
@@ -100,7 +101,7 @@ export function CartPicker({ cart, onChange, onScanning, catalog, levels, locati
   return (
     <>
       <div className="scan">
-        <Field label="Scan or type a barcode, SKU or serial number">
+        <Field label={t('Scan or type a barcode, SKU or serial number')}>
           <input
             value={code}
             autoComplete="off"
@@ -115,9 +116,9 @@ export function CartPicker({ cart, onChange, onScanning, catalog, levels, locati
           />
         </Field>
         <button type="button" className="secondary" onClick={() => (scan(code), setCode(''))}>
-          Add
+          {t('Add')}
         </button>
-        <Field label="Add a product">
+        <Field label={t('Add a product')}>
           <select
             value=""
             onChange={(e) => {
@@ -125,12 +126,12 @@ export function CartPicker({ cart, onChange, onScanning, catalog, levels, locati
               if (item) onChange((now) => addToCart(now, item))
             }}
           >
-            <option value="">Choose…</option>
+            <option value="">{t('Choose…')}</option>
             {catalog.items
               .filter((v) => v.hasSerials || !cart.lines.some((l) => l.variantId === v.id))
               .map((v) => (
                 <option key={v.id} value={v.id}>
-                  {v.name} ({v.sku}){levels && `, ${formatNumber(onHand(v.id))} in stock`}
+                  {v.name} ({v.sku}){levels && t(', {id} in stock', { id: formatNumber(onHand(v.id)) })}
                 </option>
               ))}
           </select>
@@ -138,14 +139,14 @@ export function CartPicker({ cart, onChange, onScanning, catalog, levels, locati
       </div>
       {failed.length > 0 && (
         <div className="error" role="alert">
-          <strong>Not in the cart:</strong>
+          <strong>{t('Not in the cart:')}</strong>
           <ul>
             {failed.map((message, index) => (
               <li key={index}>{message}</li>
             ))}
           </ul>
           <button type="button" className="secondary" onClick={() => setFailed([])}>
-            OK
+            {t('OK')}
           </button>
         </div>
       )}
@@ -162,7 +163,7 @@ export function CartLines({ cart, onChange, catalog, locationId, quote, offline 
   if (cart.lines.length === 0) return null
   return (
     <>
-      <ul className="cart-lines" aria-label="Cart">
+      <ul className="cart-lines" aria-label={t('Cart')}>
         {cart.lines.map((line, index) => {
           const item = catalog.find(line.variantId)
           const name = item?.name
@@ -182,7 +183,7 @@ export function CartLines({ cart, onChange, catalog, locationId, quote, offline 
               <button
                 type="button"
                 className="plain cart-remove"
-                aria-label={`Remove ${name}`}
+                aria-label={t('Remove {name}', { name })}
                 onClick={() => onChange((now) => ({ ...now, lines: now.lines.filter((l) => l.id !== line.id) }))}
               >
                 <Sign name="close" />
@@ -196,25 +197,25 @@ export function CartLines({ cart, onChange, catalog, locationId, quote, offline 
                   )
                 ) : (
                   <span className="stepper">
-                    <button type="button" className="plain" aria-label={`One less of ${name}`} disabled={!isWhole || Number(line.quantity) <= 1} onClick={() => change(line.id, { quantity: step(line.quantity, -1) })}>
+                    <button type="button" className="plain" aria-label={t('One less of {name}', { name })} disabled={!isWhole || Number(line.quantity) <= 1} onClick={() => change(line.id, { quantity: step(line.quantity, -1) })}>
                       <Sign name="minus" />
                     </button>
                     <input
-                      aria-label={`Quantity of ${name}`}
+                      aria-label={t('Quantity of {name}', { name })}
                       value={line.quantity}
                       inputMode="decimal"
                       onChange={(e) => change(line.id, { quantity: e.target.value })}
                     />
-                    <button type="button" className="plain" aria-label={`One more of ${name}`} disabled={!isWhole} onClick={() => change(line.id, { quantity: step(line.quantity, 1) })}>
+                    <button type="button" className="plain" aria-label={t('One more of {name}', { name })} disabled={!isWhole} onClick={() => change(line.id, { quantity: step(line.quantity, 1) })}>
                       <Sign name="plus" />
                     </button>
                   </span>
                 )}
                 <input
                   className="cart-discount"
-                  aria-label={`Discount on ${name}`}
+                  aria-label={t('Discount on {name}', { name })}
                   value={line.discount}
-                  placeholder="Discount"
+                  placeholder={t('Discount')}
                   onChange={(e) => change(line.id, { discount: e.target.value })}
                 />
               </div>
@@ -223,7 +224,7 @@ export function CartLines({ cart, onChange, catalog, locationId, quote, offline 
         })}
       </ul>
       <div className="cart-all">
-        <Field label="Discount on everything">
+        <Field label={t('Discount on everything')}>
           <input
             value={cart.discount}
             placeholder="10% or 5000"
@@ -231,7 +232,7 @@ export function CartLines({ cart, onChange, catalog, locationId, quote, offline 
           />
         </Field>
         {(cart.discount || cart.lines.some((l) => l.discount)) && (
-          <Field label="Reason for the discount">
+          <Field label={t('Reason for the discount')}>
             <input
               value={cart.discountReason}
               maxLength={200}
@@ -242,7 +243,7 @@ export function CartLines({ cart, onChange, catalog, locationId, quote, offline 
       </div>
       {quote && (quote.discount !== '0' || quote.tax !== '0') && (
         <p className="muted">
-          Before discounts {formatMoney(quote.subtotal)}, discounts {formatMoney(quote.discount)}, tax {formatMoney(quote.tax)}
+          {t('Before discounts {subtotal}, discounts {discount}, tax {tax}', { subtotal: formatMoney(quote.subtotal), discount: formatMoney(quote.discount), tax: formatMoney(quote.tax) })}
         </p>
       )}
     </>

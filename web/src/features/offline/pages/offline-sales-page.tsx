@@ -9,8 +9,10 @@ import { formatMoney, formatNumber, formatTime } from '../../../shared/lib/forma
 import { ActorName } from '../../../shared/ui/actor-name'
 import { ErrorBox } from '../../../shared/ui/error-box'
 import { Field, fieldError } from '../../../shared/ui/field'
+import { t } from '../../../shared/i18n/t'
+import { say } from '../../../shared/i18n/say'
 
-const states = { Waiting: ['Waits for you', 'wait'], Allowed: ['Allowed', 'good'], Blocked: ['Blocked', undefined] } as const
+const states = { Waiting: [t('Waits for you'), 'wait'], Allowed: [t('Allowed'), 'good'], Blocked: [t('Blocked'), undefined] } as const
 
 /** Which browsers may sell without a connection. Only the owner decides. */
 function Tills() {
@@ -23,14 +25,13 @@ function Tills() {
     })
   return (
     <section>
-      <h2>Tills</h2>
+      <h2>{t('Tills')}</h2>
       <p className="muted">
-        What an allowed till sends goes into the books with the prices it used. Allow only computers of the shop, and block one that is lost. People ask for it
-        on the page “Till without a connection”.
+        {t('What an allowed till sends goes into the books with the prices it used. Allow only computers of the shop, and block one that is lost. People ask for it on the page “Till without a connection”.')}
       </p>
       <ErrorBox error={loadError ?? error} />
       {dialog}
-      {data?.length === 0 && <p>Nobody has asked for one.</p>}
+      {data?.length === 0 && <p>{t('Nobody has asked for one.')}</p>}
       <div className="columns">
         {data?.map((till) => {
           const [text, tone] = states[till.status]
@@ -43,18 +44,18 @@ function Tills() {
                 </span>
               </p>
               <dl>
-                <dt>Order numbers</dt>
+                <dt>{t('Order numbers')}</dt>
                 <dd>{till.prefix}…</dd>
-                <dt>Asked for by</dt>
+                <dt>{t('Asked for by')}</dt>
                 <dd>
                   <ActorName actor={till.requestedBy} />, {formatTime(till.requestedAt)}
                 </dd>
-                <dt>Last sale sent</dt>
-                <dd>{till.lastSaleAt ? formatTime(till.lastSaleAt) : 'Never'}</dd>
+                <dt>{t('Last sale sent')}</dt>
+                <dd>{till.lastSaleAt ? formatTime(till.lastSaleAt) : t('Never')}</dd>
               </dl>
               {till.status === 'Waiting' && (
-                <button type="button" disabled={busy} aria-label={`Allow ${till.name}`} onClick={() => decide(till.id, 'allow')}>
-                  Allow
+                <button type="button" disabled={busy} aria-label={t('Allow {name}', { name: till.name })} onClick={() => decide(till.id, 'allow')}>
+                  {t('Allow')}
                 </button>
               )}{' '}
               {till.status !== 'Blocked' && (
@@ -62,10 +63,10 @@ function Tills() {
                   type="button"
                   className="secondary"
                   disabled={busy}
-                  aria-label={`Block ${till.name}`}
-                  onClick={() => confirm(`Block ${till.name} for good?`) && decide(till.id, 'block')}
+                  aria-label={t('Block {name}', { name: till.name })}
+                  onClick={() => confirm(t('Block {name} for good?', { name: till.name })) && decide(till.id, 'block')}
                 >
-                  Block
+                  {t('Block')}
                 </button>
               )}
             </section>
@@ -85,12 +86,12 @@ function SaleCard({ sale, onChanged }: { sale: ReceivedSale; onChanged: () => Pr
       await onChanged()
     })
   return (
-    <section className="card" aria-label={`Sale ${sale.number}`}>
+    <section className="card" aria-label={t('Sale {number}', { number: sale.number })}>
       <h3>
         {sale.isInTheBooks ? <a href={`#/orders/${sale.id}`}>{sale.number}</a> : sale.number}, {formatMoney(sale.total)}
       </h3>
       <p>
-        <ActorName actor={sale.soldBy} /> at {sale.till}, {formatTime(sale.soldAt)}
+        <ActorName actor={sale.soldBy} />{' '}{t('at {till}, {soldAt}', { till: sale.till, soldAt: formatTime(sale.soldAt) })}
       </p>
       <ul>
         {sale.lines.map((line, i) => (
@@ -101,22 +102,22 @@ function SaleCard({ sale, onChanged }: { sale: ReceivedSale; onChanged: () => Pr
         ))}
       </ul>
       {sale.problems.length > 0 && (
-        <ul className="warning" aria-label="Problems">
+        <ul className="warning" aria-label={t('Problems')}>
           {sale.problems.map((problem, i) => (
-            <li key={i}>{problem}</li>
+            <li key={i}>{say(problem)}</li>
           ))}
         </ul>
       )}
-      <p className="muted">{sale.isInTheBooks ? 'It is in the books. Correct what is needed, for example count the goods.' : 'It is not in the books yet: no order, no money and no change of the stock.'}</p>
-      <Field label={sale.isInTheBooks ? 'Note (optional)' : 'Note, needed if it did not happen'} error={fieldError(error, 'note')}>
+      <p className="muted">{sale.isInTheBooks ? t('It is in the books. Correct what is needed, for example count the goods.') : t('It is not in the books yet: no order, no money and no change of the stock.')}</p>
+      <Field label={sale.isInTheBooks ? t('Note (optional)') : t('Note, needed if it did not happen')} error={fieldError(error, 'note')}>
         <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} />
       </Field>
       <button type="button" disabled={busy} onClick={() => review(true)}>
-        {sale.isInTheBooks ? 'Done' : 'It is real, record it'}
+        {sale.isInTheBooks ? t('Done') : t('It is real, record it')}
       </button>{' '}
       {!sale.isInTheBooks && (
         <button type="button" className="secondary" disabled={busy} onClick={() => review(false)}>
-          It did not happen
+          {t('It did not happen')}
         </button>
       )}
       <ErrorBox error={error} />
@@ -128,10 +129,10 @@ function Reviews() {
   const { data, error, reload } = useLoad<ReceivedSale[]>('/offline-sales?open=true')
   return (
     <section>
-      <h2>To look at</h2>
-      <p className="muted">These sales happened without a connection, and something about them does not fit.</p>
+      <h2>{t('To look at')}</h2>
+      <p className="muted">{t('These sales happened without a connection, and something about them does not fit.')}</p>
       <ErrorBox error={error} />
-      {data?.length === 0 && <p>There is nothing to look at.</p>}
+      {data?.length === 0 && <p>{t('There is nothing to look at.')}</p>}
       <div className="columns">
         {data?.map((sale) => (
           <SaleCard key={sale.id} sale={sale} onChanged={reload} />
@@ -145,7 +146,7 @@ export function OfflineSalesPage() {
   const user = useUser()
   return (
     <>
-      <h1>Offline sales</h1>
+      <h1>{t('Offline sales')}</h1>
       {can(user, 'ReviewOfflineSales') && user.type === 'Human' && <Reviews />}
       {user.isOwner && user.type === 'Human' && <Tills />}
     </>

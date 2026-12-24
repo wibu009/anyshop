@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useMemo } from 'react'
 import { Falling } from './components/falling'
 import { Shell } from './components/shell'
 import { CartPage } from './pages/cart-page'
@@ -19,13 +19,16 @@ import type { Front, Kind } from './types'
 import { api, ApiError } from '../shared/api/client'
 import { setShopFormat } from '../shared/lib/format'
 import { ErrorBoundary } from '../shared/ui/error-boundary'
+import { t } from '../shared/i18n/t'
+import { language } from '../shared/i18n/language'
+import { useBrightness, withBrightness } from './brightness'
 
 /** Somebody who tries out a draft must not order anything by accident. */
 function NoOrders() {
   return (
     <div className="inner simple">
-      <h1>This is only a draft</h1>
-      <p>Nobody can order here. The real shop is at the same address, without this link.</p>
+      <h1>{t('This is only a draft')}</h1>
+      <p>{t('Nobody can order here. The real shop is at the same address, without this link.')}</p>
     </div>
   )
 }
@@ -110,7 +113,10 @@ export function App() {
   const { state: published, error } = useShopState()
   const draft = usePreview()
   const { pathname } = useLocation()
-  const state = published && draft ? { ...published, front: { ...published.front, ...draft.front }, draftPages: draft.pages } : published
+  const brightness = useBrightness()
+  const seen = useMemo(() => published && draft ? { ...published, front: { ...published.front, ...draft.front }, draftPages: draft.pages } : published, [published, draft])
+  // Whoever designs the shop, or looks at a draft, sees exactly what was designed.
+  const state = useMemo(() => (!seen || isPreview || isSharedDraft || seen.front.theme.brightness === false ? seen : { ...seen, front: { ...seen.front, theme: withBrightness(seen.front.theme, brightness) } }), [seen, brightness])
   const theme = state?.front.theme
   useEffect(() => {
     if (theme) loadFonts(theme)
@@ -120,15 +126,15 @@ export function App() {
     const isClosed = error instanceof ApiError && error.status === 404
     return (
       <div className="closed">
-        <h1>{!isClosed ? 'The shop does not answer' : isSharedDraft ? 'This link has ended' : 'This shop is not open yet'}</h1>
-        <p>{!isClosed ? 'Check your connection and load the page again.' : isSharedDraft ? 'Ask for a new one. Links to a draft work for a short time.' : 'Please come back later.'}</p>
+        <h1>{!isClosed ? t('The shop does not answer') : isSharedDraft ? t('This link has ended') : t('This shop is not open yet')}</h1>
+        <p>{!isClosed ? t('Check your connection and load the page again.') : isSharedDraft ? t('Ask for a new one. Links to a draft work for a short time.') : t('Please come back later.')}</p>
       </div>
     )
   }
   if (!state || !theme || (isPreview && !draft)) return <div className="loading" aria-busy="true" />
   return (
     <div className="shop" style={themeStyle(theme)} {...themeAttributes(theme)} {...(isSharedDraft && { 'data-motion': 'none' })}>
-      {state.draftEndsAt && <p className="draft-note">Draft: only people with this link see it, until {new Date(state.draftEndsAt).toLocaleTimeString('en', { timeStyle: 'short' })}.</p>}
+      {state.draftEndsAt && <p className="draft-note">{t('Draft: only people with this link see it, until {part}.', { part: new Date(state.draftEndsAt).toLocaleTimeString(language, { timeStyle: 'short' }) })}</p>}
       <ShopContext value={state}>
         <Shell>
           <ErrorBoundary key={pathname}>

@@ -1,6 +1,8 @@
 import type { OrderSummary } from './types'
 import { formatMoney, formatTime } from '../../shared/lib/format'
 import { ActorName } from '../../shared/ui/actor-name'
+import { t } from '../../shared/i18n/t'
+import { say } from '../../shared/i18n/say'
 
 export function OrderTable({ orders }: { orders: OrderSummary[] }) {
   return (
@@ -8,13 +10,13 @@ export function OrderTable({ orders }: { orders: OrderSummary[] }) {
       <table>
         <thead>
           <tr>
-            <th>Number</th>
-            <th>Time</th>
-            <th>From</th>
-            <th>Order</th>
-            <th>Payment</th>
-            <th className="number">Total</th>
-            <th>Sold by</th>
+            <th>{t('Number')}</th>
+            <th>{t('Time')}</th>
+            <th>{t('From')}</th>
+            <th>{t('State')}</th>
+            <th>{t('Payment')}</th>
+            <th className="number">{t('Total')}</th>
+            <th>{t('Sold by')}</th>
           </tr>
         </thead>
         <tbody>
@@ -24,15 +26,15 @@ export function OrderTable({ orders }: { orders: OrderSummary[] }) {
                 <a href={`#/orders/${order.id}`}>{order.number}</a>
               </td>
               <td>{formatTime(order.createdAt)}</td>
-              <td>{order.channel === 'Online' ? 'Web shop' : 'Counter'}</td>
+              <td>{order.channel === 'Online' ? t('Web shop') : t('Counter')}</td>
               <td>
                 <span className="state" data-tone={order.status === 'Completed' ? 'good' : order.status === 'Cancelled' ? undefined : 'wait'}>
-                  {order.status}
+                  {say(order.status)}
                 </span>
               </td>
               <td>
                 <span className="state" data-tone={{ Paid: 'good', Unpaid: 'wait', PartiallyPaid: 'wait' }[order.paymentStatus]}>
-                  {order.paymentStatus.replace(/(?<=[a-z])(?=[A-Z])/g, ' ')}
+                  {say(order.paymentStatus).replace(/(?<=[a-z])(?=[A-Z])/g, ' ')}
                 </span>
               </td>
               <td className="number">{formatMoney(order.total, order.currency)}</td>

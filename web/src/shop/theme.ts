@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react'
+import { isDark } from './color'
 import type { Theme } from './types'
 
 const sans = 'system-ui, sans-serif'
@@ -68,6 +69,7 @@ export function themeStyle(theme: Theme): CSSProperties {
   const scale = Number(theme.headingScale)
   const button: Record<string, string> = { same: px('radius'), square: '0', pill: '999px' }
   return {
+    colorScheme: isDark(String(theme.page)) ? 'dark' : 'light',
     '--page': theme.page,
     '--surface': theme.surface,
     '--text': theme.text,

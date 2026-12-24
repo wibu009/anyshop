@@ -85,7 +85,7 @@ test('the web shop and the counter share the last pieces, and a failed delivery 
   await expect(visitor.getByText('good', { exact: true })).toBeVisible()
   await visitor.getByRole('button', { name: 'Add to cart' }).click()
   await visitor.getByRole('link', { name: 'Go to the cart' }).click()
-  await visitor.getByRole('link', { name: 'Order', exact: true }).click()
+  await visitor.getByRole('link', { name: 'Order now', exact: true }).click()
   await fillContact(visitor)
   await visitor.getByRole('button', { name: 'Order now' }).click()
   await expect(visitor.getByRole('heading', { name: /Thank you/ })).toBeVisible()

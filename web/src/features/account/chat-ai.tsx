@@ -5,6 +5,7 @@ import { api } from '../../shared/api/client'
 import { formatTime } from '../../shared/lib/format'
 import { ErrorBox } from '../../shared/ui/error-box'
 import { Field, fieldError } from '../../shared/ui/field'
+import { t } from '../../shared/i18n/t'
 
 export interface ChatKey {
   name: string
@@ -30,13 +31,13 @@ export function ChatForm({ onCreated }: { onCreated: (key: ChatKey) => void }) {
           })
         }}
       >
-        <Field label="Name" error={fieldError(error, 'name')}>
+        <Field label={t('Name')} error={fieldError(error, 'name')}>
           <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} />
         </Field>
-        <Field label="Days until the key expires (1 to 90)" error={fieldError(error, 'daysValid')}>
+        <Field label={t('Days until the key expires (1 to 90)')} error={fieldError(error, 'daysValid')}>
           <input type="number" min={1} max={90} value={daysValid} onChange={(e) => setDaysValid(e.target.value)} required />
         </Field>
-        <button disabled={busy}>Create key</button>
+        <button disabled={busy}>{t('Create key')}</button>
         <ErrorBox error={error} />
       </form>
       {/* It has a form of its own. */}
@@ -52,13 +53,13 @@ export function ChatCard({ assistant, onChanged }: { assistant: AiAssistant; onC
       <h3>{assistant.name}</h3>
       <p>
         <span className="state" data-tone={isOver(assistant) ? undefined : 'good'}>
-          {assistant.revokedAt ? 'Disconnected' : isOver(assistant) ? 'Key expired' : 'Connected'}
+          {assistant.revokedAt ? t('Disconnected') : isOver(assistant) ? t('Key expired') : t('Connected')}
         </span>
       </p>
       <dl>
-        <dt>Responsible</dt>
+        <dt>{t('Responsible')}</dt>
         <dd>{assistant.responsible}</dd>
-        <dt>Key expires</dt>
+        <dt>{t('Key expires')}</dt>
         <dd>{formatTime(assistant.expiresAt)}</dd>
       </dl>
       {!isOver(assistant) && (
@@ -67,7 +68,7 @@ export function ChatCard({ assistant, onChanged }: { assistant: AiAssistant; onC
             type="button"
             className="secondary"
             disabled={busy}
-            aria-label={`Disconnect ${assistant.name}`}
+            aria-label={t('Disconnect {name}', { name: assistant.name })}
             onClick={() =>
               void run(async () => {
                 await api.post(`/ai-assistants/${assistant.id}/revoke`)
@@ -75,7 +76,7 @@ export function ChatCard({ assistant, onChanged }: { assistant: AiAssistant; onC
               })
             }
           >
-            Disconnect
+            {t('Disconnect')}
           </button>
         </div>
       )}
