@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { contrast } from '../src/shop/color'
 import { moods, paletteFrom, type Mood } from '../src/features/design/palette'
 import { cashAmounts } from '../src/features/orders/cash-amounts'
-import { approveAndPublish, open, openAsOwner, signIn } from './helpers'
+import { approveAndPublish, open, openAsOwner, openShift, publishType, sandbox, signIn } from './helpers'
 
 // The milestone 10 acceptance check in docs/ROADMAP.md.
 
@@ -21,12 +21,13 @@ test('somebody in a hurry and somebody who likes to play both get their shop', a
   }).toPass()
   await expect(shop.getByText('New every week')).toBeVisible()
 
-  // A sticker follows the mouse, and the form knows where it is.
+  // A sticker follows the mouse, and the form knows where it is. Every run drags it to another place, so there is always
+  // something to publish.
   const sticker = shop.locator('.piece[data-what=sticker]')
   const before = (await sticker.boundingBox())!
   await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2)
   await page.mouse.down()
-  await page.mouse.move(before.x + before.width / 2 - 80, before.y + before.height / 2 + 30, { steps: 5 })
+  await page.mouse.move(before.x + before.width / 2 - 75 - (Date.now() % 60), before.y + before.height / 2 + 30, { steps: 5 })
   await page.mouse.up()
   await expect.poll(async () => Math.round((await sticker.boundingBox())!.x - before.x)).toBeLessThan(-70)
   await page.getByRole('button', { name: 'Undo' }).click()
@@ -86,4 +87,45 @@ test('the till offers amounts that people really hand over', () => {
     for (const amount of cashAmounts(total)) expect(Number(amount)).toBeGreaterThanOrEqual(Number(total))
   }
   expect(cashAmounts('0')).toEqual([])
+})
+
+test('a scanner never presses a button, and Enter never takes the money', async ({ browser, page }) => {
+  const id = Date.now().toString(36)
+  await publishType(browser, `AI - Till ${id}`)
+  await signIn(page)
+  await openShift(page)
+  const type = ((await (await page.request.get('/api/product-types')).json()) as { id: string; name: string; attributes: { key: string; required: boolean }[] }[]).find((t) => t.name === `AI - Till ${id}`)!
+  const locationId = ((await (await page.request.get('/api/locations')).json()) as { id: string; name: string }[]).find((l) => l.name === sandbox)!.id
+  for (const name of ['Tapped', 'Scanned']) {
+    const attributes = Object.fromEntries(type.attributes.filter((a) => a.required).map((a) => [a.key, 'AI']))
+    const reply = await page.request.post('/api/products', { data: { productTypeId: type.id, name: `AI - ${name} ${id}`, sku: `${name}-${id}`, price: '10000', attributes, options: {} } })
+    const variantId = ((await reply.json()) as { variants: { id: string }[] }).variants[0]!.id
+    await page.request.post('/api/goods-receipts', { data: { id: crypto.randomUUID(), locationId, lines: [{ variantId, quantity: '9', unitCost: '5000' }] } })
+  }
+
+  await open(page, 'Sell')
+  await page.getByLabel('Location').selectOption({ label: sandbox })
+  await page.getByLabel('Find a product to tap').fill(`Tapped ${id}`)
+  await page.locator('.tile').click()
+  // The scanner types as if it were a keyboard, while the tile still has the focus.
+  await page.keyboard.type(`Scanned-${id}`)
+  await page.keyboard.press('Enter')
+  await expect(page.getByLabel(`Quantity of AI - Scanned ${id}`)).toHaveValue('1')
+  await expect(page.getByLabel(`Quantity of AI - Tapped ${id}`)).toHaveValue('1')
+  await page.getByRole('button', { name: `One more of AI - Tapped ${id}` }).click()
+  await page.keyboard.type(`Scanned-${id}`)
+  await page.keyboard.press('Enter')
+  await expect(page.getByLabel(`Quantity of AI - Scanned ${id}`)).toHaveValue('2')
+  await expect(page.getByLabel(`Quantity of AI - Tapped ${id}`)).toHaveValue('2')
+
+  // Enter in a field takes the only product that fits, or does nothing.
+  await expect(page.getByText('Total: 40,000 VND')).toBeVisible()
+  await page.getByLabel('Find a product to tap').fill(`Tapped ${id}`)
+  await page.getByLabel('Find a product to tap').press('Enter')
+  await expect(page.getByText('Total: 50,000 VND')).toBeVisible()
+  await page.getByLabel(`Quantity of AI - Tapped ${id}`).press('Enter')
+  await page.getByLabel('Cash received').press('Enter')
+  await expect(page.getByText('Sold.')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Take cash and complete sale' }).click()
+  await expect(page.getByText('Sold.')).toBeVisible()
 })

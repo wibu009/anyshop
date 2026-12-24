@@ -3,6 +3,7 @@ import { addToCart, emptyCart, readCart, type Cart } from '../cart'
 import { CartPicker } from '../cart-editor'
 import { ProductTiles } from '../product-tiles'
 import { SaleSlip } from '../sale-slip'
+import { keepEnter } from '../scanner'
 import type { Order, Quote, SaleLine } from '../types'
 import { useCatalog } from '../../catalog/use-catalog'
 import { LocationSelect } from '../../inventory/location-select'
@@ -86,8 +87,8 @@ export function SellPage() {
       <h1>Sell at the counter</h1>
       <ErrorBox error={catalog.error ?? locations.error ?? levels.error} />
       {sale.unanswered && <UnansweredNotice what="sale" onRetry={() => void sale.retry(done)} onDiscard={sale.discard} />}
-      {sold && <SoldNotice order={sold} />}
       <form
+        onKeyDown={keepEnter}
         onSubmit={(e) => {
           e.preventDefault()
           if (!quote || !content) return
@@ -129,6 +130,7 @@ export function SellPage() {
             onCash={setCashReceived}
             cashError={fieldError(sale.error, 'cashReceived')}
             isReady={Boolean(quote && locationId) && !isScanning}
+            done={sold && <SoldNotice order={sold} />}
           />
         </fieldset>
       </form>

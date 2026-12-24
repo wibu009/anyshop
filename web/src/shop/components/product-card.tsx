@@ -24,6 +24,10 @@ function QuickAdd({ product }: { product: ProductSummary }) {
   if (!product.variantId || !product.isInStock) return null
   const { variantId, slug, name, imageIds } = product
   return (
+    <>
+    <span className="hidden" role="status">
+      {added > 0 && `${name} is in the cart.`}
+    </span>
     <button
       type="button"
       className="quick-add"
@@ -36,6 +40,7 @@ function QuickAdd({ product }: { product: ProductSummary }) {
     >
       <Icon key={added} name={added > 0 ? 'check' : 'plus'} />
     </button>
+    </>
   )
 }
 
@@ -52,7 +57,7 @@ export function ProductCard({ product }: { product: ProductSummary }) {
         }}
       >
         <span className="card-picture">
-          <ProductPicture id={product.imageIds[0]} name={product.name} kind={product.kind} />
+          <ProductPicture id={product.imageIds[0]} name={product.name} />
           {second && (
             <span className="second-picture">
               <ProductPicture id={second} name={product.name} />

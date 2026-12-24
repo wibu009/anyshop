@@ -5,9 +5,9 @@ import { useShop } from '../shop-context'
 export const imageUrl = (id: string) => `/api/web-shop/media/${id}`
 
 /** A product without a picture gets a drawn cover or its first letters, so a new shop does not look empty. */
-export function ProductPicture({ id, name, kind, isMain }: { id?: string; name: string; kind?: string; isMain?: boolean }) {
+export function ProductPicture({ id, name, isMain }: { id?: string; name: string; isMain?: boolean }) {
   const { theme } = useShop().front
-  if (!id && theme.covers !== 'letters') return <Cover name={name} kind={kind} />
+  if (!id && theme.covers !== 'letters') return <Cover name={name} />
   if (!id) {
     const letters = name.split(/\s+/).slice(0, 2).map((word) => word[0]).join('')
     return (

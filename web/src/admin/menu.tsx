@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { enterRoom } from './display'
 import { Sign } from './sign'
 import { can } from '../features/account/user-context'
 import type { User } from '../features/account/types'
@@ -8,7 +7,6 @@ type Entry = [key: string, label: string, isShown: (user: User) => boolean]
 
 interface Section {
   name: string
-  /** Its sign, and the name of its color. */
   sign: string
   entries: Entry[]
 }
@@ -100,10 +98,12 @@ const sectionOf = (shown: Section[], page = '') => shown.find((s) => s.entries.s
 export function Rail({ user, current }: { user: User; current?: string }) {
   const shown = shownTo(user)
   const active = sectionOf(shown, current)
-  const room = active?.sign ?? 'home'
-  useEffect(() => enterRoom(room), [room])
+  const links = useRef<HTMLElement>(null)
+  useEffect(() => {
+    links.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' })
+  }, [active?.name])
   return (
-    <nav aria-label="Main" className="rail-links">
+    <nav ref={links} aria-label="Main" className="rail-links">
       {shown.map((section) => (
         <a key={section.name} href={`#/${section.entries[0]![0]}`} aria-current={section === active ? 'true' : undefined}>
           <Sign name={section.sign} />

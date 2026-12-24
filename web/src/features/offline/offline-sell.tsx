@@ -8,6 +8,7 @@ import { addToCart, emptyCart, readCart, type Cart, type SellItem } from '../ord
 import { CartPicker } from '../orders/cart-editor'
 import { ProductTiles } from '../orders/product-tiles'
 import { SaleSlip } from '../orders/sale-slip'
+import { keepEnter } from '../orders/scanner'
 import { Receipt } from '../orders/receipt'
 import { useAction } from '../../shared/hooks/use-action'
 import { formatMoney, formatTime } from '../../shared/lib/format'
@@ -205,6 +206,7 @@ export function OfflineSell({ remembered, onLeave }: { remembered: Remembered; o
         </>
       )}
       <form
+        onKeyDown={keepEnter}
         className="no-print"
         onSubmit={(e) => {
           e.preventDefault()

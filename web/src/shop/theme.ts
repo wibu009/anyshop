@@ -74,6 +74,10 @@ export function themeStyle(theme: Theme): CSSProperties {
     '--muted': theme.muted,
     '--line': theme.line,
     '--accent': theme.accent,
+    // The same once more. A block with a dark background changes those above, but a light card on it needs these.
+    '--card-muted': theme.muted,
+    '--card-line': theme.line,
+    '--card-accent': theme.accent,
     '--on-accent': theme.onAccent,
     '--highlight': theme.highlight,
     '--header': theme.headerBackground,

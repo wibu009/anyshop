@@ -13,7 +13,15 @@ export function ProductTiles({ items, cart, onChoose }: { items: SellItem[]; car
   const found = items.filter((item) => !item.isArchived && words.every((word) => plain(`${item.name} ${item.sku}`).includes(word)))
   return (
     <section aria-label="Products to tap">
-      <input type="search" aria-label="Find a product to tap" placeholder="Find a product" value={text} onChange={(e) => setText(e.target.value)} />
+      <input type="search" aria-label="Find a product to tap" placeholder="Find a product" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => {
+          if (e.key !== 'Enter') return
+          e.preventDefault()
+          // Enter takes the only product that fits.
+          if (words.length > 0 && found.length === 1) {
+            onChoose(found[0]!)
+            setText('')
+          }
+        }} />
       <div className="tiles">
         {found.slice(0, most).map((item) => {
           const image = item.product.imageIds[0]

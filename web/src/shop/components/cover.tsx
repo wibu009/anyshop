@@ -29,7 +29,7 @@ const drawings: ((n: number) => ReactNode)[] = [
   // Hills
   (n) => (
     <>
-      <circle cx={88 - (n % 40)} cy="72" r="13" className="c" />
+      <circle cx={88 - (n % 40)} cy="84" r="11" className="c" />
       <path d="M0 122 Q30 84 62 116 T120 104 V160 H0Z" className="b" />
       <path d="M0 144 Q38 116 72 140 T120 132 V160 H0Z" className="d" />
     </>
@@ -37,7 +37,7 @@ const drawings: ((n: number) => ReactNode)[] = [
   // Folded paper
   (n) => (
     <>
-      <path d={`M0 ${96 + (n % 22)} L120 58 V160 H0Z`} className="b" />
+      <path d={`M0 ${96 + (n % 22)} L120 70 V160 H0Z`} className="b" />
       <path d={`M0 ${96 + (n % 22)} L78 160 H0Z`} className="d" />
     </>
   ),
@@ -66,16 +66,15 @@ const turns = [0, 28, -34, 62, 150, 196, -70, 110]
 const tones = ['deep', 'soft', 'bright']
 
 /** A product without a picture gets a cover of its own, in colors that fit the accent of the shop. */
-export function Cover({ name, kind }: { name: string; kind?: string }) {
+export function Cover({ name }: { name: string }) {
   const n = hash(name)
   const style = { '--turn': `${turns[(n >>> 7) % turns.length]}` } as CSSProperties
   return (
-    <span className="picture cover" data-tone={tones[(n >>> 3) % tones.length]} data-length={name.length > 34 ? 'long' : name.length > 14 ? 'normal' : 'short'} style={style} aria-hidden="true">
-      <svg viewBox="0 0 120 160" preserveAspectRatio="xMidYMax slice">
+    <span className="picture cover" data-tone={tones[(n >>> 3) % tones.length]} data-length={name.length > 28 ? 'long' : name.length > 10 ? 'normal' : 'short'} style={style} aria-hidden="true">
+      <svg viewBox="0 64 120 96" preserveAspectRatio="xMidYMin slice">
         {drawings[n % drawings.length]!(n >>> 5)}
       </svg>
       <span className="cover-name">{name}</span>
-      {kind && <span className="cover-kind">{kind}</span>}
     </span>
   )
 }

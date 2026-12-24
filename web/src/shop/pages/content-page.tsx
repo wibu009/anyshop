@@ -1,5 +1,6 @@
 import { NotFound } from './not-found'
 import { BlockView } from '../blocks/block-view'
+import { isOver } from '../blocks/countdown'
 import { useShop } from '../shop-context'
 import type { Block, FrontPage } from '../types'
 import { ApiError } from '../../shared/api/client'
@@ -8,7 +9,8 @@ import { useTitle } from '../use-title'
 import { shopName } from '../../shared/lib/format'
 
 export function Blocks({ page }: { page: FrontPage }) {
-  return page.page.blocks.map((block, index) => <BlockView key={`${block.type}-${index}`} block={block} images={page.images} index={index} />)
+  const shown = page.page.blocks.flatMap((block, index) => (isOver(block) ? [] : [{ block, index }]))
+  return shown.map(({ block, index }, i) => <BlockView key={`${block.type}-${index}`} block={block} images={page.images} index={index} isFirst={i === 0} />)
 }
 
 function PublishedPage({ pageKey }: { pageKey: string }) {

@@ -66,7 +66,7 @@ function Fan({ kind }: { kind: string }) {
               prepareTransition(e.currentTarget.querySelector('.picture'))
             }}
           >
-            <ProductPicture id={product.imageIds[0]} name={product.name} kind={product.kind} isMain />
+            <ProductPicture id={product.imageIds[0]} name={product.name} isMain />
           </Link>
         </li>
       ))}
@@ -455,7 +455,8 @@ function backgroundOf(block: Block): CSSProperties | undefined {
 
 const titleSizes = ['huge', 'small']
 
-export function BlockView({ block, images, index }: { block: Block; images: PageImage[]; index: number }) {
+/** @param isFirst The first visible block has the main heading of the page. */
+export function BlockView({ block, images, index, isFirst }: { block: Block; images: PageImage[]; index: number; isFirst: boolean }) {
   const { theme } = useShop().front
   const View = views[block.type]
   if (!View) return null
@@ -475,7 +476,7 @@ export function BlockView({ block, images, index }: { block: Block; images: Page
       data-index={index}
     >
       <div className="inner">
-        <View block={block} isFirst={index === 0} describe={(id) => images.find((i) => i.id === id)?.description ?? ''} />
+        <View block={block} isFirst={isFirst} describe={(id) => images.find((i) => i.id === id)?.description ?? ''} />
       </div>
     </section>
   )

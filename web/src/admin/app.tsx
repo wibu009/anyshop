@@ -311,7 +311,8 @@ export function App() {
     <div className="frame">
       <header className="rail">
         <a className="mark" href="#/home" aria-label={shopName()} title={shopName()}>
-          {[...shopName()][0]?.toUpperCase()}
+          <span aria-hidden="true">{[...shopName()][0]?.toUpperCase()}</span>
+          <span>{shopName()}</span>
         </a>
         <Rail user={user} current={path[0]} />
       </header>

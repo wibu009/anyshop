@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { Sign } from '../../admin/sign'
 import { addToCart, type Cart, type CartLine, type SellItem } from './cart'
+import { useScanner } from './scanner'
 import type { Quote, Scan } from './types'
 import { pictureUrl } from '../design/pictures'
 import type { Piece, StockLevel } from '../inventory/types'
@@ -81,9 +82,8 @@ export function CartPicker({ cart, onChange, onScanning, catalog, levels, locati
   }
 
   // The field is free again at once and scans wait for each other, because a scanner is faster than the network.
-  const scan = () => {
-    const scanned = code.trim()
-    setCode('')
+  const scan = (text: string) => {
+    const scanned = text.trim()
     if (!scanned) return
     const queue = scans.current
     queue.waiting++
@@ -94,6 +94,8 @@ export function CartPicker({ cart, onChange, onScanning, catalog, levels, locati
       onScanning(queue.waiting > 0)
     })
   }
+
+  useScanner(scan)
 
   return (
     <>
@@ -107,11 +109,12 @@ export function CartPicker({ cart, onChange, onScanning, catalog, levels, locati
               // A scanner ends with Enter. That must add the product, not complete the sale.
               if (e.key !== 'Enter') return
               e.preventDefault()
-              scan()
+              scan(code)
+              setCode('')
             }}
           />
         </Field>
-        <button type="button" className="secondary" onClick={scan}>
+        <button type="button" className="secondary" onClick={() => (scan(code), setCode(''))}>
           Add
         </button>
         <Field label="Add a product">

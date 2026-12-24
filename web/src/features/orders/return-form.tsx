@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { emptyCart, readCart, type Cart } from './cart'
 import { CartEditor } from './cart-editor'
+import { keepEnter } from './scanner'
 import type { ExchangeQuote, Order, SaleLine } from './types'
 import { can, useUser } from '../account/user-context'
 import { useCatalog } from '../catalog/use-catalog'
@@ -134,6 +135,7 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
       )}
       <form
         className="card wide"
+        onKeyDown={keepEnter}
         onSubmit={(e) => {
           e.preventDefault()
           void settle()

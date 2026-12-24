@@ -33,7 +33,7 @@ export function Spots({ block, describe }: { block: Block; describe: (id: unknow
           </button>
         ))}
         {active !== undefined && items[active] && (
-          <div className="spot-card" data-left={Number(items[active].x) > 55} data-up={Number(items[active].y) > 60} style={{ left: `${items[active].x}%`, top: `${items[active].y}%` }}>
+          <div className="spot-card" data-left={Number(items[active].x) > 45} data-up={Number(items[active].y) > 60} style={{ left: `${items[active].x}%`, top: `${items[active].y}%` }}>
             {words(active)}
             {items[active].link && <Link href={items[active].link}>Look at it</Link>}
           </div>

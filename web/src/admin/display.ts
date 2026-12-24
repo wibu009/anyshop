@@ -8,7 +8,7 @@ export interface Display {
   size: string
 }
 
-export const accents = ['calm', 'rooms', 'cobalt', 'pine', 'brick', 'plum', 'ink']
+export const accents = ['calm', 'cobalt', 'pine', 'brick', 'plum']
 
 const key = 'anyshop.display'
 const standard: Display = { scheme: 'auto', density: 'roomy', accent: 'calm', size: '16' }
@@ -33,9 +33,6 @@ function apply() {
   root.dataset.accent = display.accent
   root.style.fontSize = `${display.size}px`
 }
-
-/** The room that is open gives the frame its color. */
-export const enterRoom = (room: string) => void (document.documentElement.dataset.room = room)
 
 export function changeDisplay(change: Partial<Display>) {
   display = { ...display, ...change }

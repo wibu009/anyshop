@@ -136,7 +136,7 @@ export function ProductPage({ slug }: { slug: string }) {
     return hint ? (
       <div className="inner product-page" data-layout={theme.productPage} aria-busy="true">
         <div className="pictures main-picture">
-          <ProductPicture id={hint.imageIds[0]} name={hint.name} kind={hint.kind} isMain />
+          <ProductPicture id={hint.imageIds[0]} name={hint.name} isMain />
         </div>
         <div className="facts">
           <p className="eyebrow">{hint.kind}</p>
@@ -157,7 +157,7 @@ export function ProductPage({ slug }: { slug: string }) {
     <>
       <div className="inner product-page" data-layout={theme.productPage}>
         <div className="pictures main-picture">
-          {pictures.length === 0 ? <ProductPicture name={product.name} kind={product.kind} isMain /> : pictures.map((id) => <ProductPicture key={id} id={id} name={product.name} isMain />)}
+          {pictures.length === 0 ? <ProductPicture name={product.name} isMain /> : pictures.map((id) => <ProductPicture key={id} id={id} name={product.name} isMain />)}
           {!showsAll && product.imageIds.length > 1 && (
             <div className="thumbnails">
               {product.imageIds.map((id, i) => (

@@ -41,13 +41,14 @@ export function usePreview() {
       const box = canvas.getBoundingClientRect()
       const [left, top, width] = [piece.style.left, piece.style.top, piece.style.width].map(parseFloat) as [number, number, number]
       const half = (value: number, min: number, max: number) => Math.min(max, Math.max(min, Math.round(value * 2) / 2))
-      // The points on a picture have no width and stay on it.
-      const [least, most] = piece.style.width ? [-20, 100] : [0, 100]
+      // A part of every piece stays on the canvas, so nobody loses one. The points on a picture have no width and stay on it.
+      const isPoint = !piece.style.width
+      const [least, most] = isPoint ? [0, 100] : [Math.max(-20, 6 - width), 94]
       let moved: Record<string, number> | undefined
       const move = (m: PointerEvent) => {
         const [x, y] = [((m.clientX - e.clientX) / box.width) * 100, ((m.clientY - e.clientY) / box.height) * 100]
         if (!moved && Math.hypot(m.clientX - e.clientX, m.clientY - e.clientY) < 4) return
-        moved = isWidth ? { width: half(width + x, 4, 120) } : { x: half(left + x, least, most), y: half(top + y, least, most) }
+        moved = isWidth ? { width: half(width + x, 4, 120) } : { x: half(left + x, least, most), y: half(top + y, isPoint ? 0 : -10, most) }
         if (moved.width !== undefined) piece.style.width = `${moved.width}%`
         else Object.assign(piece.style, { left: `${moved.x}%`, top: `${moved.y}%` })
       }

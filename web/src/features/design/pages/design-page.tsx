@@ -151,17 +151,7 @@ export function DesignPage({ draftId }: { draftId?: string }) {
   }, [step, undo, redo])
 
   const shown = useMemo(() => {
-    if (draft && draft.status !== 'Open') {
-    return (
-      <>
-        <h1>Design</h1>
-        <p className="warning">
-          This draft is {draft.status.toLowerCase()}, so it cannot change any more. <a href="#/design">Start from the published design</a>.
-        </p>
-      </>
-    )
-  }
-  if (!design || !fields.data) return undefined
+    if (!design || !fields.data) return undefined
     const pages = Object.entries(design.pages).map(([key, page]) => ({
       key,
       page: {
@@ -185,6 +175,17 @@ export function DesignPage({ draftId }: { draftId?: string }) {
       },
     }
   }, [design, fields.data, media.data])
+
+  if (draft && draft.status !== 'Open') {
+    return (
+      <>
+        <h1>Design</h1>
+        <p className="warning">
+          This draft is {draft.status.toLowerCase()}, so it cannot change any more. <a href="#/design">Start from the published design</a>.
+        </p>
+      </>
+    )
+  }
 
   const loadError = configuration.error ?? fields.error ?? presets.error ?? types.error ?? media.error
   if (!design || !fields.data || !presets.data || !types.data || !shown) return <ErrorBox error={draftError ?? loadError} />

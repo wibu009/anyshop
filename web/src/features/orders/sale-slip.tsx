@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
 import { CartLines, type CartProps } from './cart-editor'
 import { CashAmounts } from './cash-amounts'
 import type { Quote } from './types'
@@ -15,15 +15,21 @@ interface Props extends CartProps {
   onCash: (amount: string) => void
   cashError?: string
   isReady: boolean
+  /** What happened to the last sale. It stays where the eyes are, until the next product comes. */
+  done?: ReactNode
   /** Something to say above the button. */
   children?: ReactNode
 }
 
 /** The right side of the counter: the cart, the total and the cash. The button always stays on the screen. */
-export function SaleSlip({ quote, error, cashReceived, onCash, cashError, isReady, children, ...cart }: Props) {
+export function SaleSlip({ quote, error, cashReceived, onCash, cashError, isReady, done, children, ...cart }: Props) {
+  const slip = useRef<HTMLElement>(null)
+  const count = cart.cart.lines.length
   return (
-    <aside className="slip" aria-label="Current sale">
-      {cart.cart.lines.length === 0 && (
+    <>
+    <aside ref={slip} className="slip" aria-label="Current sale">
+      {done}
+      {!done && cart.cart.lines.length === 0 && (
         <div className="slip-empty">
           <Sign name="scan" />
           <p>Scan or tap the first product.</p>
@@ -49,5 +55,16 @@ export function SaleSlip({ quote, error, cashReceived, onCash, cashError, isRead
         </button>
       </div>
     </aside>
+      {/* On a small screen, the cart is below the products. */}
+      {count > 0 && (
+        <button type="button" className="to-slip" onClick={() => slip.current?.scrollIntoView({ behavior: 'smooth' })}>
+          <span>
+            {count} {count === 1 ? 'product' : 'products'}
+          </span>
+          <strong>{quote ? formatMoney(quote.total, quote.currency) : '…'}</strong>
+          <span>To the cart</span>
+        </button>
+      )}
+    </>
   )
 }
