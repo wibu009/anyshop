@@ -18,6 +18,8 @@ internal sealed class GatewayPaymentWorker(IGatewayPayments gateway, OnlinePayme
     {
         if (await gateway.AskAsync(subjectId, ct) is not { } news)
         {
+            // Nothing to ask: it is paid, or the owner removed the keys. The first one stays as it is.
+            await gateway.AbandonAsync(subjectId, "The keys were removed before the gateway confirmed anything. Look for this payment in its portal.", ct);
             return null;
         }
 
