@@ -39,7 +39,7 @@ internal sealed class SaveLocationCommandHandler(ILocationRepository locations, 
 
         if (existing is null)
         {
-            var created = Location.Create(command.Id, command.Name, command.Address);
+            var created = Location.Create(command.Id, command.Name, command.Address, command.Latitude, command.Longitude);
             if (!created.IsSuccess)
             {
                 return created.Error;
@@ -50,15 +50,15 @@ internal sealed class SaveLocationCommandHandler(ILocationRepository locations, 
         }
         else
         {
-            var before = new { existing.Name, existing.Address };
-            var changed = existing.Change(command.Name, command.Address);
+            var before = new { existing.Name, existing.Address, existing.Latitude, existing.Longitude };
+            var changed = existing.Change(command.Name, command.Address, command.Latitude, command.Longitude);
             if (!changed.IsSuccess)
             {
                 return changed.Error;
             }
 
             // The answer to the first try got lost.
-            var after = new { existing.Name, existing.Address };
+            var after = new { existing.Name, existing.Address, existing.Latitude, existing.Longitude };
             if (before.Equals(after))
             {
                 return existing.Id;

@@ -12,6 +12,7 @@ import { useAction } from '../../shared/hooks/use-action'
 import { ErrorBox } from '../../shared/ui/error-box'
 import { Field, fieldError } from '../../shared/ui/field'
 import { t } from '../../shared/i18n/t'
+import { describeDays } from '../../shared/lib/journey'
 
 const deliveryNames = { Delivery: [t('Delivery'), t('We send it to you.')], Pickup: [t('Pick up'), t('You collect it in the shop.')] } as const
 const payNames = {
@@ -136,7 +137,7 @@ export function CheckoutPage() {
           <fieldset>
             <legend>{t('How do you want to get it?')}</legend>
             {quote?.deliveryMethods.map((method) => (
-              <Choice key={method} name="delivery" value={method} checked={delivery === method} onChange={() => setDelivery(method)} label={deliveryNames[method][0]} hint={deliveryNames[method][1]} />
+              <Choice key={method} name="delivery" value={method} checked={delivery === method} onChange={() => setDelivery(method)} label={deliveryNames[method][0]} hint={method === 'Pickup' && quote.pickupAt ? [quote.pickupAt.name, quote.pickupAt.address].filter(Boolean).join(', ') : deliveryNames[method][1]} />
             ))}
           </fieldset>
           <fieldset>
@@ -176,6 +177,12 @@ export function CheckoutPage() {
               </li>
             ))}
           </ul>
+          {quote && (
+            <p className="arrives">
+              <span>{delivery === 'Pickup' ? t('Ready to be picked up') : payment === 'OnReceipt' ? t('Arrives') : t('Arrives, if you pay today')}</span>
+              <strong>{describeDays(quote.arrives)}</strong>
+            </p>
+          )}
           {quote && <Totals quote={quote} showDelivery isPickup={delivery === 'Pickup'} />}
           {quote?.problems.map((problem) => (
             <p className="notice" key={problem}>

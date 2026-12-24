@@ -43,6 +43,13 @@ public sealed class Order
     /// <summary>Without the money, the order expires at this moment (rule 5.4). Empty once money arrived.</summary>
     public DateTimeOffset? PayBefore { get; private set; }
 
+    /// <summary>
+    /// The days on which the goods should arrive, or be ready to be picked up. A new date replaces the old one. Empty for a
+    /// counter sale.
+    /// </summary>
+    public DateOnly? ArriveFrom { get; private set; }
+    public DateOnly? ArriveUntil { get; private set; }
+
     /// <summary>When an order without any payment ends, unless a person in the shop keeps it or sends it.</summary>
     public DateTimeOffset? ConfirmBefore { get; private set; }
 
@@ -106,7 +113,7 @@ public sealed class Order
             Id = id, Number = number, Channel = OrderChannel.Online, LocationId = locationId, Status = OrderStatus.Confirmed,
             PaymentStatus = PaymentStatus.Unpaid, FulfillmentStatus = FulfillmentStatus.Unfulfilled, Currency = currency.Code,
             PricesIncludeTax = terms.PricesIncludeTax, Delivery = terms.Delivery, PaymentChoice = terms.Payment, DeliveryFee = terms.DeliveryFee,
-            PayBefore = terms.PayBefore, ConfirmBefore = terms.ConfirmBefore, ReturnDays = terms.ReturnDays, TrackingHash = terms.TrackingHash,
+            PayBefore = terms.PayBefore, ConfirmBefore = terms.ConfirmBefore, ReturnDays = terms.ReturnDays, ArriveFrom = terms.ArriveFrom, ArriveUntil = terms.ArriveUntil, TrackingHash = terms.TrackingHash,
             CreatedAt = now, Actor = Actor.Customer, Fingerprint = fingerprint,
         };
         order._lines.AddRange(lines);
@@ -189,6 +196,9 @@ public sealed class Order
         ConfirmBefore = null;
         return Result.Success;
     }
+
+    /// <summary>What the customer can expect now.</summary>
+    public void Expect(DateOnly from, DateOnly until) => (ArriveFrom, ArriveUntil) = (from, until);
 
     /// <summary>Adds a second link, for someone who knows the number and the phone number. The first link stays valid.</summary>
     public void AllowFinding(string hash) => FoundTrackingHash = hash;

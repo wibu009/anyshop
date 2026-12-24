@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { OwedDeliveryCash, Settlement } from '../types'
+import type { CashShiftSummary } from '../../payments/types'
 import { useLoad } from '../../../shared/hooks/use-load'
 import { useSafeSubmit } from '../../../shared/hooks/use-safe-submit'
 import { formatMoney, formatTime, shopCurrency } from '../../../shared/lib/format'
@@ -18,15 +19,21 @@ export function DeliveryCashPage() {
   const [received, setReceived] = useState('')
   const [note, setNote] = useState('')
   const [isSaved, setIsSaved] = useState(false)
+  const shifts = useLoad<CashShiftSummary[]>('/cash-shifts?open=true').data
+  const [chosenShift, setShift] = useState<string>()
   const settlements = useLoad<Settlement[]>('/delivery-cash/settlements')
   const payout = useSafeSubmit<object, void>('payout', '/delivery-cash/settle')
   const { busy, error } = payout
   const payments = owed.data?.filter((p) => chosen.includes(p.paymentId)) ?? []
+  // Our own people bring the cash back to the shop, and a carrier sends it to the bank.
+  const usual = payments.length > 0 && payments.every((p) => p.carrier === 'Own delivery') ? (shifts?.[0]?.id ?? '') : ''
+  const cashShiftId = chosenShift ?? usual
   const expected = addAmounts(payments.map((p) => p.amount))
   const done = () => {
     setChosen([])
     setReceived('')
     setNote('')
+    setShift(undefined)
     setIsSaved(true)
     void owed.reload()
     void settlements.reload()
@@ -48,7 +55,7 @@ export function DeliveryCashPage() {
           onSubmit={(e) => {
             e.preventDefault()
             setIsSaved(false)
-            void payout.submit({ paymentIds: chosen, received, ...(note.trim() && { note }) }, done)
+            void payout.submit({ paymentIds: chosen, received, ...(note.trim() && { note }), ...(cashShiftId && { cashShiftId }) }, done)
           }}
         >
           <div className="table">
@@ -77,7 +84,7 @@ export function DeliveryCashPage() {
                       <a href={`#/orders/${p.orderId}`}>{p.number}</a>
                     </td>
                     <td>
-                      {p.carrier} {p.trackingCode && <span className="muted">{p.trackingCode}</span>}
+                      {p.carrier === 'Own delivery' ? t('Our own delivery') : p.carrier} {p.trackingCode && <span className="muted">{p.trackingCode}</span>}
                     </td>
                     <td>{formatTime(p.collectedAt)}</td>
                     <td className="number">{formatMoney(p.amount, p.currency)}</td>
@@ -92,6 +99,18 @@ export function DeliveryCashPage() {
               <Field label={t('What arrived at the shop')} error={fieldError(error, 'received')}>
                 <MoneyInput value={received} onChange={setReceived} required />
               </Field>
+              {shifts && shifts.length > 0 && (
+                <Field label={t('Where the money is now')}>
+                  <select value={cashShiftId} onChange={(e) => setShift(e.target.value)}>
+                    <option value="">{t('On the bank account')}</option>
+                    {shifts.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {t('In the drawer {register}', { register: s.register })}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              )}
               <Field label={t('Why, if it is another amount. For example the fee of the carrier')} error={fieldError(error, 'note')}>
                 <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} />
               </Field>

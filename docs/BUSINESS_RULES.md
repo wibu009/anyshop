@@ -66,6 +66,9 @@ An order has three separate statuses because payment and delivery do not happen 
 - 5.11 The web shop sells the stock of one location, which the counter there shares. A sale can only take what is not reserved. Damaged goods and counts are about what is really there, so they look at everything on hand; if an order can then no longer be filled, sending it fails and a person decides.
 - 5.12 A piece with a price of its own is only sold at the counter, because the web shop shows one price per variant.
 - 5.13 A counter sale can wait while the next customer pays. It is only a note in that browser: it is no order, has no number and holds no stock, and its prices are the ones of the moment when it is finished.
+- 5.14 A customer sees the days on which an online order should arrive, or be ready to be picked up: before ordering, and after it on the page of the order. The settings of the shop say how long it takes. An order that is paid in advance counts from the day of the money, and sending it calculates the days again. A new date replaces the old one, and the customer sees that it changed. After the last day, the order counts as late.
+- 5.15 The customer sees every step of the goods, but not why a delivery failed, because staff write that for themselves. Somebody of the shop who brings the goods can share their position with this one customer, during the trip only. The shop keeps the last position for a few minutes and never a way.
+- 5.16 Cash that our own people collect is owed like the cash of a carrier (6.8) until it is in a drawer.
 
 ## 6. Payments and refunds
 
@@ -117,7 +120,7 @@ An order has three separate statuses because payment and delivery do not happen 
 - 10.4 A failed invoice request does not undo a sale. It is retried and shown to the owner.
 - 10.5 Times are stored in UTC. The shop's time zone and closing hour decide the business day. In reports, a sale counts on the day the customer got the goods, and a return on the day it came back. Net sales are without tax. The cost of goods that came back broken or got lost stays with the shop.
 - 10.6 Every order, payment, refund, return, goods receipt, movement and audit entry records its actor: type (`Human`, `AiAgent`, `Integration` or `System`), ID, and the person it acted for, if any.
-- 10.7 The name, phone number and address of an online order are kept apart from the order. People without the permission to see them get a masked phone number and no address. Removing them (10.2) also removes the words of the bank next to a transfer, bank accounts, tracking codes and the reasons people typed. It has to wait while the shop owes the customer money.
+- 10.7 The name, phone number and address of an online order are kept apart from the order. People without the permission to see them get a masked phone number and no address. Removing them (10.2) also removes the words of the bank next to a transfer, bank accounts, tracking codes and the reasons people typed. It has to wait while the shop owes the customer money. Whoever brings an order to a customer sees the contact details of the own deliveries, as long as they are open. The door that a customer shows on the map is as personal as the address, and is removed with it.
 
 ## 11. Books for the accountant
 

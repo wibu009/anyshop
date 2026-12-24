@@ -39,6 +39,11 @@ internal sealed class RemoveContactCommandHandler(
             shipment.Forget();
         }
 
+        foreach (var step in await online.GetStepsAsync(command.OrderId, ct))
+        {
+            step.Forget();
+        }
+
         order.Value.ForgetCancelReason();
         await refunds.ForgetCustomerAsync(command.OrderId, ct);
         audit.Record(new AuditEvent("contact.removed", "Order", command.OrderId.ToString(), $"Removed the personal details of order {order.Value.Number}"));

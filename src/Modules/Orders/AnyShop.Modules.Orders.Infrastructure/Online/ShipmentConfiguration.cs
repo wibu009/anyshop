@@ -18,6 +18,8 @@ internal sealed class ShipmentConfiguration : IEntityTypeConfiguration<Shipment>
         builder.Property(s => s.FailureReason).HasMaxLength(200);
         builder.HasActor(s => s.Actor);
         builder.HasIndex(s => s.OrderId);
+        builder.HasIndex(s => s.CourierId);
+        builder.HasIndex(s => s.TrackingCode);
         builder.HasOne<Order>().WithMany().HasForeignKey(s => s.OrderId).OnDelete(DeleteBehavior.Restrict);
     }
 }

@@ -4,7 +4,7 @@ import type { OnlineOrderSummary, OwedSale } from '../types'
 import { can, useUser } from '../../account/user-context'
 import { useLoad } from '../../../shared/hooks/use-load'
 import { usePages } from '../../../shared/hooks/use-pages'
-import { formatMoney, formatTime } from '../../../shared/lib/format'
+import { formatDay, formatMoney, formatTime } from '../../../shared/lib/format'
 import { ErrorBox } from '../../../shared/ui/error-box'
 import { OlderButton } from '../../../shared/ui/older-button'
 import { t } from '../../../shared/i18n/t'
@@ -46,6 +46,7 @@ function OrderTable({ isOpen }: { isOpen: boolean }) {
                         {step}
                       </span>
                       {order.payBefore && <div className="muted">{t('until {payBefore}', { payBefore: formatTime(order.payBefore) })}</div>}
+                      {order.arriveUntil && <div className="muted">{t('expected until {day}', { day: formatDay(order.arriveUntil) })}</div>}
                       {order.confirmBefore && <div className="muted">{t('ends {confirmBefore}', { confirmBefore: formatTime(order.confirmBefore) })}</div>}
                     </td>
                     <td>

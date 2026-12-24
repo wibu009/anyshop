@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { GatewayPayment, OnlineOrder, Shipment } from './types'
 import { useSensitiveAction } from '../account/use-sensitive-action'
 import { can, useUser } from '../account/user-context'
@@ -17,6 +17,10 @@ import { Field, fieldError } from '../../shared/ui/field'
 import { MoneyInput } from '../../shared/ui/money-input'
 import { UnansweredNotice } from '../../shared/ui/unanswered-notice'
 import { t } from '../../shared/i18n/t'
+import { useLoad } from '../../shared/hooks/use-load'
+import { describeDays, type DeliveryMap } from '../../shared/lib/journey'
+import { DeliveryMapView } from '../../shared/ui/delivery-map'
+import { Journey } from '../../shared/ui/journey'
 
 interface Props {
   order: Order
@@ -70,28 +74,141 @@ function SendForm(props: Props) {
   const { order, online } = props
   const [carrier, setCarrier] = useState(localStorage.getItem('anyshop.carrier') ?? '')
   const [trackingCode, setTrackingCode] = useState('')
+  const [courierId, setCourierId] = useState('')
+  const [arriveUntil, setArriveUntil] = useState('')
+  const couriers = useLoad<{ id: string; name: string }[]>(`/couriers?locationId=${order.locationId}`).data
   const { busy, error, unanswered, notice, send } = useOrderRequest('shipment', '/shipments', props)
   return (
     <form
       className="card"
       onSubmit={(e) => {
         e.preventDefault()
-        localStorage.setItem('anyshop.carrier', carrier)
-        send({ orderId: order.id, carrier, ...(trackingCode.trim() && { trackingCode }) })
+        if (!courierId) localStorage.setItem('anyshop.carrier', carrier)
+        send({ orderId: order.id, ...(courierId ? { courierId } : { carrier, ...(trackingCode.trim() && { trackingCode }) }), ...(arriveUntil && { arriveUntil }) })
       }}
     >
       <h3>{t('Send it')}</h3>
       {notice}
       {online.due !== '0' && <p>{t('The carrier has to collect {due}.', { due: formatMoney(online.due, order.currency) })}</p>}
-      <Field label={t('Carrier')} error={fieldError(error, 'carrier')}>
-        <input value={carrier} onChange={(e) => setCarrier(e.target.value)} required maxLength={100} />
+      {couriers && couriers.length > 0 && (
+        <Field label={t('Who brings it')} error={fieldError(error, 'courierId')}>
+          <select value={courierId} onChange={(e) => setCourierId(e.target.value)}>
+            <option value="">{t('A carrier')}</option>
+            {couriers.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
+      {!courierId && (
+        <>
+          <Field label={t('Carrier')} error={fieldError(error, 'carrier')}>
+            <input value={carrier} onChange={(e) => setCarrier(e.target.value)} required maxLength={100} />
+          </Field>
+          <Field label={t('Tracking code (optional)')} error={fieldError(error, 'trackingCode')}>
+            <input value={trackingCode} onChange={(e) => setTrackingCode(e.target.value)} maxLength={100} />
+          </Field>
+        </>
+      )}
+      <Field label={t('Arrives until (optional, otherwise from the settings)')} error={fieldError(error, 'arriveUntil')}>
+        <input type="date" value={arriveUntil} onChange={(e) => setArriveUntil(e.target.value)} />
       </Field>
-      <Field label={t('Tracking code (optional)')} error={fieldError(error, 'trackingCode')}>
-        <input value={trackingCode} onChange={(e) => setTrackingCode(e.target.value)} maxLength={100} />
-      </Field>
-      <button disabled={busy || unanswered}>{t('The carrier has the goods')}</button>
+      <button disabled={busy || unanswered}>{courierId ? t('The goods are packed, and this person brings them') : t('The carrier has the goods')}</button>
       <ErrorBox error={error} />
     </form>
+  )
+}
+
+const stepNames = { Packed: t('Packed'), AtPlace: t('Arrived at a place on the way'), OutForDelivery: t('On the way to the door'), Delayed: t('It takes longer than planned') }
+
+/** Tells the customer something about the way of the goods. */
+function StepForm({ order, onChanged }: Props) {
+  const isOnTheWay = order.online?.isOnTheWay
+  const kinds = (isOnTheWay ? ['AtPlace', 'OutForDelivery', 'Delayed'] : ['Packed', 'Delayed']) as (keyof typeof stepNames)[]
+  const [chosen, setChosen] = useState<keyof typeof stepNames>()
+  const kind = chosen && kinds.includes(chosen) ? chosen : kinds[0]!
+  const [place, setPlace] = useState('')
+  const [note, setNote] = useState('')
+  const [arriveUntil, setArriveUntil] = useState('')
+  const [id, setId] = useState(() => crypto.randomUUID())
+  const { busy, error, run } = useAction()
+  return (
+    <details>
+      <summary>{t('Tell the customer how far it is')}</summary>
+      <form
+        className="card"
+        onSubmit={(e) => {
+          e.preventDefault()
+          void run(async () => {
+            const changed = await api.post<Order>(`/online-orders/${order.id}/steps`, { id, kind, ...(place.trim() && { place }), ...(note.trim() && { note }), ...(arriveUntil && { arriveUntil }) })
+            setId(crypto.randomUUID())
+            setPlace('')
+            setNote('')
+            setArriveUntil('')
+            onChanged(changed)
+          })
+        }}
+      >
+        <Field label={t('What happened')} error={fieldError(error, 'kind')}>
+          <select value={kind} onChange={(e) => setChosen(e.target.value as keyof typeof stepNames)}>
+            {kinds.map((k) => (
+              <option key={k} value={k}>
+                {stepNames[k]}
+              </option>
+            ))}
+          </select>
+        </Field>
+        {kind === 'AtPlace' && (
+          <Field label={t('Where, for example the city')} error={fieldError(error, 'place')}>
+            <input value={place} onChange={(e) => setPlace(e.target.value)} required maxLength={100} />
+          </Field>
+        )}
+        <Field label={kind === 'Delayed' ? t('New date') : t('New date (optional)')} error={fieldError(error, 'arriveUntil')}>
+          <input type="date" value={arriveUntil} onChange={(e) => setArriveUntil(e.target.value)} required={kind === 'Delayed'} />
+        </Field>
+        <Field label={t('Words for the customer (optional)')} error={fieldError(error, 'note')}>
+          <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} />
+        </Field>
+        <button disabled={busy}>{t('Tell the customer')}</button>
+        <ErrorBox error={error} />
+      </form>
+    </details>
+  )
+}
+
+/** The way of the goods, as the customer sees it, and the map while somebody of the shop brings them. */
+function Way(props: Props) {
+  const { order, online } = props
+  const user = useUser()
+  const isOpen = online.arrives !== null
+  const hasCourier = online.shipments.some((s) => s.courier && s.status === 'OnTheWay')
+  const [found, setFound] = useState<DeliveryMap>()
+  useEffect(() => {
+    if (!hasCourier || !can(user, 'ManageOnlineOrders')) return
+    const load = () => void api.get<DeliveryMap>(`/online-orders/${order.id}/where`).then(setFound, () => undefined)
+    load()
+    const timer = setInterval(() => document.visibilityState === 'visible' && load(), 15_000)
+    return () => clearInterval(timer)
+  }, [hasCourier, order.id, user])
+  return (
+    <section>
+      <h2>{t('The way of the order')}</h2>
+      {online.arrives && (
+        <p>
+          {t('The customer expects it: {days}', { days: <strong>{describeDays(online.arrives)}</strong> })}{' '}
+          {online.isLate && (
+            <span className="state" data-tone="bad">
+              {t('Late')}
+            </span>
+          )}
+        </p>
+      )}
+      {hasCourier && found?.position && <DeliveryMapView shop={found.shop} door={found.door} position={found.position} tiles={found.tiles} label={t('Map with the order')} />}
+      <Journey steps={online.journey} />
+      {isOpen && can(user, 'ManageOnlineOrders') && <StepForm {...props} />}
+    </section>
   )
 }
 
@@ -146,7 +263,7 @@ function ShipmentCard(props: Props & { shipment: Shipment }) {
   return (
     <section className="card">
       <h3>
-        {shipment.carrier} {shipment.trackingCode}
+        {shipment.courier ? t('Our own delivery') : shipment.carrier} {shipment.trackingCode}
       </h3>
       <p>
         <span className="state" data-tone={shipment.status === 'Failed' ? 'bad' : shipment.status === 'Delivered' ? 'good' : undefined}>
@@ -154,6 +271,11 @@ function ShipmentCard(props: Props & { shipment: Shipment }) {
         </span>{' '}
         <span className="muted">
           {t('Sent {sentAt} by', { sentAt: formatTime(shipment.sentAt) })}{' '}<ActorName actor={shipment.actor} />
+          {shipment.courier && (
+            <>
+              . {t('Brought by')} <ActorName actor={shipment.courier} />
+            </>
+          )}
         </span>
       </p>
       {shipment.failureReason && <p>{t('Why it failed: {failureReason}', { failureReason: shipment.failureReason })}</p>}
@@ -406,6 +528,7 @@ export function OnlineWork(props: Props) {
         ))}
         <BankRefunds order={order} onChanged={onChanged} canAsk={canUseBank} />
       </div>
+      <Way {...props} />
       {isOpen && !isPacked && manages && <CancelForm {...props} />}
       {!isOpen && !contact.isRemoved && can(user, 'ViewContacts') && <RemoveDetails order={order} onChanged={onChanged} />}
     </>

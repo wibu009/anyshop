@@ -54,6 +54,13 @@ There are no customer accounts yet. An order is opened by a link with a random s
 - What the gateway gets about an order is its number, the amount and the address of the customer's browser. It never sees the secret of the order's link.
 - The simulator takes any payment, so the application refuses to start with it outside Development.
 
+## Following a delivery
+
+- The map is behind the same secret link as the order. Nobody else can ask for it, and the secret is never a part of an address on the server.
+- Only the person who brings an order can share a position for it, and only until it is delivered. There is one position for each delivery, for three minutes, and no history. So nobody can find out later where a member of staff was.
+- Pictures of a map come from another server, which learns the address of the visitor and the part of the map. They only load when somebody opens a map or follows a trip. Another server for them is a setting.
+- Messages of a carrier are signed with a secret that is encrypted and never shown again, and an old message does not count. A carrier only changes shipments that have its own name.
+
 ## Tills without a connection
 
 - Only the owner allows a till, after a confirmation. Its sales are the only ones whose prices the server believes, so allow only computers of the shop.

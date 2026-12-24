@@ -20,8 +20,9 @@ internal sealed class InventoryService(
         : location.ClosedAt is not null && !alsoClosed ? LocationErrors.Closed
         : Result.Success;
 
-    public Task<string?> FindAddressAsync(Guid locationId, CancellationToken ct) =>
-        db.Query<Location>().Where(l => l.Id == locationId).Select(l => l.Address).SingleOrDefaultAsync(ct);
+    public Task<PlaceInfo> GetPlaceAsync(Guid locationId, CancellationToken ct) =>
+        db.Query<Location>().Where(l => l.Id == locationId)
+            .Select(l => new PlaceInfo(l.Name, l.Address, l.Latitude != null ? new MapPoint(l.Latitude.Value, l.Longitude!.Value) : null)).SingleAsync(ct);
 
     public Task<Guid?> FindLocationAsync(string name, CancellationToken ct) =>
         db.Query<Location>().Where(l => l.Name == name).Select(l => (Guid?)l.Id).SingleOrDefaultAsync(ct);

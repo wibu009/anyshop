@@ -1,14 +1,13 @@
+using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
-using AnyShop.Modules.Configuration.Contracts;
 using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Orders.Domain.Online;
-using AnyShop.Modules.Payments.Contracts;
 
 namespace AnyShop.Modules.Orders.Application.Online.ReportDelivery;
 
-internal sealed class ReportDeliveryCommandHandler(OnlineDesk desk, IPayments payments, OrderDebt debt, IAuditLog audit, Currency currency, ISettings settings, TimeProvider clock) : ICommandHandler<ReportDeliveryCommand, Guid>
+internal sealed class ReportDeliveryCommandHandler(OnlineDesk desk, DeliveryReporter reporter, ICurrentAccess access, IAuditLog audit, Currency currency) : ICommandHandler<ReportDeliveryCommand, Guid>
 {
     public async Task<Result<Guid>> HandleAsync(ReportDeliveryCommand command, CancellationToken ct)
     {
@@ -32,31 +31,20 @@ internal sealed class ReportDeliveryCommandHandler(OnlineDesk desk, IPayments pa
         }
 
         var (order, shipment) = locked.Value;
+        if (!access.Get().Has(Permission.ManageOnlineOrders) && shipment.CourierId != access.Get().Actor.Id)
+        {
+            return OnlineOrderErrors.ShipmentNotFound;
+        }
+
         if (command.Report == DeliveryReport.Delivered && shipment.Status == ShipmentStatus.Delivered)
         {
             return order.Id;
         }
 
-        var reported = command.Report switch
-        {
-            DeliveryReport.Failed => shipment.Fail(reason),
-            DeliveryReport.TryAgain => shipment.TryAgain(),
-            _ => shipment.Deliver(clock.GetUtcNow()),
-        };
+        var reported = await reporter.ReportAsync(order, shipment, command.Report!.Value, reason, command.Collected, access.Get().Actor, ct);
         if (!reported.IsSuccess)
         {
             return reported.Error;
-        }
-
-        if (command.Report == DeliveryReport.Delivered)
-        {
-            order.Arrive(clock.GetUtcNow(), (await BusinessCalendar.LoadAsync(settings, ct)).EndAfter);
-            if ((command.Collected ?? shipment.ToCollect) is > 0 and var collected)
-            {
-                await payments.RecordCashOnDeliveryAsync(order.Id, collected, ct);
-            }
-
-            await debt.UpdateAsync(order, ct);
         }
 
         audit.Record(new AuditEvent($"delivery.{command.Report.ToString()!.ToLowerInvariant()}", "Order", order.Id.ToString(),

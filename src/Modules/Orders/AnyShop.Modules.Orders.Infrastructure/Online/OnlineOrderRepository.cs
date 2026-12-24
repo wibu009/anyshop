@@ -25,6 +25,22 @@ internal sealed class OnlineOrderRepository(AnyShopDbContext db) : IOnlineOrderR
     public async Task<IReadOnlyList<Shipment>> GetShipmentsAsync(Guid orderId, CancellationToken ct) =>
         await db.Set<Shipment>().Where(s => s.OrderId == orderId).ToListAsync(ct);
 
+    public Task<DeliveryStep?> FindStepAsync(Guid id, CancellationToken ct) => db.Set<DeliveryStep>().SingleOrDefaultAsync(s => s.Id == id, ct);
+
+    public async Task<IReadOnlyList<DeliveryStep>> GetStepsAsync(Guid orderId, CancellationToken ct) =>
+        await db.Set<DeliveryStep>().Where(s => s.OrderId == orderId).ToListAsync(ct);
+
+    public Task<CarrierLink?> FindCarrierAsync(Guid id, CancellationToken ct) => db.Set<CarrierLink>().SingleOrDefaultAsync(c => c.Id == id, ct);
+
+    public Task<Shipment?> FindShipmentAsync(string carrier, string trackingCode, CancellationToken ct) =>
+        db.Set<Shipment>().Where(s => s.Carrier == carrier && s.TrackingCode == trackingCode).OrderByDescending(s => s.SentAt).FirstOrDefaultAsync(ct);
+
+    public void Add(DeliveryStep step) => db.Add(step);
+
+    public void Add(CarrierLink link) => db.Add(link);
+
+    public void Remove(CarrierLink link) => db.Remove(link);
+
     public void Add(OrderContact contact) => db.Add(contact);
 
     public void Add(Shipment shipment) => db.Add(shipment);

@@ -1,3 +1,4 @@
+import type { JourneyStep } from '../shared/lib/journey'
 import type { Decimal } from '../shared/api/types'
 
 export type ThemeValue = string | number | boolean
@@ -131,6 +132,8 @@ export interface CartQuote {
   problems: string[]
   /** Who takes the payment if the customer pays online. */
   gatewayName: string | null
+  arrives: { from: string; until: string }
+  pickupAt: { name: string; address: string | null } | null
   /** What the rules of the shop did, and what the customer has to confirm. */
   rules: { key: string; name: string; do: string; amount: Decimal; text: string | null }[]
 }
@@ -161,4 +164,9 @@ export interface TrackedOrder {
   lines: { productName: string; options: string; serial: string | null; quantity: Decimal; unitPrice: Decimal; lineTotal: Decimal }[]
   /** Only while the customer can still pay online. */
   online: { gateway: string | null; isBeingChecked: boolean; problem: string | null } | null
+  /** The days on which the goods should arrive, or be ready to be picked up. */
+  arrives: { from: string; until: string } | null
+  isLate: boolean
+  journey: JourneyStep[]
+  pickupAt: { name: string; address: string | null } | null
 }

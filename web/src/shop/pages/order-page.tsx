@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { renderSVG } from 'uqr'
 import { NotFound } from './not-found'
 import { knownOrders, rememberOrder, startPayment } from '../orders'
+import { Follow } from '../components/follow'
 import { Link } from '../router'
 import type { Stage, TrackedOrder } from '../types'
 import { useTitle } from '../use-title'
@@ -139,7 +140,8 @@ export function OrderPage({ token }: { token: string }) {
         <div>
           <Transfer order={order} />
           <PayOnline order={order} token={token} onChecked={() => setTurn((n) => n + 1)} />
-          {order.shipment && (
+          <Follow order={order} token={token} />
+          {order.shipment && order.shipment.carrier !== 'Own delivery' && (
             <p>
               {t('Sent with {carrier}{trackingCode}, {sentAt}.', { carrier: order.shipment.carrier, trackingCode: order.shipment.trackingCode && <>{t(', number {trackingCode}', { trackingCode: order.shipment.trackingCode })}</>, sentAt: formatTime(order.shipment.sentAt) })}
             </p>

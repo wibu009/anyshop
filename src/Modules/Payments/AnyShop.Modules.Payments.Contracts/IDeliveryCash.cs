@@ -14,6 +14,7 @@ public interface IDeliveryCash
     /// <summary>Whether this settlement was already saved, so repeating it is no mistake.</summary>
     Task<bool> IsSavedAsync(Guid id, CancellationToken ct);
 
+    /// <param name="cashShiftId">The drawer that got the cash. Empty if it went to the bank account.</param>
     /// <returns>False if the same settlement was already saved.</returns>
-    Task<Result<bool>> SettleAsync(Guid id, IReadOnlyCollection<Guid> paymentIds, decimal received, string? note, CancellationToken ct);
+    Task<Result<bool>> SettleAsync(Guid id, IReadOnlyCollection<Guid> paymentIds, decimal received, string? note, CancellationToken ct, Guid? cashShiftId = null);
 }

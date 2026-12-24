@@ -40,7 +40,7 @@ internal sealed class GetPriceListQueryHandler(
             await settings.GetAsync(OrderSettings.PricesIncludeTax, ct),
             Math.Min(await settings.GetAsync(OrderSettings.MaxDiscountPercent, ct), access.Get().MaxDiscountPercent),
             await settings.GetAsync(OrderSettings.DiscountReasonRequired, ct), await GetReturnEndsAsync(now, goodUntil, ct),
-            string.Join('\n', new[] { await settings.GetAsync(OrderSettings.ReceiptHeader, ct), await inventory.FindAddressAsync(till.LocationId, ct) }.Where(t => !string.IsNullOrEmpty(t))), await settings.GetAsync(OrderSettings.ReceiptFooter, ct),
+            string.Join('\n', new[] { await settings.GetAsync(OrderSettings.ReceiptHeader, ct), (await inventory.GetPlaceAsync(till.LocationId, ct)).Address }.Where(t => !string.IsNullOrEmpty(t))), await settings.GetAsync(OrderSettings.ReceiptFooter, ct),
             await settings.GetAsync(OrderSettings.ReceiptPaper, ct),
             [
                 .. (await catalog.GetAllAsync(ct)).Select(v => new PriceListItem(v.Variant.Id, v.Variant.ProductName, v.Variant.Options, v.Variant.Sku, v.Barcode,

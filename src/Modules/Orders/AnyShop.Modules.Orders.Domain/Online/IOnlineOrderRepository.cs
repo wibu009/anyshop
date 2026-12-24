@@ -14,6 +14,15 @@ public interface IOnlineOrderRepository
     /// <summary>Orders that nobody paid, or that nobody in the shop kept, in time.</summary>
     Task<IReadOnlyList<Guid>> GetExpiredIdsAsync(DateTimeOffset now, CancellationToken ct);
     Task<IReadOnlyList<Shipment>> GetShipmentsAsync(Guid orderId, CancellationToken ct);
+    Task<DeliveryStep?> FindStepAsync(Guid id, CancellationToken ct);
+    Task<IReadOnlyList<DeliveryStep>> GetStepsAsync(Guid orderId, CancellationToken ct);
+    Task<CarrierLink?> FindCarrierAsync(Guid id, CancellationToken ct);
+
+    /// <summary>The newest shipment that this carrier knows by the code.</summary>
+    Task<Shipment?> FindShipmentAsync(string carrier, string trackingCode, CancellationToken ct);
+    void Add(DeliveryStep step);
+    void Add(CarrierLink link);
+    void Remove(CarrierLink link);
     void Add(OrderContact contact);
     void Add(Shipment shipment);
 }

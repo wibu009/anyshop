@@ -67,10 +67,10 @@ BEGIN
         SELECT 'offline sales that are recorded without an order', count(*) FROM offline_sales s
             WHERE (s.status = 'Recorded') <> EXISTS (SELECT 1 FROM orders o WHERE o.id = s.id)
         UNION ALL
-        SELECT 'missing locks on records that stay', 11 - count(*) FROM pg_trigger
+        SELECT 'missing locks on records that stay', 12 - count(*) FROM pg_trigger
             WHERE tgname = 'no_delete' AND tgenabled = 'O' AND tgrelid::regclass::text IN (
                 'orders', 'stock_reservations', 'refund_requests', 'shipments', 'order_contacts',
-                'gateway_setups', 'gateway_payments', 'gateway_refunds', 'offline_tills', 'offline_sales', 'stock_transfers')
+                'gateway_setups', 'gateway_payments', 'gateway_refunds', 'offline_tills', 'offline_sales', 'stock_transfers', 'delivery_steps')
         UNION ALL
         SELECT 'missing locks on finished records', 10 - count(*) FROM pg_trigger
             WHERE tgname = 'append_only' AND tgenabled = 'O' AND tgrelid::regclass::text IN (

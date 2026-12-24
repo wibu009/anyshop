@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Orders.Application.Online.GetOnlineOrders;
 
-internal sealed class GetOnlineOrdersQueryHandler(IReadDb db, ITransferRefunds refunds, IGatewayPayments gateway, IInventory inventory, ICurrentAccess currentAccess)
+internal sealed class GetOnlineOrdersQueryHandler(IReadDb db, ITransferRefunds refunds, IGatewayPayments gateway, IInventory inventory, DeliveryDates dates, ICurrentAccess currentAccess)
     : IQueryHandler<GetOnlineOrdersQuery, IReadOnlyList<OnlineOrderSummary>>
 {
     private const int PageSize = 100;
@@ -43,10 +43,15 @@ internal sealed class GetOnlineOrdersQueryHandler(IReadDb db, ITransferRefunds r
             .OrderByDescending(x => x.Order.CreatedAt).ThenByDescending(x => x.Order.Id).ToListAsync(ct);
         var onItsWay = await gateway.GetWaitingRefundsAsync(page.ConvertAll(x => x.Order.Id), ct);
         var missing = await inventory.GetOrdersWithMissingGoodsAsync(page.ConvertAll(x => x.Order.Id), ct);
+        var today = await dates.GetTodayAsync(ct);
         return page.ConvertAll(x => new OnlineOrderSummary(x.Order.Id, x.Order.Number, x.Order.Status.ToString(), x.Order.PaymentStatus.ToString(),
             x.Order.FulfillmentStatus.ToString(), x.Order.IsOnTheWay, x.Order.Delivery!.Value.ToString(), x.Order.PaymentChoice!.Value.ToString(), x.Name,
             seesContacts ? x.Phone : Mask.Phone(x.Phone), x.Order.Currency, x.Order.Total, x.Order.CreatedAt, x.Order.PayBefore,
             waiting.Contains(x.Order.Id), x.Order.ConfirmBefore, x.Order.Owed, x.Shipment?.ToString(),
-            onItsWay.GetValueOrDefault(x.Order.Id), held.Contains(x.Order.Id), missing.Contains(x.Order.Id)));
+            onItsWay.GetValueOrDefault(x.Order.Id), held.Contains(x.Order.Id), missing.Contains(x.Order.Id),
+            IsOpen(x.Order) && x.Order.ArriveUntil < today, IsOpen(x.Order) ? x.Order.ArriveUntil : null));
     }
+
+    /// <summary>The customer still waits for the goods, and nothing else holds the order up.</summary>
+    private static bool IsOpen(Order order) => order is { Status: OrderStatus.Confirmed, PayBefore: null } && (order.FulfillmentStatus == FulfillmentStatus.Unfulfilled || order.IsOnTheWay);
 }

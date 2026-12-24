@@ -1,3 +1,4 @@
+import type { JourneyStep } from '../../shared/lib/journey'
 import type { Actor, Decimal } from '../../shared/api/types'
 
 export type PaymentChoice = 'OnReceipt' | 'BankTransfer' | 'Online'
@@ -26,6 +27,9 @@ export interface OnlineOrderSummary {
   onItsWayBack: Decimal
   /** The customer paid, but the gateway keeps the money back. */
   isMoneyHeld: boolean
+  /** The goods should be with the customer already. */
+  isLate: boolean
+  arriveUntil: string | null
   /** The goods it holds are gone, for example sold without a connection. */
   missesGoods: boolean
   /** The status of the last shipment. */
@@ -53,6 +57,8 @@ export interface Shipment {
   sentAt: string
   closedAt: string | null
   actor: Actor
+  /** Who of the shop brings it, if no carrier does. */
+  courier: Actor | null
 }
 
 export interface RefundRequest {
@@ -83,6 +89,9 @@ export interface OnlineOrder {
   shipments: Shipment[]
   gatewayPayments: GatewayPayment[]
   gatewayRefunds: GatewayRefund[]
+  arrives: { from: string; until: string } | null
+  isLate: boolean
+  journey: JourneyStep[]
 }
 
 /** One try to pay through a gateway. */

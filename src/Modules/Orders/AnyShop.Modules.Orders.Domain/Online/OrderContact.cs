@@ -19,6 +19,10 @@ public sealed class OrderContact
     public string? Email { get; private set; }
     public string? Address { get; private set; }
     public string? Note { get; private set; }
+
+    /// <summary>The door on the map, if the customer showed it. Both or none.</summary>
+    public double? Latitude { get; private set; }
+    public double? Longitude { get; private set; }
     public DateTimeOffset? RemovedAt { get; private set; }
 
     public static OrderContact Create(Guid orderId, ContactDetails details) =>
@@ -34,6 +38,8 @@ public sealed class OrderContact
         return digits.Length <= 9 ? digits : digits[^9..];
     }
 
+    public void ShowDoor(double latitude, double longitude) => (Latitude, Longitude) = (latitude, longitude);
+
     public void Remove(DateTimeOffset now) =>
-        (Name, Phone, PhoneKey, Email, Address, Note, RemovedAt) = ("Removed", "", "", null, null, null, RemovedAt ?? now);
+        (Name, Phone, PhoneKey, Email, Address, Note, Latitude, Longitude, RemovedAt) = ("Removed", "", "", null, null, null, null, null, RemovedAt ?? now);
 }

@@ -13,6 +13,11 @@ public interface ITemporaryNotes
     /// <summary>Takes a note away, so it counts once. Nothing if it is unknown, used, too old, or belongs to somebody else.</summary>
     Task<TemporaryNote?> TakeAsync(Guid id, string kind, string owner, CancellationToken ct);
 
+    /// <summary>The newest note of the owner. It stays.</summary>
+    Task<TemporaryNote?> FindLatestAsync(string kind, string owner, CancellationToken ct);
+
+    Task ClearAsync(string kind, string owner, CancellationToken ct);
+
     /// <summary>Counts a try. False if the owner already had this many in the window.</summary>
     Task<bool> MayTryAsync(string kind, string owner, int most, TimeSpan window, CancellationToken ct);
 }

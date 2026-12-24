@@ -14,7 +14,7 @@ using Microsoft.EntityFrameworkCore;
 namespace AnyShop.Modules.Orders.Application.Online.PlaceOrder;
 
 internal sealed class PlaceOrderCommandHandler(
-    IOrderRepository orders, IOnlineOrderRepository online, OnlineSeller seller, ICatalog catalog, IInventory inventory, ISettings settings,
+    IOrderRepository orders, IOnlineOrderRepository online, OnlineSeller seller, DeliveryDates dates, ICatalog catalog, IInventory inventory, ISettings settings,
     IUnitOfWork unitOfWork, Currency currency, TimeProvider clock) : ICommandHandler<PlaceOrderCommand, SaveOutcome>
 {
     /// <summary>More than a real customer needs, too few to lock up the stock.</summary>
@@ -79,12 +79,13 @@ internal sealed class PlaceOrderCommandHandler(
         var hoursToConfirm = payment == PaymentChoice.OnReceipt ? (double)await settings.GetAsync(WebShop.HoursToConfirm, ct) : 0;
         var goods = lines.Value.Lines.Sum(l => l.LineTotal);
         var fee = await seller.GetDeliveryFeeAsync(delivery, lines.Value, ct);
+        var days = await dates.ForOrderAsync(delivery, ct);
         var terms = new OnlineTerms(delivery, payment, fee,
             await settings.GetAsync(OrderSettings.PricesIncludeTax, ct),
             // Nobody can pay a free order, so it waits for nothing.
             goods + fee > 0 ? await seller.GetTimeToPayAsync(payment, ct) is { } time ? now + time : null : null,
             hoursToConfirm > 0 ? now.AddHours(hoursToConfirm) : null,
-            (int)await settings.GetAsync(OrderSettings.ReturnDays, ct), tracking);
+            (int)await settings.GetAsync(OrderSettings.ReturnDays, ct), tracking, days.From, days.Until);
         var order = Order.PlaceOnline(command.Id, await orders.NextNumberAsync("W", ct), location.Value, currency, lines.Value.Lines, terms, fingerprint, now);
         order.Remember(lines.Value.Rules.Applied);
         if (order.Total != command.ExpectedTotal)

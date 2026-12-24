@@ -2,6 +2,7 @@ using AnyShop.Common.Application;
 using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Data;
 using AnyShop.Common.Application.Idempotency;
+using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Payments.Contracts;
@@ -110,9 +111,9 @@ internal sealed class PaymentService(
         return await GetBalanceAsync(orderId, ct);
     }
 
-    public async Task<OrderBalance> RecordCashOnDeliveryAsync(Guid orderId, decimal amount, CancellationToken ct)
+    public async Task<OrderBalance> RecordCashOnDeliveryAsync(Guid orderId, decimal amount, CancellationToken ct, Actor? actor = null)
     {
-        payments.Add(Payment.CashOnDelivery(orderId, amount, currentActor.Get(), clock.GetUtcNow()));
+        payments.Add(Payment.CashOnDelivery(orderId, amount, actor ?? currentActor.Get(), clock.GetUtcNow()));
         await unitOfWork.SaveChangesAsync(ct);
         return await GetBalanceAsync(orderId, ct);
     }

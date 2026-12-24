@@ -7,6 +7,8 @@ using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Orders.Application.CounterSales;
 using AnyShop.Modules.Orders.Application.Offline;
 using AnyShop.Modules.Orders.Application.Online;
+using AnyShop.Modules.Orders.Application.Online.Courier;
+using AnyShop.Modules.Orders.Application.Online.WhereIsIt;
 using AnyShop.Modules.Orders.Application.Orders;
 using AnyShop.Modules.Orders.Application.Orders.GetOrder;
 using AnyShop.Modules.Orders.Application.Reports;
@@ -39,6 +41,11 @@ public static class DependencyInjection
             .AddScoped<ReturnDesk>()
             .AddScoped<OfflineBooks>()
             .AddScoped<OnlineSeller>()
+            .AddScoped<DeliveryDates>()
+            .AddScoped<DeliveryReporter>()
+            .AddScoped<DeliveryMaps>()
+            .AddScoped<OwnDeliveries>()
+            .AddScoped<Positions>()
             .AddScoped<OnlineDesk>()
             .AddScoped<OnlineOrderReader>()
             .AddScoped<OrderDebt>()

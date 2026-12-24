@@ -451,6 +451,21 @@ main > .inner { padding-block: clamp(1.5rem, 4vw, 3rem); }
 .transfer img { background: #fff; border-radius: 8px; }
 .order-line { display: flex; justify-content: space-between; gap: 1rem; padding-block: .75rem; border-bottom: 1px solid var(--line); }
 
+/* A field has a background of its own, also in a dark footer. */
+.shop-footer :is(select, input) { color: var(--text); }
+
+/* Following an order */
+.follow { margin-bottom: 1.5rem; }
+.follow > * + * { margin-top: 1rem; }
+.arrives { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .75rem; }
+.arrives strong { font-size: var(--h4); color: var(--accent); }
+.journey li { position: relative; padding: 0 0 1.1rem 1.75rem; border-left: 2px solid var(--line); margin-left: .45rem; display: grid; }
+.journey li:last-child { border-color: transparent; padding-bottom: 0; }
+.journey li::before { content: ''; position: absolute; left: -.5rem; top: .3rem; width: .9rem; height: .9rem; border-radius: 50%; background: var(--surface); border: 3px solid var(--line); }
+.journey li:first-child::before { border-color: var(--accent); background: var(--accent); }
+.journey time { color: var(--muted); font-size: .9em; }
+.map-middle { padding: .5rem .9rem; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); white-space: nowrap; }
+
 /* Motion. Nobody who asked for less of it sees any. */
 @media (prefers-reduced-motion: no-preference) {
   .shop:not([data-motion='none']) .fan li { animation: deal .7s cubic-bezier(.2, .8, .3, 1.1) backwards calc(.08s * (var(--far) + 1)); }

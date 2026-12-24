@@ -66,4 +66,7 @@ public enum Permission
 
     /// <summary>Send goods to another location, and receive what arrives (rule 3.7).</summary>
     MoveStock,
+
+    /// <summary>Bring orders to customers: see the addresses of the own deliveries, share the own position, and report what happened.</summary>
+    Deliver,
 }

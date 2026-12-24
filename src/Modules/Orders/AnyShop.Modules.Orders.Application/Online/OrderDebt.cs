@@ -10,7 +10,7 @@ namespace AnyShop.Modules.Orders.Application.Online;
 /// What the shop owes a customer: money for goods that came back, for a cancelled order, or that was too much
 /// (rules 6.4 and 7.3).
 /// </summary>
-internal sealed class OrderDebt(IReadDb db, IPayments payments)
+internal sealed class OrderDebt(IReadDb db, IPayments payments, DeliveryDates dates)
 {
     /// <summary>
     /// Call it after every change of money or goods, when the change is saved and the order is still locked. So orders
@@ -19,7 +19,15 @@ internal sealed class OrderDebt(IReadDb db, IPayments payments)
     public async Task UpdateAsync(Order order, CancellationToken ct)
     {
         var balance = await payments.GetBalanceAsync(order.Id, ct);
+        var waitedForMoney = order.PayBefore is not null;
         order.UpdatePaymentStatus(balance.Paid, balance.Refunded);
+        if (waitedForMoney && order.PayBefore is null && order is { Status: OrderStatus.Confirmed, Delivery: { } delivery })
+        {
+            // Nobody prepares goods before the money is there, so the days begin now.
+            var days = await dates.ForOrderAsync(delivery, ct);
+            order.Expect(days.From, days.Until);
+        }
+
         order.UpdateOwed(balance.Paid, balance.Refunded,
             await db.Query<Return>().Where(r => r.OrderId == order.Id).SelectMany(r => r.Lines).SumAsync(l => l.Amount, ct));
     }
