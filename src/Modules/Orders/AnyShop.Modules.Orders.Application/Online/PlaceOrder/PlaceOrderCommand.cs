@@ -9,10 +9,11 @@ namespace AnyShop.Modules.Orders.Application.Online.PlaceOrder;
 /// <param name="Id">Chosen by the browser, so it can repeat the command safely (rule 5.9).</param>
 /// <param name="TrackingToken">A secret that the browser makes. See <see cref="Online.TrackingToken"/>.</param>
 /// <param name="ExpectedTotal">The total the customer saw (rule 5.10).</param>
+/// <param name="ConfirmedRules">The keys of the shop's rules that the customer confirmed.</param>
 [Public]
 public sealed record PlaceOrderCommand(
     Guid Id, List<CartLine>? Lines, DeliveryMethod? Delivery, PaymentChoice? Payment, ContactInput? Contact, string? TrackingToken,
-    decimal? ExpectedTotal) : ICommand<SaveOutcome>, ITransactionalCommand
+    decimal? ExpectedTotal, List<string>? ConfirmedRules = null) : ICommand<SaveOutcome>, ITransactionalCommand
 {
     string ITransactionalCommand.LockKey => $"order:{Id}";
 }

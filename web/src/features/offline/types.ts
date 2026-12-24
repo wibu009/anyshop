@@ -1,3 +1,5 @@
+import type { KeyedRule } from './rules'
+import type { AppliedRule } from '../orders/types'
 import type { Discount } from '../../shared/lib/discount'
 import type { Actor, Decimal } from '../../shared/api/types'
 
@@ -11,6 +13,8 @@ export interface PriceListItem {
   taxRate: Decimal
   hasSerials: boolean
   isArchived: boolean
+  productId: string
+  kind: string
 }
 
 export interface PriceListPiece {
@@ -36,6 +40,9 @@ export interface PriceList {
   receiptPaper: string
   items: PriceListItem[]
   pieces: PriceListPiece[]
+  /** The rules of the shop. */
+  rules: KeyedRule[]
+  dayStartHour: number
 }
 
 export interface OfflineLine {
@@ -45,6 +52,7 @@ export interface OfflineLine {
   discount?: Discount
   unitPrice: Decimal
   taxRate: Decimal
+  ruleDiscount?: Decimal
 }
 
 /** Exactly what the server gets once there is a connection. */
@@ -59,6 +67,7 @@ export interface OfflineSale {
   lines: OfflineLine[]
   discount?: Discount
   discountReason?: string
+  rules?: AppliedRule[]
   total: Decimal
   cashReceived?: string
   cashShiftId?: string

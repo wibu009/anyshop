@@ -151,6 +151,15 @@ The goal is one thin, working path. It may look plain.
 
 **Acceptance check:** the text from the guide connects an AI, and the list of its tools is the one that the server has. Two AI employees do two wishes at the same time, and a wish for a program is declined.
 
+## Milestone 15: The shop's own rules, without code
+
+- [x] Rules with a when, an if and a then: place, days, hours and dates; price, pieces and different products of everything, one kind or one product; percentages, amounts, the cheapest piece free, free delivery, refusing, confirming and reminding
+- [x] Templates for what many shops want, and a builder that says the rule in words and tries it on the last orders before anybody publishes it
+- [x] The same rules at the counter, in the web shop, in exchanges and on a till without a connection. Orders and receipts show what they did
+- [x] Rules are configuration: drafts, approval, versions and a way back, also for an AI assistant
+
+**Acceptance check:** the owner makes "three for two" and "check the age" from templates and publishes them. The next sale is cheaper, and the cashier cannot finish it without the confirmation. Bringing back a part of the goods refunds exactly their share. An independent program, the server and a till agree on 300 random cases to the last unit.
+
 ## Later
 
 - Remaining core features, then toggles and plugins from `FEATURES.md`

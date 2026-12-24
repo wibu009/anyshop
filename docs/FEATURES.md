@@ -17,7 +17,7 @@ This is the full picture, not a to-do list for one release. The [roadmap](ROADMA
 | Web shop | Search, filter, cart, guest checkout, order tracking | Wish list, reviews, blog, SEO, languages | |
 | Payments | Cash, cash on delivery, bank transfer QR | | Payment gateways, installments |
 | Delivery | Shipping fees, store pickup | | Carriers, COD reconciliation |
-| Promotions | Lower prices during an event, what others bought together | Coupons, buy X get Y, points, gift cards | |
+| Promotions | Lower prices during an event, what others bought together, the shop's own rules such as buy X get Y | Coupons, points, gift cards | |
 | Customers | Profile, order history | Groups, customer debt, warranty, repairs, complaints | |
 | Staff | Roles, permissions, audit log | Commission, timekeeping | |
 | AI assistant | | Prepares configuration drafts through MCP | |

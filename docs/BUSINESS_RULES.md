@@ -20,6 +20,7 @@ This is the source of truth for how selling works. If another document disagrees
 - 2.5 An attribute, product type, variant or product already in use is archived, not deleted. Products of an archived type can still be received, sold and returned. A published change can never alter the kind of a value that products already have, or remove a choice they use.
 - 2.6 A product has one variant for each combination of its option values, such as size and color. SKUs are unique. A barcode points to at most one active variant.
 - 2.7 An event can make things cheaper for a time: one product, a kind of product or everything, by a percentage. If several fit, a product wins over its kind, and a kind over everything. The server calculates the price from the normal one at the moment of the sale, rounded as in 1.2 and never to nothing, for the web shop alone or also at the counter. The order line copies it as its price, so a later return gives back what the customer paid. A piece with a price of its own keeps that price. Discounts at the counter come on top and have their limits. A till without a connection uses the prices of its saved list.
+- 2.8 A shop can make its own rules for selling: when a sale happens at a place and time, if something is true about its goods, then it gets cheaper, is refused, needs a confirmation or shows a text. Rules cannot touch stock, payments or anything after the sale. They count for the prices of 2.7. Discounts that go together are one offer, a discount that stands alone is another, and the customer gets the best one. A discount is spread over all goods that earned it, so bringing some of them back refunds what they really cost. What a cashier gives comes on top, with the limit and the reason that the shop asks for; the shop's own rules need neither. The order copies what the rules did.
 
 ## 3. Stock
 
@@ -92,7 +93,7 @@ An order has three separate statuses because payment and delivery do not happen 
 - 8.1 An offline sale already happened, so the server records what the customer was actually charged, even if the price has since changed. It checks the arithmetic and flags differences for review.
 - 8.2 An offline sale may make stock negative. The owner sees a conflict, and online orders that can no longer be filled wait for a decision.
 - 8.3 If the same serial number was sold twice, both sales are kept and flagged. The system does not guess which is right.
-- 8.4 Offline devices accept only cash or payment methods confirmed outside the app. Refunds need a connection.
+- 8.4 Offline devices accept only cash or payment methods confirmed outside the app. Refunds need a connection. The rules of the shop (2.8) hold there too. If they changed in the meantime, the server keeps what the customer paid and says so.
 - 8.5 Devices use a cached price list with a limited lifetime. A revoked device cannot sync normally; its waiting sales go to review.
 - 8.6 Offline sales keep their time and the number on the receipt. If their cash shift was closed before they arrive, the shift stays as it is, and the sale says that its cash is part of the difference. Send the sales before you count the stock: if goods were counted in between, the sale says so.
 - 8.7 A serial number that was sold twice leaves the stock once. If the second piece comes back, the customer gets the money, and the piece is received as new goods.

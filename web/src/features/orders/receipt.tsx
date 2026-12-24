@@ -5,6 +5,8 @@ const widths: Record<string, string> = { '58 mm': '48mm', '80 mm': '72mm', A4: '
 
 /** What a receipt shows. A sale without a connection has nothing else yet. */
 export type ReceiptOrder = Pick<Order, 'number' | 'currency' | 'total' | 'createdAt' | 'discount' | 'tax' | 'returnableUntil' | 'exchangedFrom'> & {
+  /** Receipts that a till saved before the shop had rules have none. */
+  rules?: Order['rules']
   lines: Pick<OrderLine, 'id' | 'productName' | 'options' | 'serial' | 'quantity' | 'unitPrice' | 'discount' | 'orderDiscount' | 'lineTotal'>[]
   payments: Pick<Payment, 'id' | 'method' | 'amount' | 'cashReceived' | 'change'>[]
 }
@@ -45,6 +47,14 @@ export function Receipt({ order, texts }: { order: ReceiptOrder; texts: ReceiptT
           ))}
         </tbody>
         <tfoot>
+          {order.rules
+            ?.filter((rule) => rule.amount !== '0')
+            .map((rule) => (
+              <tr key={rule.key}>
+                <td>{rule.name}</td>
+                <td className="number">−{money(rule.amount)}</td>
+              </tr>
+            ))}
           {order.discount !== '0' && (
             <tr>
               <td>Saved</td>

@@ -7,19 +7,21 @@ using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Catalog.Contracts;
 using AnyShop.Modules.Configuration.Contracts;
 using AnyShop.Modules.Inventory.Contracts;
+using AnyShop.Modules.Orders.Application.Rules;
 using AnyShop.Modules.Orders.Domain.Orders;
 using AnyShop.Modules.Orders.Domain.Pricing;
+using AnyShop.Modules.Orders.Domain.Rules;
 using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Orders.Application.CounterSales;
 
 /// <summary>The steps that a quote, a sale and an exchange have in common.</summary>
 internal sealed class CounterSeller(
-    IOrderRepository orders, ICatalog catalog, IInventory inventory, ISettings settings, ICurrentAccess access, IUnitOfWork unitOfWork, ICurrentActor currentActor,
+    IOrderRepository orders, ICatalog catalog, IInventory inventory, ShopRules rules, ISettings settings, ICurrentAccess access, IUnitOfWork unitOfWork, ICurrentActor currentActor,
     Currency currency, TimeProvider clock)
 {
     /// <summary>Prices the sale. For a real sale, the variants must be locked.</summary>
-    public async Task<Result<IReadOnlyList<OrderLine>>> PriceAsync(
+    public async Task<Result<PricedSale>> PriceAsync(
         Guid locationId, SaleContent sale, IReadOnlyDictionary<Guid, VariantInfo> variants, CancellationToken ct)
     {
         if (sale.Lines.FirstOrDefault(l => variants[l.VariantId].HasSerials != l.Serial is not null) is { } wrong)
@@ -41,9 +43,11 @@ internal sealed class CounterSeller(
             return new PricedItem(variant.Id, variant.ProductName, variant.Options, variant.Sku, unit?.Id, unit?.Serial, line.Quantity!.Value,
                 unit?.Price ?? variant.CounterPrice, unit?.UnitCost ?? variant.AverageCost, variant.TaxRate, line.Discount);
         });
-        return SalePricing.Price([.. items], sale.Discount, new PricingRules(
+        var (ruled, outcome) = await rules.ApplyAsync([.. items], variants, RulePlace.Counter, ct);
+        var lines = SalePricing.Price(ruled, sale.Discount, new PricingRules(
             await settings.GetAsync(OrderSettings.PricesIncludeTax, ct),
             Math.Min(await settings.GetAsync(OrderSettings.MaxDiscountPercent, ct), access.Get().MaxDiscountPercent)), currency);
+        return lines.IsSuccess ? new PricedSale(lines.Value, outcome) : lines.Error;
     }
 
     /// <summary>Makes the order of a sale. Nothing is saved yet, so the caller can still compare the total.</summary>
@@ -63,12 +67,20 @@ internal sealed class CounterSeller(
             return lines.Error;
         }
 
+        var allowed = ShopRules.Check(lines.Value.Rules, sale.ConfirmedRules);
+        if (!allowed.IsSuccess)
+        {
+            return allowed.Error;
+        }
+
         var now = clock.GetUtcNow();
         var returnDays = await settings.GetAsync(OrderSettings.ReturnDays, ct);
         var terms = new SaleTerms(await settings.GetAsync(OrderSettings.PricesIncludeTax, ct), 
             returnDays > 0 ? (await BusinessCalendar.LoadAsync(settings, ct)).EndAfter(now, (int)returnDays) : null);
-        return Order.SellAtCounter(id, await orders.NextNumberAsync("C", ct), locationId, currency, lines.Value, terms,
+        var order = Order.SellAtCounter(id, await orders.NextNumberAsync("C", ct), locationId, currency, lines.Value.Lines, terms,
             sale.HasDiscount ? sale.DiscountReason : null, exchangeReturnId, currentActor.Get(), fingerprint, now);
+        order.Remember(lines.Value.Rules.Applied);
+        return order;
     }
 
     /// <summary>Saves the order and takes its goods out of stock.</summary>
@@ -81,7 +93,7 @@ internal sealed class CounterSeller(
     }
 
     /// <summary>For reading only. A sale locks the variants instead.</summary>
-    public async Task<Result<IReadOnlyList<OrderLine>>> QuoteAsync(Guid locationId, SaleContent sale, CancellationToken ct)
+    public async Task<Result<PricedSale>> QuoteAsync(Guid locationId, SaleContent sale, CancellationToken ct)
     {
         var location = await inventory.CheckLocationAsync(locationId, ct);
         if (!location.IsSuccess)
@@ -93,3 +105,6 @@ internal sealed class CounterSeller(
         return variants.IsSuccess ? await PriceAsync(locationId, sale, variants.Value, ct) : variants.Error;
     }
 }
+
+/// <param name="Rules">What the rules of the shop did to the lines, and what they ask for.</param>
+internal sealed record PricedSale(IReadOnlyList<OrderLine> Lines, RuleOutcome Rules);

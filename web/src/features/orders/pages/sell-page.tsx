@@ -26,6 +26,7 @@ interface SellBody {
   expectedTotal: string
   cashShiftId?: string
   cashReceived?: string
+  confirmedRules?: string[]
 }
 
 function SoldNotice({ order }: { order: Order }) {
@@ -47,6 +48,7 @@ export function SellPage() {
   const [locationId, setLocationId] = useState('')
   const shift = useShift(locationId, sale.error)
   const [cart, setCart] = useState<Cart>(emptyCart)
+  const [confirmed, setConfirmed] = useState<string[]>([])
   const [isScanning, setIsScanning] = useState(false)
   const [cashReceived, setCashReceived] = useState('')
   const [quote, setQuote] = useState<Quote>()
@@ -78,6 +80,7 @@ export function SellPage() {
   const done = (order: Order) => {
     setSold(order)
     setCart(emptyCart)
+    setConfirmed([])
     setCashReceived('')
     void levels.reload()
   }
@@ -101,6 +104,7 @@ export function SellPage() {
               expectedTotal: quote.total,
               ...(shift.id && { cashShiftId: shift.id }),
               ...(cashReceived && { cashReceived }),
+              ...(confirmed.length > 0 && { confirmedRules: confirmed }),
             },
             done,
           )
@@ -125,6 +129,8 @@ export function SellPage() {
             catalog={catalog}
             locationId={locationId}
             quote={quote}
+            confirmed={confirmed}
+            onConfirm={setConfirmed}
             error={quoteError ?? sale.error}
             cashReceived={cashReceived}
             onCash={setCashReceived}

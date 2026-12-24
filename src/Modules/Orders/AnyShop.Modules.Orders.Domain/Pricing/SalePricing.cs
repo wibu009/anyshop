@@ -19,6 +19,12 @@ public static class SalePricing
             return PricingErrors.TooLarge;
         }
 
+        // The shop decided about its own rules already, so they do not count for what the cashier may give.
+        for (var i = 0; i < items.Count; i++)
+        {
+            full[i] -= Math.Min(items[i].RuleDiscount, full[i]);
+        }
+
         var lineDiscounts = items.Select((item, i) => item.Discount?.Of(full[i], currency) ?? 0).ToList();
         for (var i = 0; i < items.Count; i++)
         {
@@ -49,7 +55,7 @@ public static class SalePricing
         {
             var share = Proration.Between(discount, before, before + reduced[i], subtotal, currency);
             before += reduced[i];
-            lines.Add(OrderLine.Create(i + 1, items[i], lineDiscounts[i], share, reduced[i] - share, rules.PricesIncludeTax, currency));
+            lines.Add(OrderLine.Create(i + 1, items[i], items[i].RuleDiscount + lineDiscounts[i], share, reduced[i] - share, rules.PricesIncludeTax, currency));
         }
 
         return lines;

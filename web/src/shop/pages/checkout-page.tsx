@@ -39,6 +39,7 @@ export function CheckoutPage() {
   const [delivery, setDelivery] = useState<'Delivery' | 'Pickup'>('Delivery')
   const [payment, setPayment] = useState<PaymentChoice>('OnReceipt')
   const [contact, setContact] = useState(() => ({ ...noContact, ...readStored<typeof noContact>(session, contactKey) }))
+  const [confirmed, setConfirmed] = useState<string[]>([])
   const [pending, setPending] = useState(pendingOrder)
   const { quote, error: quoteError, reload } = useQuote(items, delivery)
   const { busy, error, run, setError } = useAction()
@@ -107,7 +108,8 @@ export function CheckoutPage() {
   }
 
   const set = (field: keyof typeof contact) => (e: { target: { value: string } }) => setContact((all) => ({ ...all, [field]: e.target.value }))
-  const canOrder = quote && quote.problems.length === 0 && quote.deliveryMethods.length > 0 && quote.paymentChoices.length > 0
+  const toConfirm = quote?.rules.filter((rule) => rule.do === 'Confirm') ?? []
+  const canOrder = quote && toConfirm.every((rule) => confirmed.includes(rule.key)) && quote.problems.length === 0 && quote.deliveryMethods.length > 0 && quote.paymentChoices.length > 0
   return (
     <div className="inner checkout-page">
       <h1>Your order</h1>
@@ -124,6 +126,7 @@ export function CheckoutPage() {
             payment,
             contact: Object.fromEntries(Object.entries(contact).filter(([key, value]) => value.trim() && (key !== 'address' || delivery === 'Delivery'))),
             expectedTotal: quote.total,
+            ...(toConfirm.length > 0 && { confirmedRules: toConfirm.map((rule) => rule.key) }),
           }
           send(body)
         }}
@@ -177,6 +180,12 @@ export function CheckoutPage() {
             <p className="notice" key={problem}>
               {problem} <Link href="/cart">Change the cart</Link>
             </p>
+          ))}
+          {toConfirm.map((rule) => (
+            <label className="confirm-rule" key={rule.key}>
+              <input type="checkbox" checked={confirmed.includes(rule.key)} onChange={(e) => setConfirmed((all) => (e.target.checked ? [...all, rule.key] : all.filter((k) => k !== rule.key)))} />
+              <span>{rule.text}</span>
+            </label>
           ))}
           <button className="button wide" disabled={busy || !canOrder}>
             {busy ? 'Sending…' : 'Order now'}

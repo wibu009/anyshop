@@ -9,6 +9,16 @@ export interface SaleLine {
   discount?: Discount
 }
 
+/** What a rule of the shop did to a sale. */
+export interface AppliedRule {
+  key: string
+  name: string
+  do: 'Percent' | 'Amount' | 'CheapestFree' | 'FreeDelivery' | 'Refuse' | 'Confirm' | 'Remind'
+  /** How much cheaper it made the sale. */
+  amount: Decimal
+  text: string | null
+}
+
 export interface Quote {
   currency: string
   subtotal: Decimal
@@ -16,6 +26,7 @@ export interface Quote {
   tax: Decimal
   total: Decimal
   lines: { variantId: string; serial: string | null; quantity: Decimal; unitPrice: Decimal; discount: Decimal; lineTotal: Decimal }[]
+  rules: AppliedRule[]
 }
 
 export interface ExchangeQuote {
@@ -113,4 +124,6 @@ export interface Order extends OrderSummary {
   online: OnlineOrder | null
   /** Only for sales that a till made without a connection. */
   offline: { till: string; soldBy: Actor; receivedAt: string } | null
+  /** What the rules of the shop did to it. */
+  rules: AppliedRule[]
 }

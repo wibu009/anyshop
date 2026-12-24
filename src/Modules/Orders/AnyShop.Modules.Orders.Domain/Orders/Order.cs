@@ -3,12 +3,14 @@ using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Orders.Domain.Online;
 using AnyShop.Modules.Orders.Domain.Returns;
+using AnyShop.Modules.Orders.Domain.Rules;
 
 namespace AnyShop.Modules.Orders.Domain.Orders;
 
 public sealed class Order
 {
     private readonly List<OrderLine> _lines = [];
+    private readonly List<OrderRule> _rules = [];
 
     private Order()
     {
@@ -64,6 +66,15 @@ public sealed class Order
     public Actor Actor { get; private set; } = null!;
     public string Fingerprint { get; private set; } = null!;
     public IReadOnlyCollection<OrderLine> Lines => _lines;
+
+    /// <summary>What the rules of the shop did to this order.</summary>
+    public IReadOnlyCollection<OrderRule> Rules => _rules;
+
+    /// <summary>Before the order is saved for the first time.</summary>
+    public void Remember(IEnumerable<AppliedRule> rules) => Remember(rules.Select(RuleRecord.Of));
+
+    /// <summary>The same for a sale without a connection, with what the till says.</summary>
+    public void Remember(IEnumerable<RuleRecord> rules) => _rules.AddRange(rules.Select((rule, i) => OrderRule.Create(i + 1, rule)));
 
     /// <summary>
     /// A counter sale: the goods are handed over right away, and the caller records the payment in the same

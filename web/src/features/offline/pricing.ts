@@ -5,6 +5,8 @@ export interface PricedLine {
   unitPrice: string
   taxRate: string
   discount?: Discount
+  /** What the rules of the shop take off the line. */
+  ruleDiscount?: string
 }
 
 export interface PriceRules {
@@ -29,17 +31,25 @@ interface Scaled {
   scale: number
 }
 
-function read(text: string): Scaled {
+export function read(text: string): Scaled {
   if (!/^\d{1,12}(\.\d{1,6})?$/.test(text)) throw new PricingError(`“${text}” is not a number.`)
   const [whole = '0', fraction = ''] = text.split('.')
   return { digits: BigInt(whole + fraction), scale: fraction.length }
 }
 
-const power = (scale: number) => 10n ** BigInt(scale)
+export const power = (scale: number) => 10n ** BigInt(scale)
 
 /** Halves round up. Nothing here is negative, so that is the same as on the server (rule 1.2). */
-const divide = (amount: bigint, by: bigint) => (2n * amount + by) / (2n * by)
-const sum = (amounts: bigint[]) => amounts.reduce((total, amount) => total + amount, 0n)
+export const divide = (amount: bigint, by: bigint) => (2n * amount + by) / (2n * by)
+export const sum = (amounts: bigint[]) => amounts.reduce((total, amount) => total + amount, 0n)
+
+/** Whole smallest units of the currency as an amount, such as 1250 cents as 12.5. */
+export function writeUnits(units: bigint, decimals: number) {
+  if (decimals === 0) return String(units)
+  const text = String(units).padStart(decimals + 1, '0')
+  const fraction = text.slice(-decimals).replace(/0+$/, '')
+  return text.slice(0, -decimals) + (fraction && `.${fraction}`)
+}
 
 /**
  * Calculates a sale exactly as SalePricing on the server does. Only for a till without a connection: the server checks
@@ -49,12 +59,7 @@ const sum = (amounts: bigint[]) => amounts.reduce((total, amount) => total + amo
 export function priceSale(lines: PricedLine[], orderDiscount: Discount | undefined, rules: PriceRules): Priced {
   const { currencyDecimals } = rules
   const toUnits = (value: Scaled, by = 1n) => divide(value.digits * power(currencyDecimals), power(value.scale) * by)
-  const write = (units: bigint) => {
-    if (currencyDecimals === 0) return String(units)
-    const text = String(units).padStart(currencyDecimals + 1, '0')
-    const fraction = text.slice(-currencyDecimals).replace(/0+$/, '')
-    return text.slice(0, -currencyDecimals) + (fraction && `.${fraction}`)
-  }
+  const write = (units: bigint) => writeUnits(units, currencyDecimals)
   const percentOf = (units: bigint, percent: string) => {
     const { digits, scale } = read(percent)
     if (digits > 100n * power(scale)) throw new PricingError('A discount can be at most 100%.')
@@ -68,11 +73,16 @@ export function priceSale(lines: PricedLine[], orderDiscount: Discount | undefin
     return toUnits(amount)
   }
 
-  const full = lines.map((line) => {
+  const gross = lines.map((line) => {
     const [price, quantity] = [read(line.unitPrice), read(line.quantity)]
     if (quantity.digits === 0n) throw new PricingError('A quantity must be more than 0.')
     return toUnits({ digits: price.digits * quantity.digits, scale: price.scale + quantity.scale })
   })
+  const ruled = lines.map((line, i) => {
+    const less = line.ruleDiscount === undefined ? 0n : toUnits(read(line.ruleDiscount))
+    return less > gross[i]! ? gross[i]! : less
+  })
+  const full = gross.map((amount, i) => amount - ruled[i]!)
   const lineDiscounts = lines.map((line, i) => discountOf(full[i]!, line.discount))
   const reduced = full.map((amount, i) => amount - lineDiscounts[i]!)
   const subtotal = sum(reduced)
@@ -95,10 +105,10 @@ export function priceSale(lines: PricedLine[], orderDiscount: Discount | undefin
     const { digits, scale } = read(line.taxRate)
     const hundred = 100n * power(scale)
     const tax = divide(price * digits, rules.pricesIncludeTax ? hundred + digits : hundred)
-    return { discount: lineDiscounts[i]! + share, tax, lineTotal: rules.pricesIncludeTax ? price : price + tax }
+    return { discount: ruled[i]! + lineDiscounts[i]! + share, tax, lineTotal: rules.pricesIncludeTax ? price : price + tax }
   })
   return {
-    subtotal: write(sum(full)),
+    subtotal: write(sum(gross)),
     discount: write(sum(priced.map((l) => l.discount))),
     tax: write(sum(priced.map((l) => l.tax))),
     total: write(sum(priced.map((l) => l.lineTotal))),

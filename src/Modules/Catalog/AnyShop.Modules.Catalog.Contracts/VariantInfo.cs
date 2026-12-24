@@ -10,6 +10,11 @@ public sealed record VariantInfo(
     Guid Id, string ProductName, string Sku, decimal Price, decimal AverageCost, string Options, decimal TaxRate, bool HasSerials,
     bool IsArchived, bool IsOnline)
 {
+    public Guid ProductId { get; init; }
+
+    /// <summary>The key of the product type.</summary>
+    public string Kind { get; init; } = "";
+
     /// <summary>What one piece costs at the counter. Lower than the normal price during a sale (rule 2.7).</summary>
     public decimal CounterPrice { get; init; } = Price;
 

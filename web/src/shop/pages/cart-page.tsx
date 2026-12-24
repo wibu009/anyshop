@@ -28,11 +28,26 @@ export function Totals({ quote, showDelivery, isPickup }: { quote: CartQuote; sh
   const money = (value: string) => formatMoney(value, quote.currency)
   return (
     <>
+      {quote.rules
+        .filter((rule) => rule.do === 'Remind')
+        .map((rule) => (
+          <p className="notice" key={rule.key}>
+            {rule.text}
+          </p>
+        ))}
       <dl className="totals">
         <div>
           <dt>Products</dt>
           <dd>{money(quote.goodsTotal)}</dd>
         </div>
+        {quote.rules
+          .filter((rule) => rule.amount !== '0')
+          .map((rule) => (
+            <div className="saved" key={rule.key}>
+              <dt>{rule.name}, already taken off</dt>
+              <dd>−{money(rule.amount)}</dd>
+            </div>
+          ))}
         {showDelivery && (
           <div>
             <dt>Delivery</dt>

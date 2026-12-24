@@ -6,6 +6,7 @@ using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Catalog.Contracts;
 using AnyShop.Modules.Configuration.Contracts;
 using AnyShop.Modules.Inventory.Contracts;
+using AnyShop.Modules.Orders.Application.Rules;
 using AnyShop.Modules.Orders.Domain.Online;
 using AnyShop.Modules.Orders.Domain.Orders;
 using Microsoft.EntityFrameworkCore;
@@ -68,17 +69,24 @@ internal sealed class PlaceOrderCommandHandler(
             return lines.Error;
         }
 
+        var allowed = ShopRules.Check(lines.Value.Rules, command.ConfirmedRules);
+        if (!allowed.IsSuccess)
+        {
+            return allowed.Error;
+        }
+
         var now = clock.GetUtcNow();
         var hoursToConfirm = payment == PaymentChoice.OnReceipt ? (double)await settings.GetAsync(WebShop.HoursToConfirm, ct) : 0;
-        var goods = lines.Value.Sum(l => l.LineTotal);
-        var fee = await seller.GetDeliveryFeeAsync(delivery, goods, ct);
+        var goods = lines.Value.Lines.Sum(l => l.LineTotal);
+        var fee = await seller.GetDeliveryFeeAsync(delivery, lines.Value, ct);
         var terms = new OnlineTerms(delivery, payment, fee,
             await settings.GetAsync(OrderSettings.PricesIncludeTax, ct),
             // Nobody can pay a free order, so it waits for nothing.
             goods + fee > 0 ? await seller.GetTimeToPayAsync(payment, ct) is { } time ? now + time : null : null,
             hoursToConfirm > 0 ? now.AddHours(hoursToConfirm) : null,
             (int)await settings.GetAsync(OrderSettings.ReturnDays, ct), tracking);
-        var order = Order.PlaceOnline(command.Id, await orders.NextNumberAsync("W", ct), location.Value, currency, lines.Value, terms, fingerprint, now);
+        var order = Order.PlaceOnline(command.Id, await orders.NextNumberAsync("W", ct), location.Value, currency, lines.Value.Lines, terms, fingerprint, now);
+        order.Remember(lines.Value.Rules.Applied);
         if (order.Total != command.ExpectedTotal)
         {
             return OrderErrors.TotalChanged(order.Total, command.ExpectedTotal!.Value, currency.Code);

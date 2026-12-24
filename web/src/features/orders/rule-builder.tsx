@@ -1,0 +1,301 @@
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCatalog } from '../catalog/use-catalog'
+import { createDraft } from '../configuration/create-draft'
+import { weekDays, type RuleCondition, type RuleEffect, type RuleGoods, type RuleValue } from '../offline/rules'
+import { api } from '../../shared/api/client'
+import type { Decimal } from '../../shared/api/types'
+import { useAction } from '../../shared/hooks/use-action'
+import { formatMoney, formatTime, shopCurrency } from '../../shared/lib/format'
+import { toKey } from '../../shared/lib/key'
+import { ErrorBox } from '../../shared/ui/error-box'
+import { Field } from '../../shared/ui/field'
+
+interface Trial {
+  sentence: string | null
+  problems: Record<string, string>
+  orders: number
+  hits: number
+  discount: Decimal | null
+  examples: { orderId: string; number: string; at: string; total: Decimal; discount: Decimal }[]
+}
+
+type Catalog = ReturnType<typeof useCatalog>
+
+/** Only one of the two, so a rule never says something that contradicts itself. */
+function Goods({ label, value, onChange, catalog, everything }: { label: string; value: RuleGoods; onChange: (goods: RuleGoods) => void; catalog: Catalog; everything: string }) {
+  const [isOne, setIsOne] = useState(value.product !== undefined)
+  const name = (id?: string) => catalog.products?.find((p) => p.id === id)?.name ?? ''
+  const [typed, setTyped] = useState<string>()
+  return (
+    <div className="rule-goods">
+      <select
+        aria-label={label}
+        value={isOne ? 'one' : value.kind ? `kind:${value.kind}` : ''}
+        onChange={(e) => {
+          const choice = e.target.value
+          setIsOne(choice === 'one')
+          setTyped(undefined)
+          if (choice !== 'one') onChange(choice ? { kind: choice.slice(5) } : {})
+        }}
+      >
+        <option value="">{everything}</option>
+        {catalog.types?.map((type) => (
+          <option key={type.key} value={`kind:${type.key}`}>
+            {type.name}
+          </option>
+        ))}
+        {value.kind && !catalog.types?.some((t) => t.key === value.kind) && <option value={`kind:${value.kind}`}>{value.kind}</option>}
+        <option value="one">One product…</option>
+      </select>
+      {isOne && (
+        <>
+          <input
+            aria-label={`${label}: product`}
+            list="rule-products"
+            placeholder="Type a name"
+            value={typed ?? name(value.product)}
+            required
+            onChange={(e) => {
+              setTyped(e.target.value)
+              const found = catalog.products?.find((p) => p.name === e.target.value)
+              if (found) onChange({ product: found.id })
+            }}
+          />
+        </>
+      )}
+    </div>
+  )
+}
+
+function NumberInput({ label, value, onChange, ...limits }: { label: string; value?: number; onChange: (value?: number) => void; min?: number; max?: number; step?: number | 'any' }) {
+  return <input type="number" aria-label={label} value={value ?? ''} onChange={(e) => onChange(e.target.value === '' ? undefined : Number(e.target.value))} min={0} step="any" {...limits} />
+}
+
+function Part({ word, children }: { word: string; children: ReactNode }) {
+  return (
+    <section className="rule-part">
+      <h2>{word}</h2>
+      <div>{children}</div>
+    </section>
+  )
+}
+
+const facts = { amount: 'price together', pieces: 'pieces', products: 'different products' }
+const effects: Record<RuleEffect['do'], string> = {
+  percent: 'a percentage off', amount: 'an amount off', cheapestFree: 'the cheapest piece is free', freeDelivery: 'the delivery is free', refuse: 'do not sell it', confirm: 'ask to confirm something', remind: 'show a reminder',
+}
+const dayNames: Record<string, string> = { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' }
+const week = [...weekDays.slice(1), 'sun']
+
+/** Empty fields are not a part of the rule. */
+function clean(rule: RuleValue): RuleValue {
+  const entries = Object.entries(rule).filter(([, value]) => value !== '' && value !== undefined && value !== false && !(Array.isArray(value) && value.length === 0))
+  return Object.fromEntries(entries) as unknown as RuleValue
+}
+
+const firstEffect = (kind: RuleEffect['do'], goods: RuleGoods): RuleEffect =>
+  kind === 'percent' ? { do: kind, percent: 10, ...goods } : kind === 'amount' ? { do: kind, ...goods } : kind === 'cheapestFree' ? { do: kind, every: 3, ...goods } : kind === 'freeDelivery' ? { do: kind } : { do: kind, text: '' }
+
+/** Puts a rule together like a sentence: when, if, then. The server says it in words and tries it on the last orders. */
+export function RuleBuilder({ ruleKey, start, taken, onCancel }: { ruleKey?: string; start: RuleValue; taken: string[]; onCancel: () => void }) {
+  const catalog = useCatalog()
+  const [rule, setRule] = useState(start)
+  const [trial, setTrial] = useState<Trial>()
+  const { busy, error, run } = useAction()
+  const change = (part: Partial<RuleValue>) => setRule((now) => ({ ...now, ...part }))
+  const value = useMemo(() => clean(rule), [rule])
+  const conditions = rule.if ?? []
+  const setCondition = (index: number, next?: RuleCondition) => change({ if: next ? conditions.map((c, i) => (i === index ? next : c)) : conditions.filter((_, i) => i !== index) })
+  const { then } = rule
+  const isDiscount = then.do === 'percent' || then.do === 'amount' || then.do === 'cheapestFree'
+  const currency = shopCurrency()
+
+  useEffect(() => {
+    let current = true
+    const timer = setTimeout(() => {
+      api.post<Trial>('/rules/try', value).then(
+        (t) => current && setTrial(t),
+        () => current && setTrial(undefined),
+      )
+    }, 400)
+    return () => {
+      current = false
+      clearTimeout(timer)
+    }
+  }, [value])
+
+  const problems = Object.entries(trial?.problems ?? {})
+  return (
+    <form
+      className="rule-builder"
+      onSubmit={(e) => {
+        e.preventDefault()
+        void run(() => createDraft(`${ruleKey ? 'Change' : 'Add'} the rule “${rule.name}”`.slice(0, 200), [{ section: 'rules', key: ruleKey ?? toKey(rule.name, taken, 'rule'), value: { ...value } }]))
+      }}
+    >
+      <datalist id="rule-products">{catalog.products?.map((p) => <option key={p.id} value={p.name} />)}</datalist>
+      <div className="rule-form">
+        <Field label="Name. Customers read it on the receipt.">
+          <input value={rule.name} onChange={(e) => change({ name: e.target.value })} maxLength={80} required placeholder="Buy 2, get 1 free" />
+        </Field>
+        <Part word="When">
+          <Field label="Where">
+            <select value={rule.where ?? 'everywhere'} onChange={(e) => change({ where: e.target.value as RuleValue['where'] })}>
+              <option value="everywhere">Everywhere</option>
+              <option value="counter">At the counter</option>
+              <option value="web">In the web shop</option>
+            </select>
+          </Field>
+          <fieldset className="rule-days">
+            <legend>Days. None means every day.</legend>
+            {week.map((day) => (
+              <button
+                key={day}
+                type="button"
+                className="secondary"
+                aria-pressed={rule.days?.includes(day) ?? false}
+                onClick={() => change({ days: week.filter((d) => (d === day ? !rule.days?.includes(d) : rule.days?.includes(d))) })}
+              >
+                {dayNames[day]}
+              </button>
+            ))}
+          </fieldset>
+          <div className="rule-row">
+            <Field label="From (time)">
+              <input type="time" value={rule.after ?? ''} onChange={(e) => change({ after: e.target.value })} />
+            </Field>
+            <Field label="To (time)">
+              <input type="time" value={rule.before ?? ''} onChange={(e) => change({ before: e.target.value })} />
+            </Field>
+            <Field label="First day">
+              <input type="date" value={rule.from ?? ''} onChange={(e) => change({ from: e.target.value })} />
+            </Field>
+            <Field label="Last day">
+              <input type="date" value={rule.to ?? ''} onChange={(e) => change({ to: e.target.value })} />
+            </Field>
+          </div>
+        </Part>
+        <Part word="If">
+          {conditions.length === 0 && <p className="muted">Every sale at that place and time.</p>}
+          {conditions.map((condition, i) => (
+            <fieldset className="rule-condition" key={i} aria-label={`Condition ${i + 1}`}>
+              <Goods label={`Condition ${i + 1}: goods`} everything="All goods" catalog={catalog} value={condition} onChange={({ kind, product }) => setCondition(i, clean({ ...condition, kind, product } as unknown as RuleValue) as unknown as RuleCondition)} />
+              <select aria-label={`Condition ${i + 1}: what`} value={condition.what} onChange={(e) => setCondition(i, { ...condition, what: e.target.value as RuleCondition['what'] })}>
+                {Object.entries(facts).map(([key, text]) => (
+                  <option key={key} value={key}>
+                    {text}
+                  </option>
+                ))}
+              </select>
+              <span>at least</span>
+              <NumberInput label={`Condition ${i + 1}: at least`} value={condition.atLeast} onChange={(atLeast) => setCondition(i, { ...condition, atLeast })} />
+              <span>at most</span>
+              <NumberInput label={`Condition ${i + 1}: at most`} value={condition.atMost} onChange={(atMost) => setCondition(i, { ...condition, atMost })} />
+              {condition.what === 'amount' && <span>{currency}</span>}
+              <button type="button" className="plain" onClick={() => setCondition(i)} aria-label={`Remove condition ${i + 1}`}>
+                Remove
+              </button>
+            </fieldset>
+          ))}
+          {conditions.length < 5 && (
+            <button type="button" className="secondary" onClick={() => change({ if: [...conditions, { what: 'pieces', atLeast: 1 }] })}>
+              {conditions.length === 0 ? 'Add a condition' : 'And also…'}
+            </button>
+          )}
+        </Part>
+        <Part word="Then">
+          <div className="rule-condition">
+            <select aria-label="What happens" value={then.do} onChange={(e) => change({ then: firstEffect(e.target.value as RuleEffect['do'], { kind: then.kind, product: then.product }) })}>
+              {Object.entries(effects).map(([key, text]) => (
+                <option key={key} value={key}>
+                  {text}
+                </option>
+              ))}
+            </select>
+            {then.do === 'percent' && (
+              <>
+                <NumberInput label="Percentage" value={then.percent} max={100} onChange={(percent) => change({ then: { ...then, percent } })} />
+                <span>%</span>
+              </>
+            )}
+            {then.do === 'amount' && (
+              <>
+                <NumberInput label="Amount" value={then.amount} onChange={(amount) => change({ then: { ...then, amount } })} />
+                <span>{currency}</span>
+              </>
+            )}
+            {then.do === 'cheapestFree' && (
+              <>
+                <span>of every</span>
+                <NumberInput label="Pieces" value={then.every} min={2} max={1000} step={1} onChange={(every) => change({ then: { ...then, every } })} />
+                <span>pieces</span>
+              </>
+            )}
+            {isDiscount && (
+              <>
+                <span>of</span>
+                <Goods label="Goods that get cheaper" everything="All goods" catalog={catalog} value={then} onChange={({ kind, product }) => change({ then: clean({ ...then, kind, product } as unknown as RuleValue) as unknown as RuleEffect })} />
+              </>
+            )}
+          </div>
+          {(then.do === 'refuse' || then.do === 'confirm' || then.do === 'remind') && (
+            <Field label="What people read">
+              <input value={then.text ?? ''} maxLength={200} required onChange={(e) => change({ then: { ...then, text: e.target.value } })} />
+            </Field>
+          )}
+          {isDiscount && (
+            <label className="check">
+              <input type="checkbox" checked={rule.alone ?? false} onChange={(e) => change({ alone: e.target.checked })} />
+              Not together with other rules. The customer gets whatever is better.
+            </label>
+          )}
+        </Part>
+      </div>
+      <aside className="card rule-trial" aria-label="Try it">
+        <h2>In words</h2>
+        {problems.length > 0 ? (
+          <ul className="error">
+            {problems.map(([field, message]) => (
+              <li key={field}>{message}</li>
+            ))}
+          </ul>
+        ) : (
+          <p>{trial?.sentence ?? '…'}</p>
+        )}
+        {trial?.sentence && (
+          <>
+            <h2>On your last orders</h2>
+            {trial.orders === 0 ? (
+              <p className="muted">There are no orders yet to try it on.</p>
+            ) : (
+              <p>
+                It fits <strong>{trial.hits}</strong> of the last {trial.orders} orders{trial.discount && trial.discount !== '0' && <>, and makes them {formatMoney(trial.discount, currency)} cheaper together</>}.
+              </p>
+            )}
+            {trial.examples.length > 0 && (
+              <ul className="rule-examples">
+                {trial.examples.map((example) => (
+                  <li key={example.orderId}>
+                    <a href={`#/orders/${example.orderId}`} target="_blank" rel="noreferrer">
+                      {example.number}
+                    </a>
+                    <small className="muted">{formatTime(example.at)}</small>
+                    <span>{example.discount === '0' ? formatMoney(example.total, currency) : `−${formatMoney(example.discount, currency)}`}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="muted">Only a trial: old orders never change.</p>
+          </>
+        )}
+        <div className="tools">
+          <button disabled={busy || !trial?.sentence || !rule.name.trim()}>Save as draft</button>
+          <button type="button" className="secondary" onClick={onCancel}>
+            Back
+          </button>
+        </div>
+        <ErrorBox error={error} />
+      </aside>
+    </form>
+  )
+}

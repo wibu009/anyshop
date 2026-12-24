@@ -66,6 +66,7 @@ const sections: Section[] = [
     entries: [
       ['quick-start', 'Quick start', (u) => can(u, 'PrepareConfiguration')],
       ['product-types', 'Product types', (u) => can(u, 'PrepareConfiguration')],
+      ['rules', 'Shop rules', (u) => can(u, 'PrepareConfiguration')],
       ['settings', 'Shop settings', (u) => can(u, 'PrepareConfiguration')],
       ['configuration', 'Configuration', (u) => can(u, 'PrepareConfiguration', 'PublishConfiguration')],
       ['gateways', 'Payment gateways', isOwnerInPerson],

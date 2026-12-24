@@ -8,6 +8,9 @@ namespace AnyShop.Modules.Orders.Application.CounterSales;
 /// <param name="Discount">On the whole sale, after the discounts of the lines.</param>
 internal sealed record SaleContent(IReadOnlyList<SaleLine> Lines, Discount? Discount, string? DiscountReason)
 {
+    /// <summary>The keys of the shop's rules that the cashier confirmed. Not a part of what is sold, so not of the fingerprint.</summary>
+    public IReadOnlyCollection<string>? ConfirmedRules { get; init; }
+
     private const int MaxLines = 200;
 
     public static SaleContent Create(IEnumerable<SaleLine> lines, Discount? discount, string? discountReason) =>

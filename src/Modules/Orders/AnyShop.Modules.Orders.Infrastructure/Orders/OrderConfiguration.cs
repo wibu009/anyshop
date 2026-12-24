@@ -35,6 +35,7 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.HasIndex(o => o.PayBefore).HasFilter("pay_before IS NOT NULL");
         builder.Property(o => o.CancelReason).HasMaxLength(300);
         builder.HasOne<Return>().WithOne().HasForeignKey<Order>(o => o.ExchangeReturnId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasMany(o => o.Rules).WithOne().HasForeignKey(r => r.OrderId).OnDelete(DeleteBehavior.Restrict);
         builder.HasMany(o => o.Lines).WithOne().HasForeignKey(l => l.OrderId).OnDelete(DeleteBehavior.Restrict);
     }
 }

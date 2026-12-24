@@ -1,6 +1,7 @@
 import { useRef, type ReactNode } from 'react'
 import { CartLines, type CartProps } from './cart-editor'
 import { CashAmounts } from './cash-amounts'
+import { isAllowed, SaleRules } from './sale-rules'
 import type { Quote } from './types'
 import { Sign } from '../../admin/sign'
 import { formatMoney } from '../../shared/lib/format'
@@ -10,6 +11,9 @@ import { MoneyInput } from '../../shared/ui/money-input'
 
 interface Props extends CartProps {
   quote?: Quote
+  /** The keys of the rules that the cashier confirmed. */
+  confirmed: string[]
+  onConfirm: (keys: string[]) => void
   error: unknown
   cashReceived: string
   onCash: (amount: string) => void
@@ -22,7 +26,7 @@ interface Props extends CartProps {
 }
 
 /** The right side of the counter: the cart, the total and the cash. The button always stays on the screen. */
-export function SaleSlip({ quote, error, cashReceived, onCash, cashError, isReady, done, children, ...cart }: Props) {
+export function SaleSlip({ quote, confirmed, onConfirm, error, cashReceived, onCash, cashError, isReady, done, children, ...cart }: Props) {
   const slip = useRef<HTMLElement>(null)
   const count = cart.cart.lines.length
   return (
@@ -40,6 +44,7 @@ export function SaleSlip({ quote, error, cashReceived, onCash, cashError, isRead
       </div>
       <ErrorBox error={error} />
       <div className="slip-pay">
+        {quote && <SaleRules rules={quote.rules} currency={quote.currency} confirmed={confirmed} onConfirm={onConfirm} />}
         <p className="total">Total: {quote ? formatMoney(quote.total, quote.currency) : '—'}</p>
         {quote && (
           <>
@@ -50,7 +55,7 @@ export function SaleSlip({ quote, error, cashReceived, onCash, cashError, isRead
           </>
         )}
         {children}
-        <button className="pay" disabled={!isReady}>
+        <button className="pay" disabled={!isReady || (quote && !isAllowed(quote.rules, confirmed))}>
           Take cash and complete sale
         </button>
       </div>

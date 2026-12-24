@@ -4,9 +4,12 @@ using AnyShop.Modules.Catalog.Contracts;
 using AnyShop.Modules.Configuration.Contracts;
 using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Inventory.Contracts;
+using AnyShop.Modules.Orders.Application.CounterSales;
+using AnyShop.Modules.Orders.Application.Rules;
 using AnyShop.Modules.Orders.Domain.Online;
 using AnyShop.Modules.Orders.Domain.Orders;
 using AnyShop.Modules.Orders.Domain.Pricing;
+using AnyShop.Modules.Orders.Domain.Rules;
 using AnyShop.Modules.Payments.Contracts;
 using AnyShop.Modules.Storefront.Contracts;
 using Microsoft.EntityFrameworkCore;
@@ -15,7 +18,7 @@ using System.Collections.ObjectModel;
 namespace AnyShop.Modules.Orders.Application.Online;
 
 /// <summary>The steps that a cart and an online order have in common, so both show the same total (rule 1.3).</summary>
-internal sealed class OnlineSeller(IInventory inventory, ISettings settings, IWebShop shop, IPayoutAccount payout, IGatewayPayments gateway, Currency currency)
+internal sealed class OnlineSeller(IInventory inventory, ShopRules rules, ISettings settings, IWebShop shop, IPayoutAccount payout, IGatewayPayments gateway, Currency currency)
 {
     public async Task<Result<Guid>> FindLocationAsync(CancellationToken ct) =>
         await shop.IsOpenAsync(ct) && await inventory.FindOnlineLocationAsync(ct) is { } location
@@ -23,7 +26,7 @@ internal sealed class OnlineSeller(IInventory inventory, ISettings settings, IWe
             : WebShopErrors.Closed;
 
     /// <summary>Prices the products. For a real order, the variants must be locked.</summary>
-    public async Task<Result<IReadOnlyList<OrderLine>>> PriceAsync(
+    public async Task<Result<PricedSale>> PriceAsync(
         Guid locationId, IReadOnlyList<CartLine> cart, IReadOnlyDictionary<Guid, VariantInfo> variants, CancellationToken ct)
     {
         var most = await shop.GetMostPiecesAsync(ct);
@@ -59,11 +62,25 @@ internal sealed class OnlineSeller(IInventory inventory, ISettings settings, IWe
                 1, variant.WebPrice, unit.UnitCost, variant.TaxRate, null)));
         }
 
-        return SalePricing.Price(items, orderDiscount: null, new PricingRules(await settings.GetAsync(OrderSettings.PricesIncludeTax, ct), 0), currency);
+        return await PriceAsync(items, variants, ct);
     }
 
-    public async Task<decimal> GetDeliveryFeeAsync(DeliveryMethod? delivery, decimal goodsTotal, CancellationToken ct)
+    /// <summary>The same for a cart, which does not choose single pieces.</summary>
+    public async Task<Result<PricedSale>> PriceAsync(IReadOnlyList<PricedItem> items, IReadOnlyDictionary<Guid, VariantInfo> variants, CancellationToken ct)
     {
+        var (ruled, outcome) = await rules.ApplyAsync(items, variants, RulePlace.Web, ct);
+        var lines = SalePricing.Price(ruled, orderDiscount: null, new PricingRules(await settings.GetAsync(OrderSettings.PricesIncludeTax, ct), 0), currency);
+        return lines.IsSuccess ? new PricedSale(lines.Value, outcome) : lines.Error;
+    }
+
+    public async Task<decimal> GetDeliveryFeeAsync(DeliveryMethod? delivery, PricedSale sale, CancellationToken ct)
+    {
+        if (sale.Rules.HasFreeDelivery)
+        {
+            return 0;
+        }
+
+        var goodsTotal = sale.Lines.Sum(l => l.LineTotal);
         var freeFrom = await settings.GetAsync(WebShop.FreeDeliveryFrom, ct);
         return delivery != DeliveryMethod.Delivery || (freeFrom > 0 && goodsTotal >= freeFrom) ? 0 : await settings.GetAsync(WebShop.DeliveryFee, ct);
     }

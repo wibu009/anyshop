@@ -8,11 +8,12 @@ namespace AnyShop.Modules.Orders.Application.CounterSales.SellAtCounter;
 /// <param name="Id">Chosen by the client, so it can repeat the command safely (rule 5.9).</param>
 /// <param name="ExpectedTotal">The total the customer saw. The sale fails if the server's total differs (rule 5.10).</param>
 /// <param name="CashShiftId">Only needed if several shifts are open at the location.</param>
+/// <param name="ConfirmedRules">The keys of the shop's rules that the cashier confirmed.</param>
 /// <param name="CashReceived">What the customer handed over. The receipt shows it with the change.</param>
 [Requires(Permission.Sell)]
 public sealed record SellAtCounterCommand(
     Guid Id, Guid LocationId, List<SaleLine>? Lines, decimal? ExpectedTotal, Discount? Discount = null, string? DiscountReason = null,
-    Guid? CashShiftId = null, decimal? CashReceived = null) : ICommand<SaveOutcome>, ITransactionalCommand
+    Guid? CashShiftId = null, decimal? CashReceived = null, List<string>? ConfirmedRules = null) : ICommand<SaveOutcome>, ITransactionalCommand
 {
     string ITransactionalCommand.LockKey => $"order:{Id}";
 }

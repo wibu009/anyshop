@@ -77,6 +77,21 @@ export function OrderPage({ id }: { id: string }) {
             </dd>
           </>
         )}
+        {order.rules.length > 0 && (
+          <>
+            <dt>Rules of the shop</dt>
+            <dd>
+              {order.rules.map((rule) => (
+                <div key={rule.key}>
+                  {rule.name}
+                  {rule.amount !== '0' && `, −${formatMoney(rule.amount, order.currency)}`}
+                  {rule.text && `: ${rule.text}`}
+                  {rule.do === 'Confirm' && ' (confirmed)'}
+                </div>
+              ))}
+            </dd>
+          </>
+        )}
         {order.tax !== '0' && (
           <>
             <dt>Tax {order.pricesIncludeTax ? 'included' : 'added'}</dt>
