@@ -127,7 +127,7 @@ internal sealed partial class VnpayGateway(HttpClient http, VnpayOptions options
 
         // Two codes: one for the request and one for the money. Only both together are a payment.
         var status = Text("vnp_ResponseCode") == "00" || Text("vnp_TransactionStatus") != "00" ? Text("vnp_TransactionStatus") : Text("vnp_ResponseCode");
-        return new NotifiedPayment(reference, ToAnswer(status, Text("vnp_Amount"), Text("vnp_TransactionNo")));
+        return new NotifiedPayment(reference, ToAnswer(status, Text("vnp_Amount"), Text("vnp_TransactionNo"), Text("vnp_ResponseCode")));
 
         string? Text(string key) => signed.GetValueOrDefault(key);
     }
@@ -206,7 +206,8 @@ internal sealed partial class VnpayGateway(HttpClient http, VnpayOptions options
         }
     }
 
-    private static PaymentAnswer ToAnswer(string? status, string? amount, string? number) =>
+    /// <param name="reason">More exact than the status, but only messages have it.</param>
+    private static PaymentAnswer ToAnswer(string? status, string? amount, string? number, string? reason = null) =>
         !decimal.TryParse(amount, NumberStyles.None, CultureInfo.InvariantCulture, out var hundredths) ? PaymentAnswer.NoAnswer
         : new PaymentAnswer(
             status switch
@@ -218,7 +219,21 @@ internal sealed partial class VnpayGateway(HttpClient http, VnpayOptions options
                 _ => PaymentState.Failed,
             },
             hundredths / 100, number is "0" or "" ? null : number,
-            status switch { "07" => "VNPAY suspects fraud. Look at this payment in the merchant portal.", "24" => "The customer cancelled it.", _ => null });
+            status switch
+            {
+                "00" or "01" => null,
+                "07" => "VNPAY suspects fraud. Look at this payment in the merchant portal.",
+                _ => reason switch
+                {
+                    "24" => "It was cancelled.",
+                    "11" => "The time to pay was over.",
+                    "51" => "There was not enough money on the account.",
+                    "65" => "The account has reached its limit for today.",
+                    "75" => "The bank is not available at the moment.",
+                    "05" or "06" or "10" or "79" => "The password or code was wrong.",
+                    _ => null,
+                },
+            });
 
     private static RefundAnswer ToRefundAnswer(Answer answer) => new(
         answer.Text("vnp_TransactionStatus") switch

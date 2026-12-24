@@ -195,15 +195,21 @@ public sealed class Shop : IAsyncLifetime
     }
 
     /// <summary>The same check that runs after a restore: stock, reservations, orders and refunds add up.</summary>
-    public async Task CheckBooksAsync()
-    {
-        var folder = new DirectoryInfo(AppContext.BaseDirectory);
-        while (!File.Exists(Path.Combine(folder.FullName, "ops", "check.sql")))
-        {
-            folder = folder.Parent ?? throw new InvalidOperationException("ops/check.sql was not found.");
-        }
+    public async Task CheckBooksAsync() =>
+        await Database.ExecuteAsync(await File.ReadAllTextAsync(Path.Combine(RepositoryFolder, "ops", "check.sql")));
 
-        await Database.ExecuteAsync(await File.ReadAllTextAsync(Path.Combine(folder.FullName, "ops", "check.sql")));
+    public static string RepositoryFolder
+    {
+        get
+        {
+            var folder = new DirectoryInfo(AppContext.BaseDirectory);
+            while (!File.Exists(Path.Combine(folder.FullName, "ops", "check.sql")))
+            {
+                folder = folder.Parent ?? throw new InvalidOperationException("ops/check.sql was not found.");
+            }
+
+            return folder.FullName;
+        }
     }
 
     public Task SetAsync(string setting, object value) => Owner.PublishAsync(new Change("settings", setting, new { value }));

@@ -2,7 +2,7 @@
 
 A configurable shop template built on .NET. Deploy it once, then set up any kind of shop from the UI: books, clothes, phones and more, sold online and at the counter from the same core.
 
-> **Status:** milestones 1 to 5 of the [roadmap](docs/ROADMAP.md) work: set up a book, clothing or phone shop from a preset, receive goods, sell them with discounts and tax, print a receipt, take goods back or exchange them, count the stock and close the cash register. Every change of the configuration goes through a draft, an approval and a version that can be rolled back, with help from an AI assistant if you want. Staff have roles, locations and limits, people sign in with passkeys, and sensitive changes wait 24 hours. Customers can order in a web shop that you design yourself, and it shares its stock with the counter. Nobody has reviewed the security from outside, and there is no payment gateway yet, so do not run a real shop with it.
+> **Status:** milestones 1 to 6 of the [roadmap](docs/ROADMAP.md) work: set up a book, clothing or phone shop from a preset, receive goods, sell them with discounts and tax, print a receipt, take goods back or exchange them, count the stock and close the cash register. Every change of the configuration goes through a draft, an approval and a version that can be rolled back, with help from an AI assistant if you want. Staff have roles, locations and limits, people sign in with passkeys, and sensitive changes wait 24 hours. Customers can order in a web shop that you design yourself, and it shares its stock with the counter. Customers pay on delivery, by bank transfer or through VNPAY. Nobody has reviewed the security from outside, and the connection to VNPAY was only tested against a simulator, so do not run a real shop with it.
 
 ## The idea
 
@@ -61,13 +61,24 @@ The currency is set once, before the first order, with `Shop__Currency` (`VND` b
 3. **Shop settings**, group "Web shop": delivery, pick up, fees, and how customers may pay.
 4. For bank transfers, enter your account on the page **Security**. With the VietQR code of the bank, customers get a QR code. A person confirms every transfer.
 5. **Web shop:** open it, and choose the location whose stock it sells.
-6. **Online orders** shows what to do next: send, hand over, report a delivery, refund. **Money from carriers** lists what they collected and still owe you.
+6. To take cards and banking apps, open **Payment gateways**, enter the keys of your VNPAY account, make a test payment and turn it on. The server needs a key for secrets first; see [docs/OPERATIONS.md](docs/OPERATIONS.md).
+7. **Online orders** shows what to do next: send, hand over, report a delivery, refund. **Money from carriers** lists what they collected and still owe you.
 
 Coming from an earlier version: roles that exist already do not get the new permissions. Add them on the page "Roles": work on online orders, see contacts, confirm payments, approve refunds.
 
 ### On a server
 
 `npm run build` in `web/` creates static files. Serve them and `/api` from one address, with `index.html` for every unknown path and `admin/index.html` for `/admin/`. Set `Shop__WebUrl` to that address and `Shop__TrustedProxies__0` to the address of the reverse proxy, or all visitors share one limit. `RateLimits__Read`, `RateLimits__Picture`, `RateLimits__Order`, `RateLimits__Guess` and `RateLimits__SignIn` change how many requests one address may send in a minute.
+
+### Try paying online without an account
+
+A simulator plays VNPAY on your computer. Start it in another terminal:
+
+```bash
+dotnet run --project tests/AnyShop.VnpaySimulator --urls http://localhost:5090
+```
+
+Then choose "Practice" on the page **Payment gateways**. The merchant code and the secret are the constants in `tests/AnyShop.VnpaySimulator/Simulator.cs`. Its page can also cancel, pay too little or too much, and lose the message to the shop. For the test system of VNPAY, register there and choose "Test system of the gateway". VNPAY cannot reach `localhost`, so the shop finds out about a payment when the customer comes back, or a few minutes later.
 
 ## Accounts and security
 

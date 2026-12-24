@@ -215,6 +215,29 @@ public sealed class OnlinePaymentTests : IAsyncLifetime
         await _shop.CheckBooksAsync();
     }
 
+    /// <summary>The backup is from the moment before the refund left. The gateway remembers it, so the shop must ask first.</summary>
+    [Fact]
+    public async Task A_restored_backup_does_not_send_a_refund_again()
+    {
+        var (order, payment) = await CancelledAfterPayingAsync();
+        await RefundAsync(payment, 80_000);
+        await WorkAsync(TimeSpan.Zero);
+        await _shop.Database.ExecuteAsync("""
+            ALTER TABLE refunds DISABLE TRIGGER USER; DELETE FROM refunds; ALTER TABLE refunds ENABLE TRIGGER USER;
+            ALTER TABLE gateway_refunds DISABLE TRIGGER USER; UPDATE gateway_refunds SET status = 'Waiting', closed_at = NULL; ALTER TABLE gateway_refunds ENABLE TRIGGER USER;
+            UPDATE outbox_messages SET done_at = NULL, attempts = 0 WHERE kind = 'gateway-refund';
+            """);
+        await _shop.Database.ExecuteAsync(await File.ReadAllTextAsync(Path.Combine(Shop.RepositoryFolder, "ops", "after-restore.sql")));
+        await _shop.Owner.SignInAsync(_device);
+        // A gateway that does not recognize the ID of a request after a while would pay again.
+        payment.Refunds.Add(payment.Refunds[0] with { RequestId = "forgotten" });
+        payment.Refunds.RemoveAt(0);
+        await WorkAsync(TimeSpan.FromMinutes(1));
+        Assert.Single(payment.Refunds);
+        Assert.Equal(80_000, Assert.Single((await _shop.GetOrderAsync(order)).Refunds).Amount);
+        await _shop.CheckBooksAsync();
+    }
+
     [Fact]
     public async Task A_person_decides_when_the_gateway_gives_no_clear_answer()
     {

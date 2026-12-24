@@ -65,12 +65,12 @@ An order has three separate statuses because payment and delivery do not happen 
 ## 6. Payments and refunds
 
 - 6.1 One order can have several payments and refunds. They are never edited after they succeed.
-- 6.2 A gateway payment counts only after the server verifies the signature, currency and order. It counts for the amount the gateway confirms, which may differ from the amount due (see 6.4).
+- 6.2 A gateway payment counts only after the server verifies the signature, currency and order. An order can have several tries to pay; each counts once, whether the shop hears about it from a message of the gateway or by asking. It counts for the amount the gateway confirms, which may differ from the amount due (see 6.4).
 - 6.3 A bank transfer without a verified notification must be confirmed by a person with permission, and the actor is recorded.
 - 6.4 Underpayment leaves the order partially paid. Overpayment is recorded and flagged. A payment that arrives after cancellation is recorded and queued for refund, never ignored: the order stays in the list of work until the money is paid back.
 - 6.5 Refunds can never exceed the amount received, including when two refunds are requested at once.
 - 6.6 Gateway payments are refunded to the original source. Cash is refunded from an open cash shift. Refunds of bank transfers and cash on delivery to a bank account need approval from a second person, or a fresh passkey check when the shop has only one manager.
-- 6.7 A gateway refund is pending until the gateway confirms it. A timeout means unknown: check its status before trying again.
+- 6.7 A gateway refund is pending until the gateway confirms it. A timeout means unknown: check its status before trying again. A pending refund counts for all limits, and its amount cannot be paid back in another way. If the gateway gives no clear answer for a long time, a person looks into its portal and decides. A refund to the original source needs one person with the permission to approve refunds, because the money can only go back to whoever paid.
 - 6.8 With cash on delivery, the carrier owes the shop the money until it is reconciled. What the carrier has to collect is fixed when the goods leave, so money that arrives another way later is owed to the customer and does not hide the carrier's debt. A payout of another amount needs a reason. A failed delivery returns stock only when the goods physically arrive. What the carrier lost never returns to stock, but the customer still gets the money back.
 - 6.9 Refunds have limits: each role has one for all cash refunds of one order, and the same for refunds to a bank account, and the shop can have one for all refunds of 24 hours, cash and bank transfers together, which also holds for the owner. An exchange counts only with the cash that is paid out.
 

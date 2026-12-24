@@ -65,7 +65,7 @@ function PayOnline({ order, token, onChecked }: { order: TrackedOrder; token: st
   return (
     <section className="panel transfer">
       <h2>Pay {formatMoney(order.amountDue, order.currency)}</h2>
-      {online.problem && <p className="notice">The last try did not work: {online.problem}</p>}
+      {online.problem !== null && <p className="notice">The last try to pay did not work. {online.problem}</p>}
       {online.isBeingChecked && (
         <p>
           Did you pay already? It can take a few minutes until we hear about it.{' '}
@@ -76,7 +76,7 @@ function PayOnline({ order, token, onChecked }: { order: TrackedOrder; token: st
       )}
       {online.gateway ? (
         <button type="button" className="button" disabled={busy} onClick={() => void run(async () => window.location.assign(await startPayment(token)))}>
-          {online.problem || online.isBeingChecked ? 'Try to pay again' : `Pay with ${online.gateway}`}
+          {online.problem !== null || online.isBeingChecked ? 'Try to pay again' : `Pay with ${online.gateway}`}
         </button>
       ) : (
         <p className="notice">The shop cannot take payments here at the moment. Please contact it.</p>

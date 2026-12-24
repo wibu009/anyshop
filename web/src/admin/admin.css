@@ -33,6 +33,7 @@ body { margin: 0; }
 h1 { font-size: 1.65rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.2; margin: 0 0 var(--gap); }
 h2 { font-size: 1.12rem; font-weight: 800; margin: calc(2 * var(--gap)) 0 .75rem; }
 h3 { font-size: 1rem; margin: 0 0 .4rem; }
+.card + h3 { margin-top: 1.5rem; }
 p { max-width: 75ch; }
 a { color: var(--accent-ink); text-underline-offset: .18em; }
 :focus-visible { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
@@ -88,6 +89,7 @@ button:hover:not(:disabled), .button:hover { background: color-mix(in srgb, var(
 button.secondary, .button.secondary { background: var(--surface); color: var(--accent-ink); border-color: var(--edge); }
 button.secondary:hover:not(:disabled) { background: var(--sunk); }
 button.plain { background: none; border-color: transparent; color: var(--accent-ink); padding-inline: .5rem; }
+button.plain:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 8%, transparent); }
 button:disabled { opacity: .5; cursor: default; }
 .error, .warning, .success { border: 1px solid; border-radius: 8px; padding: .75rem 1rem; margin: 1rem 0; max-width: 75ch; }
 .error { background: var(--bad-back); color: var(--bad); }
