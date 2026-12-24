@@ -1,5 +1,6 @@
 using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Messaging;
+using AnyShop.Modules.Orders.Application.CounterSales;
 using AnyShop.Modules.Orders.Domain.Pricing;
 using AnyShop.Modules.Orders.Domain.Rules;
 
@@ -13,10 +14,12 @@ namespace AnyShop.Modules.Orders.Application.Offline.SyncSale;
 /// <param name="PricesFrom">How old the price list of the till was.</param>
 /// <param name="Rules">What the rules of the shop did to it.</param>
 /// <param name="Total">What the customer paid.</param>
+/// <param name="Transfer">The part of it that whoever sold it saw on the bank account (rule 8.4).</param>
 [Requires(Permission.Sell)]
 public sealed record SyncSaleCommand(
     Guid Id, Guid TillId, string? Number, DateTimeOffset? SoldAt, Guid? SoldBy, DateTimeOffset? PricesFrom, bool? PricesIncludeTax,
-    List<OfflineLine>? Lines, Discount? Discount, string? DiscountReason, decimal? Total, decimal? CashReceived, Guid? CashShiftId, List<OfflineRule>? Rules = null)
+    List<OfflineLine>? Lines, Discount? Discount, string? DiscountReason, decimal? Total, decimal? CashReceived, Guid? CashShiftId, List<OfflineRule>? Rules = null,
+    TransferPart? Transfer = null)
     : ICommand<Guid>, ITransactionalCommand
 {
     string ITransactionalCommand.LockKey => $"order:{Id}";

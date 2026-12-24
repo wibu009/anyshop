@@ -1,4 +1,5 @@
 import type { Order, OrderLine, Payment } from './types'
+import { methods } from '../payments/methods'
 import { formatMoney, formatNumber, formatTime, shopName } from '../../shared/lib/format'
 import { t } from '../../shared/i18n/t'
 
@@ -74,7 +75,7 @@ export function Receipt({ order, texts }: { order: ReceiptOrder; texts: ReceiptT
           )}
           {order.payments.map((p) => (
             <tr key={p.id}>
-              <td>{p.method === 'Exchange' ? t('Paid with returned goods') : t('Cash')}</td>
+              <td>{p.method === 'Exchange' ? t('Paid with returned goods') : (methods[p.method] ?? p.method)}</td>
               <td className="number">{money(p.cashReceived ?? p.amount)}</td>
             </tr>
           ))}

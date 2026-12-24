@@ -26,5 +26,7 @@ export interface CashShift {
   countedCash: Decimal | null
   difference: Decimal | null
   closingNote: string | null
+  /** What came by bank transfer at the counter. It is not in the drawer. */
+  transfers: Decimal
   movements: { id: string; kind: 'Added' | 'Removed'; amount: Decimal; reason: string; createdAt: string; actor: Actor }[]
 }

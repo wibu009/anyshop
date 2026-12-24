@@ -71,8 +71,8 @@ public sealed class BotLimitTests
     public void The_code_for_banking_apps_follows_the_format()
     {
         var code = VietQr.Create("970403", "0011012345678", 180_000, "VND", "W000123")!;
-        Assert.StartsWith("00020101021238570010A00000072701270006970403011300110123456780208QRIBFTTA530370454061800005802VN62110807W0001236304", code);
-        Assert.Equal(4, code.Length - code.LastIndexOf("6304", StringComparison.Ordinal) - 4);
+        // The till makes the same text itself, in web/src/shared/lib/viet-qr.ts, and its test has the same text.
+        Assert.Equal("00020101021238570010A00000072701270006970403011300110123456780208QRIBFTTA530370454061800005802VN62110807W0001236304C572", code);
         Assert.Null(VietQr.Create(null, "1", 1, "VND", "x"));
         Assert.Null(VietQr.Create("970403", "1", 1, "USD", "x"));
     }

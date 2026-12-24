@@ -32,6 +32,9 @@ public static class PaymentErrors
         $"This money came in through the payment gateway, so it goes back there. Only {DecimalText.Format(most)} can be paid back in another way. "
         + "Take the goods back without paying out money, and then refund it on the page of the order.");
 
+    public static readonly Error OwnTransfer = Error.Conflict("own_transfer",
+        "You recorded a bank transfer for these goods, so somebody else has to pay it back in cash. Or take the goods back without paying out money, and ask for a refund to the bank account of the customer.");
+
     public static Error RefundOverRole(decimal limit) => Error.Conflict("refund_over_limit",
         $"You can pay back at most {DecimalText.Format(limit)} for one order. Someone with a higher limit has to do it.");
 

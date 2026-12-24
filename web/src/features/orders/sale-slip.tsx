@@ -1,13 +1,11 @@
 import { useRef, type ReactNode } from 'react'
 import { CartLines, type CartProps } from './cart-editor'
-import { CashAmounts } from './cash-amounts'
 import { isAllowed, SaleRules, type ConfirmedRule } from './sale-rules'
 import type { Quote } from './types'
+import { CounterPayment, takeText, type CounterPaymentState, type TransferAccount } from '../payments/counter-payment'
 import { Sign } from '../../admin/sign'
 import { formatMoney } from '../../shared/lib/format'
 import { ErrorBox } from '../../shared/ui/error-box'
-import { Field } from '../../shared/ui/field'
-import { MoneyInput } from '../../shared/ui/money-input'
 import { t } from '../../shared/i18n/t'
 
 interface Props extends CartProps {
@@ -16,9 +14,10 @@ interface Props extends CartProps {
   confirmed: ConfirmedRule[]
   onConfirm: (all: ConfirmedRule[]) => void
   error: unknown
-  cashReceived: string
-  onCash: (amount: string) => void
-  cashError?: string
+  payment: CounterPaymentState
+  /** What the server refused about the money. */
+  refusal?: unknown
+  account?: TransferAccount | null | 'unknown'
   isReady: boolean
   /** What happened to the last sale. It stays where the eyes are, until the next product comes. */
   done?: ReactNode
@@ -26,8 +25,8 @@ interface Props extends CartProps {
   children?: ReactNode
 }
 
-/** The right side of the counter: the cart, the total and the cash. The button always stays on the screen. */
-export function SaleSlip({ quote, confirmed, onConfirm, error, cashReceived, onCash, cashError, isReady, done, children, ...cart }: Props) {
+/** The right side of the counter: the cart, the total and the payment. The button always stays on the screen. */
+export function SaleSlip({ quote, confirmed, onConfirm, error, payment, refusal, account, isReady, done, children, ...cart }: Props) {
   const slip = useRef<HTMLElement>(null)
   const count = cart.cart.lines.length
   return (
@@ -47,17 +46,10 @@ export function SaleSlip({ quote, confirmed, onConfirm, error, cashReceived, onC
       <div className="slip-pay">
         {quote && <SaleRules rules={quote.rules} currency={quote.currency} confirmed={confirmed} onConfirm={onConfirm} />}
         <p className="total">{t('Total: {part}', { part: quote ? formatMoney(quote.total, quote.currency) : '—' })}</p>
-        {quote && (
-          <>
-            <Field label={t('Cash received (optional, shows the change)')} error={cashError}>
-              <MoneyInput value={cashReceived} onChange={onCash} />
-            </Field>
-            <CashAmounts total={quote.total} value={cashReceived} onChoose={onCash} />
-          </>
-        )}
+        {quote && <CounterPayment payment={payment} currency={quote.currency} error={refusal} account={account} />}
         {children}
-        <button className="pay" disabled={!isReady || (quote && !isAllowed(quote.rules, confirmed))}>
-          {t('Take cash and complete sale')}
+        <button className="pay" disabled={!isReady || !payment.isReady || (quote && !isAllowed(quote.rules, confirmed))}>
+          {takeText(payment, t('Take cash and complete sale'), t('The money arrived, complete sale'), t('Everything is paid, complete sale'))}
         </button>
       </div>
     </aside>

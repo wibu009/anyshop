@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Messaging;
+using AnyShop.Modules.Identity.Contracts;
 
 namespace AnyShop.Modules.Orders.Application.Offline.GetPriceList;
 
@@ -13,11 +14,12 @@ public sealed record TillState(string Status, string Name, PriceList? PriceList)
 
 /// <param name="GoodUntil">After that, the till must not sell without a connection (rule 8.5).</param>
 /// <param name="ReturnEnds">For the receipts, one for each business day on which the till can sell. Empty if goods can always come back.</param>
+/// <param name="TransferAccount">Where customers send their money. Only if the shop has one and the signed-in person may take transfers.</param>
 /// <param name="MaxDiscountPercent">What the shop and the role of the signed-in person allow.</param>
 public sealed record PriceList(
     string Prefix, Guid LocationId, DateTimeOffset At, DateTimeOffset GoodUntil, bool PricesIncludeTax, decimal MaxDiscountPercent, bool DiscountReasonRequired,
     IReadOnlyList<ReturnEnd> ReturnEnds, string ReceiptHeader, string ReceiptFooter, string ReceiptPaper, IReadOnlyList<PriceListItem> Items, IReadOnlyList<PriceListPiece> Pieces,
-    IReadOnlyList<PriceListRule> Rules, int DayStartHour);
+    IReadOnlyList<PriceListRule> Rules, int DayStartHour, PayoutAccount? TransferAccount);
 
 /// <summary>A rule of the shop, as it is written in the configuration. The till reads it itself.</summary>
 public sealed record PriceListRule(string Key, JsonObject Value);

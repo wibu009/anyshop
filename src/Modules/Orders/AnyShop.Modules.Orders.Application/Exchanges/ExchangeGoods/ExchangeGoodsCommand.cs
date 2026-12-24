@@ -15,11 +15,12 @@ namespace AnyShop.Modules.Orders.Application.Exchanges.ExchangeGoods;
 /// <param name="Lines">What the customer takes instead.</param>
 /// <param name="ExpectedDifference">What the customer was told to pay, or to get back if it is negative.</param>
 /// <param name="ConfirmedRules">The rules of the shop that the cashier confirmed.</param>
+/// <param name="Transfer">What the customer sent to the bank account instead of paying cash.</param>
 [Requires(Permission.TakeReturns)]
 public sealed record ExchangeGoodsCommand(
     Guid Id, Guid OrderId, List<ReturnLineInput>? ReturnedLines, List<SaleLine>? Lines, decimal? ExpectedDifference,
     Discount? Discount = null, string? DiscountReason = null, Guid? CashShiftId = null, decimal? CashReceived = null, bool AllowLate = false,
-    List<ConfirmedRule>? ConfirmedRules = null)
+    List<ConfirmedRule>? ConfirmedRules = null, TransferPart? Transfer = null)
     : ICommand<SaveOutcome>, ITransactionalCommand
 {
     string ITransactionalCommand.LockKey => $"order:{Id}";

@@ -14,7 +14,8 @@ public sealed record CashFlowResponse(
 public sealed record CashMovementResponse(
     Guid Id, string Kind, decimal Amount, string Reason, DateTimeOffset CreatedAt, ActorResponse Actor);
 
+/// <param name="Transfers">What customers sent to the bank account at the counter in this shift. It is not in the drawer.</param>
 public sealed record CashShiftResponse(
     Guid Id, Guid LocationId, string Register, bool IsOpen, DateTimeOffset OpenedAt, ActorResponse OpenedBy, DateTimeOffset? ClosedAt,
     ActorResponse? ClosedBy, CashFlowResponse Cash, decimal? CountedCash, decimal? Difference, string? ClosingNote,
-    IReadOnlyList<CashMovementResponse> Movements);
+    IReadOnlyList<CashMovementResponse> Movements, decimal Transfers);

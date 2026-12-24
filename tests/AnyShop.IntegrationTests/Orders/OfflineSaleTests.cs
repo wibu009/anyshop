@@ -222,6 +222,33 @@ public sealed class OfflineSaleTests : IAsyncLifetime
     }
 
     /// <summary>Rule 7.7: a closed shift never changes. Its cash was counted with this money.</summary>
+    /// <summary>Rule 8.4: whoever sells sees the money on the bank account, so this works without a connection to the server.</summary>
+    [Fact]
+    public async Task A_transfer_without_a_connection_is_kept_apart_from_the_cash()
+    {
+        await _shop.OpenWebShopAsync();
+        var book = await _shop.AddBookAsync(stock: 5);
+        var both = await SyncOkAsync(Sale([Line(book, 1)], 80_000) with { Transfer = new { amount = 30_000, reference = "POSABC" } });
+        Assert.Empty(both.Problems);
+        Assert.Equal([("BankTransfer", 30_000m), ("Cash", 50_000m)], (await _shop.GetOrderAsync(both.Id)).Payments.Select(p => (p.Method, p.Amount)).Order());
+
+        // Without cash, it does not matter whether a shift was open.
+        Assert.Empty((await SyncOkAsync(Sale([Line(book, 1)], 80_000) with { CashShiftId = Guid.NewGuid(), Transfer = new { amount = 80_000 } })).Problems);
+        var shift = await _shop.GetShiftAsync();
+        Assert.Equal((50_000m, 30_000m), (shift.Cash.Sales, shift.Transfers));
+
+        var tooMuch = Sale([Line(book, 1)], 80_000) with { Transfer = new { amount = 80_001 } };
+        Assert.Equal(HttpStatusCode.NoContent, (await SyncAsync(tooMuch)).Status);
+        Assert.Equal("Waiting", (await FindAsync(tooMuch.Id)).Status);
+
+        var cashier = await _shop.AddStaffAsync([Permission.Sell]);
+        var odd = Sale([Line(book, 1)], 80_000) with { SoldBy = cashier.Account.Id, Transfer = new { amount = 80_000 } };
+        Assert.Contains("may not take bank transfers. Check that 80000 arrived", Problem(await SyncOkAsync(odd)));
+        Assert.Null((await cashier.Client.SendAsync(HttpMethod.Get, $"/api/offline-tills/{_till}/price-list")).Read<TillState>().PriceList!.TransferAccount);
+        Assert.Equal("970403", (await _shop.GetAsync<TillState>($"/api/offline-tills/{_till}/price-list")).PriceList!.TransferAccount!.BankCode);
+        await _shop.CheckBooksAsync();
+    }
+
     [Fact]
     public async Task Money_that_arrives_after_the_shift_was_closed_does_not_change_the_shift()
     {
@@ -375,7 +402,7 @@ public sealed class OfflineSaleTests : IAsyncLifetime
 
     private sealed record SaleBody(
         Guid Id, Guid TillId, string Number, DateTimeOffset SoldAt, Guid SoldBy, DateTimeOffset PricesFrom, bool PricesIncludeTax, object[] Lines, decimal Total,
-        Guid CashShiftId, Discount? Discount = null, string? DiscountReason = null);
+        Guid CashShiftId, Discount? Discount = null, string? DiscountReason = null, object? Transfer = null);
 
     private DateTimeOffset Now() => _shop.Factory.Clock.GetUtcNow();
 

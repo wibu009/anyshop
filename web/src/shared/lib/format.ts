@@ -24,6 +24,7 @@ export const shopName = () => shop.name || 'AnyShop'
 /** Undefined for the time zone of this device. */
 export const shopTimeZone = () => shop.timeZone
 export const shopCurrency = () => shop.currency
+export const currencyDecimals = () => shop.currencyDecimals
 
 /** Formats a decimal string without turning it into a floating point number. */
 export function formatNumber(value: string, maximumFractionDigits = 2, minimumFractionDigits = 0) {

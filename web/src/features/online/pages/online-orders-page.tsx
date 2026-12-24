@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { nextStep } from '../next-step'
-import type { OnlineOrderSummary } from '../types'
+import type { OnlineOrderSummary, OwedSale } from '../types'
+import { can, useUser } from '../../account/user-context'
+import { useLoad } from '../../../shared/hooks/use-load'
 import { usePages } from '../../../shared/hooks/use-pages'
 import { formatMoney, formatTime } from '../../../shared/lib/format'
 import { ErrorBox } from '../../../shared/ui/error-box'
@@ -64,7 +66,25 @@ function OrderTable({ isOpen }: { isOpen: boolean }) {
   )
 }
 
+function OwedSales() {
+  const { data, error } = useLoad<OwedSale[]>('/orders/owed')
+  if (!data || data.length === 0) return <ErrorBox error={error} />
+  return (
+    <section className="card wide">
+      <h2>{t('Counter sales with money to pay back')}</h2>
+      <ul>
+        {data.map((sale) => (
+          <li key={sale.id}>
+            <a href={`#/orders/${sale.id}`}>{sale.number}</a>, {formatMoney(sale.owed, sale.currency)}: {sale.isRefundWaiting ? t('Approve the refund') : t('Pay money back')}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 export function OnlineOrdersPage() {
+  const user = useUser()
   const [isOpen, setIsOpen] = useState(true)
   return (
     <>
@@ -77,6 +97,7 @@ export function OnlineOrdersPage() {
           {t('All')}
         </button>
       </div>
+      {isOpen && can(user, 'ConfirmPayments', 'ApproveRefunds') && <OwedSales />}
       <OrderTable key={String(isOpen)} isOpen={isOpen} />
     </>
   )

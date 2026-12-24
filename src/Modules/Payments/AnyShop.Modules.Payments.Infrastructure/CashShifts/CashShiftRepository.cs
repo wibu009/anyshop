@@ -29,7 +29,7 @@ internal sealed class CashShiftRepository(AnyShopDbContext db) : ICashShiftRepos
         var moved = await db.Set<CashMovement>().Where(m => m.CashShiftId == shift.Id).GroupBy(m => m.Kind)
             .Select(g => new { g.Key, Amount = g.Sum(m => m.Amount) }).ToDictionaryAsync(g => g.Key, g => g.Amount, ct);
         return new CashFlow(shift.OpeningFloat,
-            await db.Set<Payment>().Where(p => p.CashShiftId == shift.Id).SumAsync(p => p.Amount, ct),
+            await db.Set<Payment>().Where(p => p.CashShiftId == shift.Id && p.Method == PaymentMethod.Cash).SumAsync(p => p.Amount, ct),
             await db.Set<Refund>().Where(r => r.CashShiftId == shift.Id).SumAsync(r => r.Amount, ct),
             moved.GetValueOrDefault(CashMovementKind.Added), moved.GetValueOrDefault(CashMovementKind.Removed));
     }

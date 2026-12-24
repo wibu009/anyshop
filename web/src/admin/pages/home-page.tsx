@@ -3,7 +3,7 @@ import { Sign } from '../sign'
 import { can, useUser } from '../../features/account/user-context'
 import { useTill } from '../../features/offline/use-till'
 import { isToPack, nextStep } from '../../features/online/next-step'
-import type { OnlineOrderSummary } from '../../features/online/types'
+import type { OnlineOrderSummary, OwedSale } from '../../features/online/types'
 import { OrderTable } from '../../features/orders/order-table'
 import type { OrderSummary } from '../../features/orders/types'
 import type { CashShiftSummary } from '../../features/payments/types'
@@ -76,6 +76,11 @@ function OnlineTasks({ show }: { show: (tasks: Task[]) => React.ReactNode }) {
     { count: urgent, text: t('Online orders with a problem'), href: 'online-orders', isUrgent: true },
     { count: waiting, text: t('Orders to pack'), href: 'online-orders' },
   ])
+}
+
+function OwedTasks({ show }: { show: (tasks: Task[]) => React.ReactNode }) {
+  const { data } = useLoad<OwedSale[]>('/orders/owed')
+  return show([{ count: data?.length ?? 0, text: t('Counter sales with money to pay back'), href: 'online-orders' }])
 }
 
 function OfflineTasks({ show }: { show: (tasks: Task[]) => React.ReactNode }) {
@@ -186,6 +191,7 @@ function ToDo() {
       <ul className="tasks">
         {till.sales.length > 0 && showTasks([{ count: till.sales.length, text: t('Sales in this browser that are not sent'), href: 'till', isUrgent: true }])}
         {can(user, 'ManageOnlineOrders', 'ConfirmPayments', 'ApproveRefunds') && <OnlineTasks show={showTasks} />}
+        {can(user, 'ConfirmPayments', 'ApproveRefunds') && <OwedTasks show={showTasks} />}
         {can(user, 'ReviewOfflineSales') && user.type === 'Human' && <OfflineTasks show={showTasks} />}
         {can(user, 'ReceiveGoods') && <ReorderTasks show={showTasks} />}
         {can(user, 'ManageCash') && <Shifts />}

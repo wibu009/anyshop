@@ -93,7 +93,7 @@ public sealed class OnlineMoneyTests : IAsyncLifetime
             await _shop.RecordTransferAsync(order, 80_000);
             Assert.Equal(HttpStatusCode.OK, (await _shop.PostAsync($"/api/shipments/{shipment}/report", report)).Status);
             return ((await _shop.GetAsync<List<OwedDeliveryCash>>("/api/delivery-cash")).Where(o => o.OrderId == order.Id).Sum(o => o.Amount),
-                (await _shop.GetOrderAsync(order)).Online!.Owed);
+                (await _shop.GetOrderAsync(order)).Owed);
         }
 
         Assert.Equal((80_000m, 80_000m), await DeliverAsync(new { report = "Delivered" }));
@@ -116,7 +116,7 @@ public sealed class OnlineMoneyTests : IAsyncLifetime
             lines = new[] { new { orderLineId = lines[0].Id, quantity = 1, condition = "Lost" }, new { orderLineId = lines[1].Id, quantity = 1, condition = "Resellable" } },
         });
         Assert.True(closed.Status == HttpStatusCode.OK, closed.Body);
-        Assert.Equal(("Cancelled", 10_000_000m), (closed.Read<OrderResponse>().Status, closed.Read<OrderResponse>().Online!.Owed));
+        Assert.Equal(("Cancelled", 10_000_000m), (closed.Read<OrderResponse>().Status, closed.Read<OrderResponse>().Owed));
         Assert.Equal((1, 0), await _shop.StockOfAsync(phone));
         Assert.Equal(1, await _shop.CountAsync("stock_units", "status = 'Lost'"));
         await _shop.CheckBooksAsync();
@@ -173,7 +173,7 @@ public sealed class OnlineMoneyTests : IAsyncLifetime
             return await boss.Client.SendAsync(HttpMethod.Post, $"/api/refund-requests/{id}/approve");
         }
 
-        Assert.Equal("998877 at Bank", (await RefundAsync()).Read<OrderResponse>().Online!.RefundRequests[0].Destination);
+        Assert.Equal("998877 at Bank", (await RefundAsync()).Read<OrderResponse>().RefundRequests[0].Destination);
         Assert.Equal("refund_over_limit", (await RefundAsync()).ErrorCode);
         Assert.Equal(1, await _shop.CountAsync("audit_entries", "summary LIKE '%…877%'"));
     }

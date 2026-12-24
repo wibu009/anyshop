@@ -3,12 +3,15 @@ import { addToCart, emptyCart, readCart, type Cart } from '../cart'
 import { CartPicker } from '../cart-editor'
 import { ProductTiles } from '../product-tiles'
 import { useConfirmations, type ConfirmedRule } from '../sale-rules'
+import { HeldSales } from '../held-sales'
+import { paidText } from '../paid-text'
 import { SaleSlip } from '../sale-slip'
 import { keepEnter } from '../scanner'
 import type { Order, Quote, SaleLine } from '../types'
 import { useCatalog } from '../../catalog/use-catalog'
 import { LocationSelect } from '../../inventory/location-select'
 import type { Location, StockLevel } from '../../inventory/types'
+import { useCounterPayment, type PaymentPart } from '../../payments/counter-payment'
 import { ShiftSelect, useShift } from '../../payments/shift-select'
 import { api } from '../../../shared/api/client'
 import { useLoad } from '../../../shared/hooks/use-load'
@@ -16,19 +19,17 @@ import { useSafeSubmit } from '../../../shared/hooks/use-safe-submit'
 import type { Discount } from '../../../shared/lib/discount'
 import { formatMoney } from '../../../shared/lib/format'
 import { ErrorBox } from '../../../shared/ui/error-box'
-import { fieldError } from '../../../shared/ui/field'
 import { UnansweredNotice } from '../../../shared/ui/unanswered-notice'
 import { t } from '../../../shared/i18n/t'
 import { useUnsavedWarning } from '../../../shared/hooks/use-unsaved-warning'
 
-interface SellBody {
+interface SellBody extends PaymentPart {
   locationId: string
   lines: SaleLine[]
   discount?: Discount
   discountReason?: string
   expectedTotal: string
   cashShiftId?: string
-  cashReceived?: string
   confirmedRules?: ConfirmedRule[]
 }
 
@@ -36,7 +37,7 @@ function SoldNotice({ order }: { order: Order }) {
   const change = order.payments.find((p) => p.change && p.change !== '0')?.change
   return (
     <div className="success" role="status">
-      {t('Sold. Order {link}, {total} in cash.{change}', { link: <a href={`#/orders/${order.id}`}>{order.number}</a>, total: formatMoney(order.total, order.currency), change: change && <strong>{' '}{t('Give {change} back.', { change: formatMoney(change, order.currency) })}</strong> })}{' '}
+      {t('Sold. Order {link}, {paid}.{change}', { link: <a href={`#/orders/${order.id}`}>{order.number}</a>, paid: paidText(order.payments, order.currency), change: change && <strong>{' '}{t('Give {change} back.', { change: formatMoney(change, order.currency) })}</strong> })}{' '}
       <a href={`#/receipt/${order.id}`}>{t('Print the receipt')}</a>
     </div>
   )
@@ -51,8 +52,8 @@ export function SellPage() {
   const shift = useShift(locationId, sale.error)
   const [cart, setCart] = useState<Cart>(emptyCart)
   const [isScanning, setIsScanning] = useState(false)
-  const [cashReceived, setCashReceived] = useState('')
   const [quote, setQuote] = useState<Quote>()
+  const payment = useCounterPayment(quote?.total)
   const [confirmed, setConfirmed] = useConfirmations(quote?.rules, cart.lines.length === 0)
   useUnsavedWarning(cart.lines.length > 0)
   const [quoteError, setQuoteError] = useState<unknown>()
@@ -84,7 +85,7 @@ export function SellPage() {
     setSold(order)
     setCart(emptyCart)
     setConfirmed([])
-    setCashReceived('')
+    payment.reset()
     void levels.reload()
   }
 
@@ -97,7 +98,7 @@ export function SellPage() {
         onKeyDown={keepEnter}
         onSubmit={(e) => {
           e.preventDefault()
-          if (!quote || !content) return
+          if (!quote || !content || !payment.isReady) return
           setSold(undefined)
           void sale.submit(
             {
@@ -106,7 +107,7 @@ export function SellPage() {
               ...(cart.discountReason && { discountReason: cart.discountReason }),
               expectedTotal: quote.total,
               ...(shift.id && { cashShiftId: shift.id }),
-              ...(cashReceived && { cashReceived }),
+              ...payment.body,
               ...(confirmed.length > 0 && { confirmedRules: confirmed }),
             },
             done,
@@ -121,6 +122,7 @@ export function SellPage() {
             </div>
             {locationId && (
               <>
+                <HeldSales locationId={locationId} cart={cart} onChange={changeCart} find={catalog.find} payment={payment} onSwap={() => setConfirmed([])} isScanning={isScanning} />
                 <CartPicker cart={cart} onChange={changeCart} onScanning={setIsScanning} catalog={catalog} levels={levels.data} locationId={locationId} />
                 <ProductTiles items={catalog.items} cart={cart} onChoose={(item) => changeCart((now) => addToCart(now, item))} />
               </>
@@ -135,9 +137,8 @@ export function SellPage() {
             confirmed={confirmed}
             onConfirm={setConfirmed}
             error={quoteError ?? sale.error}
-            cashReceived={cashReceived}
-            onCash={setCashReceived}
-            cashError={fieldError(sale.error, 'cashReceived')}
+            payment={payment}
+            refusal={sale.error}
             isReady={Boolean(quote && locationId) && !isScanning}
             done={sold && <SoldNotice order={sold} />}
           />

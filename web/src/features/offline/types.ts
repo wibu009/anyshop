@@ -1,4 +1,5 @@
 import type { KeyedRule } from './rules'
+import type { PaymentPart, TransferAccount } from '../payments/counter-payment'
 import type { AppliedRule } from '../orders/types'
 import type { Discount } from '../../shared/lib/discount'
 import type { Actor, Decimal } from '../../shared/api/types'
@@ -43,6 +44,8 @@ export interface PriceList {
   /** The rules of the shop. */
   rules: KeyedRule[]
   dayStartHour: number
+  /** Lists that were saved before tills could take transfers have none. */
+  transferAccount?: TransferAccount | null
 }
 
 export interface OfflineLine {
@@ -70,6 +73,7 @@ export interface OfflineSale {
   rules?: AppliedRule[]
   total: Decimal
   cashReceived?: string
+  transfer?: PaymentPart['transfer']
   cashShiftId?: string
 }
 

@@ -1,8 +1,11 @@
 import { useState } from 'react'
-import type { GatewayPayment, OnlineOrder, RefundRequest, Shipment } from './types'
+import type { GatewayPayment, OnlineOrder, Shipment } from './types'
 import { useSensitiveAction } from '../account/use-sensitive-action'
 import { can, useUser } from '../account/user-context'
+import { keepEnter } from '../orders/scanner'
 import type { Order } from '../orders/types'
+import { BankRefunds, RemoveDetails } from '../payments/bank-refunds'
+import { CounterPayment, takeText, useCounterPayment } from '../payments/counter-payment'
 import { ShiftSelect, useShift } from '../payments/shift-select'
 import { api } from '../../shared/api/client'
 import { useAction } from '../../shared/hooks/use-action'
@@ -14,7 +17,6 @@ import { Field, fieldError } from '../../shared/ui/field'
 import { MoneyInput } from '../../shared/ui/money-input'
 import { UnansweredNotice } from '../../shared/ui/unanswered-notice'
 import { t } from '../../shared/i18n/t'
-import { say } from '../../shared/i18n/say'
 
 interface Props {
   order: Order
@@ -24,7 +26,7 @@ interface Props {
 
 const shipmentStates = { OnTheWay: t('On the way'), Delivered: t('Delivered'), Failed: t('Delivery failed, on the way back'), CameBack: t('Back in the shop') }
 
-const requestNames = { transfer: t('transfer'), shipment: t('shipment'), return: t('return'), 'online refund': t('online refund'), refund: t('refund') }
+const requestNames = { transfer: t('transfer'), shipment: t('shipment'), return: t('return'), 'online refund': t('online refund') }
 
 /** Keeps a request with money or goods until the server gives a clear answer, also over a reload. */
 function useOrderRequest<TBody extends object>(name: keyof typeof requestNames, path: string, { order, onChanged }: Props) {
@@ -96,11 +98,12 @@ function SendForm(props: Props) {
 function HandOverForm({ order, online, onChanged }: Props) {
   const { busy, error, run } = useAction()
   const shift = useShift(order.locationId, error)
-  const [cashReceived, setCashReceived] = useState('')
   const pays = online.due !== '0'
+  const payment = useCounterPayment(pays ? online.due : undefined)
   return (
     <form
       className="card"
+      onKeyDown={keepEnter}
       onSubmit={(e) => {
         e.preventDefault()
         void run(async () => {
@@ -108,7 +111,7 @@ function HandOverForm({ order, online, onChanged }: Props) {
             await api.post<Order>(`/online-orders/${order.id}/hand-over`, {
               expectedAmount: online.due,
               ...(pays && shift.id && { cashShiftId: shift.id }),
-              ...(pays && cashReceived && { cashReceived }),
+              ...(pays && payment.body),
             }),
           )
         })
@@ -119,12 +122,12 @@ function HandOverForm({ order, online, onChanged }: Props) {
         <>
           <p className="total">{t('{due} to pay', { due: formatMoney(online.due, order.currency) })}</p>
           <ShiftSelect shift={shift} />
-          <Field label={t('Cash received (optional, shows the change)')} error={fieldError(error, 'cashReceived')}>
-            <MoneyInput value={cashReceived} onChange={setCashReceived} />
-          </Field>
+          <CounterPayment payment={payment} currency={order.currency} error={error} />
         </>
       )}
-      <button disabled={busy}>{pays ? t('Take cash and hand over') : t('Hand over')}</button>
+      <button disabled={busy || (pays && !payment.isReady)}>
+        {pays ? takeText(payment, t('Take cash and hand over'), t('The money arrived, hand over'), t('Everything is paid, hand over')) : t('Hand over')}
+      </button>
       <ErrorBox error={error} />
     </form>
   )
@@ -219,41 +222,6 @@ function ShipmentCard(props: Props & { shipment: Shipment }) {
   )
 }
 
-function RefundCard({ order, request, onChanged }: { order: Order; request: RefundRequest; onChanged: Props['onChanged'] }) {
-  const user = useUser()
-  const { busy, error, run, dialog } = useSensitiveAction()
-  const decide = (decision: string) => void run(async () => onChanged(await api.post<Order>(`/refund-requests/${request.id}/${decision}`)))
-  return (
-    <section className="card">
-      <h3>{t('Refund of {amount}', { amount: formatMoney(request.amount, order.currency) })}</h3>
-      <p>
-        {request.destination === null ? t('Your role does not show the bank account.') + ' ' : request.destination && <>{t('To: {destination}.', { destination: request.destination })}{' '}</>}
-        <span className="muted">
-          {t('Asked for by')}{' '}<ActorName actor={request.requestedBy} />, {formatTime(request.requestedAt)}.
-          {request.decidedBy && (
-            <>
-              {' '}{t('{status} by', { status: say(request.status) })}{' '}<ActorName actor={request.decidedBy} />.
-            </>
-          )}
-        </span>
-      </p>
-      {request.status === 'Waiting' && can(user, 'ApproveRefunds') && (
-        <>
-          <p className="muted">{t('Send the money first, then approve. Someone else than the person who asked has to do it.')}</p>
-          <button type="button" disabled={busy} onClick={() => decide('approve')}>
-            {t('Money is sent, approve')}
-          </button>{' '}
-          <button type="button" className="secondary" disabled={busy} onClick={() => decide('reject')}>
-            {t('Reject')}
-          </button>
-        </>
-      )}
-      <ErrorBox error={error} />
-      {dialog}
-    </section>
-  )
-}
-
 const tryStates = { Open: t('Not finished'), Paid: t('Paid'), Failed: t('Did not work'), Held: t('Paid, but the gateway keeps the money back'), Abandoned: t('No result') }
 const wayBack = { Waiting: t('On its way back'), Done: t('Paid back'), Refused: t('The gateway refused it') }
 
@@ -263,7 +231,7 @@ function GatewayCard(props: Props & { payment: GatewayPayment }) {
   const user = useUser()
   const refunds = online.gatewayRefunds.filter((r) => r.paymentId === payment.id)
   // Comparing is enough here. The server calculates what can really go back.
-  const most = Number(payment.refundable) < Number(online.owed) ? payment.refundable : online.owed
+  const most = Number(payment.refundable) < Number(order.owed) ? payment.refundable : order.owed
   const [amount, setAmount] = useState(most)
   const { busy, error, unanswered, notice, send } = useOrderRequest('online refund', '/gateway-refunds', props)
   const decision = useSensitiveAction()
@@ -321,33 +289,6 @@ function GatewayCard(props: Props & { payment: GatewayPayment }) {
   )
 }
 
-function RefundForm(props: Props) {
-  const { order, online } = props
-  const [amount, setAmount] = useState(online.owed)
-  const [destination, setDestination] = useState('')
-  const { busy, error, unanswered, notice, send } = useOrderRequest('refund', '/refund-requests', props)
-  return (
-    <form
-      className="card"
-      onSubmit={(e) => {
-        e.preventDefault()
-        send({ orderId: order.id, amount, destination })
-      }}
-    >
-      <h3>{t('The shop owes the customer {owed}', { owed: formatMoney(online.owed, order.currency) })}</h3>
-      {notice}
-      <Field label={t('Amount to pay back')} error={fieldError(error, 'amount')}>
-        <MoneyInput value={amount} onChange={setAmount} required />
-      </Field>
-      <Field label={t('Bank account of the customer')} error={fieldError(error, 'destination')}>
-        <input value={destination} onChange={(e) => setDestination(e.target.value)} required maxLength={300} />
-      </Field>
-      <button disabled={busy || unanswered}>{t('Ask for the refund')}</button>
-      <ErrorBox error={error} />
-    </form>
-  )
-}
-
 function CancelForm({ order, onChanged }: Props) {
   const [reason, setReason] = useState('')
   const { busy, error, run } = useAction()
@@ -389,7 +330,6 @@ function KeepCard({ order, online, onChanged }: Props) {
 export function OnlineWork(props: Props) {
   const { order, online, onChanged } = props
   const user = useUser()
-  const removal = useSensitiveAction()
   const { contact } = online
   const isPacked = order.fulfillmentStatus !== 'Unfulfilled'
   const isOpen = order.status === 'Confirmed'
@@ -462,33 +402,12 @@ export function OnlineWork(props: Props) {
           </details>
         )}
         {online.gatewayPayments.map((payment) => (
-          <GatewayCard key={`${payment.id} ${online.owed} ${online.gatewayRefunds.length}`} {...props} payment={payment} />
+          <GatewayCard key={`${payment.id} ${order.owed} ${online.gatewayRefunds.length}`} {...props} payment={payment} />
         ))}
-        {online.owed !== '0' && canUseBank && can(user, 'ConfirmPayments') && <RefundForm key={`${online.owed} ${online.refundRequests.length}`} {...props} />}
-        {online.refundRequests.map((request) => (
-          <RefundCard key={request.id} order={order} request={request} onChanged={onChanged} />
-        ))}
+        <BankRefunds order={order} onChanged={onChanged} canAsk={canUseBank} />
       </div>
       {isOpen && !isPacked && manages && <CancelForm {...props} />}
-      {!isOpen && !contact.isRemoved && can(user, 'ViewContacts') && (
-        <details>
-          <summary>{t('Remove the personal details')}</summary>
-          <p className="muted">{t('If the customer asks for it. The order and its amounts stay.')}</p>
-          <button
-            type="button"
-            className="secondary"
-            disabled={removal.busy}
-            onClick={() =>
-              confirm(t('Remove name, phone, address and bank account of this customer? This cannot be undone.')) &&
-              void removal.run(async () => onChanged(await api.post<Order>(`/online-orders/${order.id}/remove-contact`)))
-            }
-          >
-            {t('Remove them')}
-          </button>
-          <ErrorBox error={removal.error} />
-          {removal.dialog}
-        </details>
-      )}
+      {!isOpen && !contact.isRemoved && can(user, 'ViewContacts') && <RemoveDetails order={order} onChanged={onChanged} />}
     </>
   )
 }

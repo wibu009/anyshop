@@ -17,7 +17,7 @@ public sealed class Payment
     /// <summary>What the customer handed over, before change. Only for the receipt.</summary>
     public decimal? CashReceived { get; private set; }
 
-    /// <summary>The drawer that got the cash.</summary>
+    /// <summary>The drawer that got the cash. For a transfer at the counter, the shift in which it came, so whoever closes it can compare it with the bank.</summary>
     public Guid? CashShiftId { get; private set; }
 
     /// <summary>
@@ -37,10 +37,10 @@ public sealed class Payment
         };
 
     /// <param name="id">Chosen by the client, so nobody records one transfer twice.</param>
-    public static Payment Transfer(Guid id, Guid orderId, decimal amount, Actor actor, DateTimeOffset now) =>
+    public static Payment Transfer(Guid id, Guid orderId, decimal amount, Actor actor, DateTimeOffset now, Guid? cashShiftId = null) =>
         new()
         {
-            Id = id, OrderId = orderId, Method = PaymentMethod.BankTransfer, Amount = amount, Actor = actor, CreatedAt = now,
+            Id = id, OrderId = orderId, Method = PaymentMethod.BankTransfer, Amount = amount, CashShiftId = cashShiftId, Actor = actor, CreatedAt = now,
         };
 
     public static Payment CashOnDelivery(Guid orderId, decimal amount, Actor actor, DateTimeOffset now) =>

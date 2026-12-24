@@ -15,7 +15,7 @@ namespace AnyShop.Modules.Orders.Application.Exchanges.ExchangeGoods;
 
 /// <summary>Saves both halves of an exchange together, or nothing at all.</summary>
 internal sealed class ExchangeGoodsCommandHandler(
-    IOrderRepository orders, IReturnRepository returns, ReturnDesk desk, ICurrentAccess access, CounterSeller seller, ICatalog catalog, IPayments payments, OrderDebt debt,
+    IOrderRepository orders, IReturnRepository returns, ReturnDesk desk, ICurrentAccess access, CounterSeller seller, ICatalog catalog, IPayments payments, CounterPayments counter, OrderDebt debt,
     Currency currency) : ICommandHandler<ExchangeGoodsCommand, SaveOutcome>
 {
     public async Task<Result<SaveOutcome>> HandleAsync(ExchangeGoodsCommand command, CancellationToken ct)
@@ -25,7 +25,7 @@ internal sealed class ExchangeGoodsCommandHandler(
         var fingerprint = RequestFingerprint.Of(new
         {
             Exchange = command.OrderId, Returned = items, Lines = sale.SortedLines, command.ExpectedDifference, sale.Discount, sale.DiscountReason,
-            command.CashShiftId, command.CashReceived,
+            command.CashShiftId, command.CashReceived, command.Transfer,
         });
         if ((await orders.FindAsync(command.Id, ct))?.Fingerprint is { } existing)
         {
@@ -71,7 +71,7 @@ internal sealed class ExchangeGoodsCommandHandler(
         return handedOver.IsSuccess ? await SettleAsync(command, oldOrder, newOrder, returned, ct) : handedOver.Error;
     }
 
-    /// <summary>The returned goods pay for the new ones as far as they go. Only the difference moves as cash.</summary>
+    /// <summary>The returned goods pay for the new ones as far as they go. Only the difference moves as money.</summary>
     private async Task<Result<SaveOutcome>> SettleAsync(
         ExchangeGoodsCommand command, Order oldOrder, Order newOrder, decimal returned, CancellationToken ct)
     {
@@ -84,8 +84,7 @@ internal sealed class ExchangeGoodsCommandHandler(
         }
 
         await debt.UpdateAsync(oldOrder, ct);
-        var payment = await payments.RecordSaleAsync(new SalePayment(
-            newOrder.Id, newOrder.LocationId, command.CashShiftId, newOrder.Total - credit, credit, command.CashReceived), ct);
+        var payment = await counter.TakeAsync(newOrder, newOrder.Total - credit, command.Transfer, command.CashShiftId, command.CashReceived, ct, credit);
         if (!payment.IsSuccess)
         {
             return payment.Error;

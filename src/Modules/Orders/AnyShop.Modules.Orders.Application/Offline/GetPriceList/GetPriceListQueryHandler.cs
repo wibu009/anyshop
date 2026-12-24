@@ -3,14 +3,16 @@ using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Catalog.Contracts;
 using AnyShop.Modules.Configuration.Contracts;
+using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Inventory.Contracts;
+using AnyShop.Modules.Orders.Application.CounterSales;
 using AnyShop.Modules.Orders.Application.Rules;
 using AnyShop.Modules.Orders.Domain.Offline;
 
 namespace AnyShop.Modules.Orders.Application.Offline.GetPriceList;
 
 internal sealed class GetPriceListQueryHandler(
-    IOfflineRepository offline, ICatalog catalog, IInventory inventory, ShopRules rules, ISettings settings, ICurrentAccess access, TimeProvider clock)
+    IOfflineRepository offline, ICatalog catalog, IInventory inventory, ShopRules rules, ISettings settings, IPayoutAccount payout, ICurrentAccess access, TimeProvider clock)
     : IQueryHandler<GetPriceListQuery, TillState>
 {
     public async Task<Result<TillState>> HandleAsync(GetPriceListQuery query, CancellationToken ct)
@@ -45,7 +47,8 @@ internal sealed class GetPriceListQueryHandler(
                     v.Variant.CounterPrice, v.Variant.TaxRate, v.Variant.HasSerials, v.Variant.IsArchived, v.Variant.ProductId, v.Variant.Kind)),
             ],
             [.. (await inventory.GetFreeUnitsAsync(till.LocationId, ct)).Select(u => new PriceListPiece(u.VariantId, u.Serial, u.Price))],
-            [.. (await rules.GetAsync(ct)).Select(r => new PriceListRule(r.Key, RuleFile.Write(r)))], (int)await settings.GetAsync(ShopFormat.DayStart, ct)));
+            [.. (await rules.GetAsync(ct)).Select(r => new PriceListRule(r.Key, RuleFile.Write(r)))], (int)await settings.GetAsync(ShopFormat.DayStart, ct),
+            CounterPayments.MayTakeTransfers.Check(access.Get()) is null ? await payout.GetAsync(ct) : null));
     }
 
     private async Task<IReadOnlyList<ReturnEnd>> GetReturnEndsAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken ct)

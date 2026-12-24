@@ -131,7 +131,7 @@ public sealed class OnlineOrderTests : IAsyncLifetime
         await _shop.ExpireOrdersAsync();
         await _shop.RecordTransferAsync(order, 45_000);
         var paid = await _shop.GetOrderAsync(order);
-        Assert.Equal(("Confirmed", "Paid", 15_000m), (paid.Status, paid.PaymentStatus, paid.Online!.Owed));
+        Assert.Equal(("Confirmed", "Paid", 15_000m), (paid.Status, paid.PaymentStatus, paid.Owed));
         await _shop.ReportAsync(await _shop.SendAsync(order), "Delivered");
         Assert.Equal("Completed", (await _shop.GetOrderAsync(order)).Status);
         Assert.Empty(await _shop.GetAsync<List<OwedDeliveryCash>>("/api/delivery-cash"));
@@ -151,7 +151,7 @@ public sealed class OnlineOrderTests : IAsyncLifetime
 
         await _shop.RecordTransferAsync(late, 80_000);
         var order = await _shop.GetOrderAsync(late);
-        Assert.Equal(("Cancelled", 80_000m), (order.Status, order.Online!.Owed));
+        Assert.Equal(("Cancelled", 80_000m), (order.Status, order.Owed));
     }
 
     /// <summary>Edge case 10: whoever comes first wins, and the money is on the books either way.</summary>
@@ -172,7 +172,7 @@ public sealed class OnlineOrderTests : IAsyncLifetime
         var after = await _shop.GetOrderAsync(order);
         Assert.Equal(isMoneyFirst ? "Confirmed" : "Cancelled", after.Status);
         Assert.Equal(80_000, Assert.Single(after.Payments).Amount);
-        Assert.Equal(after.Status == "Cancelled" ? (80_000m, 0m) : (0m, 1m), (after.Online!.Owed, (await _shop.StockOfAsync(book)).Reserved));
+        Assert.Equal(after.Status == "Cancelled" ? (80_000m, 0m) : (0m, 1m), (after.Owed, (await _shop.StockOfAsync(book)).Reserved));
     }
 
     [Fact]
@@ -231,7 +231,7 @@ public sealed class OnlineOrderTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Forbidden, (await ApproveAsync(_shop.Owner, own)).Status);
         await _shop.Owner.SendAsync(HttpMethod.Post, $"/api/refund-requests/{own}/reject");
         var after = await _shop.GetOrderAsync(order);
-        Assert.Equal((20_000m, 60_000m, "BankTransfer"), (after.Online!.Owed, Assert.Single(after.Refunds).Amount, after.Refunds[0].Method));
+        Assert.Equal((20_000m, 60_000m, "BankTransfer"), (after.Owed, Assert.Single(after.Refunds).Amount, after.Refunds[0].Method));
         await _shop.CheckBooksAsync();
     }
 
@@ -271,13 +271,7 @@ public sealed class OnlineOrderTests : IAsyncLifetime
             id = Guid.NewGuid(), orderId = order.Id, refundLater = true, lines = new[] { new { orderLineId = line.Id, quantity = 1, condition = "Resellable" } },
         });
         Assert.True(reply.Status == HttpStatusCode.Created, reply.Body);
-        Assert.Equal((80_000m, "Paid"), (reply.Read<OrderResponse>().Online!.Owed, reply.Read<OrderResponse>().PaymentStatus));
-        var sale = await _shop.SellOkAsync(await _shop.AddBookAsync(stock: 1));
-        Assert.Equal("not_online", (await _shop.PostAsync("/api/returns", new
-        {
-            id = Guid.NewGuid(), orderId = sale.Id, refundLater = true,
-            lines = new[] { new { orderLineId = sale.Lines[0].Id, quantity = 1, condition = "Resellable" } },
-        })).ErrorCode);
+        Assert.Equal((80_000m, "Paid"), (reply.Read<OrderResponse>().Owed, reply.Read<OrderResponse>().PaymentStatus));
     }
 
     [Fact]

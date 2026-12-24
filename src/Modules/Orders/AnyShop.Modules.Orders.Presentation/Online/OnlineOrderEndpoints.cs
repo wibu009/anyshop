@@ -1,6 +1,7 @@
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Presentation.Endpoints;
 using AnyShop.Common.Presentation.Results;
+using AnyShop.Modules.Orders.Application.CounterSales;
 using AnyShop.Modules.Orders.Application.Online.CancelOrder;
 using AnyShop.Modules.Orders.Application.Online.DecideRefund;
 using AnyShop.Modules.Orders.Application.Online.GetDeliveryCash;
@@ -33,7 +34,7 @@ internal sealed class OnlineOrderEndpoints : IEndpoint
         api.MapPost("/online-orders/{id:guid}/cancel", (Guid id, ReasonBody body, Answer<CancelOrderCommand> answer, CancellationToken ct) =>
             answer.AfterAsync(new CancelOrderCommand(id, body.Reason), ct));
         api.MapPost("/online-orders/{id:guid}/hand-over", (Guid id, HandOverBody body, Answer<HandOverOrderCommand> answer, CancellationToken ct) =>
-            answer.AfterAsync(new HandOverOrderCommand(id, body.ExpectedAmount, body.CashShiftId, body.CashReceived), ct));
+            answer.AfterAsync(new HandOverOrderCommand(id, body.ExpectedAmount, body.CashShiftId, body.CashReceived, body.Transfer), ct));
         api.MapPost("/online-orders/{id:guid}/remove-contact", (Guid id, Answer<RemoveContactCommand> answer, CancellationToken ct) =>
             answer.AfterAsync(new RemoveContactCommand(id), ct));
         api.MapPost("/online-orders/{id:guid}/keep", (Guid id, Answer<KeepOrderCommand> answer, CancellationToken ct) =>
@@ -67,7 +68,7 @@ internal sealed class OnlineOrderEndpoints : IEndpoint
 
     private sealed record ReasonBody(string? Reason);
 
-    private sealed record HandOverBody(decimal? ExpectedAmount, Guid? CashShiftId, decimal? CashReceived);
+    private sealed record HandOverBody(decimal? ExpectedAmount, Guid? CashShiftId, decimal? CashReceived, TransferPart? Transfer = null);
 
     private sealed record ReportBody(DeliveryReport? Report, string? Reason, decimal? Collected);
 

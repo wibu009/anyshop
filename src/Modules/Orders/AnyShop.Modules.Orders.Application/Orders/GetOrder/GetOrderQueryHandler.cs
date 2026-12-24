@@ -14,7 +14,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Orders.Application.Orders.GetOrder;
 
-internal sealed class GetOrderQueryHandler(IReadDb db, OnlineOrderReader online, IPayments payments, IActorNames actorNames, ICurrentAccess currentAccess, Currency currency)
+internal sealed class GetOrderQueryHandler(IReadDb db, OnlineOrderReader online, IPayments payments, ITransferRefunds refunds, IActorNames actorNames, ICurrentAccess currentAccess, Currency currency)
     : IQueryHandler<GetOrderQuery, OrderResponse>
 {
     public async Task<Result<OrderResponse>> HandleAsync(GetOrderQuery query, CancellationToken ct)
@@ -29,8 +29,9 @@ internal sealed class GetOrderQueryHandler(IReadDb db, OnlineOrderReader online,
         var returns = await db.Query<Return>().Include(r => r.Lines)
             .Where(r => r.OrderId == order.Id).OrderBy(r => r.CreatedAt).ToListAsync(ct);
         var money = await payments.GetMoneyAsync(order.Id, ct);
+        var requests = await refunds.GetAsync(order.Id, ct);
         var names = await actorNames.LoadAsync(
-            [order.Actor, .. returns.Select(r => r.Actor), .. money.Payments.Select(p => p.Actor), .. money.Refunds.Select(r => r.Actor)], ct);
+            [order.Actor, .. requests.Select(r => r.RequestedBy), .. requests.Select(r => r.DecidedBy).OfType<Actor>(), .. returns.Select(r => r.Actor), .. money.Payments.Select(p => p.Actor), .. money.Refunds.Select(r => r.Actor)], ct);
         var returned = returns.SelectMany(r => r.Lines).ToLookup(l => l.OrderLineId, l => l.Quantity);
         var returnIds = returns.ConvertAll(r => (Guid?)r.Id);
         var exchangedFor = returns.Count == 0 ? [] : await db.Query<Order>().Where(o => returnIds.Contains(o.ExchangeReturnId))
@@ -41,6 +42,8 @@ internal sealed class GetOrderQueryHandler(IReadDb db, OnlineOrderReader online,
         var seesCosts = access.Has(Permission.ViewCosts);
         // Banks write the full name of the customer into it.
         var seesReferences = access.Has(Permission.ViewContacts) || access.Has(Permission.ConfirmPayments);
+        // Whoever approves a refund must see where the money goes.
+        var seesAccounts = seesReferences || access.Has(Permission.ApproveRefunds);
         return new OrderResponse(order.Id, order.Number, order.Channel.ToString(), order.LocationId,
             order.Status.ToString(), order.PaymentStatus.ToString(), order.FulfillmentStatus.ToString(), order.Currency,
             order.Lines.Sum(l => currency.Round(l.UnitPrice * l.Quantity)), order.Lines.Sum(l => l.Discount + l.OrderDiscount),
@@ -57,7 +60,10 @@ internal sealed class GetOrderQueryHandler(IReadDb db, OnlineOrderReader online,
             [.. returns.Select(r => new ReturnResponse(r.Id, r.LocationId, r.Amount, exchangedFor.GetValueOrDefault(r.Id), r.CreatedAt, names[r.Actor],
                 [.. r.Lines.Select(l => new ReturnLineResponse(l.OrderLineId, l.Quantity, l.Condition.ToString(), l.Amount))]))],
             await online.ReadAsync(order, ct), await FindOriginAsync(order.Id, ct),
-            await db.Query<OrderRule>().Where(r => r.OrderId == order.Id).OrderBy(r => r.Position).Select(r => new RuleResponse(r.Key, r.Name, r.Action.ToString(), r.Amount, r.Text)).ToListAsync(ct));
+            await db.Query<OrderRule>().Where(r => r.OrderId == order.Id).OrderBy(r => r.Position).Select(r => new RuleResponse(r.Key, r.Name, r.Action.ToString(), r.Amount, r.Text)).ToListAsync(ct),
+            order.Owed,
+            [.. requests.Select(r => new RefundRequestResponse(r.Id, r.Amount, seesAccounts ? r.Destination : null, r.Status, r.RequestedAt,
+                names[r.RequestedBy], r.DecidedAt, r.DecidedBy is null ? null : names[r.DecidedBy]))]);
     }
 
     private async Task<OfflineOrigin?> FindOriginAsync(Guid orderId, CancellationToken ct)

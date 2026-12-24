@@ -9,7 +9,7 @@ internal sealed class DecideRefundCommandHandler(OnlineDesk desk, ITransferRefun
     public async Task<Result<Guid>> HandleAsync(DecideRefundCommand command, CancellationToken ct)
     {
         var request = await refunds.FindAsync(command.Id, ct);
-        var order = await desk.LockAsync(request?.OrderId ?? Guid.Empty, ct);
+        var order = await desk.LockAnyAsync(request?.OrderId ?? Guid.Empty, ct);
         if (!order.IsSuccess)
         {
             return order.Error;

@@ -31,7 +31,7 @@ BEGIN
                 (SELECT coalesce(sum(amount), 0) FROM payments WHERE order_id = o.id) AS paid,
                 (SELECT coalesce(sum(amount), 0) FROM refunds WHERE order_id = o.id) AS refunded,
                 (SELECT coalesce(sum(l.amount), 0) FROM return_lines l JOIN returns r ON r.id = l.return_id WHERE r.order_id = o.id) AS returned) m
-            WHERE o.channel = 'Online'
+            WHERE (o.channel = 'Online' OR EXISTS (SELECT 1 FROM returns r WHERE r.order_id = o.id))
                 AND o.owed <> greatest(0, m.paid - m.refunded - CASE WHEN o.status = 'Cancelled' THEN 0 ELSE o.total - m.returned END)
         UNION ALL
         SELECT 'online orders that hold other goods than they wait for', count(*) FROM orders o

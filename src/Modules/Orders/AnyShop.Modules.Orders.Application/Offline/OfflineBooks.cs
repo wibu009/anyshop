@@ -43,6 +43,8 @@ internal sealed class OfflineBooks(
             }
         }
 
+        TransferPart.Check(checks, content.Transfer, currency);
+        checks.That(content.Transfer is null || content.Transfer.Amount <= content.Total, "transfer", "The transfer is more than the total.");
         checks.That((content.Rules?.Count ?? 0) <= 200, "rules", "These are too many rules.");
         foreach (var rule in content.Rules ?? [])
         {
@@ -101,12 +103,19 @@ internal sealed class OfflineBooks(
             ], ct));
         if (sale.Total > 0)
         {
-            var cash = await payments.RecordOfflineSaleAsync(
-                order.Id, order.LocationId, sale.Total, content.CashReceived >= sale.Total ? content.CashReceived : null, content.CashShiftId, soldAt, ct);
+            var transfer = content.Transfer?.ToPayment();
+            var inCash = sale.Total - (transfer?.Amount ?? 0);
+            if (transfer is not null && !await MayTakeTransfersAsync(sale, ct))
+            {
+                problems.Add($"This person may not take bank transfers. Check that {DecimalText.Format(transfer.Amount)} arrived on the bank account.");
+            }
+
+            var cash = await payments.RecordOfflineSaleAsync(new SalePayment(order.Id, order.LocationId, content.CashShiftId, inCash,
+                CashReceived: content.CashReceived >= inCash ? content.CashReceived : null, Transfer: transfer), soldAt, ct);
             if (cash != OfflineCash.InShift)
             {
                 problems.Add(cash == OfflineCash.NoShift ? "No cash shift was open for this sale, so its cash belongs to none."
-                    : $"The cash shift was closed before this sale arrived, so its difference contains {DecimalText.Format(sale.Total)} from this sale.");
+                    : $"The cash shift was closed before this sale arrived, so its difference contains {DecimalText.Format(inCash)} from this sale.");
             }
         }
 
@@ -115,6 +124,11 @@ internal sealed class OfflineBooks(
         sale.Record(problems);
         return Result.Success;
     }
+
+    /// <summary>Both the person who sold it and the one who sent it, because the server cannot check who sold it.</summary>
+    private async Task<bool> MayTakeTransfersAsync(OfflineSale sale, CancellationToken ct) =>
+        CounterPayments.MayTakeTransfers.Check(access.Get()) is null
+        && (sale.SoldBy == sale.ReceivedBy.Id || await colleagues.MayTakeTransfersAsync(sale.SoldBy, ct));
 
     /// <summary>What the shop and the roles allow. A till can ignore it, so a person has to see it.</summary>
     private async Task CheckRulesAsync(

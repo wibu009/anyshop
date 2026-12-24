@@ -17,13 +17,13 @@ internal sealed class OnlineDesk(
     /// <summary>Locks an online order that the current account may work on.</summary>
     public async Task<Result<Order>> LockAsync(Guid orderId, CancellationToken ct)
     {
-        if (await orders.LockAsync(orderId, ct) is not { } order || !access.Get().CanUse(order.LocationId))
-        {
-            return OrderErrors.NotFound;
-        }
-
-        return order.Channel == OrderChannel.Online ? order : OnlineOrderErrors.NotOnline;
+        var order = await LockAnyAsync(orderId, ct);
+        return !order.IsSuccess || order.Value.Channel == OrderChannel.Online ? order : OnlineOrderErrors.NotOnline;
     }
+
+    /// <summary>Also a counter sale. The shop can owe money for both, and pays it back in the same way.</summary>
+    public async Task<Result<Order>> LockAnyAsync(Guid orderId, CancellationToken ct) =>
+        await orders.LockAsync(orderId, ct) is { } order && access.Get().CanUse(order.LocationId) ? order : OrderErrors.NotFound;
 
     /// <summary>Locks the order of a shipment, and then loads the shipment.</summary>
     public async Task<Result<(Order Order, Shipment Shipment)>> LockShipmentAsync(Guid shipmentId, CancellationToken ct)

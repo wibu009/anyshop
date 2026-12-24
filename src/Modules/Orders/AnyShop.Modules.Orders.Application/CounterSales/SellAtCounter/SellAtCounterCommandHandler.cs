@@ -5,13 +5,12 @@ using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Catalog.Contracts;
 using AnyShop.Modules.Inventory.Contracts;
 using AnyShop.Modules.Orders.Domain.Orders;
-using AnyShop.Modules.Payments.Contracts;
 
 namespace AnyShop.Modules.Orders.Application.CounterSales.SellAtCounter;
 
 /// <summary>Saves the order, its payment and its stock movements together, or nothing at all.</summary>
 internal sealed class SellAtCounterCommandHandler(
-    IOrderRepository orders, CounterSeller seller, ICatalog catalog, IInventory inventory, IPayments payments, Currency currency)
+    IOrderRepository orders, CounterSeller seller, ICatalog catalog, IInventory inventory, CounterPayments payments, Currency currency)
     : ICommandHandler<SellAtCounterCommand, SaveOutcome>
 {
     public async Task<Result<SaveOutcome>> HandleAsync(SellAtCounterCommand command, CancellationToken ct)
@@ -20,7 +19,7 @@ internal sealed class SellAtCounterCommandHandler(
         var fingerprint = RequestFingerprint.Of(new
         {
             command.LocationId, Lines = sale.SortedLines, command.ExpectedTotal, sale.Discount, sale.DiscountReason, command.CashShiftId,
-            command.CashReceived,
+            command.CashReceived, command.Transfer,
         });
         if (await orders.FindAsync(command.Id, ct) is { } existing)
         {
@@ -57,8 +56,7 @@ internal sealed class SellAtCounterCommandHandler(
             return handedOver.Error;
         }
 
-        var balance = await payments.RecordSaleAsync(
-            new SalePayment(order.Id, order.LocationId, command.CashShiftId, order.Total, CashReceived: command.CashReceived), ct);
+        var balance = await payments.TakeAsync(order, order.Total, command.Transfer, command.CashShiftId, command.CashReceived, ct);
         if (!balance.IsSuccess)
         {
             return balance.Error;

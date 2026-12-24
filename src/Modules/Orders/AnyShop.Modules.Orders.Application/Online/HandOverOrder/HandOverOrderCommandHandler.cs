@@ -2,17 +2,24 @@ using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Configuration.Contracts;
+using AnyShop.Modules.Orders.Application.CounterSales;
 using AnyShop.Modules.Orders.Domain.Online;
 using AnyShop.Modules.Orders.Domain.Orders;
-using AnyShop.Modules.Payments.Contracts;
 
 namespace AnyShop.Modules.Orders.Application.Online.HandOverOrder;
 
-internal sealed class HandOverOrderCommandHandler(OnlineDesk desk, IPayments payments, OrderDebt debt, Currency currency, ISettings settings, TimeProvider clock)
+internal sealed class HandOverOrderCommandHandler(OnlineDesk desk, CounterPayments payments, OrderDebt debt, Currency currency, ISettings settings, TimeProvider clock)
     : ICommandHandler<HandOverOrderCommand, Guid>
 {
     public async Task<Result<Guid>> HandleAsync(HandOverOrderCommand command, CancellationToken ct)
     {
+        var checks = new InputChecks();
+        TransferPart.Check(checks, command.Transfer, currency);
+        if (checks.Error is { } error)
+        {
+            return error;
+        }
+
         var locked = await desk.LockAsync(command.OrderId, ct);
         if (!locked.IsSuccess)
         {
@@ -49,8 +56,7 @@ internal sealed class HandOverOrderCommandHandler(OnlineDesk desk, IPayments pay
             return taken.Error;
         }
 
-        var balance = await payments.RecordSaleAsync(
-            new SalePayment(order.Id, order.LocationId, command.CashShiftId, due, CashReceived: due > 0 ? command.CashReceived : null), ct);
+        var balance = await payments.TakeAsync(order, due, command.Transfer, command.CashShiftId, command.CashReceived, ct);
         if (!balance.IsSuccess)
         {
             return balance.Error;

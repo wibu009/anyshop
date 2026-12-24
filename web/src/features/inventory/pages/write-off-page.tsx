@@ -73,8 +73,8 @@ export function WriteOffPage() {
         </Field>
         <Field label={t('What happened')} error={fieldError(writeOff.error, 'reason')}>
           <select value={reason} onChange={(e) => setReason(e.target.value)}>
-            <option>{t('Damaged')}</option>
-            <option>{t('Lost')}</option>
+            <option value="Damaged">{t('Damaged')}</option>
+            <option value="Lost">{t('Lost')}</option>
           </select>
         </Field>
         <Field label={t('Note (optional)')} error={fieldError(writeOff.error, 'note')}>

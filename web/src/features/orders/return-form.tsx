@@ -7,6 +7,7 @@ import type { ExchangeQuote, Order, SaleLine } from './types'
 import { can, useUser } from '../account/user-context'
 import { useCatalog } from '../catalog/use-catalog'
 import type { StockLevel } from '../inventory/types'
+import { CounterPayment, useCounterPayment, type PaymentPart } from '../payments/counter-payment'
 import { ShiftSelect, useShift } from '../payments/shift-select'
 import { api } from '../../shared/api/client'
 import { useLoad } from '../../shared/hooks/use-load'
@@ -14,8 +15,7 @@ import { useSafeSubmit } from '../../shared/hooks/use-safe-submit'
 import type { Discount } from '../../shared/lib/discount'
 import { formatMoney, formatNumber, formatTime } from '../../shared/lib/format'
 import { ErrorBox } from '../../shared/ui/error-box'
-import { Field, fieldError } from '../../shared/ui/field'
-import { MoneyInput } from '../../shared/ui/money-input'
+import { Field } from '../../shared/ui/field'
 import { UnansweredNotice } from '../../shared/ui/unanswered-notice'
 import { t } from '../../shared/i18n/t'
 
@@ -34,7 +34,7 @@ interface ReturnBody {
   refundLater?: boolean
 }
 
-interface ExchangeBody {
+interface ExchangeBody extends PaymentPart {
   orderId: string
   returnedLines: ReturnedLine[]
   lines: SaleLine[]
@@ -42,7 +42,6 @@ interface ExchangeBody {
   discountReason?: string
   expectedDifference: string
   cashShiftId?: string
-  cashReceived?: string
   confirmedRules?: ConfirmedRule[]
   allowLate: boolean
 }
@@ -50,6 +49,8 @@ interface ExchangeBody {
 /** Takes goods back for cash, or for other goods. */
 export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message: string) => void }) {
   const user = useUser()
+  // Money usually goes back the way it came.
+  const isTransferred = order.payments.some((p) => p.method === 'BankTransfer')
   const catalog = useCatalog()
   const levels = useLoad<StockLevel[]>('/stock-levels')
   const goodsReturn = useSafeSubmit<ReturnBody, Order>(`return of order ${order.id}`, '/returns')
@@ -59,10 +60,11 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
   const [cart, setCart] = useState<Cart>(emptyCart)
   const [isScanning, setIsScanning] = useState(false)
   const [allowLate, setAllowLate] = useState(false)
-  const [cashReceived, setCashReceived] = useState('')
-  const [refundLater, setRefundLater] = useState(order.online !== null)
+  const [refundLater, setRefundLater] = useState(order.online !== null || isTransferred)
   const [refund, setRefund] = useState<string>()
   const [quote, setQuote] = useState<ExchangeQuote>()
+  const pays = quote !== undefined && !quote.difference.startsWith('-') && quote.difference !== '0'
+  const payment = useCounterPayment(pays ? quote.difference : undefined)
   const [confirmed, setConfirmed] = useConfirmations(quote?.sale.rules, !quote)
   const [quoteError, setQuoteError] = useState<unknown>()
   const content = useMemo(() => (isExchange ? readCart(cart) : undefined), [cart, isExchange])
@@ -95,7 +97,7 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
     setChosen([])
     setCart(emptyCart)
     setIsExchange(false)
-    setCashReceived('')
+    payment.reset()
     void levels.reload()
   }
   const returned = () => {
@@ -122,7 +124,7 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
         ...content,
         ...(cart.discountReason && { discountReason: cart.discountReason }),
         expectedDifference: quote.difference,
-        ...(cashReceived && { cashReceived }),
+        ...(pays && payment.body),
         ...(confirmed.length > 0 && { confirmedRules: confirmed }),
       },
       exchanged,
@@ -216,7 +218,7 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
                   quote={quote?.sale}
                 />
               )}
-              {order.online && !isExchange && (
+              {(order.online || isTransferred) && !isExchange && (
                 <p>
                   <label>
                     <input type="checkbox" checked={refundLater} onChange={(e) => setRefundLater(e.target.checked)} />{' '}{t('Pay the money back later on this page, not in cash')}
@@ -237,14 +239,10 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
               <p className="total">
                 {paysBack ? t('Give back') : t('To pay')}: {formatMoney(quote.difference.replace('-', ''), order.currency)}
               </p>
-              {!paysBack && quote.difference !== '0' && (
-                <Field label={t('Cash received (optional, shows the change)')} error={fieldError(exchange.error, 'cashReceived')}>
-                  <MoneyInput value={cashReceived} onChange={setCashReceived} />
-                </Field>
-              )}
+              {pays && <CounterPayment payment={payment} currency={order.currency} error={exchange.error} />}
             </>
           )}
-          <button disabled={isExchange ? !quote || isScanning || !isAllowed(quote.sale.rules, confirmed) : refund === undefined}>
+          <button disabled={isExchange ? !quote || isScanning || (pays && !payment.isReady) || !isAllowed(quote.sale.rules, confirmed) : refund === undefined}>
             {isExchange ? t('Complete exchange') : refundLater ? t('Take the goods back') : t('Take back and refund cash')}
           </button>
         </fieldset>

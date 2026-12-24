@@ -8,6 +8,8 @@ namespace AnyShop.Modules.Orders.Application.Orders.GetOrder;
 
 /// <param name="Subtotal">The prices before discounts.</param>
 /// <param name="Tax">A part of the total.</param>
+/// <param name="Owed">What the shop owes the customer now.</param>
+/// <param name="RefundRequests">Refunds to a bank account, which a second person approves (rule 6.6).</param>
 /// <param name="Online">Only for orders from the web shop.</param>
 /// <param name="Offline">Only for sales that a till made without a connection.</param>
 /// <param name="Rules">What the rules of the shop did to it.</param>
@@ -18,7 +20,8 @@ public sealed record OrderResponse(
     DateTimeOffset? ReturnableUntil, OrderLink? ExchangedFrom, DateTimeOffset CreatedAt, ActorResponse Actor,
     IReadOnlyList<OrderLineResponse> Lines, IReadOnlyList<PaymentResponse> Payments,
     IReadOnlyList<RefundResponse> Refunds, IReadOnlyList<ReturnResponse> Returns,
-    OnlineOrderResponse? Online, OfflineOrigin? Offline, IReadOnlyList<RuleResponse> Rules);
+    OnlineOrderResponse? Online, OfflineOrigin? Offline, IReadOnlyList<RuleResponse> Rules,
+    decimal Owed, IReadOnlyList<RefundRequestResponse> RefundRequests);
 
 /// <summary>Where a sale without a connection happened. The person is who the till says, and the server cannot check it.</summary>
 public sealed record OfflineOrigin(string Till, ActorResponse SoldBy, DateTimeOffset ReceivedAt);
