@@ -1,58 +1,24 @@
 using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Data;
 using AnyShop.Common.Application.Messaging;
-using AnyShop.Common.Application.Secrets;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Storefront.Domain.Designer;
-using AnyShop.Modules.Storefront.Domain.Wishes;
 using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Storefront.Application.Designer;
 
-/// <summary>Opens the key, and counts what the designer did.</summary>
-internal sealed class DesignerAccounts(ISecretBox secrets, IBuiltInWorkers workers, IReadDb db, TimeProvider clock)
+internal sealed class GetDesignersQueryHandler(IDesignerRepository designers, DesignerAccounts accounts) : IQueryHandler<GetDesignersQuery, DesignersResponse>
 {
-    private const string Purpose = "ai-designer";
-    public const string LockKey = "ai-designer";
-    public const int NormalPerDay = 30;
-    public const int MostPerDay = 200;
-
-    public bool CanKeepSecrets => secrets.IsReady;
-
-    public string Close(string key) => secrets.Close(Purpose, key);
-
-    /// <returns>Null if the key was saved with another key of the server.</returns>
-    public DesignerSetup? Open(DesignerAccount account) => secrets.Open(Purpose, account.KeyBox) is { } key
-        ? new DesignerSetup(account.Provider, account.Address is null ? null : new Uri(account.Address), account.Model, key) : null;
-
-    /// <returns>Why it cannot work, for the owner. Null if it can.</returns>
-    public async Task<string?> FindProblemAsync(DesignerAccount account, CancellationToken ct) => Open(account) is null
-        ? "The server has another Secrets:Key than before, so it cannot open the saved key. Enter it again." : await workers.FindProblemAsync(account.WorkerId, ct);
-
-    /// <summary>Of all built-in designers, so a new key does not start the day anew.</summary>
-    public Task<int> CountTodayAsync(CancellationToken ct)
-    {
-        var since = clock.GetUtcNow().AddDays(-1);
-        return db.Query<DesignWish>().CountAsync(w => w.BuiltInAt >= since, ct);
-    }
-
-    public async Task<DesignerResponse> ShowAsync(DesignerAccount? account, CancellationToken ct) =>
-        new(account?.Provider, account?.Address, account?.Model, account?.MostPerDay ?? NormalPerDay, secrets.IsReady, await CountTodayAsync(ct),
-            account is null ? null : await FindProblemAsync(account, ct));
+    public async Task<Result<DesignersResponse>> HandleAsync(GetDesignersQuery query, CancellationToken ct) => await accounts.ShowAsync(await designers.GetAllAsync(ct), ct);
 }
 
-internal sealed class GetDesignerQueryHandler(IDesignerRepository designers, DesignerAccounts accounts) : IQueryHandler<GetDesignerQuery, DesignerResponse>
+internal sealed class SaveDesignerCommandHandler(
+    IDesignerRepository designers, IReadDb db, DesignerAccounts accounts, IDesignerAi ai, IBuiltInWorkers workers, IAuditLog audit, IUnitOfWork unitOfWork, TimeProvider clock)
+    : ICommandHandler<SaveDesignerCommand, DesignersResponse>
 {
-    public async Task<Result<DesignerResponse>> HandleAsync(GetDesignerQuery query, CancellationToken ct) => await accounts.ShowAsync(await designers.FindAsync(ct), ct);
-}
-
-internal sealed class SetUpDesignerCommandHandler(
-    IDesignerRepository designers, DesignerAccounts accounts, IDesignerAi ai, IBuiltInWorkers workers, IAuditLog audit, IUnitOfWork unitOfWork, TimeProvider clock)
-    : ICommandHandler<SetUpDesignerCommand, DesignerResponse>
-{
-    public async Task<Result<DesignerResponse>> HandleAsync(SetUpDesignerCommand command, CancellationToken ct)
+    public async Task<Result<DesignersResponse>> HandleAsync(SaveDesignerCommand command, CancellationToken ct)
     {
         if (!accounts.CanKeepSecrets)
         {
@@ -60,71 +26,127 @@ internal sealed class SetUpDesignerCommandHandler(
         }
 
         var checks = new InputChecks();
-        checks.That(command.Provider is not null, "provider", "Choose a provider.");
+        checks.That(command.Id != Guid.Empty, "id", "The AI needs an ID.");
+        var name = checks.Text(command.Name, "name", "Name", 60);
+        var style = checks.OptionalText(command.Style, "style", "The description", 500) ?? "";
         var model = checks.Text(command.Model, "model", "The model", 100);
         checks.That(command.MostPerDay is >= 1 and <= DesignerAccounts.MostPerDay, "mostPerDay", $"Choose 1 to {DesignerAccounts.MostPerDay} wishes in a day.");
-        Uri? address = null;
-        if (command.Provider == AiProvider.Compatible)
-        {
-            checks.That(command.Address?.Length <= 200 && Uri.TryCreate(command.Address, UriKind.Absolute, out address) && address.Scheme == Uri.UriSchemeHttps
-                && address.UserInfo.Length == 0 && address.IsDefaultPort && address.Query.Length == 0 && address.Fragment.Length == 0,
-                "address", "Enter the https address of the provider, such as https://openrouter.ai/api/v1, without a port and without anything after a question mark.");
-        }
-
-        var old = await designers.FindAsync(ct);
-        var key = checks.OptionalText(command.Key, "key", "The key", 500);
-        if (key is null && old is not null && old.Provider == command.Provider && old.Address == address?.ToString())
-        {
-            // Never to another address: somebody could collect the saved key there.
-            key = accounts.Open(old)?.Key;
-        }
-
-        checks.That(key is not null, "key", "Enter the key of the provider.");
+        // Not tracked, so the transaction below reads what is there by then.
+        var before = await db.Query<DesignerAccount>().SingleOrDefaultAsync(d => d.Id == command.Id, ct);
+        var setup = accounts.Read(checks, command.Provider, command.Address, model, command.Key, before);
         if (checks.Error is { } error)
         {
             return error;
         }
 
         // Before the transaction, because the provider can be slow.
-        var tried = await ai.TryAsync(new DesignerSetup(command.Provider!.Value, address, model, key!), ct);
+        var tried = await ai.TryAsync(setup!, ct);
         if (!tried.IsSuccess)
         {
             return tried.Error;
         }
 
-        return await unitOfWork.InTransactionAsync<DesignerResponse>(DesignerAccounts.LockKey, async () =>
+        return await unitOfWork.InTransactionAsync<DesignersResponse>(DesignerAccounts.LockKey, async () =>
         {
-            if (await designers.FindAsync(ct) is { } current)
+            var all = await designers.GetAllAsync(ct);
+            var account = all.SingleOrDefault(d => d.Id == command.Id);
+            if (account?.ChangedAt != before?.ChangedAt)
             {
-                designers.Remove(current);
+                // Otherwise a slow try could bring back a key that the owner replaced a moment ago.
+                return DesignerErrors.ChangedMeanwhile;
             }
 
-            var worker = await workers.HireAsync(AiJob.Design, "AI designer of this server", command.MostPerDay!.Value, ct);
-            var account = DesignerAccount.Create(command.Provider.Value, address?.ToString(), model, accounts.Close(key!), command.MostPerDay.Value, worker, clock.GetUtcNow());
-            designers.Add(account);
-            audit.Record(new AuditEvent("ai-designer.changed", "AI designer", account.Id.ToString(), $"Set up the AI designer with {account.Provider}, model {account.Model}")
+            if (all.Any(d => d != account && string.Equals(d.Name, name, StringComparison.OrdinalIgnoreCase)))
             {
-                After = new { account.Provider, account.Address, account.Model, account.MostPerDay },
+                return DesignerErrors.NameTaken;
+            }
+
+            var isNew = account is null;
+            if (account is null)
+            {
+                if (all.Count >= DesignerAccount.MostInShop)
+                {
+                    return DesignerErrors.Enough;
+                }
+
+                designers.Add(account = DesignerAccount.Create(command.Id, clock.GetUtcNow()));
+            }
+            else
+            {
+                await workers.CloseAsync(account.WorkerId, ct);
+            }
+
+            var worker = await workers.HireAsync(AiJob.Design, name, command.MostPerDay!.Value, ct);
+            account.Change(name, style, command.Provider!, setup!.IsTyped ? setup.Address.ToString() : null, model, accounts.Close(setup.Key), command.MostPerDay.Value, worker, clock.GetUtcNow());
+            audit.Record(new AuditEvent(isNew ? "ai-employee.employed" : "ai-employee.changed", "AI employee", account.Id.ToString(),
+                $"{(isNew ? "Employed" : "Changed")} the AI \"{name}\": {account.Provider}, {account.Model}")
+            {
+                After = new { account.Name, account.Style, account.Provider, account.Address, account.Model, account.MostPerDay },
             });
-            return await accounts.ShowAsync(account, ct);
+            await unitOfWork.SaveChangesAsync(ct);
+            return await accounts.ShowAsync(await designers.GetAllAsync(ct), ct);
         }, ct);
     }
 }
 
 internal sealed class RemoveDesignerCommandHandler(IDesignerRepository designers, DesignerAccounts accounts, IBuiltInWorkers workers, IAuditLog audit, IUnitOfWork unitOfWork)
-    : ICommandHandler<RemoveDesignerCommand, DesignerResponse>
+    : ICommandHandler<RemoveDesignerCommand, DesignersResponse>
 {
-    public async Task<Result<DesignerResponse>> HandleAsync(RemoveDesignerCommand command, CancellationToken ct) =>
-        await unitOfWork.InTransactionAsync<DesignerResponse>(DesignerAccounts.LockKey, async () =>
+    public async Task<Result<DesignersResponse>> HandleAsync(RemoveDesignerCommand command, CancellationToken ct) =>
+        await unitOfWork.InTransactionAsync<DesignersResponse>(DesignerAccounts.LockKey, async () =>
         {
-            if (await designers.FindAsync(ct) is not { } account)
+            if (await designers.FindAsync(command.Id, ct) is not { } account)
             {
-                return DesignerErrors.NotSetUp;
+                return DesignerErrors.NotFound;
             }
 
             designers.Remove(account);
-            await workers.CloseAsync(AiJob.Design, ct);
-            audit.Record(new AuditEvent("ai-designer.removed", "AI designer", account.Id.ToString(), "Removed the AI designer and its key"));
-            return await accounts.ShowAsync(null, ct);
+            await workers.CloseAsync(account.WorkerId, ct);
+            audit.Record(new AuditEvent("ai-employee.removed", "AI employee", account.Id.ToString(), $"Removed the AI \"{account.Name}\" and its key"));
+            await unitOfWork.SaveChangesAsync(ct);
+            return await accounts.ShowAsync(await designers.GetAllAsync(ct), ct);
         }, ct);
+}
+
+internal sealed class PauseDesignerCommandHandler(DesignerBreaks breaks) : ICommandHandler<PauseDesignerCommand, DesignersResponse>
+{
+    public Task<Result<DesignersResponse>> HandleAsync(PauseDesignerCommand command, CancellationToken ct) => breaks.SetAsync(command.Id, true, ct);
+}
+
+internal sealed class CallDesignerBackCommandHandler(DesignerBreaks breaks) : ICommandHandler<CallDesignerBackCommand, DesignersResponse>
+{
+    public Task<Result<DesignersResponse>> HandleAsync(CallDesignerBackCommand command, CancellationToken ct) => breaks.SetAsync(command.Id, false, ct);
+}
+
+internal sealed class DesignerBreaks(IDesignerRepository designers, DesignerAccounts accounts, IAuditLog audit, IUnitOfWork unitOfWork, TimeProvider clock)
+{
+    public async Task<Result<DesignersResponse>> SetAsync(Guid id, bool isPaused, CancellationToken ct) =>
+        await unitOfWork.InTransactionAsync<DesignersResponse>(DesignerAccounts.LockKey, async () =>
+        {
+            if (await designers.FindAsync(id, ct) is not { } account)
+            {
+                return DesignerErrors.NotFound;
+            }
+
+            if (account.IsPaused == isPaused)
+            {
+                // Somebody else did it already. Its work goes on.
+                return await accounts.ShowAsync(await designers.GetAllAsync(ct), ct);
+            }
+
+            account.Pause(isPaused, clock.GetUtcNow());
+            audit.Record(new AuditEvent("ai-employee.changed", "AI employee", account.Id.ToString(), $"{(isPaused ? "Gave a break to" : "Called back")} the AI \"{account.Name}\""));
+            await unitOfWork.SaveChangesAsync(ct);
+            return await accounts.ShowAsync(await designers.GetAllAsync(ct), ct);
+        }, ct);
+}
+
+internal sealed class FindModelsCommandHandler(IDesignerRepository designers, DesignerAccounts accounts, IDesignerAi ai) : ICommandHandler<FindModelsCommand, IReadOnlyList<string>>
+{
+    public async Task<Result<IReadOnlyList<string>>> HandleAsync(FindModelsCommand command, CancellationToken ct)
+    {
+        var checks = new InputChecks();
+        var setup = accounts.Read(checks, command.Provider, command.Address, "", command.Key, command.Id is { } id ? await designers.FindAsync(id, ct) : null);
+        return checks.Error is { } error ? error : await ai.GetModelsAsync(setup!, ct);
+    }
 }

@@ -2,7 +2,6 @@
   <ItemGroup>
     <PackageReference Include="Anthropic" />
     <PackageReference Include="Microsoft.Extensions.AI" />
-    <PackageReference Include="Microsoft.Extensions.AI.OpenAI" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../../Common/AnyShop.Common.Infrastructure/AnyShop.Common.Infrastructure.csproj" />

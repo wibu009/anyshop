@@ -29,7 +29,7 @@ internal sealed class CreateAiAssistantCommandHandler(
         });
         await messages.TellOwnerAsync("A new key for an AI assistant",
             $"The AI assistant \"{assistant.Name}\" got a key for your shop. It can only prepare drafts of the configuration. If you did not do this, "
-            + "disconnect it on the page \"AI assistants\", and sign out everywhere else on the page \"My account\".", ct);
+            + "disconnect it on the page \"AI\", and sign out everywhere else on the page \"My account\".", ct);
         await unitOfWork.SaveChangesAsync(ct);
         return new NewAiAssistantResponse(assistant.Id, assistant.Name, assistant.ExpiresAt, key);
     }

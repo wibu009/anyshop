@@ -60,6 +60,7 @@ Project references enforce most of this, so code that breaks it does not compile
 - **Selling without a connection:** `web/src/features/offline` calculates in the browser, because there is no server. It is the only copy of `SalePricing`, and both are tested with `tests/offline-prices.json`. Change them together. `web/public/admin/sw.js` saves the application, never an answer of the API.
 - **Work of AI workers** carries `Job`, and says with `ICounted` how many records it reads or changes. `JobBehavior` counts them with `IWorkMeter`, which locks a worker that goes over a limit. A new job needs an `AiJob`, an entry in `AiJobs`, its commands and queries, and endpoints below `/api/work` that start with instructions for the AI.
 - **Sensitive changes** go through `SensitiveChanges`: request, tell the owner, wait, apply. A new kind needs a `ChangeKind` and a case in `ApplyAsync`.
+- **AI providers** are a list in `AiProviders`: an address, a page for keys and some models. Claude goes through its SDK, all others through `ChatCompletionsClient`, which gives every answer back exactly as it came, because some providers refuse a conversation that lost their thoughts. A new provider is one line in that list. A local AI is the only one with an address in the network of the server, and it comes from the settings (`LocalAi`).
 - **Messages** to the owner are saved with the change they are about, and a background worker sends them after the commit.
 - **Outbox:** other work after the commit goes through `IOutbox`: a kind and an ID, saved in the same transaction. A background worker gives it to the `IOutboxHandler` of that kind, outside any transaction and at least once, until the handler says that it is finished. The details stay in the table of the module.
 - **Payment gateways** implement `IPaymentGateway`, which only translates between AnyShop and one provider. `GatewayContractTests` say what every one of them must do. Calls to a gateway never run while a row is locked.
@@ -119,7 +120,8 @@ The rules behind these tables are in [BUSINESS_RULES.md](BUSINESS_RULES.md). Tab
 | `offline_tills` | Browsers that may sell without a connection | M8 |
 | `offline_sales` | What they sent, unchanged, with everything that did not fit and who looked at it | M8 |
 | `ai_workers` | Job, responsible person, key hash, limits, and what it used in this hour and day | M7 |
-| `designer_accounts` | The AI provider of the built-in designer, with its encrypted key | M13 |
+| `design_wish_steps` | What an AI did for a wish, step by step | M14 |
+| `designer_accounts` | AI employees: name, way of working, provider, model, limit and the encrypted key | M13 |
 | `design_wishes` | What people ask the AI to change in a draft, and its answer | M12 |
 | `reorder_suggestions` | What a worker suggests to order again, and who decided | M7 |
 | `outbox_messages` | Work that happens after a transaction | M6 |

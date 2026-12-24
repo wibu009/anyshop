@@ -1,5 +1,3 @@
-using System.ClientModel;
-using System.ClientModel.Primitives;
 using System.ComponentModel;
 using System.Net;
 using System.Text.Json;
@@ -13,7 +11,6 @@ using Anthropic.Exceptions;
 using Anthropic.Models.Messages;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
-using OpenAI;
 
 namespace AnyShop.Modules.Storefront.Infrastructure.Designer;
 
@@ -32,15 +29,18 @@ internal sealed partial class DesignerAi(IHttpClientFactory http, ILogger<Design
     public const string PublicOnly = "ai-public";
     public const string Known = "ai-known";
 
-    public Task<Result> TryAsync(DesignerSetup setup, CancellationToken ct) => GuardAsync(async () =>
+    /// <summary>Only for the address in the settings of the server, which nobody can change in the browser.</summary>
+    public const string Local = "ai-local";
+
+    public Task<Result> TryAsync(DesignerSetup setup, CancellationToken ct) => GuardAsync(setup, async () =>
     {
         using var chat = new CarefulChatClient(Connect(setup), MostTokensPerWish, []);
-        await chat.GetResponseAsync("Answer with the word yes.", new ChatOptions { MaxOutputTokens = 2_000 }, ct);
+        await chat.GetResponseAsync("Answer with the word yes.", new ChatOptions { MaxOutputTokens = MostTokens }, ct);
     }, ct);
 
-    public Task<Result> WorkAsync(DesignerSetup setup, string instructions, string task, DesignerTools tools, CancellationToken ct) => GuardAsync(async () =>
+    public Task<Result> WorkAsync(DesignerSetup setup, string instructions, string task, DesignerTools tools, CancellationToken ct) => GuardAsync(setup, async () =>
     {
-        using var chat = new FunctionInvokingChatClient(new CarefulChatClient(Connect(setup), MostTokensPerWish, [TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(10)]))
+        using var chat = new FunctionInvokingChatClient(new CarefulChatClient(Connect(setup), MostTokensPerWish, [TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(10)]) { Used = used => tools.Tokens += used })
         {
             MaximumIterationsPerRequest = MostRounds, MaximumConsecutiveErrorsPerRequest = 3, FunctionInvoker = (context, token) => InvokeAsync(tools, context, token),
         };
@@ -48,15 +48,20 @@ internal sealed partial class DesignerAi(IHttpClientFactory http, ILogger<Design
             [new ChatMessage(ChatRole.System, instructions), new ChatMessage(ChatRole.User, task)],
             new ChatOptions
             {
-                MaxOutputTokens = MostTokens, AllowMultipleToolCalls = false, Tools = [.. Describe(tools)],
+                MaxOutputTokens = MostTokens, Tools = [.. Describe(tools)],
                 // Claude reads the same beginning in every round, and that costs a tenth from the second time on.
-                RawRepresentationFactory = setup.Provider == AiProvider.Anthropic
+                RawRepresentationFactory = setup.Dialect == AiDialect.Claude
                     ? _ => new MessageCreateParams { Model = setup.Model, MaxTokens = MostTokens, Messages = [], CacheControl = new CacheControlEphemeral() } : null,
             }, ct);
     }, ct);
 
     private static async ValueTask<object?> InvokeAsync(DesignerTools tools, FunctionInvocationContext context, CancellationToken ct)
     {
+        if (context.CallContent.Exception is not null)
+        {
+            return "Refused: the arguments are not valid JSON. Send them again.";
+        }
+
         object? answer;
         try
         {
@@ -84,32 +89,40 @@ internal sealed partial class DesignerAi(IHttpClientFactory http, ILogger<Design
             ([Description("An https address of a JPEG, PNG, WebP or GIF of at most 1 MB. It has to be in the wish.")] string address, [Description("What it shows, for people who cannot see it.")] string description, CancellationToken ct) =>
                 tools.AddPictureAsync(address, description, ct), "add_picture", "Adds a picture from an address that the person wrote.");
         yield return AIFunctionFactory.Create((int revision, List<ItemEdit> edits, CancellationToken ct) => tools.EditAsync(revision, edits, ct), "edit_design",
-            "Changes parts of the draft. Answers with the new revision and the problems that you have to fix.");
+            "Changes parts of the draft, with many edits in one call. Answers with the new revision, which the next call needs, and the problems that you have to fix.");
+        yield return AIFunctionFactory.Create((string reason, CancellationToken ct) => tools.DeclineAsync(reason, ct), "decline",
+            "Says no to a wish that is not about the design of this web shop. Call it at once, before any other tool.");
         yield return AIFunctionFactory.Create((string answer, CancellationToken ct) => tools.FinishAsync(answer, ct), "finish", "Tells the person what you changed. Call it once, at the end.");
     }
 
-    private IChatClient Connect(DesignerSetup setup) => setup.Provider switch
+    private IChatClient Connect(DesignerSetup setup) => setup.Dialect == AiDialect.Claude ? Claude(setup).AsIChatClient(setup.Model, defaultMaxOutputTokens: MostTokens) : OpenAi(setup);
+
+    /// <summary>
+    /// The address and the key are set here, so no variable of the server sends the key of the shop elsewhere. The SDK does not
+    /// try again by itself: after a request that took too long, the provider would send the bill twice.
+    /// </summary>
+    private AnthropicClient Claude(DesignerSetup setup) => new()
     {
-        // The address and the key are set here, so no variable of the server sends the key of the shop elsewhere. Neither SDK tries again by itself:
-        // after a request that took too long, the provider would send the bill twice.
-        AiProvider.Anthropic => new AnthropicClient
-        {
-            ApiKey = setup.Key, AuthToken = null, BaseUrl = "https://api.anthropic.com", HttpClient = http.CreateClient(Known), MaxRetries = 0, Timeout = MostTimePerAnswer,
-        }
-           .AsIChatClient(setup.Model, defaultMaxOutputTokens: MostTokens),
-        AiProvider.OpenAi => OpenAi(setup, new Uri("https://api.openai.com/v1"), Known),
-        _ => OpenAi(setup, setup.Address!, PublicOnly),
+        ApiKey = setup.Key, AuthToken = null, BaseUrl = setup.Address.ToString().TrimEnd('/'), HttpClient = http.CreateClient(Known), MaxRetries = 0, Timeout = MostTimePerAnswer,
     };
 
-    private IChatClient OpenAi(DesignerSetup setup, Uri address, string client) =>
-        new OpenAIClient(new ApiKeyCredential(setup.Key), new OpenAIClientOptions
+    private ChatCompletionsClient OpenAi(DesignerSetup setup) => new(http.CreateClient(setup.IsLocal ? Local : setup.IsTyped ? PublicOnly : Known), setup.Address, setup.Key, setup.Model,
+        setup.IsTyped ? [setup.LimitField, "max_tokens", ""] : [setup.LimitField]);
+
+    public async Task<Result<IReadOnlyList<string>>> GetModelsAsync(DesignerSetup setup, CancellationToken ct)
+    {
+        IReadOnlyList<string> models = [];
+        var asked = await GuardAsync(setup, async () =>
         {
-            Endpoint = address, Transport = new HttpClientPipelineTransport(http.CreateClient(client)), NetworkTimeout = MostTimePerAnswer, RetryPolicy = new ClientRetryPolicy(0),
-        })
-            .GetChatClient(setup.Model).AsIChatClient();
+            using var patience = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            patience.CancelAfter(TimeSpan.FromSeconds(20));
+            models = setup.Dialect == AiDialect.Claude ? [.. (await Claude(setup).Models.List(cancellationToken: patience.Token)).Items.Select(m => m.ID)] : await OpenAi(setup).GetModelsAsync(patience.Token);
+        }, ct);
+        return asked.IsSuccess ? Result.From<IReadOnlyList<string>>([.. models.Where(m => m.Length is > 0 and <= 100).Distinct().Order(StringComparer.Ordinal).Take(500)]) : asked.Error;
+    }
 
     /// <summary>The words of a provider can repeat parts of the key or of a request, so people only read ours.</summary>
-    private async Task<Result> GuardAsync(Func<Task> work, CancellationToken ct)
+    private async Task<Result> GuardAsync(DesignerSetup setup, Func<Task> work, CancellationToken ct)
     {
         try
         {
@@ -132,7 +145,7 @@ internal sealed partial class DesignerAi(IHttpClientFactory http, ILogger<Design
             return status switch
             {
                 HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => DesignerErrors.BadKey,
-                HttpStatusCode.NotFound => DesignerErrors.BadModel,
+                HttpStatusCode.NotFound => setup.IsTyped ? DesignerErrors.BadAddress : DesignerErrors.BadModel,
                 HttpStatusCode.PaymentRequired or HttpStatusCode.TooManyRequests => DesignerErrors.NoMoney,
                 _ => DesignerErrors.NoAnswer,
             };
@@ -142,7 +155,7 @@ internal sealed partial class DesignerAi(IHttpClientFactory http, ILogger<Design
     public static HttpStatusCode StatusOf(Exception e) => e switch
     {
         AnthropicApiException a => a.StatusCode,
-        ClientResultException o => (HttpStatusCode)o.Status,
+        ProviderException p => p.Status,
         _ => default,
     };
 

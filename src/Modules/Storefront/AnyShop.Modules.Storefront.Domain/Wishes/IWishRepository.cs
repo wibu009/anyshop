@@ -12,4 +12,8 @@ public interface IWishRepository
     /// <returns>False if the wish is finished, cancelled or taken by somebody else.</returns>
     Task<bool> KeepRunAsync(Guid id, Guid runId, DateTimeOffset now, CancellationToken ct);
     void Add(DesignWish wish);
+    void Add(WishStep step);
+
+    /// <summary>What a run used, without waiting for anybody.</summary>
+    Task AddTokensAsync(Guid id, long tokens, CancellationToken ct);
 }

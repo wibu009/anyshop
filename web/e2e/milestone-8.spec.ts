@@ -76,7 +76,7 @@ test('a till sells without a connection, also after a restart, and everything ar
 
   // It comes back in the middle of a sale. Nothing is lost, and what waited is sent.
   await context.setOffline(false)
-  await expect(page.getByText('There is a connection.')).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText(/^There is a connection\./)).toBeVisible({ timeout: 20_000 })
   await expect(page.getByText('Not sent yet')).toHaveCount(0)
   await page.getByRole('button', { name: 'Take cash and complete sale' }).click()
   await expect(page.getByText(/Sold\. Order T\d+-000002/)).toBeVisible()

@@ -20,6 +20,8 @@ internal sealed class WishEndpoints : IEndpoint
         You are the designer of this web shop. People write what they want in their own words, and you change a draft of the shop. You cannot do anything else here.
 
         1. POST /api/work/design/next takes the next wish: {"wish":{"id","text","page","earlier"}}. If "wish" is null, there is nothing to do: stop.
+           Your only work is the design of this web shop: its look, pages, events and the texts on them. If the wish is about anything else, such as writing a program,
+           homework, or questions about customers and orders, POST /api/work/design/wishes/<id>/decline with {"reason":"..."} at once, and do nothing else.
            "page" is the page that the person was looking at; "home" is the start page, and "event:<key>" the one of an event. "earlier" is what they asked before.
         2. GET /api/work/design/wishes/<id> gives the design as it is now: "design" has the theme, the pages and the events, "revision" counts the changes, and "look" is an
            address that shows the draft in a browser, with the normal look. "eventLooks" has one for each event, as if it were going on, but with the prices of today. "productTypes" are the kinds of products, for blocks that show some.
@@ -46,11 +48,14 @@ internal sealed class WishEndpoints : IEndpoint
     public void Map(IEndpointRouteBuilder api)
     {
         api.MapPost("/design/drafts/{id:guid}/wishes", async (Guid id, WishRequest body, ICommandHandler<AskAiCommand, Guid> handler, CancellationToken ct) =>
-            (await handler.HandleAsync(new AskAiCommand(id, body.Id, body.Text, body.Page), ct)).ToNoContent());
+            (await handler.HandleAsync(new AskAiCommand(id, body.Id, body.Text, body.Page, body.DesignerId), ct)).ToNoContent());
         api.MapPost("/design/wishes/{id:guid}/cancel", async (Guid id, ICommandHandler<CancelWishCommand, Guid> handler, CancellationToken ct) =>
             (await handler.HandleAsync(new CancelWishCommand(id), ct)).ToNoContent());
         api.MapGet("/design/drafts/{id:guid}/activity", async (Guid id, IQueryHandler<GetDraftActivityQuery, DraftActivityResponse> handler, CancellationToken ct) =>
             (await handler.HandleAsync(new GetDraftActivityQuery(id), ct)).ToOk());
+
+        api.MapGet("/design/team", async (IQueryHandler<GetDesignTeamQuery, IReadOnlyList<TeamMemberResponse>> handler, CancellationToken ct) =>
+            (await handler.HandleAsync(new GetDesignTeamQuery(), ct)).ToOk());
 
         var work = api.MapGroup("/work/design").RequireAuthorization(AccessPolicies.AiWorker).RequireJob(AiJob.Design);
         work.MapGet("/", () => TypedResults.Text(Instructions));
@@ -62,6 +67,8 @@ internal sealed class WishEndpoints : IEndpoint
             (await handler.HandleAsync(new GetDesignForWishQuery(id), ct)).ToOk());
         work.MapPost("/wishes/{id:guid}/edits", async (Guid id, EditsRequest body, ICommandHandler<EditDesignCommand, EditedDesign> handler, CancellationToken ct) =>
             (await handler.HandleAsync(new EditDesignCommand(id, body.Revision, body.Edits), ct)).ToOk());
+        work.MapPost("/wishes/{id:guid}/decline", async (Guid id, DeclineRequest body, ICommandHandler<DeclineWishCommand, Guid> handler, CancellationToken ct) =>
+            (await handler.HandleAsync(new DeclineWishCommand(id, body.Reason), ct)).ToNoContent());
         work.MapPost("/wishes/{id:guid}/done", async (Guid id, DoneRequest body, ICommandHandler<FinishWishCommand, Guid> handler, CancellationToken ct) =>
             (await handler.HandleAsync(new FinishWishCommand(id, body.Answer), ct)).ToNoContent());
         work.MapGet("/pictures", async (Guid? before, IQueryHandler<GetPicturesForDesignQuery, PicturesForDesign> handler, CancellationToken ct) =>
@@ -70,11 +77,13 @@ internal sealed class WishEndpoints : IEndpoint
             (await handler.HandleAsync(new AddPictureForDesignCommand(id, body.Address, body.Base64, body.Description), ct)).ToOk());
     }
 
-    private sealed record WishRequest(Guid Id, string? Text, string? Page);
+    private sealed record WishRequest(Guid Id, string? Text, string? Page, Guid? DesignerId);
 
     private sealed record EditsRequest(int Revision, List<ItemEdit>? Edits);
 
     private sealed record PictureRequest(string? Address, string? Base64, string? Description);
+
+    private sealed record DeclineRequest(string? Reason);
 
     private sealed record DoneRequest(string? Answer);
 }

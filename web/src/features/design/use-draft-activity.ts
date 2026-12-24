@@ -1,11 +1,18 @@
 import { useCallback, useEffect, useState } from 'react'
+import type { Step } from './wish-steps'
 import { api } from '../../shared/api/client'
 
 export interface Wish {
   id: string
   text: string
-  status: 'Waiting' | 'Working' | 'Done' | 'Cancelled'
+  status: 'Waiting' | 'Working' | 'Done' | 'Cancelled' | 'Declined'
   answer: string | null
+  /** What it did so far. Only for the newest wish. */
+  steps: Step[]
+  /** An AI in the shop works on it, and not one on another computer. */
+  isInShop: boolean
+  /** The AI that does it, or was asked to. */
+  by: string | null
   createdAt: string
   movedAt: string
 }
@@ -15,8 +22,6 @@ export interface DraftActivity {
   isOpen: boolean
   /** The newest comes first. */
   wishes: Wish[]
-  /** Whether the server has an AI of its own. */
-  designer: 'None' | 'Ready' | 'Stopped' | 'DoneForToday'
 }
 
 const every = 3000

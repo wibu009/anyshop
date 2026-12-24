@@ -22,4 +22,9 @@ internal sealed class WishRepository(AnyShopDbContext db) : IWishRepository
         await db.Set<DesignWish>().Where(w => w.Id == id && w.RunId == runId && w.Status == WishStatus.Working).ExecuteUpdateAsync(s => s.SetProperty(w => w.MovedAt, now), ct) == 1;
 
     public void Add(DesignWish wish) => db.Add(wish);
+
+    public void Add(WishStep step) => db.Add(step);
+
+    public Task AddTokensAsync(Guid id, long tokens, CancellationToken ct) =>
+        db.Set<DesignWish>().Where(w => w.Id == id).ExecuteUpdateAsync(s => s.SetProperty(w => w.Tokens, w => w.Tokens + tokens), ct);
 }

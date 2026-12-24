@@ -48,6 +48,9 @@ export function formatMoney(value: string, currency?: string) {
   return amount.startsWith('-') ? `-${symbol}${amount.slice(1)}` : `${symbol}${amount}`
 }
 
+/** Hours, minutes and seconds, for things that happen right now. */
+export const formatClock = (value: string) => new Date(value).toLocaleTimeString('en-GB', { timeZone: shop.timeZone })
+
 export const formatTime = (value: string) =>
   new Date(value).toLocaleString('en', { dateStyle: 'medium', timeStyle: 'short', timeZone: shop.timeZone })
 

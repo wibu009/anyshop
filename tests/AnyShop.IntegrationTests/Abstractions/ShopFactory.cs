@@ -67,7 +67,7 @@ public sealed class ShopFactory(string connectionString) : WebApplicationFactory
             // The tests do this work themselves, so they decide when it happens.
             services.Remove(services.Single(s => s.ImplementationType == typeof(OutboxWorker)));
             services.Remove(services.Single(s => s.ImplementationType?.Name == "DesignerService"));
-            foreach (var name in Ai is null ? [] : (string[])["ai-known", "ai-public"])
+            foreach (var name in Ai is null ? [] : (string[])["ai-known", "ai-public", "ai-local"])
             {
                 services.AddHttpClient(name).ConfigurePrimaryHttpMessageHandler(() => Ai!(name));
             }

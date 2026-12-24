@@ -137,6 +137,20 @@ The goal is one thin, working path. It may look plain.
 
 **Acceptance check:** an owner who knows nothing about scripts enters a key, writes a wish and sees the draft change. A wrong key is explained. After the limit, nobody asks the provider any more.
 
+## Milestone 14: AI employees, and a guide for connecting an AI
+
+- [x] A guide in the admin area for Claude Code, Cursor, VS Code, Codex and other AIs, with a text to copy that already has the address and the new key
+- [x] The list of what an AI can do comes from the server, so it is always right. Next to it: what one can ask for, and what an AI can never do
+- [x] An AI that connects learns from the server how to work here
+- [x] Several AI employees, each with a name, a way of working, a provider, a key and a limit. People choose who does a wish, or leave it to whoever is free. An employee can have a break
+- [x] One page "AI", sorted by what an AI does for the shop: design it, suggest what to order again, or set it up in a chat
+- [x] People watch every step of an AI while it works, and the owner sees what all of them did and how much they used
+- [x] A local AI such as Ollama or LM Studio, without a key
+- [x] A list of well-known providers with their models: Claude, OpenAI, Gemini, DeepSeek, Qwen, Kimi, GLM and MiniMax. The server can load all models of a key from the provider
+- [x] AIs work for the shop only: a wish about anything else gets a no after one question
+
+**Acceptance check:** the text from the guide connects an AI, and the list of its tools is the one that the server has. Two AI employees do two wishes at the same time, and a wish for a program is declined.
+
 ## Later
 
 - Remaining core features, then toggles and plugins from `FEATURES.md`

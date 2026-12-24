@@ -17,7 +17,7 @@ internal sealed class CloseAiWorkerCommandHandler(IAiWorkerRepository workers, I
         if (worker.ClosedAt is null)
         {
             worker.Close(clock.GetUtcNow());
-            audit.Record(new AuditEvent("ai-worker.closed", "AI worker", worker.Id.ToString(), $"Closed the AI worker \"{worker.Name}\""));
+            audit.Record(new AuditEvent("ai-worker.closed", "AI employee", worker.Id.ToString(), $"Closed the AI \"{worker.Name}\""));
         }
 
         return worker.Id;

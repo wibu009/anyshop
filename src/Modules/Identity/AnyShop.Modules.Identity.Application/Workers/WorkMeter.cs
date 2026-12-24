@@ -52,14 +52,14 @@ internal sealed class WorkMeter(
             {
                 refused = AiWorkerErrors.Locked(worker.LockReason!);
                 // Not by a person, and the worker itself did not mean to.
-                audit.Record(new AuditEvent("ai-worker.locked", "AI worker", worker.Id.ToString(), $"Locked the AI worker \"{worker.Name}\": {worker.LockReason}")
+                audit.Record(new AuditEvent("ai-worker.locked", "AI employee", worker.Id.ToString(), $"Locked the AI \"{worker.Name}\": {worker.LockReason}")
                 {
                     Actor = worker.ToActor(),
                 });
-                await messages.TellOwnerAsync("An AI worker was locked",
-                    $"The AI worker \"{worker.Name}\" is locked, because it went over a limit: {worker.LockReason}. " + (worker.IsBuiltIn
-                        ? "It lives in your server, so nobody stole its key, but it did more than it should. Look at its last wishes before you save the page \"AI designer\" again."
-                        : "Either its key was stolen, or it did something it should not. Find out what happened before you give it a new key on the page \"AI workers\"."), ct);
+                await messages.TellOwnerAsync("An AI was locked",
+                    $"The AI \"{worker.Name}\" is locked, because it went over a limit: {worker.LockReason}. " + (worker.IsBuiltIn
+                        ? "It lives in your server, so nobody stole its key, but it did more than it should. Look at its last wishes before you save it again on the page \"AI\"."
+                        : "Either its key was stolen, or it did something it should not. Find out what happened before you give it a new key on the page \"AI\"."), ct);
             }
 
             return true;

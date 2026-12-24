@@ -31,11 +31,12 @@ test('a worker suggests what to reorder, a person decides, and too much work loc
 
   // A person hires the worker, with few requests, so it goes over the limit soon.
   const boss = await openAsOwner(browser)
-  await open(boss, 'AI workers')
+  await open(boss, 'AI')
+  await boss.getByRole('button', { name: 'Add an AI: Suggest what to order again' }).click()
   await boss.getByLabel('Name', { exact: true }).fill(`AI - Buyer ${id}`)
   await boss.getByText('Limits', { exact: true }).first().click()
   await boss.getByLabel('Requests in an hour').first().fill('3')
-  await boss.getByRole('button', { name: 'Create worker' }).click()
+  await boss.getByRole('button', { name: 'Create its key' }).click()
   await confirmWithPassword(boss, owner.password)
   const key = await boss.getByTestId('new-key').textContent()
 
@@ -55,11 +56,12 @@ test('a worker suggests what to reorder, a person decides, and too much work loc
   await boss.getByRole('button', { name: `AI - Pencil ${id} is ordered` }).click()
   await boss.getByText('Ordered in the last 4 weeks').click()
   await expect(boss.getByRole('listitem').filter({ hasText: `AI - Pencil ${id}` })).toContainText('20 ×')
-  await open(boss, 'AI workers')
+  await open(boss, 'AI')
   const card = boss.getByRole('region', { name: `AI - Buyer ${id}` })
   await expect(card).toContainText('Locked')
   await expect(card).toContainText('more than 3 requests in an hour')
   boss.on('dialog', (question) => void question.accept())
   await card.getByRole('button', { name: `Close AI - Buyer ${id}` }).click()
+  await boss.getByText(/^No longer here/).click()
   await expect(card).toContainText('Closed')
 })

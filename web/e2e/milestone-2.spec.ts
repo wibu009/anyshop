@@ -30,7 +30,8 @@ test('an AI drafts a product type, the owner publishes it and rolls it back', as
     await turnOn.click()
     await approveAndPublish(page)
   }
-  await open(page, 'AI assistants')
+  await open(page, 'AI')
+  await page.getByRole('button', { name: /^Connect an AI/ }).click()
   await page.getByLabel('Name', { exact: true }).fill(`Helper ${id}`)
   await page.getByRole('button', { name: 'Create key' }).click()
   await confirmWithPassword(page, owner.password)
@@ -87,9 +88,10 @@ test('an AI drafts a product type, the owner publishes it and rolls it back', as
   await expect(page.getByRole('row', { name: /Rolled back to version/ }).first()).toContainText('person')
 
   // A disconnected assistant is locked out at once.
-  await open(page, 'AI assistants')
+  await open(page, 'AI')
   await page.getByRole('button', { name: `Disconnect Helper ${id}` }).click()
-  await expect(page.getByRole('row', { name: `Helper ${id}` })).toContainText('Disconnected')
+  await page.getByText(/^No longer here/).click()
+  await expect(page.getByRole('region', { name: `Helper ${id}` })).toContainText('Disconnected')
 })
 
 test('an AI account can prepare a draft but not approve it', async ({ page }) => {

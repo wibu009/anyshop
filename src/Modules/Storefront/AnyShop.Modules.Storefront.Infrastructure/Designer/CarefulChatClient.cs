@@ -11,6 +11,9 @@ internal sealed class CarefulChatClient(IChatClient inner, long mostTokens, Time
 {
     private long _used;
 
+    /// <summary>Hears what every answer used.</summary>
+    public Action<long>? Used { get; init; }
+
     public override async Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
     {
         if (_used > mostTokens)
@@ -24,7 +27,9 @@ internal sealed class CarefulChatClient(IChatClient inner, long mostTokens, Time
             try
             {
                 var response = await base.GetResponseAsync(sent, options, cancellationToken);
-                _used += response.Usage is { } usage ? usage.TotalTokenCount ?? (usage.InputTokenCount ?? 0) + (usage.OutputTokenCount ?? 0) : 0;
+                var used = response.Usage is { } usage ? usage.TotalTokenCount ?? (usage.InputTokenCount ?? 0) + (usage.OutputTokenCount ?? 0) : 0;
+                _used += used;
+                Used?.Invoke(used);
                 // Half a step can look like a whole one.
                 return response.FinishReason == ChatFinishReason.Length ? throw new DesignerRefusedException(DesignerErrors.CutOff) : response;
             }
