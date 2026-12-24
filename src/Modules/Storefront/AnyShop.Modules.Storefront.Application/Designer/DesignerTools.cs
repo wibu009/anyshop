@@ -14,12 +14,16 @@ namespace AnyShop.Modules.Storefront.Application.Designer;
 /// What the built-in designer can do: the same as a worker outside, through the same commands, limits and locks. Every
 /// step has a scope of its own, like a request.
 /// </summary>
-public sealed class DesignerTools(IServiceScopeFactory scopes, Guid workerId, Guid wishId)
+/// <param name="said">Everything that the person wrote. Only addresses from there may be opened, so no text in a design makes the AI send something away.</param>
+public sealed class DesignerTools(IServiceScopeFactory scopes, Guid workerId, Guid wishId, string said, Func<CancellationToken, Task<bool>> isStillMine)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     /// <summary>Whether the AI said that it has finished.</summary>
     public bool IsDone { get; private set; }
+
+    /// <summary>Nobody wants more from the AI: it is done, or somebody cancelled the wish, closed the draft or took the key away.</summary>
+    public bool IsOver { get; private set; }
 
     public Task<string> ReadDesignAsync(CancellationToken ct) => AskAsync<GetDesignForWishQuery, DesignForWish>(new GetDesignForWishQuery(wishId), ct,
         d => new { d.Revision, d.Design, d.ProductTypes, d.Problems });
@@ -30,14 +34,15 @@ public sealed class DesignerTools(IServiceScopeFactory scopes, Guid workerId, Gu
     public Task<string> ListPicturesAsync(CancellationToken ct) =>
         AskAsync<GetPicturesForDesignQuery, PicturesForDesign>(new GetPicturesForDesignQuery(null), ct, p => p.Pictures);
 
-    public Task<string> AddPictureAsync(string address, string description, CancellationToken ct) =>
-        DoAsync<AddPictureForDesignCommand, PictureForDesign>(new AddPictureForDesignCommand(wishId, address, null, description), ct);
+    public Task<string> AddPictureAsync(string address, string description, CancellationToken ct) => !said.Contains(address, StringComparison.Ordinal)
+        ? Task.FromResult("Refused: you may only add pictures whose address is in the wish. Use those of the shop, or ask for an address in your answer.")
+        : DoAsync<AddPictureForDesignCommand, PictureForDesign>(new AddPictureForDesignCommand(wishId, address, null, description), ct);
 
     public Task<string> EditAsync(int revision, List<ItemEdit> edits, CancellationToken ct) => DoAsync<EditDesignCommand, EditedDesign>(new EditDesignCommand(wishId, revision, edits), ct);
 
     public async Task<string> FinishAsync(string answer, CancellationToken ct)
     {
-        var said = await DoAsync<FinishWishCommand, Guid>(new FinishWishCommand(wishId, answer), ct, done => IsDone = done.IsSuccess);
+        var said = await DoAsync<FinishWishCommand, Guid>(new FinishWishCommand(wishId, answer), ct, done => IsDone = IsOver = done.IsSuccess);
         return IsDone ? "Finished." : said;
     }
 
@@ -51,10 +56,11 @@ public sealed class DesignerTools(IServiceScopeFactory scopes, Guid workerId, Gu
     {
         await using var scope = scopes.CreateAsyncScope();
         Result<T>? result = null;
-        if (!await scope.ServiceProvider.GetRequiredService<IBuiltInWorkers>().RunAsync(workerId, scope.ServiceProvider, async () => result = await work(scope.ServiceProvider), ct))
+        if (IsOver || !await isStillMine(ct)
+            || !await scope.ServiceProvider.GetRequiredService<IBuiltInWorkers>().RunAsync(workerId, scope.ServiceProvider, async () => result = await work(scope.ServiceProvider), ct))
         {
-            // Asking again would not help, and costs money.
-            throw new DesignerStoppedException();
+            IsOver = true;
+            return "Stop. Nobody needs this any more.";
         }
 
         then?.Invoke(result!);
@@ -63,6 +69,3 @@ public sealed class DesignerTools(IServiceScopeFactory scopes, Guid workerId, Gu
             : $"Refused: {string.Join(" ", [result.Error.Message, .. result.Error.Fields.Select(f => $"[{f.Key}: {f.Value}]")])}";
     }
 }
-
-/// <summary>The worker is locked or closed, so nobody asks the AI any more.</summary>
-public sealed class DesignerStoppedException : Exception;

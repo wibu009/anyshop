@@ -17,6 +17,9 @@ public enum DesignerState
     None,
     Ready,
 
+    /// <summary>It is set up and cannot work. The owner reads why on the page "AI designer".</summary>
+    Stopped,
+
     /// <summary>It did as many wishes as the owner allows in a day.</summary>
     DoneForToday,
 }

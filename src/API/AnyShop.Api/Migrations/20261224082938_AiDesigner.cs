@@ -17,6 +17,19 @@ namespace AnyShop.Api.Migrations
                 type: "timestamp with time zone",
                 nullable: true);
 
+            migrationBuilder.AddColumn<Guid>(
+                name: "run_id",
+                table: "design_wishes",
+                type: "uuid",
+                nullable: true);
+
+            migrationBuilder.AddColumn<int>(
+                name: "runs",
+                table: "design_wishes",
+                type: "integer",
+                nullable: false,
+                defaultValue: 0);
+
             migrationBuilder.AddColumn<bool>(
                 name: "is_built_in",
                 table: "ai_workers",
@@ -51,6 +64,14 @@ namespace AnyShop.Api.Migrations
 
             migrationBuilder.DropColumn(
                 name: "built_in_at",
+                table: "design_wishes");
+
+            migrationBuilder.DropColumn(
+                name: "run_id",
+                table: "design_wishes");
+
+            migrationBuilder.DropColumn(
+                name: "runs",
                 table: "design_wishes");
 
             migrationBuilder.DropColumn(

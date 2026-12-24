@@ -14,6 +14,8 @@ interface Designer {
   mostPerDay: number
   canKeepSecrets: boolean
   doneToday: number
+  /** Why it does not work, although it is set up. */
+  problem: string | null
 }
 
 /** Where people get a key, and a model to begin with. They can type any other. */
@@ -78,7 +80,7 @@ function SetUp({ designer, onChange }: { designer: Designer; onChange: () => Pro
           <input value={model} onChange={(e) => setModel(e.target.value)} maxLength={100} required />
         </Field>
         <Field label="Wishes in a day, at most" error={fieldError(error, 'mostPerDay')}>
-          <input type="number" min={1} max={1000} value={mostPerDay} onChange={(e) => setMostPerDay(e.target.value)} required />
+          <input type="number" min={1} max={200} value={mostPerDay} onChange={(e) => setMostPerDay(e.target.value)} required />
         </Field>
         <button disabled={busy}>{busy ? 'Trying it…' : 'Try it and save'}</button>
         {designer.provider && (
@@ -108,7 +110,8 @@ export function AiDesignerPage() {
         With the key of an AI provider, this server does what people ask for on the tab “Ask AI” in the designer. The AI only changes drafts, and a person publishes them.
       </p>
       <ErrorBox error={error} />
-      {data?.provider && (
+      {data?.problem && <p className="error">The AI designer does not work. {data.problem} Saving this page starts it anew.</p>}
+      {data?.provider && !data.problem && (
         <p className="success" role="status">
           It works with {providers[data.provider].name}, {data.model}. {data.doneToday} of {data.mostPerDay} wishes in the last 24 hours.
         </p>

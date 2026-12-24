@@ -6,7 +6,11 @@ namespace AnyShop.Common.Application.Access;
 public interface IBuiltInWorkers
 {
     /// <summary>Closes the old one for this job and makes a new one with fresh counters. The caller saves the change.</summary>
-    Task<Guid> HireAsync(AiJob job, string name, CancellationToken ct);
+    /// <param name="timesPerDay">How often it may do its job. Its other limits follow from that, so normal work never locks it.</param>
+    Task<Guid> HireAsync(AiJob job, string name, int timesPerDay, CancellationToken ct);
+
+    /// <returns>Why it cannot work, for the owner. Null if it can.</returns>
+    Task<string?> FindProblemAsync(Guid workerId, CancellationToken ct);
 
     /// <summary>The caller saves the change.</summary>
     Task CloseAsync(AiJob job, CancellationToken ct);

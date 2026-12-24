@@ -62,11 +62,14 @@ export function AskAi({ draftId, page, pageName, wishes, designer, onSave, onAsk
         <button disabled={busy || open !== undefined || text.trim() === ''}>Ask</button>
       </form>
       <ErrorBox error={error} />
+      {designer === 'Stopped' && (
+        <p className="warning">The AI of this shop does not work at the moment. {user.isOwner ? <a href="#/ai-designer">See why</a> : 'Tell the owner.'}</p>
+      )}
       {designer === 'DoneForToday' && <p className="warning">The AI did as many wishes as the owner allows in a day. It goes on when the oldest of them is a day old.</p>}
       {designer === 'None' && (wishes.length === 0 || isLonely) && (
         <p className="warning">
-          {isLonely ? 'No AI has taken your wish yet. ' : 'This shop needs an AI first. '}
-          {user.isOwner ? <a href="#/ai-designer">Set one up with a key</a> : 'Ask the owner to set one up.'}
+          {isLonely ? 'No AI has taken your wish yet. ' : 'This server has no AI of its own. Your wish waits until a worker on a computer takes it. '}
+          {user.isOwner ? <a href="#/ai-designer">Set one up with a key</a> : 'The owner can set one up.'}
         </p>
       )}
       <ul className="wishes">

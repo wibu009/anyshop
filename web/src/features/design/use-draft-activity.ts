@@ -16,7 +16,7 @@ export interface DraftActivity {
   /** The newest comes first. */
   wishes: Wish[]
   /** Whether the server has an AI of its own. */
-  designer: 'None' | 'Ready' | 'DoneForToday'
+  designer: 'None' | 'Ready' | 'Stopped' | 'DoneForToday'
 }
 
 const every = 3000

@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace AnyShop.Api.Migrations
 {
     [DbContext(typeof(AnyShopDbContext))]
-    [Migration("20261224054900_AiDesigner")]
+    [Migration("20261224082938_AiDesigner")]
     partial class AiDesigner
     {
         /// <inheritdoc />
@@ -3199,6 +3199,14 @@ namespace AnyShop.Api.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("page");
+
+                    b.Property<Guid?>("RunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("run_id");
+
+                    b.Property<int>("Runs")
+                        .HasColumnType("integer")
+                        .HasColumnName("runs");
 
                     b.Property<string>("Status")
                         .IsRequired()

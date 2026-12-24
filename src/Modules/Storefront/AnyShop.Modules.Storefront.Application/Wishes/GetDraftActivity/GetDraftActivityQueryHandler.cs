@@ -24,6 +24,7 @@ internal sealed class GetDraftActivityQueryHandler(IDraftEditor drafts, IDesigne
         var wishes = await db.Query<DesignWish>().Where(w => w.DraftId == query.DraftId).OrderByDescending(w => w.CreatedAt).Take(MostShown)
             .Select(w => new WishResponse(w.Id, w.Text, w.Status.ToString(), w.Answer, w.CreatedAt, w.MovedAt)).ToListAsync(ct);
         var designer = await designers.FindAsync(ct) is not { } account ? DesignerState.None
+            : await accounts.FindProblemAsync(account, ct) is not null ? DesignerState.Stopped
             : await accounts.CountTodayAsync(ct) >= account.MostPerDay ? DesignerState.DoneForToday : DesignerState.Ready;
         return new DraftActivityResponse(draft.Revision, draft.IsOpen, wishes, designer);
     }

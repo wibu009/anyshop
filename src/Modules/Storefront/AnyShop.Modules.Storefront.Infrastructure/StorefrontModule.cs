@@ -28,8 +28,14 @@ public static class StorefrontModule
             })
             .ConfigurePrimaryHttpMessageHandler(PictureDownload.CreateHandler);
         // An answer with many edits takes a while.
-        services.AddHttpClient(DesignerAi.Known, client => client.Timeout = TimeSpan.FromMinutes(5));
-        services.AddHttpClient(DesignerAi.PublicOnly, client => client.Timeout = TimeSpan.FromMinutes(5)).ConfigurePrimaryHttpMessageHandler(PictureDownload.CreateHandler);
+        services.AddHttpClient(DesignerAi.Known, client => client.Timeout = TimeSpan.FromMinutes(6)).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
+        services.AddHttpClient(DesignerAi.PublicOnly, client => client.Timeout = TimeSpan.FromMinutes(6)).ConfigurePrimaryHttpMessageHandler(() =>
+        {
+            // A provider that sends us somewhere else does not get the design there.
+            var handler = PictureDownload.CreateHandler();
+            handler.AllowAutoRedirect = false;
+            return handler;
+        });
         return services
             .AddStorefrontApplication()
             .AddEndpoints(Presentation.AssemblyReference.Assembly)

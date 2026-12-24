@@ -9,7 +9,12 @@ public sealed class DesignWish
     /// <summary>After this time without a sign of life, another worker may take the wish.</summary>
     public static readonly TimeSpan Patience = TimeSpan.FromMinutes(10);
 
+    /// <summary>A person who sets up an AI because of a wish still gets it.</summary>
+    public static readonly TimeSpan Freshness = TimeSpan.FromHours(1);
+
     private const int MostTakes = 6;
+    private const int MostRuns = 3;
+    private const string NeverFinished = "The AI began several times and never finished. Try a smaller wish.";
 
     private DesignWish()
     {
@@ -34,6 +39,11 @@ public sealed class DesignWish
 
     /// <summary>How often a worker asked for it. A script and the AI that it starts both ask.</summary>
     public int Takes { get; private set; }
+    /// <summary>Which run of the designer in the server has it.</summary>
+    public Guid? RunId { get; private set; }
+    public int Runs { get; private set; }
+
+    /// <summary>When the designer in the server first began with it. This is what its limit for a day counts.</summary>
     public DateTimeOffset? BuiltInAt { get; private set; }
 
     /// <summary>When it last changed or was worked on.</summary>
@@ -51,11 +61,11 @@ public sealed class DesignWish
     {
         if (Takes >= MostTakes)
         {
-            (Status, Answer, MovedAt) = (WishStatus.Cancelled, "The AI began several times and never finished. Try a smaller wish.", now);
+            (Status, Answer, MovedAt) = (WishStatus.Cancelled, NeverFinished, now);
             return false;
         }
 
-        (Status, WorkerId, Takes, MovedAt) = (WishStatus.Working, workerId, Takes + 1, now);
+        (Status, WorkerId, RunId, Takes, MovedAt) = (WishStatus.Working, workerId, null, Takes + 1, now);
         return true;
     }
 
@@ -82,11 +92,43 @@ public sealed class DesignWish
         return allowed;
     }
 
-    /// <summary>The built-in designer began with it. This is what its limit for a day counts.</summary>
-    public bool CountBuiltIn(DateTimeOffset now)
+    /// <summary>The designer in the server begins. Every run has an ID of its own, because all servers of a shop are the same worker.</summary>
+    /// <returns>False if somebody works on it, or if it was tried often enough.</returns>
+    public bool TryRun(Guid workerId, Guid runId, DateTimeOffset now)
     {
-        BuiltInAt = now;
+        if (Status == WishStatus.Working && now - MovedAt <= Patience)
+        {
+            return false;
+        }
+
+        if (Runs >= MostRuns)
+        {
+            GiveUp(NeverFinished, now);
+            return false;
+        }
+
+        // It counts for the day on which it began, so a wish that was interrupted can go on.
+        (Status, WorkerId, RunId, Runs, BuiltInAt, MovedAt) = (WishStatus.Working, workerId, runId, Runs + 1, BuiltInAt ?? now, now);
         return true;
+    }
+
+    /// <summary>The run ended without an answer. It says so only if nobody else has the wish by now.</summary>
+    /// <param name="why">For the person who wished. Null if the server stops, so another run goes on later.</param>
+    public void EndRun(Guid runId, string? why, DateTimeOffset now)
+    {
+        if (Status != WishStatus.Working || RunId != runId)
+        {
+            return;
+        }
+
+        if (why is null)
+        {
+            (Status, WorkerId, RunId, MovedAt) = (WishStatus.Waiting, null, null, now);
+        }
+        else
+        {
+            GiveUp(why, now);
+        }
     }
 
     /// <param name="why">For the person who wished.</param>

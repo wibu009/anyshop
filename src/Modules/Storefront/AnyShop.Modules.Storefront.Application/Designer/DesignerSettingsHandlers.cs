@@ -12,11 +12,12 @@ using Microsoft.EntityFrameworkCore;
 namespace AnyShop.Modules.Storefront.Application.Designer;
 
 /// <summary>Opens the key, and counts what the designer did.</summary>
-internal sealed class DesignerAccounts(ISecretBox secrets, IReadDb db, TimeProvider clock)
+internal sealed class DesignerAccounts(ISecretBox secrets, IBuiltInWorkers workers, IReadDb db, TimeProvider clock)
 {
     private const string Purpose = "ai-designer";
     public const string LockKey = "ai-designer";
     public const int NormalPerDay = 30;
+    public const int MostPerDay = 200;
 
     public bool CanKeepSecrets => secrets.IsReady;
 
@@ -26,6 +27,10 @@ internal sealed class DesignerAccounts(ISecretBox secrets, IReadDb db, TimeProvi
     public DesignerSetup? Open(DesignerAccount account) => secrets.Open(Purpose, account.KeyBox) is { } key
         ? new DesignerSetup(account.Provider, account.Address is null ? null : new Uri(account.Address), account.Model, key) : null;
 
+    /// <returns>Why it cannot work, for the owner. Null if it can.</returns>
+    public async Task<string?> FindProblemAsync(DesignerAccount account, CancellationToken ct) => Open(account) is null
+        ? "The server has another Secrets:Key than before, so it cannot open the saved key. Enter it again." : await workers.FindProblemAsync(account.WorkerId, ct);
+
     /// <summary>Of all built-in designers, so a new key does not start the day anew.</summary>
     public Task<int> CountTodayAsync(CancellationToken ct)
     {
@@ -34,7 +39,8 @@ internal sealed class DesignerAccounts(ISecretBox secrets, IReadDb db, TimeProvi
     }
 
     public async Task<DesignerResponse> ShowAsync(DesignerAccount? account, CancellationToken ct) =>
-        new(account?.Provider, account?.Address, account?.Model, account?.MostPerDay ?? NormalPerDay, secrets.IsReady, await CountTodayAsync(ct));
+        new(account?.Provider, account?.Address, account?.Model, account?.MostPerDay ?? NormalPerDay, secrets.IsReady, await CountTodayAsync(ct),
+            account is null ? null : await FindProblemAsync(account, ct));
 }
 
 internal sealed class GetDesignerQueryHandler(IDesignerRepository designers, DesignerAccounts accounts) : IQueryHandler<GetDesignerQuery, DesignerResponse>
@@ -56,12 +62,13 @@ internal sealed class SetUpDesignerCommandHandler(
         var checks = new InputChecks();
         checks.That(command.Provider is not null, "provider", "Choose a provider.");
         var model = checks.Text(command.Model, "model", "The model", 100);
-        checks.That(command.MostPerDay is >= 1 and <= 1000, "mostPerDay", "Choose 1 to 1000 wishes in a day.");
+        checks.That(command.MostPerDay is >= 1 and <= DesignerAccounts.MostPerDay, "mostPerDay", $"Choose 1 to {DesignerAccounts.MostPerDay} wishes in a day.");
         Uri? address = null;
         if (command.Provider == AiProvider.Compatible)
         {
             checks.That(command.Address?.Length <= 200 && Uri.TryCreate(command.Address, UriKind.Absolute, out address) && address.Scheme == Uri.UriSchemeHttps
-                && address.UserInfo.Length == 0, "address", "Enter the https address of the provider, such as https://openrouter.ai/api/v1.");
+                && address.UserInfo.Length == 0 && address.IsDefaultPort && address.Query.Length == 0 && address.Fragment.Length == 0,
+                "address", "Enter the https address of the provider, such as https://openrouter.ai/api/v1, without a port and without anything after a question mark.");
         }
 
         var old = await designers.FindAsync(ct);
@@ -92,8 +99,8 @@ internal sealed class SetUpDesignerCommandHandler(
                 designers.Remove(current);
             }
 
-            var worker = await workers.HireAsync(AiJob.Design, "AI designer of this server", ct);
-            var account = DesignerAccount.Create(command.Provider.Value, address?.ToString(), model, accounts.Close(key!), command.MostPerDay!.Value, worker, clock.GetUtcNow());
+            var worker = await workers.HireAsync(AiJob.Design, "AI designer of this server", command.MostPerDay!.Value, ct);
+            var account = DesignerAccount.Create(command.Provider.Value, address?.ToString(), model, accounts.Close(key!), command.MostPerDay.Value, worker, clock.GetUtcNow());
             designers.Add(account);
             audit.Record(new AuditEvent("ai-designer.changed", "AI designer", account.Id.ToString(), $"Set up the AI designer with {account.Provider}, model {account.Model}")
             {
