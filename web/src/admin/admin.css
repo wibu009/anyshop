@@ -404,11 +404,13 @@ td .state { vertical-align: top; }
 @media (max-width: 48rem) { .to-slip { bottom: calc(4.5rem + env(safe-area-inset-bottom)); } }
 /* Orders: every order is one line. A phone leaves out what the page of the order also says. */
 .orders td { white-space: nowrap; }
+@media (max-width: 64rem) { .orders :is(th, td):nth-child(7) { display: none; } }
 @media (max-width: 48rem) {
   .orders table { min-width: 0; }
   .orders :is(th, td):is(:nth-child(3), :nth-child(5), :nth-child(7)) { display: none; }
-  .orders :is(th, td) { padding-inline: .625rem; }
-  .orders :is(th, td):first-child { padding-left: 1rem; }
+  .orders :is(th, td) { padding-inline: .375rem; }
+  .orders :is(th, td):first-child { padding-left: .75rem; }
+  .orders :is(th, td):nth-child(6) { padding-right: .75rem; }
 }
 @media (max-width: 26rem) { .orders :is(th, td):nth-child(4) { display: none; } }
 .scan .field > span { white-space: nowrap; }
