@@ -25,7 +25,7 @@ public interface IPayments
     /// refused. If the shift was closed in the meantime, its cash was counted with this money, and it stays as it is
     /// (rule 7.7).
     /// </summary>
-    Task<OfflineCash> RecordOfflineSaleAsync(Guid orderId, Guid locationId, decimal cash, decimal? cashReceived, Guid? cashShiftId, DateTimeOffset paidAt, CancellationToken ct);
+    Task<OfflineCash> RecordOfflineSaleAsync(SalePayment payment, DateTimeOffset paidAt, CancellationToken ct);
 
     /// <summary>A person saw this money on the bank account (rule 6.3). It counts even if it is too much, too little or too late.</summary>
     /// <param name="id">Chosen by the client. Recording the same one again changes nothing.</param>

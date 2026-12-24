@@ -18,6 +18,11 @@ internal sealed class Colleagues(IReadDb db) : IColleagues
         return others.Any(o => o.IsOwner || o.Role?.Permissions.Contains(nameof(Permission.ApproveRefunds)) == true);
     }
 
+    public async Task<bool> MayTakeTransfersAsync(Guid userId, CancellationToken ct) =>
+        await db.Query<User>().Where(u => u.Id == userId)
+            .Select(u => new { u.IsOwner, Role = db.Query<Role>().FirstOrDefault(r => r.Id == u.RoleId) }).SingleOrDefaultAsync(ct) is { } person
+        && (person.IsOwner || person.Role?.Permissions.Any(p => p is nameof(Permission.TakeTransfers) or nameof(Permission.ConfirmPayments)) == true);
+
     public Task<decimal?> FindMaxDiscountAsync(Guid userId, CancellationToken ct) =>
         db.Query<User>().Where(u => u.Id == userId)
             .Select(u => u.IsOwner ? 100 : db.Query<Role>().Where(r => r.Id == u.RoleId).Select(r => (decimal?)r.MaxDiscountPercent).FirstOrDefault()).SingleOrDefaultAsync(ct);

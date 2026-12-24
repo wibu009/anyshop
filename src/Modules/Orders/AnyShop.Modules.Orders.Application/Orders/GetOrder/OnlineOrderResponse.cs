@@ -5,12 +5,11 @@ using AnyShop.Modules.Payments.Contracts;
 namespace AnyShop.Modules.Orders.Application.Orders.GetOrder;
 
 /// <summary>The part of an order that only orders from the web shop have.</summary>
-/// <param name="Owed">What the shop owes the customer now.</param>
 /// <param name="Due">What the customer still has to pay.</param>
 public sealed record OnlineOrderResponse(
-    string Delivery, string Payment, decimal DeliveryFee, DateTimeOffset? PayBefore, DateTimeOffset? ConfirmBefore, bool IsOnTheWay, decimal Due, decimal Owed,
+    string Delivery, string Payment, decimal DeliveryFee, DateTimeOffset? PayBefore, DateTimeOffset? ConfirmBefore, bool IsOnTheWay, decimal Due,
     DateTimeOffset? CancelledAt, string? CancelReason, ContactResponse Contact, IReadOnlyList<ShipmentResponse> Shipments,
-    IReadOnlyList<RefundRequestResponse> RefundRequests, IReadOnlyList<GatewayPaymentInfo> GatewayPayments, IReadOnlyList<GatewayRefundResponse> GatewayRefunds);
+    IReadOnlyList<GatewayPaymentInfo> GatewayPayments, IReadOnlyList<GatewayRefundResponse> GatewayRefunds);
 
 /// <param name="NeedsPerson">The gateway gives no clear answer, so somebody has to look into its portal.</param>
 public sealed record GatewayRefundResponse(

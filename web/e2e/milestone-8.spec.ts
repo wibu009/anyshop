@@ -78,8 +78,10 @@ test('a till sells without a connection, also after a restart, and everything ar
   await context.setOffline(false)
   await expect(page.getByText(/^There is a connection\./)).toBeVisible({ timeout: 20_000 })
   await expect(page.getByText('Not sent yet')).toHaveCount(0)
-  await page.getByRole('button', { name: 'Take cash and complete sale' }).click()
-  await expect(page.getByText(/Sold\. Order T\d+-000002/)).toBeVisible()
+  // This customer pays by bank transfer, which whoever sells sees on their own phone.
+  await page.getByRole('button', { name: 'Bank transfer', exact: true }).click()
+  await page.getByRole('button', { name: 'The money arrived, complete sale' }).click()
+  await expect(page.getByText(/Sold\. Order T\d+-000002/)).toContainText('12,000 VND by bank transfer')
   await page.getByRole('link', { name: 'Go on on the normal page' }).click()
   await expect(page.getByRole('heading', { name: 'Sell at the counter' })).toBeVisible()
   await open(page, 'Orders')

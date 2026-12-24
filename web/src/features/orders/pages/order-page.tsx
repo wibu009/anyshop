@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { ReturnForm } from '../return-form'
 import { can, useUser } from '../../account/user-context'
 import { OnlineWork } from '../../online/online-work'
+import { BankRefunds, RemoveDetails } from '../../payments/bank-refunds'
+import { methods } from '../../payments/methods'
 import type { Order, OrderLine } from '../types'
 import { useLoad } from '../../../shared/hooks/use-load'
 import { formatMoney, formatNumber, formatTime } from '../../../shared/lib/format'
@@ -10,7 +12,6 @@ import { ErrorBox } from '../../../shared/ui/error-box'
 import { t } from '../../../shared/i18n/t'
 import { say } from '../../../shared/i18n/say'
 
-const methods: Record<string, string> = { Cash: t('Cash'), Exchange: t('Exchange'), BankTransfer: t('Bank transfer'), CashOnDelivery: t('Cash to the carrier'), Gateway: t('Online') }
 const conditions: Record<string, string> = { Resellable: t('back in stock'), Damaged: t('damaged') }
 
 function returnedText(line: OrderLine) {
@@ -122,6 +123,15 @@ export function OrderPage({ id }: { id: string }) {
       </p>
 
       {order.online && <OnlineWork order={order} online={order.online} onChanged={setChanged} />}
+      {!order.online && (order.owed !== '0' || order.refundRequests.length > 0) && (
+        <>
+          <h2>{t('Money to pay back')}</h2>
+          <div className="columns">
+            <BankRefunds order={order} onChanged={setChanged} />
+          </div>
+          {order.owed === '0' && order.refundRequests.some((r) => r.destination) && can(user, 'ViewContacts') && <RemoveDetails order={order} onChanged={setChanged} />}
+        </>
+      )}
 
       <h2>{t('Products')}</h2>
       <div className="table">

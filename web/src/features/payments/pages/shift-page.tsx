@@ -112,6 +112,12 @@ export function ShiftPage({ id }: { id: string }) {
         <dd>{money(shift.cash.openingFloat)}</dd>
         <dt>{t('Cash sales')}</dt>
         <dd>{money(shift.cash.sales)}</dd>
+        {shift.transfers !== '0' && (
+          <>
+            <dt>{t('Bank transfers at the counter, not in the drawer')}</dt>
+            <dd>{money(shift.transfers)}</dd>
+          </>
+        )}
         <dt>{t('Cash refunds')}</dt>
         <dd>{money(shift.cash.refunds)}</dd>
         <dt>{t('Cash added')}</dt>

@@ -556,3 +556,22 @@ button.place:hover:not(:disabled) { border-color: var(--ink); background: var(--
 main.alone + .comfort { justify-content: center; margin-top: 1rem; }
 .who .comfort { display: none; margin-inline-start: -.5rem; }
 @media (max-width: 60rem) { .top > .comfort { display: none; } .who .comfort { display: flex; } }
+/* How the customer pays */
+.counter-payment .tabs { margin-bottom: .75rem; }
+.counter-payment .tabs button { flex: 1 1 auto; padding-inline: .5rem; }
+.cash-rest { font-weight: 600; font-variant-numeric: tabular-nums; margin: .5rem 0; }
+.transfer-code { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1rem; align-items: center; margin-block: .5rem; }
+.transfer-code img { background: #fff; border-radius: 8px; width: 9.5rem; height: auto; }
+.transfer-code dl { display: block; margin: 0; }
+.transfer-code dt { color: var(--soft); font-size: .8rem; }
+.transfer-code dd { margin: 0 0 .4rem; font-weight: 600; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.held { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
+.held-sale { display: inline-flex; max-width: 100%; }
+.held-sale .secondary { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.held small { font-weight: 400; opacity: .7; }
+/* A code to scan needs room. The button to finish always stays in view. */
+@media (min-width: 60.01rem) {
+  .slip-scroll { flex: 0 100 auto; }
+  .slip-pay { flex: 0 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; margin: 0 -1.25rem -1.25rem; padding: 0 1.25rem; }
+  .slip-pay .pay { position: sticky; bottom: 1.25rem; margin-bottom: 1.25rem; box-shadow: 0 0 0 1.25rem var(--surface); clip-path: inset(-.75rem -1.25rem -1.25rem); }
+}

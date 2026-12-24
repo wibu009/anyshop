@@ -64,12 +64,13 @@ An order has three separate statuses because payment and delivery do not happen 
 - 5.10 A counter sale includes the total shown to the customer. If the server calculates a different total, for example because a price just changed, it saves nothing and the cashier confirms the new total. The server's prices always win.
 - 5.11 The web shop sells the stock of one location, which the counter there shares. A sale can only take what is not reserved. Damaged goods and counts are about what is really there, so they look at everything on hand; if an order can then no longer be filled, sending it fails and a person decides.
 - 5.12 A piece with a price of its own is only sold at the counter, because the web shop shows one price per variant.
+- 5.13 A counter sale can wait while the next customer pays. It is only a note in that browser: it is no order, has no number and holds no stock, and its prices are the ones of the moment when it is finished.
 
 ## 6. Payments and refunds
 
 - 6.1 One order can have several payments and refunds. They are never edited after they succeed.
 - 6.2 A gateway payment counts only after the server verifies the signature, currency and order. An order can have several tries to pay; each counts once, whether the shop hears about it from a message of the gateway or by asking. It counts for the amount the gateway confirms, which may differ from the amount due (see 6.4).
-- 6.3 A bank transfer without a verified notification must be confirmed by a person with permission, and the actor is recorded.
+- 6.3 A bank transfer without a verified notification must be confirmed by a person with permission, and the actor is recorded. At the counter, whoever sells does it, with a permission of its own, after looking at the bank account. A transfer never counts as cash of the drawer, but the shift shows it.
 - 6.4 Underpayment leaves the order partially paid. Overpayment is recorded and flagged. A payment that arrives after cancellation is recorded and queued for refund, never ignored: the order stays in the list of work until the money is paid back. The same holds for money that a gateway keeps back, for example because it suspects fraud.
 - 6.5 Refunds can never exceed the amount received, including when two refunds are requested at once.
 - 6.6 Gateway payments are refunded to the original source, never in cash. Only after the gateway refused a refund, that payment can go to a bank account. Cash is refunded from an open cash shift. Refunds of bank transfers and cash on delivery to a bank account need approval from a second person, or a fresh passkey check when the shop has only one manager.
@@ -93,7 +94,7 @@ An order has three separate statuses because payment and delivery do not happen 
 - 8.1 An offline sale already happened, so the server records what the customer was actually charged, even if the price has since changed. It checks the arithmetic and flags differences for review.
 - 8.2 An offline sale may make stock negative. The owner sees a conflict, and online orders that can no longer be filled wait for a decision.
 - 8.3 If the same serial number was sold twice, both sales are kept and flagged. The system does not guess which is right.
-- 8.4 Offline devices accept only cash or payment methods confirmed outside the app. Refunds need a connection. The rules of the shop (2.8) hold there too. If they changed in the meantime, the server keeps what the customer paid and says so.
+- 8.4 Offline devices accept only cash or payment methods confirmed outside the app, such as a bank transfer that the seller sees in the app of the bank. Refunds need a connection. The rules of the shop (2.8) hold there too. If they changed in the meantime, the server keeps what the customer paid and says so.
 - 8.5 Devices use a cached price list with a limited lifetime. A revoked device cannot sync normally; its waiting sales go to review.
 - 8.6 Offline sales keep their time and the number on the receipt. If their cash shift was closed before they arrive, the shift stays as it is, and the sale says that its cash is part of the difference. Send the sales before you count the stock: if goods were counted in between, the sale says so.
 - 8.7 A serial number that was sold twice leaves the stock once. If the second piece comes back, the customer gets the money, and the piece is received as new goods.

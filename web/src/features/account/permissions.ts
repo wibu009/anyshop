@@ -3,6 +3,7 @@ import { t } from '../../shared/i18n/t'
 /** What each permission means, in words for the owner. The server decides what they allow. */
 export const permissionNames: Record<string, string> = {
   Sell: t('Sell at the counter'),
+  TakeTransfers: t('Take bank transfers at the counter, after looking at the bank account'),
   TakeReturns: t('Take goods back and exchange them'),
   AllowLateReturns: t('Make an exception for late returns'),
   ManageCash: t('Open and close cash shifts, add and remove cash'),

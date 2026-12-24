@@ -37,11 +37,6 @@ internal sealed class ReturnGoodsCommandHandler(IReturnRepository returns, IOrde
 
         if (command.RefundLater)
         {
-            if (order.Channel != OrderChannel.Online)
-            {
-                return OnlineOrderErrors.NotOnline;
-            }
-
             await debt.UpdateAsync(order, ct);
             return SaveOutcome.Created;
         }

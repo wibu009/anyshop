@@ -78,7 +78,7 @@ public sealed class OnlinePaymentTests : IAsyncLifetime
         var order = await OrderAsync();
         await NotifyAsync(await PayAsync(order, pays: amount));
         var paid = await _shop.GetOrderAsync(order);
-        Assert.Equal((status, (decimal)owed, (decimal)amount), (paid.PaymentStatus, paid.Online!.Owed, paid.Payments.Single().Amount));
+        Assert.Equal((status, (decimal)owed, (decimal)amount), (paid.PaymentStatus, paid.Owed, paid.Payments.Single().Amount));
         var sent = await _shop.PostAsync("/api/shipments", new { id = Guid.NewGuid(), orderId = order.Id, carrier = "X" });
         Assert.Equal(sending, sent.Status == HttpStatusCode.OK ? null : sent.ErrorCode);
         if (sending is not null)
@@ -114,7 +114,7 @@ public sealed class OnlinePaymentTests : IAsyncLifetime
 
         var after = await _shop.GetOrderAsync(order);
         Assert.Equal(80_000, Assert.Single(after.Payments).Amount);
-        Assert.Equal(when == "before" ? ("Confirmed", 0m) : ("Cancelled", 80_000m), (after.Status, after.Online!.Owed));
+        Assert.Equal(when == "before" ? ("Confirmed", 0m) : ("Cancelled", 80_000m), (after.Status, after.Owed));
         Assert.Contains(await _shop.GetAsync<List<OnlineOrderSummary>>("/api/online-orders?open=true"), o => o.Id == order.Id);
         await _shop.CheckBooksAsync();
     }
@@ -180,7 +180,7 @@ public sealed class OnlinePaymentTests : IAsyncLifetime
 
         // It is on its way, so nobody can pay the same money back in another way.
         var waiting = await _shop.GetOrderAsync(order);
-        Assert.Equal((80_000m, 0, "Waiting"), (waiting.Online!.Owed, waiting.Refunds.Count, waiting.Online.GatewayRefunds[0].Status));
+        Assert.Equal((80_000m, 0, "Waiting"), (waiting.Owed, waiting.Refunds.Count, waiting.Online!.GatewayRefunds[0].Status));
         Assert.Equal("refund_too_large", (await _shop.PostAsync("/api/refund-requests", new { id = Guid.NewGuid(), orderId = order.Id, amount = 30_001, destination = "123" })).ErrorCode);
         await _shop.CheckBooksAsync();
 
@@ -191,11 +191,11 @@ public sealed class OnlinePaymentTests : IAsyncLifetime
         payment.Refunds.Single().Status = "00";
         await WorkAsync(TimeSpan.FromMinutes(6));
         var done = await _shop.GetOrderAsync(order);
-        Assert.Equal((30_000m, 50_000m, "Gateway"), (done.Online!.Owed, done.Refunds.Single().Amount, done.Refunds[0].Method));
+        Assert.Equal((30_000m, 50_000m, "Gateway"), (done.Owed, done.Refunds.Single().Amount, done.Refunds[0].Method));
         _vnpay.Simulator.RefundStatus = "00";
         await RefundAsync(payment, 30_000);
         await WorkAsync(TimeSpan.Zero);
-        Assert.Equal((0m, "Refunded"), ((await _shop.GetOrderAsync(order)).Online!.Owed, (await _shop.GetOrderAsync(order)).PaymentStatus));
+        Assert.Equal((0m, "Refunded"), ((await _shop.GetOrderAsync(order)).Owed, (await _shop.GetOrderAsync(order)).PaymentStatus));
         Assert.Equal(8_000_000, payment.Refunds.Sum(r => r.Amount));
         await _shop.CheckBooksAsync();
     }
@@ -261,7 +261,7 @@ public sealed class OnlinePaymentTests : IAsyncLifetime
         Assert.True((await _shop.GetOrderAsync(order)).Online!.GatewayRefunds[0].NeedsPerson);
         await _shop.Owner.ConfirmAsync(_device);
         Assert.Equal(HttpStatusCode.OK, (await DecideAsync()).Status);
-        Assert.Equal((0m, 1), ((await _shop.GetOrderAsync(order)).Online!.Owed, (await _shop.GetOrderAsync(order)).Refunds.Count));
+        Assert.Equal((0m, 1), ((await _shop.GetOrderAsync(order)).Owed, (await _shop.GetOrderAsync(order)).Refunds.Count));
         _vnpay.Simulator.Trouble = Trouble.None;
         await WorkAsync(TimeSpan.FromHours(4));
         Assert.Single((await _shop.GetOrderAsync(order)).Refunds);
@@ -464,7 +464,7 @@ public sealed class OnlinePaymentTests : IAsyncLifetime
         Assert.Equal(("Cancelled", true), (waiting.Status, waiting.IsMoneyHeld));
         payment.Status = "00";
         await WorkAsync(TimeSpan.FromHours(4));
-        Assert.Equal((80_000m, "Paid"), ((await _shop.GetOrderAsync(order)).Online!.Owed, (await _shop.GetOrderAsync(order)).Online!.GatewayPayments[0].Status));
+        Assert.Equal((80_000m, "Paid"), ((await _shop.GetOrderAsync(order)).Owed, (await _shop.GetOrderAsync(order)).Online!.GatewayPayments[0].Status));
 
         // A late doubt about a payment that is recorded changes nothing.
         payment.Status = "07";
@@ -489,7 +489,7 @@ public sealed class OnlinePaymentTests : IAsyncLifetime
         Assert.Equal("refund_too_large", (await RefundAsync(payment, 80_000)).ErrorCode);
         await _shop.Owner.ConfirmAsync(_device);
         Assert.Equal(HttpStatusCode.OK, (await _shop.PostAsync($"/api/refund-requests/{id}/approve", new { })).Status);
-        Assert.Equal((80_000m, 0m), ((await _shop.GetOrderAsync(order)).Refunds.Sum(r => r.Amount), (await _shop.GetOrderAsync(order)).Online!.Owed));
+        Assert.Equal((80_000m, 0m), ((await _shop.GetOrderAsync(order)).Refunds.Sum(r => r.Amount), (await _shop.GetOrderAsync(order)).Owed));
         await _shop.CheckBooksAsync();
     }
 
@@ -517,7 +517,7 @@ public sealed class OnlinePaymentTests : IAsyncLifetime
         await _shop.ReportAsync(await _shop.SendAsync(order), "Delivered");
         Assert.Equal("original_source", (await TakeBackAsync(order, refundLater: false)).ErrorCode);
         Assert.Equal(HttpStatusCode.Created, (await TakeBackAsync(order, refundLater: true)).Status);
-        Assert.Equal(80_000, (await _shop.GetOrderAsync(order)).Online!.Owed);
+        Assert.Equal(80_000, (await _shop.GetOrderAsync(order)).Owed);
         await _shop.CheckBooksAsync();
     }
 

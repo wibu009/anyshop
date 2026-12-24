@@ -1,5 +1,5 @@
 import type { Actor, Decimal } from '../../shared/api/types'
-import type { OnlineOrder } from '../online/types'
+import type { OnlineOrder, RefundRequest } from '../online/types'
 import type { Discount } from '../../shared/lib/discount'
 
 export interface SaleLine {
@@ -122,6 +122,9 @@ export interface Order extends OrderSummary {
   returns: GoodsReturn[]
   /** null for a counter sale. */
   online: OnlineOrder | null
+  /** What the shop owes the customer. */
+  owed: Decimal
+  refundRequests: RefundRequest[]
   /** Only for sales that a till made without a connection. */
   offline: { till: string; soldBy: Actor; receivedAt: string } | null
   /** What the rules of the shop did to it. */

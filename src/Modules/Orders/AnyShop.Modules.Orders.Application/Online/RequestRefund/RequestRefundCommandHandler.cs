@@ -21,7 +21,7 @@ internal sealed class RequestRefundCommandHandler(OnlineDesk desk, ITransferRefu
             return error;
         }
 
-        var order = await desk.LockAsync(command.OrderId, ct);
+        var order = await desk.LockAnyAsync(command.OrderId, ct);
         if (!order.IsSuccess)
         {
             return order.Error;

@@ -60,4 +60,7 @@ public enum Permission
 
     /// <summary>See and download the books for the accountant, write down expenses, and close a period. It shows costs.</summary>
     KeepBooks,
+
+    /// <summary>Take a bank transfer at the counter, after seeing that the money arrived (rule 6.3).</summary>
+    TakeTransfers,
 }

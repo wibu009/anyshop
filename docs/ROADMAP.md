@@ -190,9 +190,58 @@ The goal is one thin, working path. It may look plain.
 
 **Acceptance check:** somebody with a Vietnamese browser signs in with a wrong password, reads why in Vietnamese, signs in, changes a setting, turns the page dark and switches to English. A visitor of the web shop does the same without an account, and both choices are there at the next visit.
 
+## Milestone 19: Pay at the counter the way customers pay
+
+- [x] Bank transfer with a VietQR code at the counter, alone or together with cash
+- [x] A permission of its own, because whoever takes a transfer has to look at the bank account
+- [x] Refunds of counter sales to a bank account, with the same approval as for online orders
+- [x] Sales that wait while the next customer pays
+
+**Fits with:** exchanges, online orders that are picked up, sales without a connection, receipts, cash shifts, the money report, the books, roles and the removal of personal details.
+
+**Acceptance check:** a sale waits, survives a reload and is finished later. A customer pays a part by transfer and the rest in cash. The drawer only expects the cash, while the shift, the report and the bank book show the transfer. The goods come back, and a second person approves the refund to the bank account. The same payment works without a connection.
+
+## Milestone 20: Shops with several places
+
+- [ ] Add, rename and close locations without touching the server
+- [ ] Move goods between locations in two steps: sent and received (rule 3.7)
+
+**Fits with:** serial numbers, reservations, stock counts, reorder suggestions, the stock report, the goods book, staff who work at one place, tills without a connection and the location of the web shop.
+
+**Acceptance check:** the owner opens a second shop and sends five books and a phone there. In between, nobody can sell them. One book gets lost on the way. Both places, the ledger and the goods book add up, and a location with goods or an open shift cannot be closed.
+
+## Milestone 21: Money that moves between accounts
+
+- [ ] Cash taken to the bank, payouts of a gateway with their fee, and payments to suppliers
+- [ ] What the shop owes each supplier, from its goods receipts and payments
+- [ ] Goods that go back to a supplier
+
+**Fits with:** cash shifts, expenses, goods receipts, stock and cost, the money report, all forms of the books and closed periods.
+
+**Acceptance check:** after a month with receipts, payments to suppliers, a bank deposit and a payout, the balance of the bank book is the balance of the bank statement, and nothing counts twice.
+
+## Milestone 22: Customers
+
+- [ ] A customer at the counter with name and phone number, and everything they bought there and in the web shop
+- [ ] Customers who pay later, with a limit and a list of who owes what
+
+**Fits with:** online orders, returns, exchanges, held sales, sales without a connection, the rules of the shop, permissions for contact details and their removal, the money report and the books.
+
+**Acceptance check:** a customer buys in the web shop and at the counter, and both are in one history. They pay a part later, bring goods back, and ask the shop to forget them.
+
+## Milestone 23: Bring your products along
+
+- [ ] Categories, in the admin area and as a filter in the web shop
+- [ ] Import and export of products and prices as a spreadsheet, with a preview of what changes
+- [ ] Labels with barcodes and prices to print
+
+**Fits with:** product types, attributes and variants, serial numbers, opening stock and its cost, the price history, the tools of AI assistants and the blocks of the web shop.
+
+**Acceptance check:** a shop brings 500 products with variants from a file with some mistakes, sees every mistake with its line, corrects them, imports the file twice without a duplicate, and prints labels that the counter can scan.
+
 ## Later
 
 - Messages by email in the language of the shop. They are English now.
 - Names and descriptions of products, and pages of the web shop, in several languages.
-- A record for money that moves between accounts, such as cash taken to the bank, payments to suppliers and payouts of a gateway, so the bank book fits the statement of the bank.
+- Cards at a terminal of the bank, as a way to pay at the counter.
 - Remaining core features, then toggles and plugins from `FEATURES.md`

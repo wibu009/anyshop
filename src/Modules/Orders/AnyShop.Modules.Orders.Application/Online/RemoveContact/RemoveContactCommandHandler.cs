@@ -16,7 +16,7 @@ internal sealed class RemoveContactCommandHandler(
 
     public async Task<Result<Guid>> HandleAsync(RemoveContactCommand command, CancellationToken ct)
     {
-        var order = await desk.LockAsync(command.OrderId, ct);
+        var order = await desk.LockAnyAsync(command.OrderId, ct);
         if (!order.IsSuccess)
         {
             return order.Error;
@@ -32,7 +32,8 @@ internal sealed class RemoveContactCommandHandler(
             return StillOwed;
         }
 
-        (await online.FindContactAsync(command.OrderId, ct))!.Remove(clock.GetUtcNow());
+        // A counter sale has none, but maybe the bank account of a refund.
+        (await online.FindContactAsync(command.OrderId, ct))?.Remove(clock.GetUtcNow());
         foreach (var shipment in await online.GetShipmentsAsync(command.OrderId, ct))
         {
             shipment.Forget();

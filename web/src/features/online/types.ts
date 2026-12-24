@@ -32,6 +32,16 @@ export interface OnlineOrderSummary {
   shipment: Shipment['status'] | null
 }
 
+/** A counter sale whose customer waits for a refund to a bank account. */
+export interface OwedSale {
+  id: string
+  number: string
+  currency: string
+  owed: Decimal
+  createdAt: string
+  isRefundWaiting: boolean
+}
+
 export interface Shipment {
   id: string
   carrier: string
@@ -67,13 +77,10 @@ export interface OnlineOrder {
   isOnTheWay: boolean
   /** What the customer still has to pay. */
   due: Decimal
-  /** What the shop owes the customer. */
-  owed: Decimal
   cancelledAt: string | null
   cancelReason: string | null
   contact: { name: string; phone: string; email: string | null; address: string | null; note: string | null; isMasked: boolean; isRemoved: boolean }
   shipments: Shipment[]
-  refundRequests: RefundRequest[]
   gatewayPayments: GatewayPayment[]
   gatewayRefunds: GatewayRefund[]
 }

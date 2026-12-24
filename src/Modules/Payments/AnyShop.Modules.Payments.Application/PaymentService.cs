@@ -18,7 +18,7 @@ internal sealed class PaymentService(
 {
     public async Task<Result<OrderBalance>> RecordSaleAsync(SalePayment payment, CancellationToken ct)
     {
-        if (payment.CashReceived < payment.Cash)
+        if (payment.Cash > 0 && payment.CashReceived < payment.Cash)
         {
             return PaymentErrors.CashReceivedTooSmall(payment.Cash);
         }
@@ -29,6 +29,7 @@ internal sealed class PaymentService(
             payments.Add(Payment.Exchange(payment.OrderId, payment.ExchangeCredit, actor, now));
         }
 
+        Guid? shiftId = null;
         if (payment.Cash > 0)
         {
             var shift = await FindShiftAsync(payment.LocationId, payment.CashShiftId, shifts.KeepOpenAsync, ct);
@@ -38,23 +39,54 @@ internal sealed class PaymentService(
             }
 
             payments.Add(Payment.Cash(payment.OrderId, payment.Cash, payment.CashReceived, shift.Value.Id, actor, now));
+            shiftId = shift.Value.Id;
+        }
+        else if (payment.Transfer is not null)
+        {
+            // It needs no drawer, so it also works without a shift.
+            var shift = await FindShiftAsync(payment.LocationId, payment.CashShiftId, shifts.KeepOpenAsync, ct);
+            shiftId = shift.IsSuccess ? shift.Value.Id : null;
+        }
+
+        if (payment.Transfer is { } transfer)
+        {
+            AddTransfer(payment.OrderId, transfer, shiftId, now);
         }
 
         await unitOfWork.SaveChangesAsync(ct);
         return await GetBalanceAsync(payment.OrderId, ct);
     }
 
-    public async Task<OfflineCash> RecordOfflineSaleAsync(
-        Guid orderId, Guid locationId, decimal cash, decimal? cashReceived, Guid? cashShiftId, DateTimeOffset paidAt, CancellationToken ct)
+    public async Task<OfflineCash> RecordOfflineSaleAsync(SalePayment payment, DateTimeOffset paidAt, CancellationToken ct)
     {
-        var shift = cashShiftId is { } id ? await shifts.KeepOpenAsync(id, ct) : null;
-        var kind = shift is null || shift.LocationId != locationId || shift.ClosedAt < paidAt ? OfflineCash.NoShift
+        var shift = payment.CashShiftId is { } id ? await shifts.KeepOpenAsync(id, ct) : null;
+        var kind = shift is null || shift.LocationId != payment.LocationId || shift.ClosedAt < paidAt ? OfflineCash.NoShift
             : shift.IsOpen ? OfflineCash.InShift
             : OfflineCash.ShiftClosed;
-        payments.Add(Payment.Cash(orderId, cash, cashReceived, kind == OfflineCash.InShift ? shift!.Id : null, currentActor.Get(), paidAt,
-            countedInShiftId: kind == OfflineCash.ShiftClosed ? shift!.Id : null));
+        var openShiftId = kind == OfflineCash.InShift ? shift!.Id : (Guid?)null;
+        if (payment.Cash > 0)
+        {
+            payments.Add(Payment.Cash(payment.OrderId, payment.Cash, payment.CashReceived, openShiftId, currentActor.Get(), paidAt,
+                countedInShiftId: kind == OfflineCash.ShiftClosed ? shift!.Id : null));
+        }
+
+        if (payment.Transfer is { } transfer)
+        {
+            AddTransfer(payment.OrderId, transfer, openShiftId, paidAt);
+        }
+
         await unitOfWork.SaveChangesAsync(ct);
-        return kind;
+        return payment.Cash > 0 ? kind : OfflineCash.InShift;
+    }
+
+    private void AddTransfer(Guid orderId, SaleTransfer transfer, Guid? shiftId, DateTimeOffset at)
+    {
+        var payment = Payment.Transfer(Guid.CreateVersion7(), orderId, transfer.Amount, currentActor.Get(), at, shiftId);
+        payments.Add(payment);
+        if (transfer.Reference is not null)
+        {
+            payments.Add(new TransferReference(payment.Id, transfer.Reference));
+        }
     }
 
     public async Task<Result<OrderBalance>> RecordTransferAsync(Guid id, Guid orderId, decimal amount, string? reference, CancellationToken ct)

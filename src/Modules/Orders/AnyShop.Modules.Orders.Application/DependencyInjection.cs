@@ -33,6 +33,7 @@ public static class DependencyInjection
             .AddScoped<IBookSource, SalesBook>()
             .AddScoped<IOrderNames, SalesBook>()
             .AddScoped<CounterSeller>()
+            .AddScoped<CounterPayments>()
             .AddScoped<ReturnDesk>()
             .AddScoped<OfflineBooks>()
             .AddScoped<OnlineSeller>()
