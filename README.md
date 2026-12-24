@@ -122,7 +122,7 @@ An AI worker does one job by itself. The first one suggests what to order again.
 2. Give any AI that can call web addresses the key and this task. For Claude Code, for example every night with cron:
 
    ```bash
-   claude -p "Read http://localhost:5080/api/work/reorder with the header 'Authorization: Bearer $ANYSHOP_WORKER_KEY' and do the job it describes." --allowedTools "Bash(curl:*)"
+   claude -p 'Use curl with the header "Authorization: Bearer $ANYSHOP_WORKER_KEY". The variable is set, so do not print it. Read http://localhost:5080/api/work/reorder and do the job it describes.' --allowedTools "Bash(curl:*)"
    ```
 
 3. Decide on the page "What to reorder". Accepted suggestions can be copied as a list for the supplier.
