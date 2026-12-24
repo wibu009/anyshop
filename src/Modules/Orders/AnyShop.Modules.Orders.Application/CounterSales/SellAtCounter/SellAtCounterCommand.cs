@@ -12,11 +12,13 @@ namespace AnyShop.Modules.Orders.Application.CounterSales.SellAtCounter;
 /// <param name="ConfirmedRules">The rules of the shop that the cashier confirmed.</param>
 /// <param name="CashReceived">What the customer handed over. The receipt shows it with the change.</param>
 /// <param name="Transfer">What the customer sent to the bank account instead of paying cash.</param>
+/// <param name="CustomerId">Who buys it, if the shop knows.</param>
+/// <param name="PaidLater">The part of the total that this customer pays another time. The rest is paid now.</param>
 [Requires(Permission.Sell)]
 public sealed record SellAtCounterCommand(
     Guid Id, Guid LocationId, List<SaleLine>? Lines, decimal? ExpectedTotal, Discount? Discount = null, string? DiscountReason = null,
     Guid? CashShiftId = null, decimal? CashReceived = null, List<ConfirmedRule>? ConfirmedRules = null,
-    TransferPart? Transfer = null) : ICommand<SaveOutcome>, ITransactionalCommand
+    TransferPart? Transfer = null, Guid? CustomerId = null, decimal? PaidLater = null) : ICommand<SaveOutcome>, ITransactionalCommand
 {
     string ITransactionalCommand.LockKey => $"order:{Id}";
 }

@@ -24,6 +24,7 @@ const sections: Section[] = [
     entries: [
       ['sell', t('Sell'), (u) => can(u, 'Sell')],
       ['orders', t('Orders'), (u) => can(u, 'Sell', 'TakeReturns', 'ViewOrders')],
+      ['customers', t('Customers'), (u) => can(u, 'ManageCustomers')],
       ['cash', t('Cash shifts'), (u) => can(u, 'ManageCash')],
       ['till', t('Till without a connection'), (u) => can(u, 'Sell')],
       ['offline-sales', t('Offline sales'), (u) => isOwnerInPerson(u) || (u.type === 'Human' && can(u, 'ReviewOfflineSales'))],
@@ -92,7 +93,7 @@ const sections: Section[] = [
 ]
 
 /** Pages that have no entry of their own belong to the page they are opened from. */
-const parents: Record<string, string> = { products: 'stock', receipt: 'orders', 'ai-workers': 'ai', 'ai-assistants': 'ai', 'ai-employees': 'ai', supplier: 'suppliers', 'send-back': 'suppliers' }
+const parents: Record<string, string> = { products: 'stock', receipt: 'orders', 'ai-workers': 'ai', 'ai-assistants': 'ai', 'ai-employees': 'ai', pay: 'sell', supplier: 'suppliers', 'send-back': 'suppliers' }
 
 const shownTo = (user: User) =>
   sections.map((s) => ({ ...s, entries: s.entries.filter(([, , isShown]) => isShown(user)) })).filter((s) => s.entries.length > 0)

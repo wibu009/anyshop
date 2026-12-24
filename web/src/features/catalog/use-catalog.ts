@@ -1,3 +1,4 @@
+import { useCallback } from 'react'
 import type { Product, ProductType, Variant } from './types'
 import { useLoad } from '../../shared/hooks/use-load'
 
@@ -12,6 +13,8 @@ export interface CatalogItem extends Variant {
 export function useCatalog() {
   const products = useLoad<Product[]>('/products')
   const types = useLoad<ProductType[]>('/product-types')
+  const [reloadProducts, reloadTypes] = [products.reload, types.reload]
+  const reload = useCallback(async () => void (await Promise.all([reloadProducts(), reloadTypes()])), [reloadProducts, reloadTypes])
   const items: CatalogItem[] =
     products.data && types.data
       ? products.data.flatMap((product) =>
@@ -29,6 +32,6 @@ export function useCatalog() {
     products: products.data,
     types: types.data,
     error: products.error ?? types.error,
-    reload: products.reload,
+    reload,
   }
 }

@@ -234,8 +234,8 @@ The goal is one thin, working path. It may look plain.
 
 ## Milestone 23: Customers
 
-- [ ] A customer at the counter with name and phone number, and everything they bought there and in the web shop
-- [ ] Customers who pay later, with a limit and a list of who owes what
+- [x] A customer at the counter with name and phone number, and everything they bought there and in the web shop
+- [x] Customers who pay later, with a limit and a list of who owes what
 
 **Fits with:** online orders, returns, exchanges, held sales, sales without a connection, the rules of the shop, permissions for contact details and their removal, the money report and the books.
 

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Sign } from '../../admin/sign'
 import { addToCart, type Cart, type CartLine, type SellItem } from './cart'
 import { useScanner } from './scanner'
@@ -51,7 +51,7 @@ export interface CartProps {
   cart: Cart
   /** Gets a function, so an answer that arrives late never undoes what was typed in the meantime. */
   onChange: (update: (cart: Cart) => Cart) => void
-  catalog: { items: SellItem[]; find: (variantId: string) => SellItem | undefined }
+  catalog: { items: SellItem[]; find: (variantId: string) => SellItem | undefined; reload?: () => Promise<void> }
   locationId: string
   /** Without a connection, the till finds products and pieces by itself. */
   offline?: { scan: (code: string) => Pick<Scan, 'variantId' | 'serial'>; piecesOf: (variantId: string) => OfferedPiece[] }
@@ -71,10 +71,25 @@ export function CartPicker({ cart, onChange, onScanning, catalog, levels, locati
   const onHand = (variantId: string) =>
     levels?.find((l) => l.variantId === variantId && l.locationId === locationId)?.onHand ?? '0'
 
+  // A scan waits for the network, and the list of products may arrive in the meantime.
+  const newest = useRef(catalog)
+  useEffect(() => {
+    newest.current = catalog
+  }, [catalog])
+  const findItem = async (variantId: string) => {
+    if (!newest.current.find(variantId)) {
+      // The page has just opened, or somebody added the product a moment ago.
+      await newest.current.reload?.()
+      // The page gets the new list a moment after it has arrived.
+      for (let i = 0; i < 20 && !newest.current.find(variantId); i++) await new Promise((resolve) => setTimeout(resolve, 25))
+    }
+    return newest.current.find(variantId)
+  }
+
   const look = async (scanned: string) => {
     try {
       const found = offline ? offline.scan(scanned) : await api.get<Scan>(`/counter-sales/scan?locationId=${locationId}&code=${encodeURIComponent(scanned)}`)
-      const item = catalog.find(found.variantId)
+      const item = await findItem(found.variantId)
       if (!item) throw new Error(t('This product is new. Reload the page and scan it again.'))
       onChange((now) => addToCart(now, item, found.serial ?? ''))
     } catch (e) {

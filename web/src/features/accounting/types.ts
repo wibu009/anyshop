@@ -149,5 +149,7 @@ export interface Money {
   /** The day of the shop. This computer can be in another time zone. */
   today: string
   balances: { account: string; amount: Decimal }[]
+  /** Money that nobody has paid yet. */
+  debts: { kind: 'CustomersOwe' | 'ShopOwesSuppliers'; amount: Decimal }[]
   moves: MoneyMove[]
 }

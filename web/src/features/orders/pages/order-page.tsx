@@ -64,6 +64,20 @@ export function OrderPage({ id }: { id: string }) {
             </dd>
           </>
         )}
+        {order.customer && (
+          <>
+            <dt>{t('Customer')}</dt>
+            <dd>{can(user, 'ManageCustomers') ? <a href={`#/customers/${order.customer.id}`}>{order.customer.name}</a> : order.customer.name}</dd>
+          </>
+        )}
+        {order.customer && order.due !== '0' && (
+          <>
+            <dt>{t('Still to pay')}</dt>
+            <dd>
+              {formatMoney(order.due, order.currency)} {can(user, 'Sell') && <a href={`#/pay/${order.customer.id}`}>{t('Take the money')}</a>}
+            </dd>
+          </>
+        )}
         <dt>{t('Order status')}</dt>
         <dd>{say(order.status)}</dd>
         <dt>{t('Payment status')}</dt>

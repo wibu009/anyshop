@@ -18,7 +18,7 @@ namespace AnyShop.Modules.Orders.Application.Returns;
 /// <summary>The steps that a return and an exchange have in common.</summary>
 internal sealed class ReturnDesk(
     IReturnRepository returns, IOfflineRepository offline, ICatalog catalog, IInventory inventory, IPayments payments, IAuditLog audit, ICurrentAccess access,
-    IUnitOfWork unitOfWork, ICurrentActor currentActor, Currency currency,
+    IReadDb db, IUnitOfWork unitOfWork, ICurrentActor currentActor, Currency currency,
     TimeProvider clock)
 {
     /// <summary>
@@ -33,7 +33,15 @@ internal sealed class ReturnDesk(
         }
 
         var balance = await payments.GetBalanceAsync(order.Id, ct);
-        return Math.Min(goodsReturn.Amount, balance.Paid - balance.Refunded);
+        var most = Math.Min(goodsReturn.Amount, balance.Paid - balance.Refunded);
+        if (order.Due == 0)
+        {
+            return most;
+        }
+
+        // What comes back first makes the debt smaller. Only what the customer paid beyond the goods they keep is money for them.
+        var before = await db.Query<Return>().Where(r => r.OrderId == order.Id && r.Id != goodsReturn.Id).SelectMany(r => r.Lines).SumAsync(l => l.Amount, ct);
+        return Math.Clamp(balance.Paid - balance.Refunded - (order.Total - before - goodsReturn.Amount), 0, most);
     }
 
     /// <summary>Calculates a return without saving it.</summary>

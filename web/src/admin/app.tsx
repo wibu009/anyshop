@@ -50,6 +50,9 @@ import { GatewaysPage } from '../features/payments/pages/gateways-page'
 import { OrderPage } from '../features/orders/pages/order-page'
 import { OrdersPage } from '../features/orders/pages/orders-page'
 import { ReceiptPage } from '../features/orders/pages/receipt-page'
+import { CustomerPage } from '../features/customers/pages/customer-page'
+import { CustomersPage } from '../features/customers/pages/customers-page'
+import { PayPage } from '../features/customers/pages/pay-page'
 import { ReportsPage } from '../features/reports/pages/reports-page'
 import { RulesPage } from '../features/orders/pages/rules-page'
 import { SellPage } from '../features/orders/pages/sell-page'
@@ -103,6 +106,10 @@ function Page({ path, onAccountChanged }: { path: string[]; onAccountChanged: ()
       return <BooksPage />
     case 'expenses':
       return <ExpensesPage />
+    case 'customers':
+      return id ? <CustomerPage key={id} id={id} /> : <CustomersPage />
+    case 'pay':
+      return id ? <PayPage key={id} id={id} /> : <CustomersPage />
     case 'money':
       return <MoneyPage />
     case 'reorder':

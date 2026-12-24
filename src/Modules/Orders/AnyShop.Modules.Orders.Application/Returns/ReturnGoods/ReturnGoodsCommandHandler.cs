@@ -17,7 +17,7 @@ internal sealed class ReturnGoodsCommandHandler(IReturnRepository returns, IOrde
     public async Task<Result<SaveOutcome>> HandleAsync(ReturnGoodsCommand command, CancellationToken ct)
     {
         var items = ReturnLineInput.ToItems(command.Lines!);
-        var fingerprint = RequestFingerprint.Of(new { command.OrderId, Lines = items, command.CashShiftId, RefundLater = command.RefundLater ? true : (bool?)null, command.LocationId });
+        var fingerprint = RequestFingerprint.Of(new { command.OrderId, Lines = items, command.CashShiftId, RefundLater = command.RefundLater ? true : (bool?)null, command.LocationId, command.ExpectedRefund });
         if (await returns.FindAsync(command.Id, ct) is { } existing)
         {
             return RequestFingerprint.Compare(existing.Fingerprint, fingerprint);
@@ -35,6 +35,12 @@ internal sealed class ReturnGoodsCommandHandler(IReturnRepository returns, IOrde
             return taken.Error;
         }
 
+        var amount = await desk.GetRefundAsync(order, taken.Value, ct);
+        if (command.ExpectedRefund is { } expected && expected != amount)
+        {
+            return OrderErrors.RefundChanged(amount, expected, order.Currency);
+        }
+
         if (command.RefundLater)
         {
             await debt.UpdateAsync(order, ct);
@@ -42,7 +48,7 @@ internal sealed class ReturnGoodsCommandHandler(IReturnRepository returns, IOrde
         }
 
         var refund = await payments.RefundAsync(
-            new ReturnRefund(order.Id, taken.Value.Id, taken.Value.LocationId, command.CashShiftId, await desk.GetRefundAsync(order, taken.Value, ct)), ct);
+            new ReturnRefund(order.Id, taken.Value.Id, taken.Value.LocationId, command.CashShiftId, amount), ct);
         if (!refund.IsSuccess)
         {
             return refund.Error;

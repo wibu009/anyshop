@@ -41,7 +41,7 @@ public sealed record ReverseMoveCommand(Guid Id, Guid MoveId, string? Reason, Gu
 [Requires(Permission.KeepBooks)]
 public sealed record GetMoneyQuery(DateOnly? From, DateOnly? To) : IQuery<MoneyResponse>;
 
-public sealed record MoneyResponse(DateOnly From, DateOnly To, DateOnly Today, IReadOnlyList<AccountBalance> Balances, IReadOnlyList<MoneyMoveResponse> Moves);
+public sealed record MoneyResponse(DateOnly From, DateOnly To, DateOnly Today, IReadOnlyList<AccountBalance> Balances, IReadOnlyList<OpenDebt> Debts, IReadOnlyList<MoneyMoveResponse> Moves);
 
 /// <param name="Account">Cash, Bank, Carrier, Gateway or NoShift.</param>
 public sealed record AccountBalance(string Account, decimal Amount);
@@ -241,7 +241,7 @@ internal sealed class MoneyDesk(IBookRepository books, IDrawers drawers, ICurren
     }
 }
 
-internal sealed class GetMoneyQueryHandler(IReadDb db, IEnumerable<IBookSource> sources, IActorNames actorNames, ICurrentAccess access, ISettings settings, TimeProvider clock)
+internal sealed class GetMoneyQueryHandler(IReadDb db, IEnumerable<IBookSource> sources, IEnumerable<IOpenDebts> openDebts, IActorNames actorNames, ICurrentAccess access, ISettings settings, TimeProvider clock)
     : IQueryHandler<GetMoneyQuery, MoneyResponse>
 {
     public async Task<Result<MoneyResponse>> HandleAsync(GetMoneyQuery query, CancellationToken ct)
@@ -267,12 +267,19 @@ internal sealed class GetMoneyQueryHandler(IReadDb db, IEnumerable<IBookSource> 
             }
         }
 
+        var debts = new List<OpenDebt>();
+        foreach (var open in openDebts)
+        {
+            debts.Add(await open.GetAsync(ct));
+        }
+
         var moves = await db.Query<MoneyMove>().Where(m => m.Day >= period.From && m.Day <= period.To).OrderByDescending(m => m.Day).ThenByDescending(m => m.CreatedAt).ToListAsync(ct);
         var ids = moves.ConvertAll(m => (Guid?)m.Id);
         var reversed = await db.Query<MoneyMove>().Where(m => ids.Contains(m.ReversesId)).Select(m => m.ReversesId!.Value).ToListAsync(ct);
         var names = await actorNames.LoadAsync(moves.Select(m => m.Actor), ct);
         return new MoneyResponse(period.From, period.To, period.Today,
             [.. MoneyAccounts.All.Where(a => a is MoneyAccounts.Cash or MoneyAccounts.Bank || balances.GetValueOrDefault(a) != 0).Select(a => new AccountBalance(a, balances.GetValueOrDefault(a)))],
+            [.. debts.Where(d => d.Amount != 0)],
             moves.ConvertAll(m => new MoneyMoveResponse(m.Id, m.Day, m.Kind.ToString(), m.Amount, m.Fee, m.PaidFrom?.ToString(), m.Partner, m.Text, m.Document, m.CashShiftId is not null,
                 m.ReversesId, reversed.Contains(m.Id), m.CreatedAt, names[m.Actor])));
     }

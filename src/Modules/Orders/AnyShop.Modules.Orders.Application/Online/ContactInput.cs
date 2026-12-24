@@ -1,4 +1,5 @@
 using AnyShop.Common.Domain;
+using AnyShop.Modules.Orders.Application.Customers;
 using AnyShop.Modules.Orders.Domain.Online;
 
 namespace AnyShop.Modules.Orders.Application.Online;
@@ -9,9 +10,7 @@ public sealed record ContactInput(string? Name, string? Phone, string? Email, st
     internal ContactDetails Read(DeliveryMethod? delivery, InputChecks checks)
     {
         var phone = checks.Text(Phone, "contact.phone", "The phone number", 20);
-        var digits = phone.Count(char.IsAsciiDigit);
-        checks.That(digits is >= 8 and <= 15 && phone.All(c => char.IsAsciiDigit(c) || c is '+' or ' ' or '-' or '.' or '(' or ')'), "contact.phone",
-            "This is not a phone number.");
+        checks.That(PhoneNumber.IsValid(phone), "contact.phone", "This is not a phone number.");
         var email = checks.OptionalText(Email, "contact.email", "The email", 254);
         checks.That(email is null || (email.Contains('@') && !email.Any(char.IsWhiteSpace)), "contact.email", "This is not an email address.");
         var address = checks.OptionalText(Address, "contact.address", "The address", 500);

@@ -59,6 +59,14 @@ BEGIN
             WHERE r.paid_from IN ('Bank', 'Drawer', 'Owner') AND EXISTS (SELECT 1 FROM goods_receipt_lines WHERE goods_receipt_id = r.id AND quantity * unit_cost >= 1)
                 AND NOT EXISTS (SELECT 1 FROM money_moves m WHERE m.id = r.id)
         UNION ALL
+        SELECT 'customers who owe another amount than their money and goods say', count(*) FROM orders o
+            CROSS JOIN LATERAL (SELECT
+                (SELECT coalesce(sum(amount), 0) FROM payments WHERE order_id = o.id) AS paid,
+                (SELECT coalesce(sum(amount), 0) FROM refunds WHERE order_id = o.id) AS refunded,
+                (SELECT coalesce(sum(l.amount), 0) FROM return_lines l JOIN returns r ON r.id = l.return_id WHERE r.order_id = o.id) AS returned) m
+            WHERE o.due <> CASE WHEN o.customer_id IS NULL THEN 0 ELSE greatest(0, o.total - m.returned - m.paid + m.refunded) END
+                OR (o.channel = 'Counter' AND (o.status = 'Completed') <> (o.due = 0))
+        UNION ALL
         SELECT 'approved refunds without the same amount paid back', count(*) FROM refund_requests q
             LEFT JOIN refunds r ON r.id = q.id WHERE q.status = 'Approved' AND r.amount IS DISTINCT FROM q.amount
         UNION ALL
@@ -82,10 +90,10 @@ BEGIN
                 'orders', 'stock_reservations', 'refund_requests', 'shipments', 'order_contacts',
                 'gateway_setups', 'gateway_payments', 'gateway_refunds', 'offline_tills', 'offline_sales', 'stock_transfers', 'delivery_steps')
         UNION ALL
-        SELECT 'missing locks on finished records', 13 - count(*) FROM pg_trigger
+        SELECT 'missing locks on finished records', 14 - count(*) FROM pg_trigger
             WHERE tgname = 'append_only' AND tgenabled = 'O' AND tgrelid::regclass::text IN (
                 'stock_movements', 'payments', 'refunds', 'order_lines', 'returns', 'return_lines', 'audit_entries', 'configuration_versions',
-                'delivery_settlements', 'delivery_settlement_payments', 'money_moves', 'supplier_returns', 'supplier_return_lines')
+                'delivery_settlements', 'delivery_settlement_payments', 'money_moves', 'supplier_returns', 'supplier_return_lines', 'customer_payments')
     ) checks WHERE wrong <> 0;
     IF problem IS NOT NULL THEN
         RAISE EXCEPTION 'The books are not correct: %', problem;

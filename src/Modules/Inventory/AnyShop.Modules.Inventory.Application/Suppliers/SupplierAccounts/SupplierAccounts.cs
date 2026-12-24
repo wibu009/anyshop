@@ -31,18 +31,23 @@ public sealed record SupplierAccountResponse(Guid Id, string Name, DateOnly Toda
 /// <param name="Balance">What the shop owed after it.</param>
 public sealed record SupplierEntry(Guid Id, string Kind, DateOnly Day, string? Document, string? Text, string? PaidFrom, decimal Change, decimal Balance, bool CanReverse = false);
 
-internal sealed class GetSupplierDebtsQueryHandler(IReadDb db, ISupplierPayments payments, ICurrentAccess access, Currency currency) : IQueryHandler<GetSupplierDebtsQuery, IReadOnlyList<SupplierDebt>>
+internal sealed class GetSupplierDebtsQueryHandler(SupplierLedger ledger, ICurrentAccess access) : IQueryHandler<GetSupplierDebtsQuery, IReadOnlyList<SupplierDebt>>
 {
     internal static readonly Error WholeShop = Error.Forbidden("The books are about the whole shop. Only somebody who works at all locations can see them.");
 
-    public async Task<Result<IReadOnlyList<SupplierDebt>>> HandleAsync(GetSupplierDebtsQuery query, CancellationToken ct)
-    {
+    public async Task<Result<IReadOnlyList<SupplierDebt>>> HandleAsync(GetSupplierDebtsQuery query, CancellationToken ct) =>
         // Suppliers belong to the whole shop, like the books.
-        if (!access.Get().Has(Permission.PaySuppliers) && access.Get().LocationIds is not null)
-        {
-            return WholeShop;
-        }
+        !access.Get().Has(Permission.PaySuppliers) && access.Get().LocationIds is not null ? WholeShop : Result.From(await ledger.GetDebtsAsync(ct));
+}
 
+/// <summary>Goods that arrived, minus goods that went back, minus payments (rule 11.10).</summary>
+internal sealed class SupplierLedger(IReadDb db, ISupplierPayments payments, Currency currency) : IOpenDebts
+{
+    /// <summary>What a supplier owes the shop does not hide what the shop owes another one.</summary>
+    public async Task<OpenDebt> GetAsync(CancellationToken ct) => new("ShopOwesSuppliers", (await GetDebtsAsync(ct)).Sum(d => Math.Max(0, d.Owed)));
+
+    public async Task<IReadOnlyList<SupplierDebt>> GetDebtsAsync(CancellationToken ct)
+    {
         var decimals = currency.Decimals;
         var bought = await db.Query<GoodsReceipt>().Where(r => r.SupplierId != null && r.PaidFrom != null).SelectMany(r => r.Lines, (r, l) => new { r.SupplierId, l.Quantity, l.UnitCost })
             .GroupBy(l => l.SupplierId!.Value).Select(g => new { g.Key, Sum = g.Sum(l => Math.Round(l.Quantity * l.UnitCost, decimals)) }).ToDictionaryAsync(g => g.Key, g => g.Sum, ct);

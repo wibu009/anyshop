@@ -1,4 +1,3 @@
-using AnyShop.Modules.Orders.Application.Online;
 using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Idempotency;
 using AnyShop.Common.Application.Messaging;
@@ -6,7 +5,9 @@ using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Catalog.Contracts;
 using AnyShop.Modules.Orders.Application.CounterSales;
+using AnyShop.Modules.Orders.Application.Online;
 using AnyShop.Modules.Orders.Application.Returns;
+using AnyShop.Modules.Orders.Domain.Customers;
 using AnyShop.Modules.Orders.Domain.Orders;
 using AnyShop.Modules.Orders.Domain.Returns;
 using AnyShop.Modules.Payments.Contracts;
@@ -42,6 +43,11 @@ internal sealed class ExchangeGoodsCommandHandler(
             return OrderErrors.NotFound;
         }
 
+        if (oldOrder.Due > 0)
+        {
+            return CustomerErrors.PayFirst;
+        }
+
         var taken = await desk.TakeBackAsync(oldOrder, command.Id, items, command.AllowLate, fingerprint, sale.VariantIds, ct, command.LocationId);
         if (!taken.IsSuccess)
         {
@@ -65,6 +71,11 @@ internal sealed class ExchangeGoodsCommandHandler(
         if (newOrder.Total - returned != command.ExpectedDifference)
         {
             return OrderErrors.TotalChanged(newOrder.Total - returned, command.ExpectedDifference!.Value, currency.Code);
+        }
+
+        if (oldOrder.CustomerId is { } customerId)
+        {
+            newOrder.SellTo(customerId, paidLater: 0);
         }
 
         var handedOver = await seller.HandOverAsync(newOrder, variants.Value, ct);

@@ -12,6 +12,13 @@ internal sealed class SellAtCounterCommandValidator(Currency currency) : IValida
         SaleContent.Validate(command.Lines, command.Discount, command.DiscountReason, currency, checks);
         checks.That(command.ExpectedTotal is not null, "expectedTotal", "The total shown to the customer is required.");
         TransferPart.Check(checks, command.Transfer, currency);
+        if (command.PaidLater is not null)
+        {
+            currency.CheckUnitAmount(checks, command.PaidLater, "paidLater", "The amount to pay later");
+            checks.That(command.PaidLater <= command.ExpectedTotal, "paidLater", "Nobody can pay more than the total later.");
+            checks.That(command.PaidLater == 0 || command.CustomerId is not null, "customerId", "Choose who pays later.");
+        }
+
         if (command.CashReceived is not null)
         {
             currency.CheckUnitAmount(checks, command.CashReceived, "cashReceived", "The cash received");

@@ -21,12 +21,16 @@ interface Props extends CartProps {
   isReady: boolean
   /** What happened to the last sale. It stays where the eyes are, until the next product comes. */
   done?: ReactNode
+  /** Asks who buys. */
+  buyer?: ReactNode
+  /** Nothing has to be paid now. */
+  isPaidLater?: boolean
   /** Something to say above the button. */
   children?: ReactNode
 }
 
 /** The right side of the counter: the cart, the total and the payment. The button always stays on the screen. */
-export function SaleSlip({ quote, confirmed, onConfirm, error, payment, refusal, account, isReady, done, children, ...cart }: Props) {
+export function SaleSlip({ quote, confirmed, onConfirm, error, payment, refusal, account, isReady, done, buyer, isPaidLater, children, ...cart }: Props) {
   const slip = useRef<HTMLElement>(null)
   const count = cart.cart.lines.length
   return (
@@ -46,10 +50,11 @@ export function SaleSlip({ quote, confirmed, onConfirm, error, payment, refusal,
       <div className="slip-pay">
         {quote && <SaleRules rules={quote.rules} currency={quote.currency} confirmed={confirmed} onConfirm={onConfirm} />}
         <p className="total">{t('Total: {part}', { part: quote ? formatMoney(quote.total, quote.currency) : '—' })}</p>
-        {quote && <CounterPayment payment={payment} currency={quote.currency} error={refusal} account={account} />}
+        {count > 0 && buyer}
+        {quote && !isPaidLater && <CounterPayment payment={payment} currency={quote.currency} error={refusal} account={account} />}
         {children}
         <button className="pay" disabled={!isReady || !payment.isReady || (quote && !isAllowed(quote.rules, confirmed))}>
-          {takeText(payment, t('Take cash and complete sale'), t('The money arrived, complete sale'), t('Everything is paid, complete sale'))}
+          {isPaidLater ? t('Complete sale, paid later') : takeText(payment, t('Take cash and complete sale'), t('The money arrived, complete sale'), t('Everything is paid, complete sale'))}
         </button>
       </div>
     </aside>
