@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Totals } from './cart-page'
 import { removeOrdered, useCart } from '../cart'
-import { forgetPending, newToken, pendingOrder, sendOrder } from '../orders'
+import { forgetPending, newToken, pendingOrder, sendOrder, startPayment } from '../orders'
 import { Link, navigate } from '../router'
+import type { PaymentChoice } from '../types'
 import { useQuote } from '../use-quote'
 import { useTitle } from '../use-title'
 import { ApiError } from '../../shared/api/client'
@@ -15,6 +16,7 @@ const deliveryNames = { Delivery: ['Delivery', 'We send it to you.'], Pickup: ['
 const payNames = {
   OnReceipt: { Delivery: ['Pay on delivery', 'In cash, when you get the goods.'], Pickup: ['Pay in the shop', 'When you collect the goods.'] },
   BankTransfer: { Delivery: ['Bank transfer', 'In advance. You see the account after ordering.'], Pickup: ['Bank transfer', 'In advance. You see the account after ordering.'] },
+  Online: { Delivery: ['Pay online now', 'With a card or your banking app.'], Pickup: ['Pay online now', 'With a card or your banking app.'] },
 } as const
 
 function Choice(props: { name: string; value: string; checked: boolean; label: string; hint: string; onChange: () => void }) {
@@ -35,7 +37,7 @@ const noContact = { name: '', phone: '', email: '', address: '', note: '' }
 export function CheckoutPage() {
   const items = useCart()
   const [delivery, setDelivery] = useState<'Delivery' | 'Pickup'>('Delivery')
-  const [payment, setPayment] = useState<'OnReceipt' | 'BankTransfer'>('OnReceipt')
+  const [payment, setPayment] = useState<PaymentChoice>('OnReceipt')
   const [contact, setContact] = useState(() => ({ ...noContact, ...readStored<typeof noContact>(session, contactKey) }))
   const [pending, setPending] = useState(pendingOrder)
   const { quote, error: quoteError, reload } = useQuote(items, delivery)
@@ -55,10 +57,13 @@ export function CheckoutPage() {
   const send = (body: NonNullable<typeof pending>) =>
     void run(async () => {
       try {
-        await sendOrder(body)
+        const order = await sendOrder(body)
         removeOrdered(body.lines)
         store(session, contactKey, undefined)
-        navigate(`/order#${body.trackingToken}`)
+        // The order is safe now. If the gateway does not answer, its page has a button to try again.
+        const page = order.online?.gateway ? await startPayment(body.trackingToken).catch(() => undefined) : undefined
+        if (page) window.location.assign(page)
+        else navigate(`/order#${body.trackingToken}`)
       } catch (e) {
         setPending(pendingOrder())
         // A price or the stock may have changed. The new total is on the screen before the customer tries again.
@@ -153,7 +158,7 @@ export function CheckoutPage() {
           <fieldset>
             <legend>How do you want to pay?</legend>
             {quote?.paymentChoices.map((choice) => (
-              <Choice key={choice} name="payment" value={choice} checked={payment === choice} onChange={() => setPayment(choice)} label={payNames[choice][delivery][0]} hint={payNames[choice][delivery][1]} />
+              <Choice key={choice} name="payment" value={choice} checked={payment === choice} onChange={() => setPayment(choice)} label={payNames[choice][delivery][0]} hint={choice === 'Online' && quote.gatewayName ? `${payNames[choice][delivery][1]} The payment runs through ${quote.gatewayName}.` : payNames[choice][delivery][1]} />
             ))}
             {quote?.paymentChoices.length === 0 && <p className="notice">The shop cannot take orders at the moment. Please contact it.</p>}
           </fieldset>

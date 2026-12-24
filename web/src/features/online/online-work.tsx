@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { OnlineOrder, RefundRequest, Shipment } from './types'
+import type { GatewayPayment, OnlineOrder, RefundRequest, Shipment } from './types'
 import { useSensitiveAction } from '../account/use-sensitive-action'
 import { can, useUser } from '../account/user-context'
 import type { Order } from '../orders/types'
@@ -251,6 +251,74 @@ function RefundCard({ order, request, onChanged }: { order: Order; request: Refu
   )
 }
 
+const tryStates = { Open: 'Not finished', Paid: 'Paid', Failed: 'Did not work', Abandoned: 'No result' }
+const wayBack = { Waiting: 'On its way back', Done: 'Paid back', Refused: 'The gateway refused it' }
+
+/** What happened at the payment gateway, and the way back for the money. */
+function GatewayCard(props: Props & { payment: GatewayPayment }) {
+  const { order, online, payment, onChanged } = props
+  const user = useUser()
+  const refunds = online.gatewayRefunds.filter((r) => r.paymentId === payment.id)
+  // Comparing is enough here. The server calculates what can really go back.
+  const most = Number(payment.refundable) < Number(online.owed) ? payment.refundable : online.owed
+  const [amount, setAmount] = useState(most)
+  const { busy, error, unanswered, notice, send } = useOrderRequest('online refund', '/gateway-refunds', props)
+  const decision = useSensitiveAction()
+  const decide = (id: string, isPaidBack: boolean) =>
+    void decision.run(async () => onChanged(await api.post<Order>(`/gateway-refunds/${id}/decide`, { isPaidBack })))
+  const canRefund = payment.status === 'Paid' && most !== '0' && refunds.every((r) => r.status !== 'Waiting') && can(user, 'ApproveRefunds')
+  return (
+    <section className="card">
+      <h3>
+        {payment.gateway}: {tryStates[payment.status]}
+      </h3>
+      <p>
+        {formatMoney(payment.status === 'Paid' ? payment.receivedAmount : payment.amount, order.currency)}, {formatTime(payment.startedAt)}
+        {payment.number && <>, number {payment.number}</>}
+      </p>
+      {payment.detail && <p className="muted">{payment.detail}</p>}
+      {refunds.map((refund) => (
+        <div key={refund.id}>
+          <p>
+            <span className="state" data-tone={refund.status === 'Done' ? 'good' : refund.needsPerson || refund.status === 'Refused' ? 'bad' : 'wait'}>
+              {wayBack[refund.status]}
+            </span>{' '}
+            {formatMoney(refund.amount, order.currency)}, asked for by <ActorName actor={refund.requestedBy} />, {formatTime(refund.requestedAt)}
+          </p>
+          {refund.detail && <p className="muted">{refund.detail}</p>}
+          {refund.needsPerson && can(user, 'ApproveRefunds') && (
+            <p>
+              <button type="button" className="secondary" disabled={decision.busy} onClick={() => decide(refund.id, true)}>
+                The portal shows that it was paid back
+              </button>{' '}
+              <button type="button" className="secondary" disabled={decision.busy} onClick={() => decide(refund.id, false)}>
+                It was not paid back
+              </button>
+            </p>
+          )}
+        </div>
+      ))}
+      <ErrorBox error={decision.error} />
+      {decision.dialog}
+      {notice}
+      {canRefund && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            send({ paymentId: payment.id, amount })
+          }}
+        >
+          <Field label="Pay back the way it came" error={fieldError(error, 'amount')}>
+            <MoneyInput value={amount} onChange={setAmount} required />
+          </Field>
+          <button disabled={busy || unanswered}>Pay back with {payment.gateway}</button>
+          <ErrorBox error={error} />
+        </form>
+      )}
+    </section>
+  )
+}
+
 function RefundForm(props: Props) {
   const { order, online } = props
   const [amount, setAmount] = useState(online.owed)
@@ -323,7 +391,7 @@ export function OnlineWork(props: Props) {
   const { contact } = online
   const isPacked = order.fulfillmentStatus !== 'Unfulfilled'
   const isOpen = order.status === 'Confirmed'
-  const waitsForMoney = online.payment === 'BankTransfer' && online.due !== '0'
+  const waitsForMoney = online.payment !== 'OnReceipt' && online.due !== '0'
   const manages = can(user, 'ManageOnlineOrders')
   return (
     <>
@@ -358,7 +426,7 @@ export function OnlineWork(props: Props) {
         <dt>Wants</dt>
         <dd>
           {online.delivery === 'Pickup' ? 'To pick it up' : `Delivery${online.deliveryFee === '0' ? '' : `, ${formatMoney(online.deliveryFee, order.currency)}`}`};{' '}
-          {online.payment === 'BankTransfer' ? 'pays by bank transfer' : 'pays on receipt'}
+          {{ BankTransfer: 'pays by bank transfer', Online: 'pays online', OnReceipt: 'pays on receipt' }[online.payment]}
         </dd>
         {isOpen && online.due !== '0' && (
           <>
@@ -389,7 +457,10 @@ export function OnlineWork(props: Props) {
             <TransferForm key={online.due} {...props} />
           </details>
         )}
-        {online.owed !== '0' && can(user, 'ConfirmPayments') && <RefundForm key={`${online.owed} ${online.refundRequests.length}`} {...props} />}
+        {online.gatewayPayments.map((payment) => (
+          <GatewayCard key={`${payment.id} ${online.owed} ${online.gatewayRefunds.length}`} {...props} payment={payment} />
+        ))}
+        {online.owed !== '0' && !online.gatewayPayments.some((p) => p.refundable !== '0') && can(user, 'ConfirmPayments') && <RefundForm key={`${online.owed} ${online.refundRequests.length}`} {...props} />}
         {online.refundRequests.map((request) => (
           <RefundCard key={request.id} order={order} request={request} onChanged={onChanged} />
         ))}

@@ -1,5 +1,7 @@
 import type { Actor, Decimal } from '../../shared/api/types'
 
+export type PaymentChoice = 'OnReceipt' | 'BankTransfer' | 'Online'
+
 export interface OnlineOrderSummary {
   id: string
   number: string
@@ -8,7 +10,7 @@ export interface OnlineOrderSummary {
   fulfillmentStatus: string
   isOnTheWay: boolean
   delivery: 'Delivery' | 'Pickup'
-  payment: 'OnReceipt' | 'BankTransfer'
+  payment: PaymentChoice
   customer: string
   phone: string
   currency: string
@@ -20,6 +22,8 @@ export interface OnlineOrderSummary {
   confirmBefore: string | null
   /** What the shop still has to pay back. */
   owed: Decimal
+  /** The part of it that a payment gateway was asked to pay back. */
+  onItsWayBack: Decimal
   /** The status of the last shipment. */
   shipment: Shipment['status'] | null
 }
@@ -52,7 +56,7 @@ export interface RefundRequest {
 /** The part of an order that only orders from the web shop have. */
 export interface OnlineOrder {
   delivery: 'Delivery' | 'Pickup'
-  payment: 'OnReceipt' | 'BankTransfer'
+  payment: PaymentChoice
   deliveryFee: Decimal
   payBefore: string | null
   confirmBefore: string | null
@@ -66,6 +70,34 @@ export interface OnlineOrder {
   contact: { name: string; phone: string; email: string | null; address: string | null; note: string | null; isMasked: boolean; isRemoved: boolean }
   shipments: Shipment[]
   refundRequests: RefundRequest[]
+  gatewayPayments: GatewayPayment[]
+  gatewayRefunds: GatewayRefund[]
+}
+
+/** One try to pay through a gateway. */
+export interface GatewayPayment {
+  id: string
+  gateway: string
+  status: 'Open' | 'Paid' | 'Failed' | 'Abandoned'
+  amount: Decimal
+  receivedAmount: Decimal
+  number: string | null
+  detail: string | null
+  startedAt: string
+  /** What can still go back through the gateway. */
+  refundable: Decimal
+}
+
+export interface GatewayRefund {
+  id: string
+  paymentId: string
+  amount: Decimal
+  status: 'Waiting' | 'Done' | 'Refused'
+  /** The gateway gives no clear answer, so somebody has to look into its portal. */
+  needsPerson: boolean
+  detail: string | null
+  requestedAt: string
+  requestedBy: Actor
 }
 
 export interface OwedDeliveryCash {

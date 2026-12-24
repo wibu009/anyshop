@@ -8,7 +8,7 @@ import { formatMoney, formatNumber, formatTime } from '../../../shared/lib/forma
 import { ActorName } from '../../../shared/ui/actor-name'
 import { ErrorBox } from '../../../shared/ui/error-box'
 
-const methods: Record<string, string> = { BankTransfer: 'Bank transfer', CashOnDelivery: 'Cash to the carrier' }
+const methods: Record<string, string> = { BankTransfer: 'Bank transfer', CashOnDelivery: 'Cash to the carrier', Gateway: 'Online' }
 const conditions: Record<string, string> = { Resellable: 'back in stock', Damaged: 'damaged' }
 
 function returnedText(line: OrderLine) {
