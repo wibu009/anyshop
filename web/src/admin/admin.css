@@ -65,7 +65,8 @@ kbd { font: inherit; font-size: .75rem; border: 1px solid var(--line); border-ra
 .desk > main { flex: 1; padding: 1.75rem 2rem 3rem; }
 .desk > main > * { max-width: 76rem; }
 .desk > main:is([data-page='sell'], [data-page='design'], [data-page='till']) > * { max-width: none; }
-main[data-page='sell'] > h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* Only for people who hear the page. */
+.spoken, main[data-page='sell'] > h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 button.go-to { flex: none; min-height: 2rem; padding: 0 .4rem 0 .6rem; border-color: var(--line); color: var(--soft); font-weight: 400; }
 .go-to .sign { width: 1rem; height: 1rem; }
 .who { position: relative; flex: none; }

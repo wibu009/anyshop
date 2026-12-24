@@ -115,7 +115,7 @@ The goal is one thin, working path. It may look plain.
 
 ## Milestone 11: The shop changes its clothes by itself
 
-- [x] Events such as the Lunar New Year or 11.11: a look, a start page and an announcement with a first and a last moment. A person approves them once, and the shop changes and goes back by itself. The designer shows the shop on any day
+- [x] Events such as the Lunar New Year or 11.11: a look, a start page and an announcement with a first and a last moment. A person approves them once, and the shop changes and goes back by itself. The designer shows the shop as it is during the event
 - [x] Sale prices for an event, by product or by kind of product. The server decides them, and they end with the event
 - [x] What goes well together, on the page of a product and in the cart, and how much is missing until the delivery is free
 

@@ -24,7 +24,7 @@ function FreeDelivery({ quote }: { quote: CartQuote }) {
   )
 }
 
-export function Totals({ quote, showDelivery }: { quote: CartQuote; showDelivery?: boolean }) {
+export function Totals({ quote, showDelivery, isPickup }: { quote: CartQuote; showDelivery?: boolean; isPickup?: boolean }) {
   const money = (value: string) => formatMoney(value, quote.currency)
   return (
     <>
@@ -50,7 +50,7 @@ export function Totals({ quote, showDelivery }: { quote: CartQuote; showDelivery
           </div>
         )}
       </dl>
-      <FreeDelivery quote={quote} />
+      {!isPickup && <FreeDelivery quote={quote} />}
     </>
   )
 }
@@ -66,7 +66,7 @@ function Line({ item, quote }: { item: CartItem; quote?: CartQuote }) {
       <div>
         <Link href={`/product/${item.slug}`}>{item.name}</Link>
         {item.options && <p className="muted">{item.options}</p>}
-        {line && <p>{formatMoney(line.unitPrice, quote!.currency)}</p>}
+        {line && (line.productName ? <p>{formatMoney(line.unitPrice, quote!.currency)}</p> : <p className="error">Not sold here any more</p>)}
       </div>
       <div className="cart-amount">
         <label>
@@ -131,7 +131,7 @@ export function CartPage() {
           <p className="muted">You do not need an account.</p>
         </aside>
       </div>
-      <GoesWith variantIds={items.map((i) => i.variantId)} />
+      <GoesWith variantIds={items.map((i) => i.variantId)} hide={items.map((i) => i.slug)} />
     </div>
   )
 }

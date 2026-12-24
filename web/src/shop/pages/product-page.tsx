@@ -184,7 +184,7 @@ export function ProductPage({ slug }: { slug: string }) {
         </div>
       </div>
       <div className="inner">
-        <GoesWith variantIds={product.variants.map((v) => v.id)} kind={product.kindKey} hide={product.slug} />
+        <GoesWith variantIds={product.variants.map((v) => v.id)} kind={product.kindKey} hide={[product.slug]} />
       </div>
     </>
   )

@@ -29,14 +29,15 @@ public sealed class EventTests : IAsyncLifetime
         await PublishAsync(new Change("theme", "theme", new { accent = "#123456", radius = 4 }), new Change("pages", "home", _normalHome),
             new Change("events", "new-year", Event(_now.AddDays(7), _now.AddDays(10), new { accent = "#aa0000", falling = "apricot" }, "Happy new year")));
         var before = await FrontAsync();
-        Assert.Equal(("#123456", null, _now.AddDays(7), "Every day"), (before.Theme["accent"]!.ToString(), before.EventEndsAt, before.ChangesAt, await TitleAsync()));
+        // Nobody learns months before when something will happen.
+        Assert.Equal(("#123456", null, null, "Every day"), (before.Theme["accent"]!.ToString(), before.EventEndsAt, before.ChangesAt, await TitleAsync()));
 
         await SkipToAsync(_now.AddDays(7).AddMinutes(-2));
-        Assert.Equal("#123456", (await FrontAsync()).Theme["accent"]!.ToString());
+        Assert.Equal(("#123456", _now.AddDays(7)), ((await FrontAsync()).Theme["accent"]!.ToString(), (await FrontAsync()).ChangesAt));
         await SkipToAsync(_now.AddDays(7).AddSeconds(1));
         var during = await FrontAsync();
         // What the event does not say stays like every day.
-        Assert.Equal(("#aa0000", "apricot", 4, _now.AddDays(10), _now.AddDays(10), "Happy new year"), (during.Theme["accent"]!.ToString(), during.Theme["falling"]!.ToString(),
+        Assert.Equal(("#aa0000", "apricot", 4, _now.AddDays(10), null, "Happy new year"), (during.Theme["accent"]!.ToString(), during.Theme["falling"]!.ToString(),
             during.Theme["radius"]!.GetValue<int>(), during.EventEndsAt, during.ChangesAt, await TitleAsync()));
 
         await SkipToAsync(_now.AddDays(10).AddSeconds(1));
@@ -78,6 +79,9 @@ public sealed class EventTests : IAsyncLifetime
         // The person who approves it sees the time of the shop, and what nobody could read.
         Assert.Contains(good.Preview.SelectMany(d => d.Lines), l => l.Label == "Starts" && l.After!.Contains("(Asia/Ho_Chi_Minh)"));
         Assert.Contains(good.Preview.SelectMany(d => d.Warnings), w => w.Contains("hard to read"));
+        var empty = await _shop.Owner.CreateDraftAsync(new Change("events", "a", new { name = "A", from = Text(_now), to = Text(_now.AddDays(1)), home = new { title = "Start", description = "Read me", blocks = Array.Empty<object>() } }));
+        Assert.Contains(empty.Preview.SelectMany(d => d.Lines), l => l.After == "Read me");
+        Assert.Contains(empty.Preview.SelectMany(d => d.Warnings), w => w.Contains("start page of this event is empty"));
     }
 
     private static string Text(DateTimeOffset moment) => moment.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'");

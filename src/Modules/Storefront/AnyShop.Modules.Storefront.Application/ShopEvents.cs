@@ -20,8 +20,12 @@ internal sealed class ShopEvents(IConfigurationReader configuration) : IShopEven
         var item = EventDefinition.CompleteOwn(shopEvent);
         return new Sale(item[EventDefinition.WhereField]!.ToString() == EventDefinition.OnlyOnline,
         [
-            .. item[EventDefinition.PricesField]!.AsArray().OfType<JsonObject>().Select(offer => new Offer(
-                offer["kind"]!.ToString() is { Length: > 0 } kind ? kind : null, Guid.TryParse(offer["product"]!.ToString(), out var id) ? id : null, offer["percent"]!.GetValue<decimal>())),
+            .. item[EventDefinition.PricesField]!.AsArray().OfType<JsonObject>().Select(offer => offer[EventDefinition.ForField]!.ToString() switch
+            {
+                EventDefinition.ForKind => new Offer(offer[EventDefinition.ForKind]!.ToString(), null, offer["percent"]!.GetValue<decimal>()),
+                EventDefinition.ForProduct => new Offer(null, Guid.Parse(offer[EventDefinition.ForProduct]!.ToString()), offer["percent"]!.GetValue<decimal>()),
+                _ => new Offer(null, null, offer["percent"]!.GetValue<decimal>()),
+            }),
         ]);
     }
 }

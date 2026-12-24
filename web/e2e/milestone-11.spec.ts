@@ -2,6 +2,8 @@ import { expect, test } from '@playwright/test'
 import { eventIdeas, lookOver, windowOf } from '../src/features/design/events'
 import { lunarDate } from '../src/features/design/lunar'
 import { percentOff } from '../src/shared/lib/amounts'
+import { setShopFormat } from '../src/shared/lib/format'
+import { fromWall } from '../src/shared/lib/shop-time'
 import { approveAndPublish, open, openAsOwner, publishType, signIn } from './helpers'
 
 // The milestone 11 acceptance check in docs/ROADMAP.md, as far as people see it. The exact moments are in the server
@@ -41,6 +43,11 @@ test('an event dresses the shop, and removing it brings the normal look back', a
 
   // Everything is a fifth cheaper.
   await page.getByRole('button', { name: 'Add to lower prices' }).click()
+  await expect(page.getByLabel('Kind of product', { exact: true })).toHaveValue('')
+  await page.getByLabel('What gets cheaper').selectOption('product')
+  await page.getByLabel('Product', { exact: true }).fill('AI - no such thing')
+  await expect(page.getByText('Choose a product from the list.')).toBeVisible()
+  await page.getByLabel('What gets cheaper').selectOption('everything')
   await page.getByLabel('Cheaper by').fill('20')
 
   // Its own start page, with a countdown that knows when the event ends.
@@ -113,4 +120,13 @@ test('an event has the whole look, and nobody is promised too much', () => {
   // The capital letters of the normal look do not shine through, and the logo belongs to the shop.
   expect(lookOver({ headingCase: 'upper', logo: 'x', radius: 8 }, { accent: '#ff0000', radius: 8 }, fields)).toEqual({ headingCase: 'normal', accent: '#ff0000' })
   expect([percentOff('36000', '45000'), percentOff('74999', '99999'), percentOff('99999', '100000')]).toEqual([20, 25, 0])
+})
+
+test('the days of an event are days of the shop, wherever the person is', () => {
+  const christmas = eventIdeas.find((i) => i.key === 'christmas')!
+  setShopFormat({ name: '', currency: 'VND', currencyDecimals: 0, numberFormat: '1.234,56', currencyDisplay: 'Symbol', timeZone: 'Asia/Ho_Chi_Minh' })
+  expect(windowOf(christmas, new Date('2027-06-01T00:00:00Z'))).toEqual({ from: '2027-12-03T17:00:00Z', to: '2027-12-25T17:00:00Z' })
+  // In New York the clocks change in between.
+  setShopFormat({ name: '', currency: 'USD', currencyDecimals: 2, numberFormat: '1,234.56', currencyDisplay: 'Symbol', timeZone: 'America/New_York' })
+  expect([fromWall('2027-03-13T00:00'), fromWall('2027-03-15T00:00')].map((d) => d.toISOString())).toEqual(['2027-03-13T05:00:00.000Z', '2027-03-15T04:00:00.000Z'])
 })

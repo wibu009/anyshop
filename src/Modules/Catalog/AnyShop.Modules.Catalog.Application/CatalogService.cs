@@ -33,7 +33,7 @@ internal sealed class CatalogService(IProductRepository products, IReadDb db, Sa
     }
 
     public async Task<IReadOnlyDictionary<Guid, string>> GetProductNamesAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct) => ids.Count == 0
-        ? ReadOnlyDictionary<Guid, string>.Empty : await db.Query<Product>().Where(p => ids.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.Name, ct);
+        ? ReadOnlyDictionary<Guid, string>.Empty : await db.Query<Product>().Where(p => ids.Contains(p.Id)).Select(p => new { p.Id, p.Name, p.Variants.OrderBy(v => v.Id).First().Sku }).ToDictionaryAsync(p => p.Id, p => $"{p.Name} ({p.Sku})", ct);
 
     public async Task SetAverageCostAsync(Guid variantId, decimal averageCost, CancellationToken ct)
     {

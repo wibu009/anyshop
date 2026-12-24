@@ -26,7 +26,8 @@ internal sealed class SalePrices(IShopEvents events, Currency currency, TimeProv
             // A product wins over its kind, and a kind over everything. Of two that are alike, the better one for the customer counts.
             var best = offers.Where(o => o.ProductId is { } id ? id == productId : o.Kind is null || o.Kind == kind)
                 .OrderByDescending(o => o.ProductId is not null).ThenByDescending(o => o.Kind is not null).ThenByDescending(o => o.Percent).FirstOrDefault();
-            return best is null ? price : currency.Round(price * (100 - best.Percent) / 100);
+            // Cheaper is not free: the smallest amount of the currency stays.
+            return best is null ? price : Math.Max(currency.Round(price * (100 - best.Percent) / 100), Math.Min(price, currency.SmallestUnit));
         }
     }
 }

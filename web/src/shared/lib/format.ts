@@ -20,6 +20,8 @@ const separators: Record<string, [string, string]> = {
 
 export const setShopFormat = (next: Shop) => void (shop = next)
 export const shopName = () => shop.name || 'AnyShop'
+/** Undefined for the time zone of this device. */
+export const shopTimeZone = () => shop.timeZone
 export const shopCurrency = () => shop.currency
 
 /** Formats a decimal string without turning it into a floating point number. */

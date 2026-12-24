@@ -33,7 +33,11 @@ export function ProductTiles({ items, cart, onChoose }: { items: SellItem[]; car
               {chosen && <span className="tile-count">{chosen}</span>}
               <span>{item.name}</span>
               <strong>
-                {formatMoney(item.salePrice ?? item.price)} {item.salePrice && <s className="muted">{formatMoney(item.price)}</s>}
+                {formatMoney(item.salePrice ?? item.price)} {item.salePrice && (
+                  <>
+                    <span className="spoken">instead of</span> <s className="muted">{formatMoney(item.price)}</s>
+                  </>
+                )}
               </strong>
             </button>
           )

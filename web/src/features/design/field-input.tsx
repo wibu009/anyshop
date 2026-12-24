@@ -6,6 +6,7 @@ import type { Field } from './types'
 import type { Product, ProductType } from '../catalog/types'
 import type { Item } from '../configuration/types'
 import { useLoad } from '../../shared/hooks/use-load'
+import { fromWall, toWall } from '../../shared/lib/shop-time'
 
 interface Props {
   field: Field
@@ -79,41 +80,44 @@ function ListInput({ field, value, types, onChange }: Props) {
   )
 }
 
-/** The input of a browser wants the time of the place where the person is. */
-function toLocal(moment: string) {
-  const date = new Date(moment)
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
-}
-
 /** Finds a product by its name. The list of the browser narrows down while somebody types. */
 function ProductInput({ id, value, onChange }: { id: string; value: string; onChange: (value: string) => void }) {
   const { data } = useLoad<Product[]>('/products')
   const [typed, setTyped] = useState<string>()
-  const name = data?.find((p) => p.id === value)?.name ?? ''
-  const isUnknown = typed !== undefined && typed.trim() !== '' && !data?.some((p) => p.name === typed)
+  // Two products can have the same name.
+  const labelOf = (p: Product) => `${p.name} (${p.variants[0]?.sku})`
+  const labels = new Map(data?.map((p) => [labelOf(p), p.id]))
+  const find = (text: string) => {
+    const same = data?.filter((p) => p.name === text) ?? []
+    return labels.get(text) ?? (same.length === 1 ? same[0]!.id : '')
+  }
+  const chosen = data?.find((p) => p.id === value)
   return (
     <>
       <input
         id={id}
         list={`${id}-products`}
-        value={typed ?? name}
+        value={typed ?? (chosen ? labelOf(chosen) : '')}
         placeholder="Type a name"
-        aria-invalid={isUnknown}
+        aria-invalid={!value}
         onChange={(e) => {
           setTyped(e.target.value)
-          onChange(data?.find((p) => p.name === e.target.value)?.id ?? '')
+          onChange(find(e.target.value))
         }}
+        // From here on, the field shows what is really chosen, also after the rows have moved.
+        onBlur={() => setTyped(undefined)}
       />
       <datalist id={`${id}-products`}>
-        {data?.map((p) => <option key={p.id} value={p.name} />)}
+        {[...labels.keys()].map((label) => <option key={label} value={label} />)}
       </datalist>
-      {isUnknown && <small className="field-error">Choose a product from the list.</small>}
+      {data && !value && <small className="field-error">Choose a product from the list.</small>}
     </>
   )
 }
 
+/** Everybody who works here means the time of the shop, wherever they are. */
 export function MomentInput({ id, value, onChange }: { id: string; value: string; onChange: (value: string) => void }) {
-  return <input id={id} type="datetime-local" value={value && toLocal(value)} onChange={(e) => onChange(e.target.value ? toMoment(new Date(e.target.value)) : '')} />
+  return <input id={id} type="datetime-local" value={value && toWall(new Date(value))} onChange={(e) => onChange(e.target.value ? toMoment(fromWall(e.target.value)) : '')} />
 }
 
 /** The input follows from the kind of field, so something new on the server needs no change here. */
@@ -165,7 +169,7 @@ function FieldInput(props: Props) {
       case 'ProductType':
         return (
           <select id={id} value={text} onChange={(e) => onChange(e.target.value)}>
-            <option value="">All products</option>
+            <option value="">{field.onlyIf ? 'Choose…' : 'All products'}</option>
             {types.filter((t) => !t.isArchived).map((type) => (
               <option key={type.key} value={type.key}>
                 {type.name}

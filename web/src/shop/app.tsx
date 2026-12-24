@@ -12,7 +12,7 @@ import { ProductsPage } from './pages/products-page'
 import { TrackPage } from './pages/track-page'
 import { isPreview, usePreview } from './preview'
 import { useLocation } from './router'
-import { ShopContext, type ShopState } from './shop-context'
+import { ShopContext, useShop, type ShopState } from './shop-context'
 import { loadFonts, themeAttributes, themeStyle } from './theme'
 import type { Front, Kind } from './types'
 import { api, ApiError } from '../shared/api/client'
@@ -20,6 +20,8 @@ import { setShopFormat } from '../shared/lib/format'
 import { ErrorBoundary } from '../shared/ui/error-boundary'
 
 function Page() {
+  // With an event, prices begin and end. What is on the screen loads again then.
+  const during = String(useShop().front.eventEndsAt)
   const { pathname, hash } = useLocation()
   const [name = '', item, ...rest] = pathname.split('/').filter(Boolean).map((part) => {
     try {
@@ -29,14 +31,14 @@ function Page() {
     }
   })
   if (rest.length > 0) return <NotFound />
-  if (name === 'product' && item) return <ProductPage key={item} slug={item} />
+  if (name === 'product' && item) return <ProductPage key={`${item} ${during}`} slug={item} />
   if (name === 'paid' && item) return <PaidPage key={item} number={item} />
   if (item) return <NotFound />
   switch (name) {
     case '':
       return <ContentPage pageKey="home" />
     case 'products':
-      return <ProductsPage />
+      return <ProductsPage key={during} />
     case 'cart':
       return <CartPage />
     case 'checkout':
@@ -59,14 +61,15 @@ function useShopState() {
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined
     let isGone = false
-    const load = () =>
+    const again = (wait: number) => void (timer = setTimeout(() => void load().catch(() => !isGone && again(60_000)), wait))
+    const load = (): Promise<void> =>
       Promise.all([api.get<Front>('/web-shop'), api.get<Kind[]>('/web-shop/kinds')]).then(([front, kinds]) => {
         if (isGone) return
         setShopFormat(front)
         setState({ front, kinds })
         // An open page changes with the shop. Not all visitors in the same second, and never in a hurry if a clock is wrong.
         const wait = front.changesAt ? Date.parse(front.changesAt) - Date.now() + 1000 + Math.random() * 9000 : longest
-        timer = setTimeout(() => void load().catch(() => undefined), Math.min(longest, Math.max(30_000, wait)))
+        again(Math.min(longest, Math.max(30_000, wait)))
       })
     load().catch(setError)
     return () => {

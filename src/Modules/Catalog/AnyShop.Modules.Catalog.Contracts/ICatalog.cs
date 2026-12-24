@@ -22,7 +22,7 @@ public interface ICatalog
     /// <summary>Everything that the shop has ever sold, with its barcode, for a till without a connection.</summary>
     Task<IReadOnlyList<(VariantInfo Variant, string? Barcode)>> GetAllAsync(CancellationToken ct);
 
-    /// <summary>The names of the given products. Unknown ones are missing.</summary>
+    /// <summary>The names of the given products with an SKU, because two can have the same name. Unknown ones are missing.</summary>
     Task<IReadOnlyDictionary<Guid, string>> GetProductNamesAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct);
 
     /// <summary>Changes the moving average cost. The variant must be locked. The caller saves the change.</summary>

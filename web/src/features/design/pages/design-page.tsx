@@ -62,7 +62,7 @@ function withoutEventPages(design: Design, all: Record<string, Item>): Design {
   const events = Object.fromEntries(
     Object.entries(design.events).map(([key, e]) => {
       const page = all[eventPage + key]
-      return [key, page ? { ...e, home: { ...page, title: 'Home' } } : e]
+      return [key, page ? { ...e, home: { ...page, title: (e.home as Item).title } } : e]
     }),
   )
   return { ...design, events, pages: Object.fromEntries(Object.entries(all).filter(([key]) => !isEvent(key))) }
@@ -141,7 +141,7 @@ export function DesignPage({ draftId }: { draftId?: string }) {
     const begin = (saved: Design) => {
       const stored = readStored<Design>(session, storeKey)
       // Work from before there were events.
-      const unsaved = stored && { ...stored, events: stored.events ?? {} }
+      const unsaved = stored && { ...stored, events: stored.events ?? saved.events }
       setIsRestored(unsaved !== undefined && !same(unsaved, saved))
       start(unsaved ?? saved)
     }
@@ -177,10 +177,12 @@ export function DesignPage({ draftId }: { draftId?: string }) {
     return () => window.removeEventListener('keydown', keys)
   }, [step, undo, redo])
 
+  // While an event is shown, the start page in the preview can be the one of the event.
+  const openEvent = tab === 'events' ? eventKey : tab === 'pages' && pageKey.startsWith(eventPage) ? pageKey.slice(eventPage.length) : undefined
   const shown = useMemo(() => {
     if (!design || !fields.data) return undefined
     // An event that somebody edits is shown as if it were going on.
-    const shownEvent = design.events[(tab === 'pages' ? (pageKey.startsWith(eventPage) ? pageKey.slice(eventPage.length) : undefined) : tab === 'events' ? eventKey : undefined) ?? '']
+    const shownEvent = design.events[openEvent ?? '']
     const seen: Record<string, Item> = shownEvent?.home ? { ...design.pages, home: shownEvent.home as Item } : design.pages
     const pages = Object.entries(seen).map(([key, page]) => ({
       key,
@@ -206,7 +208,7 @@ export function DesignPage({ draftId }: { draftId?: string }) {
           .sort((a, b) => a.position - b.position || a.title.localeCompare(b.title)),
       },
     }
-  }, [design, fields.data, media.data, tab, pageKey, eventKey])
+  }, [design, fields.data, media.data, openEvent])
 
   if (draft && draft.status !== 'Open') {
     return (
@@ -222,8 +224,6 @@ export function DesignPage({ draftId }: { draftId?: string }) {
   const loadError = configuration.error ?? fields.error ?? presets.error ?? types.error ?? media.error
   if (!design || !fields.data || !presets.data || !types.data || !shown) return <ErrorBox error={draftError ?? loadError} />
 
-  // While an event is shown, the start page in the preview can be the one of the event.
-  const openEvent = tab === 'events' ? eventKey : pageKey.startsWith(eventPage) ? pageKey.slice(eventPage.length) : undefined
   const pageOf = (page: string) => (page === 'home' && openEvent && design.events[openEvent]?.home ? eventPage + openEvent : page)
 
   const save = (draft?: Draft) =>

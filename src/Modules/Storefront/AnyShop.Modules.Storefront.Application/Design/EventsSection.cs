@@ -13,6 +13,9 @@ internal sealed class EventsSection(IMediaLibrary media, ISettings settings, ICo
 {
     public const string SectionName = "events";
 
+    /// <summary>The section of the catalog.</summary>
+    private const string ProductTypes = "productTypes";
+
     public string Name => SectionName;
 
     public string Description => "Events of the year, such as a holiday or a sale. While one lasts, its look lies over the normal theme, and its start page replaces the normal one. It can also lower prices. "
@@ -71,6 +74,7 @@ internal sealed class EventsSection(IMediaLibrary media, ISettings settings, ICo
 
         var calendar = await BusinessCalendar.LoadAsync(settings, ct);
         var names = await catalog.GetProductNamesAsync([.. new[] { before, after }.OfType<JsonObject>().SelectMany(EventDefinition.Products).Distinct()], ct);
+        var kinds = await configuration.GetItemsAsync(ProductTypes, ct);
         var (old, current) = (Lines(before), Lines(after));
         var lines = old.Keys.Union(current.Keys).Where(label => old.GetValueOrDefault(label) != current.GetValueOrDefault(label))
             .Select(label => new DescriptionLine(label, old.GetValueOrDefault(label), current.GetValueOrDefault(label))).ToList();
@@ -82,6 +86,14 @@ internal sealed class EventsSection(IMediaLibrary media, ISettings settings, ICo
             warnings.AddRange(ThemeSection.FindUnreadable(ThemeSection.Complete(EventDefinition.Dress(normal, after)) ?? ThemeSection.Complete(null)!));
         }
 
+        if (after?[EventDefinition.HomeField] is JsonObject start && start[PageDefinition.BlocksField] is not JsonArray { Count: > 0 })
+        {
+            warnings.Add("The start page of this event is empty. Visitors see nothing on it.");
+        }
+
+        warnings.AddRange(after is null ? [] : EventDefinition.CompleteOwn(after)[EventDefinition.PricesField]!.AsArray()
+            .Where(o => o![EventDefinition.ForField]!.ToString() == EventDefinition.ForKind).Select(o => o![EventDefinition.ForKind]!.ToString()).Distinct()
+            .Where(kind => !kinds.ContainsKey(kind)).Select(kind => $"The shop has no products of the type \"{kind}\", so nothing gets cheaper there."));
         return new ItemDescription($"Event \"{(after ?? before)!["name"]}\"", lines, warnings);
 
         bool IsBroken(JsonObject? item) => item is not null && EventDefinition.Check(key, item).Any();
@@ -99,8 +111,7 @@ internal sealed class EventsSection(IMediaLibrary media, ISettings settings, ICo
             var own = EventDefinition.CompleteOwn(item);
             if (own[EventDefinition.PricesField]!.AsArray() is { Count: > 0 } prices)
             {
-                result["Lower prices"] = string.Join("; ", prices.Select(offer =>
-                    $"{offer!["percent"]}% less for {(Guid.TryParse(offer["product"]!.ToString(), out var id) ? names.GetValueOrDefault(id) ?? "a product that does not exist" : offer["kind"]!.ToString() is { Length: > 0 } kind ? $"all products of the type \"{kind}\"" : "everything")}"));
+                result["Lower prices"] = string.Join("; ", prices.Select(offer => $"{offer!["percent"]}% less for {Target(offer.AsObject())}"));
                 result["Where the prices are lower"] = DesignText.Show(EventDefinition.Fields.Single(f => f.Key == EventDefinition.WhereField), own[EventDefinition.WhereField]);
             }
 
@@ -112,7 +123,14 @@ internal sealed class EventsSection(IMediaLibrary media, ISettings settings, ICo
 
             if (item[EventDefinition.HomeField] is JsonObject home)
             {
-                foreach (var (index, block) in PageDefinition.Complete(home)[PageDefinition.BlocksField]!.AsArray().Index())
+                var page = PageDefinition.Complete(home);
+                result["Start page"] = $"One of its own, with {page[PageDefinition.BlocksField]!.AsArray().Count} blocks";
+                foreach (var field in PageDefinition.Fields.Where(f => !JsonNode.DeepEquals(page[f.Key], f.Default)))
+                {
+                    result[$"Start page: {field.Name}"] = DesignText.Show(field, page[field.Key]);
+                }
+
+                foreach (var (index, block) in page[PageDefinition.BlocksField]!.AsArray().Index())
                 {
                     result[$"Start page, block {index + 1}"] = PagesSection.DescribeBlock(block!.AsObject());
                 }
@@ -120,6 +138,13 @@ internal sealed class EventsSection(IMediaLibrary media, ISettings settings, ICo
 
             return result;
         }
+
+        string Target(JsonObject offer) => offer[EventDefinition.ForField]!.ToString() switch
+        {
+            EventDefinition.ForKind => $"all products of the type \"{kinds.GetValueOrDefault(offer[EventDefinition.ForKind]!.ToString())?["name"] ?? offer[EventDefinition.ForKind]}\"",
+            EventDefinition.ForProduct => names.GetValueOrDefault(Guid.Parse(offer[EventDefinition.ForProduct]!.ToString())) ?? "a product that does not exist",
+            _ => "everything",
+        };
 
         string Show(DateTimeOffset moment) =>
             $"{TimeZoneInfo.ConvertTime(moment, calendar.Zone).ToString("ddd, MMM d, yyyy, HH:mm", CultureInfo.InvariantCulture)} ({calendar.Zone.Id})";

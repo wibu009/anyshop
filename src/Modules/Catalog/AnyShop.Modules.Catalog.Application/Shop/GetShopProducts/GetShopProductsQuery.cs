@@ -8,10 +8,10 @@ namespace AnyShop.Modules.Catalog.Application.Shop.GetShopProducts;
 /// <param name="Filters">Such as <c>o:size=M</c>. Several values of one filter mean any of them.</param>
 /// <param name="OnSaleOnly">Only what an event makes cheaper now.</param>
 /// <param name="Page">Starts with 1.</param>
-/// <param name="VariantIds">Only the products with these variants.</param>
+/// <param name="VariantIds">Only the products with these variants, in this order if they are not sorted otherwise.</param>
 [Public]
 public sealed record GetShopProductsQuery(string? Search, string? Kind, IReadOnlyList<string> Filters, ShopSort Sort, bool InStockOnly, bool OnSaleOnly, int Page, int Size,
-    IReadOnlyList<Guid>? VariantIds = null)
+    List<Guid>? VariantIds = null)
     : IQuery<ShopProductsResponse>;
 
 public enum ShopSort

@@ -1,6 +1,7 @@
 import { lunarDate } from './lunar'
 import { complete, type Field } from './types'
 import type { Item } from '../configuration/types'
+import { fromWall, toWall } from '../../shared/lib/shop-time'
 
 /** Moments travel in UTC and without milliseconds. */
 export const toMoment = (date: Date) => date.toISOString().replace(/\.\d+Z$/, 'Z')
@@ -52,10 +53,15 @@ export const eventIdeas: EventIdea[] = [
   { key: 'christmas', name: 'Christmas', on: (now) => nextDate(12, 25, now), before: 21, after: 0, theme: { ...color('#1c5a3a', '#ffffff', '#a81e22'), falling: 'snow', announcement: 'Order until December 22, and it arrives before Christmas.' } },
 ]
 
-/** The first and the last moment, from midnight to midnight where the person is. */
+/** The first and the last moment, from midnight to midnight in the shop. */
 export function windowOf(idea: EventIdea, now = new Date()) {
-  const date = idea.on(now)
-  const at = (days: number) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days)
+  // The ideas count in days. What day it is depends on the shop, too.
+  const date = idea.on(new Date(toWall(now)))
+  const at = (days: number) => {
+    const midnight = new Date(date.getFullYear(), date.getMonth(), date.getDate() + days)
+    const two = (n: number) => String(n).padStart(2, '0')
+    return fromWall(`${midnight.getFullYear()}-${two(midnight.getMonth() + 1)}-${two(midnight.getDate())}T00:00`)
+  }
   return { from: toMoment(at(-idea.before)), to: toMoment(at(idea.after + 1)) }
 }
 

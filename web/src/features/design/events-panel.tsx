@@ -5,6 +5,7 @@ import { LookChoices } from './looks'
 import { blocksOf, type DesignFields } from './types'
 import type { ProductType } from '../catalog/types'
 import type { Item, Preset } from '../configuration/types'
+import { shopTimeZone } from '../../shared/lib/format'
 
 interface Props {
   fields: DesignFields
@@ -21,7 +22,7 @@ interface Props {
   onEditHome: (key: string) => void
 }
 
-const formatDate = (moment: unknown) => new Date(String(moment)).toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric' })
+const formatDate = (moment: unknown) => new Date(String(moment)).toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric', timeZone: shopTimeZone() })
 
 function formatDays(event: Item) {
   const [first, last] = [formatDate(event.from), formatDate(new Date(Date.parse(String(event.to)) - 1))]
@@ -52,6 +53,8 @@ export function EventsPanel({ fields, types, presets, events, theme: normal, hom
   if (selected !== undefined && event) {
     const set = (what: string, edit: (event: Item) => Item) => onChange(`${selected} ${what}`, (all) => ({ ...all, [selected]: edit(all[selected]!) }))
     const theme = (event.theme as Item | undefined) ?? {}
+    // What the event does not say is like every day.
+    const seen = { ...normal, ...theme }
     const setTheme = (key: string, value: unknown) => set(`theme ${key}`, (e) => ({ ...e, theme: { ...(e.theme as Item), [key]: value } }))
     const keep = Object.fromEntries(extras.flatMap((key) => (theme[key] === undefined ? [] : [[key, theme[key]]])))
     const other = overlapOf(selected, events)
@@ -87,11 +90,12 @@ export function EventsPanel({ fields, types, presets, events, theme: normal, hom
           <MomentInput id="event-to" value={String(event.to ?? '')} onChange={(to) => set('to', (old) => ({ ...old, to }))} />
           <small className="muted">From this moment on, the shop looks like before.</small>
         </div>
+        <p className="muted">{shopTimeZone() ? `Both are times of the shop (${shopTimeZone()}).` : null}</p>
         {String(event.from) >= String(event.to) && <p className="error">It has to end after it starts.</p>}
         {other && <p className="error">“{String(other.name)}” happens at the same time. Only one event can happen at a time.</p>}
 
         <h3>What changes</h3>
-        <FieldInputs fields={fields.theme.filter((f) => extras.includes(f.key)).map((f) => ({ ...f, group: 'Event' }))} value={theme} types={types} onChange={setTheme} />
+        <FieldInputs fields={fields.theme.filter((f) => extras.includes(f.key)).map((f) => ({ ...f, group: 'Event' }))} value={seen} types={types} onChange={setTheme} />
         <details className="field-group">
           <summary>Another look</summary>
           <button type="button" className="secondary" onClick={() => set('look', (e) => ({ ...e, theme: keep }))}>
@@ -102,7 +106,7 @@ export function EventsPanel({ fields, types, presets, events, theme: normal, hom
         <details className="field-group">
           <summary>Every detail of the look</summary>
           <p className="muted">What you do not touch stays like every day, or like the look above.</p>
-          <FieldInputs fields={fields.theme.filter((f) => !extras.includes(f.key))} value={theme} types={types} onChange={setTheme} />
+          <FieldInputs fields={fields.theme.filter((f) => !extras.includes(f.key))} value={seen} types={types} onChange={setTheme} />
         </details>
         <h3>Lower prices</h3>
         <p className="muted">They count from the first moment to the last one. The preview still shows the normal prices.</p>

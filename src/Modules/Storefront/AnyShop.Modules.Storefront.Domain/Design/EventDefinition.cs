@@ -12,9 +12,16 @@ public static class EventDefinition
     public const string ThemeField = "theme";
     public const string HomeField = "home";
     public const string PricesField = "prices";
+    public const string ForField = "for";
+    public const string ForKind = "kind";
+    public const string ForProduct = "product";
+    public const string ForEverything = "everything";
     public const string WhereField = "where";
     public const string OnlyOnline = "online";
     public const int MaxEvents = 60;
+
+    /// <summary>Longer than an open page waits before it asks again.</summary>
+    private static readonly TimeSpan Soon = TimeSpan.FromHours(8);
 
     public static readonly IReadOnlyList<Field> Fields =
     [
@@ -23,7 +30,8 @@ public static class EventDefinition
         new MomentField("to", "Ends", "Event", "From this moment on, the shop looks like before."),
         new ListField(PricesField, "Lower prices", "Sale", "For one product, a kind of product, or everything. If several fit, a product wins over its kind, and a kind over everything.", 100,
         [
-            new ProductTypeField("kind", "Kind of product", "Sale", ""), new ProductField("product", "Only this product", "Sale", "Empty for all of the kind."),
+            new ChoiceField(ForField, "What gets cheaper", "Sale", "", ForKind, [new(ForKind, "A kind of product"), new(ForProduct, "One product"), new(ForEverything, "Everything in the shop")]),
+            new ProductTypeField(ForKind, "Kind of product", "Sale", "") { OnlyIf = new(ForField, [ForKind]) }, new ProductField(ForProduct, "Product", "Sale", "") { OnlyIf = new(ForField, [ForProduct]) },
             new NumberField("percent", "Cheaper by", "Sale", "", 10, 1, 90, 1, "%"),
         ]),
         new ChoiceField(WhereField, "Where the prices are lower", "Sale", "", "everywhere", [new("everywhere", "At the counter and in the web shop"), new(OnlyOnline, "Only in the web shop")]),
@@ -48,6 +56,16 @@ public static class EventDefinition
         else if (window.From >= window.To)
         {
             yield return ("to", $"The event \"{key}\" must end after it starts.");
+        }
+
+        // Somebody who forgot to choose must not make the whole shop cheaper.
+        foreach (var (index, offer) in (item[PricesField] as JsonArray ?? []).Index())
+        {
+            var target = offer is JsonObject ? Text(offer.AsObject(), ForField) ?? ForKind : ForEverything;
+            if (target != ForEverything && string.IsNullOrEmpty(Text(offer!.AsObject(), target)))
+            {
+                yield return ($"{PricesField}.{index}", $"Lower price {index + 1} of the event \"{key}\" does not say which {(target == ForKind ? "kind of product" : "product")} gets cheaper.");
+            }
         }
 
         if (item[ThemeField] is { } theme)
@@ -87,8 +105,9 @@ public static class EventDefinition
         events.Values.FirstOrDefault(e => FindWindow(e) is { } window && window.From <= now && now < window.To);
 
     /// <summary>When the shop looks different the next time.</summary>
+    /// <returns>Null if that is far away. Nobody has to know yet, and an open page asks again before that.</returns>
     public static DateTimeOffset? FindNextChange(IReadOnlyDictionary<string, JsonObject> events, DateTimeOffset now) => events.Values
-        .SelectMany(e => FindWindow(e) is { } window ? new DateTimeOffset?[] { window.From, window.To } : []).Where(moment => moment > now).Min();
+        .SelectMany(e => FindWindow(e) is { } window ? new DateTimeOffset?[] { window.From, window.To } : []).Where(moment => moment > now && moment < now + Soon).Min();
 
     /// <summary>The normal look with the values of the event over it.</summary>
     public static JsonObject Dress(JsonObject? theme, JsonObject? shopEvent)
@@ -118,7 +137,7 @@ public static class EventDefinition
 
     /// <summary>The products that the event makes cheaper one by one.</summary>
     public static IEnumerable<Guid> Products(JsonObject item) =>
-        (item[PricesField] as JsonArray ?? []).OfType<JsonObject>().SelectMany(offer => Guid.TryParse(offer["product"]?.ToString(), out var id) ? new[] { id } : []);
+        (item[PricesField] as JsonArray ?? []).OfType<JsonObject>().Where(offer => Text(offer, ForField) == ForProduct).SelectMany(offer => Guid.TryParse(offer["product"]?.ToString(), out var id) ? new[] { id } : []);
 
     private static JsonObject Own(JsonObject item)
     {

@@ -81,6 +81,14 @@ internal sealed class GetShopProductsQueryHandler(IReadDb db, IWebShop shop, IAv
             shown = products.Where(p => order.Contains(p.Id));
         }
 
+        else if (query is { VariantIds: { Count: > 0 } ranked, Sort: ShopSort.Newest })
+        {
+            // Whoever asks for certain products has put them into an order.
+            var found = await products.Select(p => new { p.Id, Variants = p.Variants.Select(v => v.Id).ToList() }).ToListAsync(ct);
+            order = [.. found.OrderBy(p => p.Variants.Min(v => ranked.IndexOf(v) is >= 0 and var at ? at : int.MaxValue)).Select(p => p.Id).Skip(skipped).Take(size)];
+            shown = products.Where(p => order.Contains(p.Id));
+        }
+
         var page = await shown
             .Select(p => new
             {
