@@ -66,6 +66,17 @@ export function MoneyPage() {
           ))}
         </dl>
       )}
+      {money.data && money.data.debts.length > 0 && (
+        <ul>
+          {money.data.debts.map((d) => (
+            <li key={d.kind}>
+              {d.kind === 'CustomersOwe'
+                ? t('{link} still have to pay {amount}.', { link: <a href="#/customers">{t('Customers')}</a>, amount: formatMoney(d.amount, shopCurrency()) })
+                : t('The shop still has to pay {amount} to its {link}.', { link: <a href="#/suppliers">{t('suppliers')}</a>, amount: formatMoney(d.amount, shopCurrency()) })}
+            </li>
+          ))}
+        </ul>
+      )}
       <h2>{t('Money that moved')}</h2>
       <p className="muted">{t('Sales, refunds and expenses are here already. Pay suppliers on the page {link}.', { link: <a href="#/suppliers">{t('Suppliers')}</a> })}</p>
       {move.unanswered && <UnansweredNotice what={t('entry about money')} onRetry={() => void move.retry(done)} onDiscard={move.discard} />}

@@ -24,6 +24,12 @@ public sealed class Order
 
     /// <summary>What the shop owes the customer. It follows from the money and the goods, like the payment status.</summary>
     public decimal Owed { get; private set; }
+
+    /// <summary>Who bought it at the counter, if the shop knows. An online order has its contact instead.</summary>
+    public Guid? CustomerId { get; private set; }
+
+    /// <summary>What the customer still has to pay for goods that are gone already. Only for a known customer at the counter.</summary>
+    public decimal Due { get; private set; }
     public PaymentStatus PaymentStatus { get; private set; }
     public FulfillmentStatus FulfillmentStatus { get; private set; }
     public string Currency { get; private set; } = null!;
@@ -214,7 +220,32 @@ public sealed class Order
     /// <summary>Free text may name the customer (rule 10.2).</summary>
     public void ForgetCancelReason() => CancelReason = null;
 
-    public void UpdateOwed(decimal paid, decimal refunded, decimal returned) => Owed = Owes(paid, refunded, returned);
+    /// <summary>A counter sale to somebody whom the shop knows, before it is saved.</summary>
+    /// <param name="paidLater">The part of the total that the customer pays another time. Until then, the order is not completed.</param>
+    public void SellTo(Guid customerId, decimal paidLater)
+    {
+        CustomerId = customerId;
+        if (paidLater > 0)
+        {
+            (Status, Due) = (OrderStatus.Confirmed, paidLater);
+        }
+    }
+
+    /// <summary>Money and goods decide what the shop and the customer owe each other. Goods that come back pay for themselves first.</summary>
+    public void UpdateOwed(decimal paid, decimal refunded, decimal returned)
+    {
+        Owed = Owes(paid, refunded, returned);
+        if (Channel != OrderChannel.Counter || CustomerId is null)
+        {
+            return;
+        }
+
+        Due = Math.Max(0, Total - returned - (paid - refunded));
+        if (Status == OrderStatus.Confirmed && Due == 0)
+        {
+            Status = OrderStatus.Completed;
+        }
+    }
 
     /// <summary>
     /// What the shop owes the customer: everything that was paid, minus what was paid back and what the customer keeps.

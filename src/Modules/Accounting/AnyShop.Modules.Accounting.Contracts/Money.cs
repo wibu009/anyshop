@@ -51,3 +51,12 @@ public interface ISupplierNames
 {
     Task<string?> FindAsync(Guid supplierId, CancellationToken ct);
 }
+
+/// <summary>Money that nobody has paid yet. It is on no account, but a shop has to know it.</summary>
+public interface IOpenDebts
+{
+    Task<OpenDebt> GetAsync(CancellationToken ct);
+}
+
+/// <param name="Kind">CustomersOwe or ShopOwesSuppliers.</param>
+public sealed record OpenDebt(string Kind, decimal Amount);

@@ -126,6 +126,10 @@ export interface Order extends OrderSummary {
   /** What the shop owes the customer. */
   owed: Decimal
   refundRequests: RefundRequest[]
+  /** Who bought it at the counter, if the shop knows. */
+  customer: { id: string; name: string } | null
+  /** What this customer still has to pay for it. */
+  due: Decimal
   /** Only for sales that a till made without a connection. */
   offline: { till: string; soldBy: Actor; receivedAt: string } | null
   /** What the rules of the shop did to it. */

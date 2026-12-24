@@ -69,6 +69,7 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
   const [allowLate, setAllowLate] = useState(false)
   const [refundLater, setRefundLater] = useState(order.online !== null || isTransferred)
   const [refund, setRefund] = useState<string>()
+  const [lessDue, setLessDue] = useState('0')
   const [quote, setQuote] = useState<ExchangeQuote>()
   const pays = quote !== undefined && !quote.difference.startsWith('-') && quote.difference !== '0'
   const payment = useCounterPayment(pays ? quote.difference : undefined)
@@ -91,8 +92,12 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
         api.post<ExchangeQuote>('/exchanges/quote', body).then((q) => current && setQuote(q), fail)
       } else if (!isExchange) {
         api
-          .post<{ amount: string }>('/returns/quote', { orderId: order.id, lines: chosen })
-          .then((q) => current && setRefund(q.amount), fail)
+          .post<{ amount: string; lessDue: string }>('/returns/quote', { orderId: order.id, lines: chosen })
+          .then((q) => {
+            if (!current) return
+            setRefund(q.amount)
+            setLessDue(q.lessDue)
+          }, fail)
       }
     }
     return () => {
@@ -107,9 +112,12 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
     payment.reset()
     void levels.reload()
   }
+  const paysBack = quote?.difference.startsWith('-')
+  // The goods only make the debt smaller, so no money moves.
+  const isOnlyDebt = !isExchange && refund === '0' && lessDue !== '0'
   const returned = () => {
     reset()
-    onSaved(refundLater ? t('Goods are taken back. The shop owes the customer the money.') : t('Goods are taken back and the cash is refunded.'))
+    onSaved(isOnlyDebt ? t('Goods are taken back. The customer has to pay less now.') : refundLater ? t('Goods are taken back. The shop owes the customer the money.') : t('Goods are taken back and the cash is refunded.'))
   }
   const exchanged = (newOrder: Order) => {
     reset()
@@ -137,7 +145,6 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
       exchanged,
     )
   }
-  const paysBack = quote?.difference.startsWith('-')
 
   return (
     <>
@@ -220,11 +227,13 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
                   </select>
                 </Field>
               )}
+              {order.due === '0' && (
               <p>
                 <label>
                   <input type="checkbox" checked={isExchange} onChange={(e) => setIsExchange(e.target.checked)} />{' '}{t('The customer takes something else instead')}
                 </label>
               </p>
+              )}
               {isExchange && (
                 <CartEditor
                   cart={cart}
@@ -243,11 +252,12 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
                   </label>
                 </p>
               )}
-              {(isExchange || !refundLater) && <ShiftSelect shift={shift} />}
+              {(isExchange || !refundLater) && !isOnlyDebt && <ShiftSelect shift={shift} />}
             </>
           )}
           <ErrorBox error={quoteError ?? catalog.error ?? lastError} />
-          {refund !== undefined && <p className="total">{t('Give back: {refund}', { refund: formatMoney(refund, order.currency) })}</p>}
+          {refund !== undefined && lessDue !== '0' && <p>{t('The customer has to pay {lessDue} less for this order.', { lessDue: formatMoney(lessDue, order.currency) })}</p>}
+          {refund !== undefined && !isOnlyDebt && <p className="total">{t('Give back: {refund}', { refund: formatMoney(refund, order.currency) })}</p>}
           {quote && (
             <>
               <SaleRules rules={quote.sale.rules} currency={quote.sale.currency} confirmed={confirmed} onConfirm={setConfirmed} />
@@ -261,7 +271,7 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
             </>
           )}
           <button disabled={isExchange ? !quote || isScanning || (pays && !payment.isReady) || !isAllowed(quote.sale.rules, confirmed) : refund === undefined}>
-            {isExchange ? t('Complete exchange') : refundLater ? t('Take the goods back') : t('Take back and refund cash')}
+            {isExchange ? t('Complete exchange') : refundLater || isOnlyDebt ? t('Take the goods back') : t('Take back and refund cash')}
           </button>
         </fieldset>
       </form>

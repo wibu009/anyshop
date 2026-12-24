@@ -35,8 +35,9 @@ internal sealed class CounterPayments(IPayments payments, ICurrentAccess access)
 
     /// <param name="due">What the customer pays now. What is not transferred is cash.</param>
     /// <param name="credit">What returned goods pay.</param>
+    /// <param name="locationId">Where the money comes in, if it is not where the goods were sold.</param>
     public async Task<Result<OrderBalance>> TakeAsync(
-        Order order, decimal due, TransferPart? transfer, Guid? cashShiftId, decimal? cashReceived, CancellationToken ct, decimal credit = 0)
+        Order order, decimal due, TransferPart? transfer, Guid? cashShiftId, decimal? cashReceived, CancellationToken ct, decimal credit = 0, Guid? locationId = null)
     {
         if (transfer is not null && MayTakeTransfers.Check(access.Get()) is not null)
         {
@@ -47,6 +48,6 @@ internal sealed class CounterPayments(IPayments payments, ICurrentAccess access)
         return part?.Amount > due
             ? Error.InvalidField("transfer", $"The customer has to pay {DecimalText.Format(due)}, so the transfer cannot be more.")
             : await payments.RecordSaleAsync(
-                new SalePayment(order.Id, order.LocationId, cashShiftId, due - (part?.Amount ?? 0), credit, cashReceived, part), ct);
+                new SalePayment(order.Id, locationId ?? order.LocationId, cashShiftId, due - (part?.Amount ?? 0), credit, cashReceived, part), ct);
     }
 }

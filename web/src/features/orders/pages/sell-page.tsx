@@ -8,6 +8,8 @@ import { paidText } from '../paid-text'
 import { SaleSlip } from '../sale-slip'
 import { keepEnter } from '../scanner'
 import type { Order, Quote, SaleLine } from '../types'
+import { BuyerPicker, payNow } from '../../customers/buyer-picker'
+import type { Buyer } from '../../customers/types'
 import { useCatalog } from '../../catalog/use-catalog'
 import { LocationSelect } from '../../inventory/location-select'
 import type { Location, StockLevel } from '../../inventory/types'
@@ -31,13 +33,15 @@ interface SellBody extends PaymentPart {
   expectedTotal: string
   cashShiftId?: string
   confirmedRules?: ConfirmedRule[]
+  customerId?: string
+  paidLater?: string
 }
 
 function SoldNotice({ order }: { order: Order }) {
   const change = order.payments.find((p) => p.change && p.change !== '0')?.change
   return (
     <div className="success" role="status">
-      {t('Sold. Order {link}, {paid}.{change}', { link: <a href={`#/orders/${order.id}`}>{order.number}</a>, paid: paidText(order.payments, order.currency), change: change && <strong>{' '}{t('Give {change} back.', { change: formatMoney(change, order.currency) })}</strong> })}{' '}
+      {t('Sold. Order {link}, {paid}.{change}', { link: <a href={`#/orders/${order.id}`}>{order.number}</a>, paid: paidText(order.payments, order.currency, order.due), change: change && <strong>{' '}{t('Give {change} back.', { change: formatMoney(change, order.currency) })}</strong> })}{' '}
       <a href={`#/receipt/${order.id}`}>{t('Print the receipt')}</a>
     </div>
   )
@@ -53,7 +57,9 @@ export function SellPage() {
   const [cart, setCart] = useState<Cart>(emptyCart)
   const [isScanning, setIsScanning] = useState(false)
   const [quote, setQuote] = useState<Quote>()
-  const payment = useCounterPayment(quote?.total)
+  const [buyer, setBuyer] = useState<Buyer>()
+  const due = payNow(quote?.total, buyer)
+  const payment = useCounterPayment(due)
   const [confirmed, setConfirmed] = useConfirmations(quote?.rules, cart.lines.length === 0)
   useUnsavedWarning(cart.lines.length > 0)
   const [quoteError, setQuoteError] = useState<unknown>()
@@ -85,6 +91,7 @@ export function SellPage() {
     setSold(order)
     setCart(emptyCart)
     setConfirmed([])
+    setBuyer(undefined)
     payment.reset()
     void levels.reload()
   }
@@ -109,6 +116,7 @@ export function SellPage() {
               ...(shift.id && { cashShiftId: shift.id }),
               ...payment.body,
               ...(confirmed.length > 0 && { confirmedRules: confirmed }),
+              ...(buyer && { customerId: buyer.id, ...(buyer.later.trim() && { paidLater: buyer.later.trim() }) }),
             },
             done,
           )
@@ -122,7 +130,7 @@ export function SellPage() {
             </div>
             {locationId && (
               <>
-                <HeldSales locationId={locationId} cart={cart} onChange={changeCart} find={catalog.find} payment={payment} onSwap={() => setConfirmed([])} isScanning={isScanning} />
+                <HeldSales locationId={locationId} cart={cart} onChange={changeCart} find={catalog.find} payment={payment} buyer={buyer} onBuyer={setBuyer} onSwap={() => setConfirmed([])} isScanning={isScanning} />
                 <CartPicker cart={cart} onChange={changeCart} onScanning={setIsScanning} catalog={catalog} levels={levels.data} locationId={locationId} />
                 <ProductTiles items={catalog.items} cart={cart} onChoose={(item) => changeCart((now) => addToCart(now, item))} />
               </>
@@ -139,6 +147,8 @@ export function SellPage() {
             error={quoteError ?? sale.error}
             payment={payment}
             refusal={sale.error}
+            buyer={<BuyerPicker buyer={buyer} onChange={setBuyer} total={quote?.total} currency={quote?.currency} refusal={sale.error} />}
+            isPaidLater={due === '0' && quote?.total !== '0'}
             isReady={Boolean(quote && locationId) && !isScanning}
             done={sold && <SoldNotice order={sold} />}
           />

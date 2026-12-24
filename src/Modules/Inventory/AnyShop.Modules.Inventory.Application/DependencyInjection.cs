@@ -19,6 +19,8 @@ public static class DependencyInjection
             .AddHandlers(typeof(DependencyInjection).Assembly)
             .AddScoped<IBookSource, GoodsBook>()
             .AddScoped<ISupplierNames, SupplierNames>()
+            .AddScoped<SupplierLedger>()
+            .AddScoped<IOpenDebts, SupplierLedger>()
             .AddScoped<StockKeeper>()
             .AddScoped<Reservations>()
             .AddScoped<UnitDesk>()

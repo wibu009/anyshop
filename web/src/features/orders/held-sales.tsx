@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Cart, SellItem } from './cart'
+import type { Buyer } from '../customers/types'
 import type { CounterPaymentState, PaymentDraft } from '../payments/counter-payment'
 import { formatClock } from '../../shared/lib/format'
 import { local, readStored, store } from '../../shared/lib/storage'
@@ -10,6 +11,7 @@ interface HeldSale {
   at: string
   cart: Cart
   payment: PaymentDraft
+  buyer?: Buyer
 }
 
 const most = 20
@@ -21,6 +23,9 @@ interface Props {
   onChange: (update: (cart: Cart) => Cart) => void
   find: (variantId: string) => Pick<SellItem, 'name'> | undefined
   payment: CounterPaymentState
+  /** Without a connection, nobody knows the customers. */
+  buyer?: Buyer
+  onBuyer?: (buyer?: Buyer) => void
   /** Another customer is at the counter now, so whatever was confirmed for the last one does not count. */
   onSwap: () => void
   /** A scan is still on its way, and it belongs to the sale on the screen. */
@@ -31,7 +36,7 @@ interface Props {
  * Sales that wait while the next customer pays. They stay in this browser, also over a reload and without a connection.
  * They hold no stock: what somebody else buys in the meantime is gone.
  */
-export function HeldSales({ locationId, cart, onChange, find, payment, onSwap, isScanning }: Props) {
+export function HeldSales({ locationId, cart, onChange, find, payment, buyer, onBuyer, onSwap, isScanning }: Props) {
   const key = `${changed}.${locationId}`
   const read = () => readStored<HeldSale[]>(local, key) ?? []
   const [held, setHeld] = useState(read)
@@ -55,10 +60,11 @@ export function HeldSales({ locationId, cart, onChange, find, payment, onSwap, i
     setProblem(isSaved ? '' : t('This browser could not save it. Its storage may be full.'))
     return isSaved
   }
-  const now = (): HeldSale => ({ id: crypto.randomUUID(), at: new Date().toISOString(), cart, payment: payment.draft })
+  const now = (): HeldSale => ({ id: crypto.randomUUID(), at: new Date().toISOString(), cart, payment: payment.draft, ...(buyer && { buyer }) })
   const show = (sale?: HeldSale) => {
     onChange(() => sale?.cart ?? empty)
     payment.reset(sale?.payment)
+    onBuyer?.(sale?.buyer)
     onSwap()
   }
   const hold = () => {
@@ -70,12 +76,13 @@ export function HeldSales({ locationId, cart, onChange, find, payment, onSwap, i
     const rest = all.filter((h) => h.id !== id)
     // Whatever is in the cart now waits instead.
     if (!sale) setHeld(all)
+    else if (sale.buyer && !onBuyer) setProblem(t('This sale belongs to a customer. Go on with it when there is a connection.'))
     else if (sale.cart.lines.some((l) => !find(l.variantId))) setProblem(t('A product of this sale is not in the list here. Go on with it when there is a connection.'))
     else if (save(cart.lines.length > 0 ? [...rest, now()] : rest)) show(sale)
   }
   const nameOf = (sale: HeldSale) => {
     const [first, ...others] = sale.cart.lines
-    const name = find(first?.variantId ?? '')?.name ?? '…'
+    const name = sale.buyer?.name ?? find(first?.variantId ?? '')?.name ?? '…'
     return others.length === 0 ? name : t('{name} and {count} more', { name, count: others.length })
   }
 

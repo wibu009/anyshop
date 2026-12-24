@@ -1425,5 +1425,18 @@
   "The fee cannot be more than the amount.": "Phí không được lớn hơn số tiền.",
   "Choose a supplier.": "Hãy chọn nhà cung cấp.",
   "Your role may not pay suppliers. Choose to pay later, and somebody else pays.": "Vai trò của bạn không được trả tiền nhà cung cấp. Hãy chọn trả sau để người khác trả.",
-  "Choose the supplier that gets the money. If you have none, add one, such as “Market”.": "Hãy chọn nhà cung cấp nhận tiền. Nếu chưa có, hãy thêm một người, ví dụ “Chợ”."
+  "Choose the supplier that gets the money. If you have none, add one, such as “Market”.": "Hãy chọn nhà cung cấp nhận tiền. Nếu chưa có, hãy thêm một người, ví dụ “Chợ”.",
+  "This customer does not exist.": "Khách hàng này không tồn tại.",
+  "This customer does not exist any more. Choose another one.": "Khách hàng này không còn nữa. Hãy chọn người khác.",
+  "Another customer has this phone number already. Search for it.": "Đã có khách khác dùng số này. Hãy tìm theo số đó.",
+  "Your role may not let customers pay later.": "Vai trò của bạn không được cho khách mua nợ.",
+  "This customer still owes the shop money, so it needs the details.": "Khách này còn nợ nên cửa hàng cần giữ thông tin.",
+  "This customer also bought at locations where you do not work. Somebody who works everywhere has to do this.": "Khách này còn mua ở địa điểm bạn không làm việc. Người làm việc ở mọi địa điểm phải làm việc này.",
+  "The customer has not paid for all of these goods yet. Take them back first, and sell the other ones then.": "Khách chưa trả hết tiền cho hàng này. Hãy nhận lại hàng trước, rồi bán món khác.",
+  "This customer may not owe more. Take the whole amount now.": "Khách này không được nợ thêm. Hãy thu đủ tiền.",
+  "This customer may only owe {0} more.": "Khách này chỉ được nợ thêm {0}.",
+  "This customer only owes {0}.": "Khách này chỉ còn nợ {0}.",
+  "The transfer cannot be more than the amount.": "Tiền chuyển khoản không được lớn hơn số tiền.",
+  "Nobody can pay more than the total later.": "Không thể trả sau nhiều hơn tổng tiền.",
+  "Choose who pays later.": "Hãy chọn ai trả sau."
 }

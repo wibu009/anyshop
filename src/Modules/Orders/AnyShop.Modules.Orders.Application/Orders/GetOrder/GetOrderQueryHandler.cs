@@ -5,6 +5,7 @@ using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Orders.Application.Rules;
+using AnyShop.Modules.Orders.Domain.Customers;
 using AnyShop.Modules.Orders.Domain.Offline;
 using AnyShop.Modules.Orders.Domain.Orders;
 using AnyShop.Modules.Orders.Domain.Returns;
@@ -63,7 +64,8 @@ internal sealed class GetOrderQueryHandler(IReadDb db, OnlineOrderReader online,
             await db.Query<OrderRule>().Where(r => r.OrderId == order.Id).OrderBy(r => r.Position).Select(r => new RuleResponse(r.Key, r.Name, r.Action.ToString(), r.Amount, r.Text)).ToListAsync(ct),
             order.Owed,
             [.. requests.Select(r => new RefundRequestResponse(r.Id, r.Amount, seesAccounts ? r.Destination : null, r.Status, r.RequestedAt,
-                names[r.RequestedBy], r.DecidedAt, r.DecidedBy is null ? null : names[r.DecidedBy]))]);
+                names[r.RequestedBy], r.DecidedAt, r.DecidedBy is null ? null : names[r.DecidedBy]))],
+            order.CustomerId is null ? null : await db.Query<Customer>().Where(c => c.Id == order.CustomerId).Select(c => new OrderCustomer(c.Id, c.Name)).SingleAsync(ct), order.Due);
     }
 
     private async Task<OfflineOrigin?> FindOriginAsync(Guid orderId, CancellationToken ct)
