@@ -1,16 +1,19 @@
-using AnyShop.Modules.Inventory.Application.Stock;
 using AnyShop.Common.Application.Access;
+using AnyShop.Common.Application.Data;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Catalog.Contracts;
+using AnyShop.Modules.Inventory.Application.Stock;
 using AnyShop.Modules.Inventory.Contracts;
 using AnyShop.Modules.Inventory.Domain.Counts;
 using AnyShop.Modules.Inventory.Domain.Stock;
+using AnyShop.Modules.Inventory.Domain.Transfers;
+using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Inventory.Application.Counts.PostCount;
 
 internal sealed class PostCountCommandHandler(
-    ICountRepository counts, ICurrentAccess access, IStockRepository stock, Reservations reservations, StockKeeper keeper, ICatalog catalog, TimeProvider clock)
+    ICountRepository counts, ICurrentAccess access, IStockRepository stock, Reservations reservations, StockKeeper keeper, ICatalog catalog, TimeProvider clock, IReadDb db)
     : ICommandHandler<PostCountCommand, Guid>
 {
     public async Task<Result<Guid>> HandleAsync(PostCountCommand command, CancellationToken ct)
@@ -58,6 +61,14 @@ internal sealed class PostCountCommandHandler(
             {
                 return compared.Error;
             }
+        }
+
+        // Goods that arrived but were not received yet would count twice.
+        var extraIds = extra.ConvertAll(l => l.Variant.Id);
+        if (extra.Count > 0 && await db.Query<StockTransfer>().Where(t => t.ClosedAt == null && t.ToId == count.LocationId).SelectMany(t => t.Lines)
+            .Where(l => extraIds.Contains(l.VariantId)).Select(l => (Guid?)l.VariantId).FirstOrDefaultAsync(ct) is { } coming)
+        {
+            return CountErrors.OnItsWay(variants.Value[coming].Label);
         }
 
         var taken = await keeper.TakeOutAsync(MovementReason.Count, count.Id, count.LocationId, missing, UnitStatus.Lost, leaveReserved: false, ct);

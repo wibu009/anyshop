@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { LocationSelect } from '../location-select'
-import type { Location, StockLevel, Transfer } from '../types'
+import type { Location, Piece, StockLevel, Transfer } from '../types'
+import { keepEnter } from '../../orders/scanner'
 import { useCatalog } from '../../catalog/use-catalog'
 import { api } from '../../../shared/api/client'
 import { useAction } from '../../../shared/hooks/use-action'
@@ -39,7 +40,7 @@ function SendForm({ onSent }: { onSent: () => void }) {
   const [note, setNote] = useState('')
   const [lines, setLines] = useState<Line[]>([])
   const [code, setCode] = useState('')
-  const [problem, setProblem] = useState('')
+  const { busy: isScanning, error: scanError, run } = useAction()
   const change = (index: number, amount: string) => setLines((all) => all.map((l, i) => (i === index ? { ...l, amount } : l)))
   const add = (variantId: string) => {
     const item = catalog.find(variantId)
@@ -48,14 +49,20 @@ function SendForm({ onSent }: { onSent: () => void }) {
     if (index < 0) setLines([...lines, { variantId, amount: item.hasSerials ? '' : '1' }])
     else change(index, String(Number(lines[index]!.amount || '0') + 1))
   }
-  const scan = () => {
-    const wanted = code.trim()
-    const item = catalog.items.find((i) => i.barcode === wanted) ?? catalog.items.find((i) => i.sku === wanted.toUpperCase())
-    setProblem(item ? '' : t('No product has this barcode or SKU.'))
-    if (!item) return
-    add(item.id)
-    setCode('')
-  }
+  const scan = () =>
+    void run(async () => {
+      const wanted = code.trim()
+      if (!wanted) return
+      const item = catalog.items.find((i) => i.barcode === wanted) ?? catalog.items.find((i) => i.sku === wanted.toUpperCase())
+      if (item) add(item.id)
+      else {
+        const pieces = await api.get<Piece[]>(`/stock-units?${new URLSearchParams({ inStock: 'true', serial: wanted })}`)
+        const [piece, ...others] = pieces.filter((x) => x.locationId === fromId)
+        if (!piece || others.length > 0) throw new Error(t('Nothing at this location has this barcode, SKU or serial number.'))
+        setLines((all) => (all.some((l) => l.variantId === piece.variantId && l.amount.trim().toUpperCase() === piece.serial) ? all : [...all, { variantId: piece.variantId, amount: piece.serial }]))
+      }
+      setCode('')
+    })
   const done = () => {
     setLines([])
     setNote('')
@@ -67,6 +74,7 @@ function SendForm({ onSent }: { onSent: () => void }) {
       {sending.unanswered && <UnansweredNotice what={t('delivery to another location')} onRetry={() => void sending.retry(done)} onDiscard={sending.discard} />}
       <form
         className="card wide"
+        onKeyDown={keepEnter}
         onSubmit={(e) => {
           e.preventDefault()
           void sending.submit(
@@ -94,7 +102,7 @@ function SendForm({ onSent }: { onSent: () => void }) {
         </div>
         {places.data && places.data.length < 2 && <p className="warning">{t('The shop has only one location. The owner adds another one on the page “Locations”.')}</p>}
         <div className="row">
-          <Field label={t('Scan or type a barcode or SKU')} error={problem}>
+          <Field label={t('Scan or type a barcode, SKU or serial number')} error={scanError instanceof Error ? scanError.message : undefined}>
             <input
               value={code}
               onChange={(e) => setCode(e.target.value)}
@@ -125,7 +133,7 @@ function SendForm({ onSent }: { onSent: () => void }) {
                 <li key={index}>
                   <span>
                     {item?.name}
-                    <small className="muted">{t('{onHand} in stock', { onHand: formatNumber(level?.onHand ?? '0') })}</small>
+                    <small className="muted">{t('{onHand} in stock', { onHand: formatNumber(String(Number(level?.onHand ?? '0') - Number(level?.reserved ?? '0'))) })}</small>
                   </span>
                   <input
                     aria-label={item?.hasSerials ? t('Serial number of {name}', { name: item.name }) : t('Quantity of {name}', { name: item?.name ?? '' })}
@@ -145,7 +153,7 @@ function SendForm({ onSent }: { onSent: () => void }) {
         <Field label={t('Note (optional)')} error={fieldError(sending.error, 'note')}>
           <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
         </Field>
-        <button disabled={sending.busy || sending.unanswered || lines.length === 0}>{t('Send the goods')}</button>
+        <button disabled={sending.busy || sending.unanswered || isScanning || lines.length === 0}>{t('Send the goods')}</button>
         <ErrorBox error={sending.error} />
       </form>
     </>
@@ -238,7 +246,7 @@ function Finished() {
                   </td>
                   <td>{x.lines.map((l) => (l.serial ? `${l.name}, ${l.serial}` : `${formatNumber(l.quantity)} × ${l.name}`)).join('; ')}</td>
                   <td>
-                    {x.cameBack ? t('Came back') : t('Arrived')}
+                    {x.cameBack ? t('Came back#goods') : t('Arrived')}
                     {lost.length > 0 && <div className="muted">{t('Lost: {goods}', { goods: lost.map((l) => `${formatNumber(String(Number(l.quantity) - Number(l.arrived ?? '0')))} × ${l.name}`).join('; ') })}</div>}
                   </td>
                 </tr>
@@ -265,7 +273,7 @@ export function TransfersPage() {
       <h1>{t('Move goods')}</h1>
       <p className="muted">{t('Goods leave the stock when somebody sends them, and count at the other location when somebody there receives them. In between, nobody can sell them.')}</p>
       <ErrorBox error={open.error} />
-      {open.data && open.data.length > 0 && <h2>{t('On the way')}</h2>}
+      {open.data && open.data.length > 0 && <h2>{t('On the way#goods')}</h2>}
       {open.data?.map((transfer) => (
         <TransferCard key={transfer.id} transfer={transfer} onChanged={changed} />
       ))}

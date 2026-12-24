@@ -222,6 +222,36 @@ public sealed class OfflineSaleTests : IAsyncLifetime
     }
 
     /// <summary>Rule 7.7: a closed shift never changes. Its cash was counted with this money.</summary>
+    /// <summary>An online order still waits for exactly this piece, but it is at another location now.</summary>
+    [Fact]
+    public async Task A_piece_that_an_order_waits_for_is_not_sold_from_another_location()
+    {
+        await _shop.OpenWebShopAsync();
+        var phone = await _shop.AddPhoneAsync(5_000_000, "A1");
+        var waiting = await _shop.PlaceOkAsync(5_000_000, [(phone, 1)]);
+        var sale = await SyncOkAsync(Sale([Line(phone, 1, 5_000_000, "A1")], 5_000_000));
+        var second = Guid.NewGuid();
+        await _shop.PostAsync("/api/locations", new { id = second, name = "Second" });
+        await _shop.PostAsync("/api/cash-shifts", new { id = Guid.NewGuid(), locationId = second, openingFloat = 9_000_000 });
+        var order = await _shop.GetOrderAsync(sale.Id);
+        var back = await _shop.PostAsync("/api/returns", new
+        {
+            id = Guid.NewGuid(), orderId = sale.Id, locationId = second, lines = new[] { new { orderLineId = order.Lines[0].Id, quantity = 1, condition = "Resellable" } },
+        });
+        Assert.True(back.Status == HttpStatusCode.Created, back.Body);
+        Assert.Equal(HttpStatusCode.NoContent, (await _shop.PostAsync($"/api/locations/{second}/sell-online", new { })).Status);
+        Assert.Equal(HttpStatusCode.Conflict, (await _shop.PlaceAsync(WebShopClient.NewOrder(5_000_000, [(phone, 1)]))).Status);
+        await _shop.CheckBooksAsync();
+
+        // It goes back to where the order waits, and the order can go on.
+        var transfer = Guid.NewGuid();
+        Assert.Equal(HttpStatusCode.Created, (await _shop.PostAsync("/api/stock-transfers", new { id = transfer, fromId = second, toId = _shop.LocationId, lines = new[] { new { variantId = phone, serial = "A1" } } })).Status);
+        Assert.Equal(HttpStatusCode.NoContent, (await _shop.PostAsync($"/api/stock-transfers/{transfer}/receive", new { })).Status);
+        await _shop.CheckBooksAsync();
+        await _shop.SendAsync(waiting);
+        await _shop.CheckBooksAsync();
+    }
+
     /// <summary>Rule 8.4: whoever sells sees the money on the bank account, so this works without a connection to the server.</summary>
     [Fact]
     public async Task A_transfer_without_a_connection_is_kept_apart_from_the_cash()

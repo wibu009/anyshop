@@ -19,7 +19,7 @@ public interface IInventory
     /// <summary>For the receipts. Null if nobody wrote one down.</summary>
     Task<string?> FindAddressAsync(Guid locationId, CancellationToken ct);
 
-    /// <summary>The ID of a location by the name in the settings of the server, even if it has another one now.</summary>
+    /// <summary>The ID of a location by its name.</summary>
     Task<Guid?> FindLocationAsync(string name, CancellationToken ct);
 
     /// <summary>The pieces with these serial numbers. Refused if one of them is not in stock at the location.</summary>

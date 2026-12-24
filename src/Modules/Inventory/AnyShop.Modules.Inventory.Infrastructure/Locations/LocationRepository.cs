@@ -24,5 +24,11 @@ internal sealed class LocationRepository(AnyShopDbContext db) : ILocationReposit
 
     public async Task<IReadOnlyList<Location>> GetAllAsync(CancellationToken ct) => await db.Set<Location>().Where(l => l.Id != Location.InTransitId).OrderBy(l => l.Id).ToListAsync(ct);
 
+    public async Task<IReadOnlyList<Location>> LockAllAsync(CancellationToken ct)
+    {
+        await db.LockRowsAsync<Location>(await db.Set<Location>().Select(l => l.Id).ToListAsync(ct), ct);
+        return await GetAllAsync(ct);
+    }
+
     public void Add(Location location) => db.Add(location);
 }

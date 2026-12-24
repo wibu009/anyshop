@@ -8,6 +8,7 @@ using AnyShop.Modules.Inventory.Application.Reports.GetStockReport;
 using AnyShop.Modules.Inventory.Application.Stock.GetStockLevels;
 using AnyShop.Modules.Inventory.Application.Transfers.GetTransfers;
 using AnyShop.Modules.Orders.Application.Orders.GetOrder;
+using AnyShop.Modules.Orders.Application.Reports.GetSalesReport;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace AnyShop.IntegrationTests.Inventory;
@@ -187,11 +188,68 @@ public sealed class TransferTests : IAsyncLifetime
             returnedLines = new[] { new { orderLineId = swapped.Lines[0].Id, quantity = 1, condition = "Damaged" } },
         });
         Assert.True(exchange.Status == HttpStatusCode.Created, exchange.Body);
+        // The reports of a location show what happened to its goods and its money.
+        Assert.Equal((0m, 160_000m), (await ReturnedAsync(_shop.LocationId), await ReturnedAsync(_second)));
         Assert.Equal((_second, 0m, 3m), (exchange.Read<OrderResponse>().LocationId, await LevelAsync(book, _second), await LevelAsync(book, _shop.LocationId)));
         await _shop.CheckBooksAsync();
     }
 
+    /// <summary>Goods that somebody counts before receiving them would count twice.</summary>
+    [Fact]
+    public async Task Counting_does_not_receive_goods()
+    {
+        var book = await _shop.AddBookAsync(stock: 10);
+        var id = Guid.NewGuid();
+        await SendAsync(id, [new { variantId = book, quantity = 5 }]);
+        await _shop.ReceiveAsync(book, 1, 50_000, locationId: _second);
+        var count = Guid.NewGuid();
+        Assert.Equal(HttpStatusCode.OK, (await _shop.PostAsync("/api/stock-counts", new { id = count, locationId = _second, variantIds = new[] { book } })).Status);
+        await CountAsync(6);
+        Assert.Equal("transfer_open", (await PostAsync()).ErrorCode);
+        await ReceiveAsync(id);
+        await CountAsync(6);
+        Assert.Equal(HttpStatusCode.OK, (await PostAsync()).Status);
+        Assert.Equal((5m, 6m), (await LevelAsync(book, _shop.LocationId), await LevelAsync(book, _second)));
+        await _shop.CheckBooksAsync();
+
+        Task<Reply> CountAsync(int counted) => _shop.Owner.SendAsync(HttpMethod.Put, $"/api/stock-counts/{count}/lines", new { lines = new[] { new { variantId = book, counted } } });
+        Task<Reply> PostAsync() => _shop.PostAsync($"/api/stock-counts/{count}/post", new { });
+    }
+
+    [Fact]
+    public async Task Choosing_the_location_of_the_web_shop_while_goods_leave_is_no_deadlock()
+    {
+        var book = await _shop.AddBookAsync(stock: 50);
+        for (var round = 0; round < 10; round++)
+        {
+            var (from, to) = round % 2 == 0 ? (_shop.LocationId, _second) : (_second, _shop.LocationId);
+            var replies = await Task.WhenAll(SellOnlineAsync(to), SendAsync(Guid.NewGuid(), [new { variantId = book, quantity = 1 }]), SellOnlineAsync(from), SendAsync(Guid.NewGuid(), [new { variantId = book, quantity = 1 }]));
+            Assert.All(replies, r => Assert.True(r.Status is HttpStatusCode.NoContent or HttpStatusCode.Created, r.Body));
+        }
+
+        Task<Reply> SellOnlineAsync(Guid id) => _shop.PostAsync($"/api/locations/{id}/sell-online", new { });
+    }
+
+    /// <summary>Only somebody at the other location, or a person who may write goods off, can say that something is missing.</summary>
+    [Fact]
+    public async Task Nobody_writes_goods_off_by_sending_them_to_themselves()
+    {
+        var book = await _shop.AddBookAsync(stock: 10);
+        var clerk = (await _shop.AddStaffAsync([Permission.MoveStock])).Client;
+        var id = Guid.NewGuid();
+        await SendAsync(id, [new { variantId = book, quantity = 10 }], client: clerk);
+        var line = Assert.Single(await OpenAsync()).Lines[0].Id;
+        Assert.Equal(HttpStatusCode.Forbidden, (await BackAsync(clerk, 0)).Status);
+        Assert.Equal(HttpStatusCode.NoContent, (await BackAsync(clerk, 10)).Status);
+        Assert.Equal(10, await LevelAsync(book, _shop.LocationId));
+
+        Task<Reply> BackAsync(HttpClient client, int quantity) =>
+            client.SendAsync(HttpMethod.Post, $"/api/stock-transfers/{id}/receive", new { cameBack = true, arrived = new[] { new { lineId = line, quantity } } });
+    }
+
     private Task<Reply> SaveAsync(Guid id, string name, string? address) => _shop.PostAsync("/api/locations", new { id, name, address });
+
+    private async Task<decimal> ReturnedAsync(Guid locationId) => (await _shop.GetAsync<SalesReport>($"/api/reports/sales?locationId={locationId}")).Total.Returned;
 
     private Task<Reply> CloseAsync(Guid id) => _shop.PostAsync($"/api/locations/{id}/close", new { });
 

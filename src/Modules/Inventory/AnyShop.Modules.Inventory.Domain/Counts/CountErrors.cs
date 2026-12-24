@@ -20,6 +20,9 @@ public static class CountErrors
     public static Error Impossible(string product, decimal onHand, decimal difference) => Error.Conflict("count_impossible",
         $"The count of \"{product}\" would take {DecimalText.Format(-difference)} away, but only {DecimalText.Format(onHand)} are left. Count it again.");
 
+    public static Error OnItsWay(string product) => Error.Conflict("transfer_open",
+        $"There is more of \"{product}\" than expected, and some of it is on its way to this location. Receive it on the page \"Move goods\", and then count it again.");
+
     public static Error UnknownSerial(string product, string serial) => Error.Conflict("serial_unknown",
         $"The serial number {serial} was counted, but \"{product}\" has no such piece in stock here. Receive it first, or remove it from the count.");
 

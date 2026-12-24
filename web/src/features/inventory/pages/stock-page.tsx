@@ -59,7 +59,7 @@ export function StockPage() {
   const has = (id: string) => levels.data?.some((l) => l.locationId === id && l.onHand !== '0')
   const places = [
     ...(locations.data?.filter((l) => !l.isClosed || has(l.id)) ?? []),
-    ...(has(inTransitId) ? [{ id: inTransitId, name: t('On the way') }] : []),
+    ...(has(inTransitId) ? [{ id: inTransitId, name: t('On the way#goods') }] : []),
   ]
 
   const describe = (product: Product) =>

@@ -12,6 +12,6 @@ internal sealed class GetUnitsEndpoint : IEndpoint
 {
     public void Map(IEndpointRouteBuilder api) =>
         api.MapGet("/stock-units", async (
-            Guid? variantId, bool? inStock, Guid? before, IQueryHandler<GetUnitsQuery, IReadOnlyList<UnitResponse>> handler, CancellationToken ct) =>
-            (await handler.HandleAsync(new GetUnitsQuery(variantId, inStock ?? false, before), ct)).ToOk());
+            Guid? variantId, bool? inStock, Guid? before, string? serial, IQueryHandler<GetUnitsQuery, IReadOnlyList<UnitResponse>> handler, CancellationToken ct) =>
+            (await handler.HandleAsync(new GetUnitsQuery(variantId, inStock ?? false, before, serial), ct)).ToOk());
 }

@@ -129,7 +129,7 @@ namespace AnyShop.Api.Migrations
             // Goods between two locations have a place of their own, so the ledger always adds up.
             migrationBuilder.Sql("""
                 UPDATE locations SET seeded_as = name;
-                INSERT INTO locations (id, name, sells_online) VALUES ('00000000-0000-0000-0000-000000000001', 'On the way (between two locations)', false);
+                INSERT INTO locations (id, name, sells_online) VALUES ('00000000-0000-0000-0000-000000000001', 'On the way (between two locations)', false) ON CONFLICT (id) DO NOTHING;
                 ALTER TABLE stock_transfer_lines ADD CONSTRAINT fk_stock_transfer_lines_variant_id FOREIGN KEY (variant_id) REFERENCES variants (id);
                 CREATE TRIGGER no_delete BEFORE DELETE OR TRUNCATE ON stock_transfers FOR EACH STATEMENT EXECUTE FUNCTION reject_change();
                 """);
@@ -143,6 +143,9 @@ namespace AnyShop.Api.Migrations
 
             migrationBuilder.DropTable(
                 name: "stock_transfers");
+
+            // This only works as long as no goods were ever sent. The ledger is never deleted.
+            migrationBuilder.Sql("DELETE FROM locations WHERE id = '00000000-0000-0000-0000-000000000001';");
 
             migrationBuilder.DropColumn(
                 name: "address",

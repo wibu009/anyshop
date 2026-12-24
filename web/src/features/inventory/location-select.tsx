@@ -4,7 +4,7 @@ import { Field } from '../../shared/ui/field'
 import { t } from '../../shared/i18n/t'
 
 /** The name of any location, also of one that is closed. */
-export const locationName = (locations: Location[] | undefined, id: string) => (id === inTransitId ? t('On the way') : locations?.find((l) => l.id === id)?.name)
+export const locationName = (locations: Location[] | undefined, id: string) => (id === inTransitId ? t('On the way#goods') : locations?.find((l) => l.id === id)?.name)
 
 export function LocationSelect(props: {
   locations?: Location[]

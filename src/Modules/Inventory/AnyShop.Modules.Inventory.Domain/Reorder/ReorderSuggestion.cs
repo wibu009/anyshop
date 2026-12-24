@@ -12,7 +12,7 @@ public enum SuggestionStatus
     Ordered,
     Dismissed,
 
-    /// <summary>A newer suggestion for the same product took its place.</summary>
+    /// <summary>A newer suggestion for the same product took its place, or its location is closed.</summary>
     Replaced,
 }
 

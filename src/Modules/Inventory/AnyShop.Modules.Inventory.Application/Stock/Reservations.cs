@@ -18,7 +18,7 @@ internal sealed class Reservations(IStockRepository stock, TimeProvider clock)
         var units = await GetUnitsAsync(lines.Select(l => l.UnitId), ct);
         foreach (var line in lines)
         {
-            if (line.UnitId is { } unitId && !units[unitId].TryReserve(locationId, orderId))
+            if (line.UnitId is { } unitId && (await stock.FindActiveReservationAsync(unitId, ct) is not null || !units[unitId].TryReserve(locationId, orderId)))
             {
                 return StockErrors.SerialNotInStock(units[unitId].Serial);
             }

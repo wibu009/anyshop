@@ -20,13 +20,13 @@ internal sealed class SellOnlineFromCommandHandler(ILocationRepository locations
             return AccessErrors.PeopleOnly;
         }
 
-        var all = await locations.GetAllAsync(ct);
+        var all = await locations.LockAllAsync(ct);
         if (all.SingleOrDefault(l => l.Id == command.LocationId) is not { } chosen || !access.Get().CanUse(chosen.Id))
         {
             return LocationErrors.NotChosen;
         }
 
-        if ((await locations.LockAsync(chosen.Id, ct))!.ClosedAt is not null)
+        if (chosen.ClosedAt is not null)
         {
             return LocationErrors.Closed;
         }

@@ -1,8 +1,10 @@
 using AnyShop.Common.Application;
+using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Catalog.Contracts;
+using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Inventory.Application.Stock;
 using AnyShop.Modules.Inventory.Contracts;
 using AnyShop.Modules.Inventory.Domain.Locations;
@@ -13,7 +15,7 @@ using AnyShop.Modules.Inventory.Domain.WriteOffs;
 namespace AnyShop.Modules.Inventory.Application.Transfers.ReceiveTransfer;
 
 internal sealed class ReceiveTransferCommandHandler(
-    ITransferRepository transfers, IWriteOffRepository writeOffs, StockKeeper keeper, Reservations reservations, IInventory inventory, ICatalog catalog, ICurrentActor currentActor,
+    ITransferRepository transfers, IWriteOffRepository writeOffs, StockKeeper keeper, Reservations reservations, IInventory inventory, ICatalog catalog, ICurrentActor currentActor, ICurrentAccess access, IAuditLog audit,
     TimeProvider clock) : ICommandHandler<ReceiveTransferCommand, Guid>
 {
     public async Task<Result<Guid>> HandleAsync(ReceiveTransferCommand command, CancellationToken ct)
@@ -74,6 +76,14 @@ internal sealed class ReceiveTransferCommandHandler(
         var missing = Lines(l => l.Quantity - l.Arrived!.Value);
         if (missing.Count > 0)
         {
+            // Somebody at the other location sees what is missing. Without them, it is an ordinary write-off.
+            if (command.CameBack && !access.Get().Has(Permission.AdjustStock))
+            {
+                return TransferErrors.LossNeedsPermission;
+            }
+
+            audit.Record(new AuditEvent("transfer.lost", "Transfer", transfer.Id.ToString(),
+                $"Goods got lost between two locations: {string.Join(", ", missing.Select(l => $"{DecimalText.Format(l.Quantity)} × {l.Variant.Label}"))}"));
             var lossId = Guid.CreateVersion7();
             writeOffs.Add(StockWriteOff.Create(lossId, Location.InTransitId, WriteOffReason.Lost, "It did not arrive at the other location",
                 missing.Select(l => StockWriteOffLine.Create(l.Variant.Id, l.UnitId, l.Quantity, l.UnitCost)), currentActor.Get(), transfer.Fingerprint, clock.GetUtcNow()));

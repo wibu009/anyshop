@@ -26,6 +26,7 @@ internal sealed class ReorderEndpoints : IEndpoint
            ("reservedForOrders"), and since when the shop has it ("firstReceivedAt"). Leave out what sells slowly and what will last.
            "lastSuggestion" says what became of the last suggestion. If it was accepted or ordered, and "lastReceivedAt" is older than that, the
            goods are on their way: do not suggest them again. If it was dismissed, suggest it again only if much has changed since.
+           "onItsWay" is what another location of the shop has sent already. Count it like stock.
         3. POST /api/work/reorder/suggestions with {"suggestions":[{"variantId":"...","locationId":"...","quantity":"12","reason":"..."}]},
            at most 200 at once. The reason is one sentence for the person who decides, with the numbers you used.
 

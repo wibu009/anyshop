@@ -24,11 +24,11 @@ internal sealed class ReturnedLine
 /// <summary>What came back, line by line. The sales report and the books both use it, so they always have the same amounts.</summary>
 internal static class ReturnedGoods
 {
-    public static IQueryable<ReturnedLine> Between(IReadDb db, IQueryable<Order> orders, DateTimeOffset from, DateTimeOffset before, int decimals)
+    public static IQueryable<ReturnedLine> Between(IReadDb db, IQueryable<Return> returns, DateTimeOffset from, DateTimeOffset before, int decimals)
     {
         var earlier = db.Query<Return>().SelectMany(r => r.Lines, (r, l) => new { At = r.CreatedAt, l.OrderLineId, l.Quantity });
-        return db.Query<Return>().Where(r => r.CreatedAt >= from && r.CreatedAt < before)
-            .Join(orders, r => r.OrderId, o => o.Id, (r, o) => new { r.Id, r.CreatedAt, r.Lines, OrderId = o.Id, o.Number, WasSold = o.HandedOverAt != null })
+        return returns.Where(r => r.CreatedAt >= from && r.CreatedAt < before)
+            .Join(db.Query<Order>(), r => r.OrderId, o => o.Id, (r, o) => new { r.Id, r.CreatedAt, r.Lines, OrderId = o.Id, o.Number, WasSold = o.HandedOverAt != null })
             .SelectMany(r => r.Lines, (r, l) => new { r.Id, At = r.CreatedAt, r.OrderId, r.Number, r.WasSold, Line = l })
             .Join(db.Query<OrderLine>(), x => x.Line.OrderLineId, l => l.Id, (x, l) => new
             {

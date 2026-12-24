@@ -4,6 +4,8 @@ import { can, useUser } from '../../account/user-context'
 import { OnlineWork } from '../../online/online-work'
 import { BankRefunds, RemoveDetails } from '../../payments/bank-refunds'
 import { methods } from '../../payments/methods'
+import { locationName } from '../../inventory/location-select'
+import type { Location } from '../../inventory/types'
 import type { Order, OrderLine } from '../types'
 import { useLoad } from '../../../shared/hooks/use-load'
 import { formatMoney, formatNumber, formatTime } from '../../../shared/lib/format'
@@ -25,6 +27,7 @@ export function OrderPage({ id }: { id: string }) {
   const [changed, setChanged] = useState<Order>()
   const order = changed ?? loaded
   const user = useUser()
+  const locations = useLoad<Location[]>('/locations')
   const [message, setMessage] = useState('')
   if (!order) return <ErrorBox error={error} />
 
@@ -38,6 +41,12 @@ export function OrderPage({ id }: { id: string }) {
       <dl>
         <dt>{t('Time')}</dt>
         <dd>{formatTime(order.createdAt)}</dd>
+        {locations.data && locations.data.length > 1 && (
+          <>
+            <dt>{t('Location')}</dt>
+            <dd>{locationName(locations.data, order.locationId)}</dd>
+          </>
+        )}
         {!order.online && (
           <>
             <dt>{order.offline ? t('Sent by') : t('Sold by')}</dt>
@@ -234,6 +243,7 @@ export function OrderPage({ id }: { id: string }) {
                 {r.lines
                   .map((l) => `${formatNumber(l.quantity)} × ${lineName(l.orderLineId)} (${conditions[l.condition] ?? l.condition})`)
                   .join(', ')}
+                {r.locationId !== order.locationId && ` ${t('at {place}', { place: locationName(locations.data, r.locationId) ?? '' })}`}
                 {t(', {amount}, taken back by', { amount: formatMoney(r.amount, order.currency) })}{' '}<ActorName actor={r.actor} />
                 {r.exchangedFor && (
                   <>

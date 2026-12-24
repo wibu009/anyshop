@@ -17,7 +17,8 @@ internal sealed class Availability(IReadDb db) : IAvailability
             {
                 l.VariantId,
                 Quantity = l.OnHand - l.Reserved - db.Query<StockUnit>().Count(
-                    u => u.VariantId == l.VariantId && u.LocationId == l.LocationId && u.Status == UnitStatus.InStock && u.Price != null),
+                    u => u.VariantId == l.VariantId && u.LocationId == l.LocationId && u.Status == UnitStatus.InStock
+                        && (u.Price != null || db.Query<StockReservation>().Any(r => r.UnitId == u.Id && r.ClosedAt == null))),
             })
             .Where(l => l.Quantity > 0).ToDictionaryAsync(l => l.VariantId, l => l.Quantity, ct);
 }

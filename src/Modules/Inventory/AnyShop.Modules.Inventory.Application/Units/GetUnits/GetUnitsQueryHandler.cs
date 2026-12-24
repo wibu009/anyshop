@@ -2,6 +2,7 @@ using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Data;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain.Results;
+using AnyShop.Modules.Inventory.Contracts;
 using AnyShop.Modules.Inventory.Domain.Stock;
 using Microsoft.EntityFrameworkCore;
 
@@ -24,6 +25,12 @@ internal sealed class GetUnitsQueryHandler(IReadDb db, ICurrentAccess currentAcc
         if (query.InStockOnly)
         {
             units = units.Where(u => u.Status == UnitStatus.InStock);
+        }
+
+        if (query.Serial is not null)
+        {
+            var serial = SerialNumber.Clean(query.Serial);
+            units = units.Where(u => u.Serial == serial);
         }
 
         if (query.Before is { } before)

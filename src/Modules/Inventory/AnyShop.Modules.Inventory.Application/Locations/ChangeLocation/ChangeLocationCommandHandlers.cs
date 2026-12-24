@@ -7,6 +7,7 @@ using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Inventory.Contracts;
 using AnyShop.Modules.Inventory.Domain.Counts;
 using AnyShop.Modules.Inventory.Domain.Locations;
+using AnyShop.Modules.Inventory.Domain.Reorder;
 using AnyShop.Modules.Inventory.Domain.Stock;
 using AnyShop.Modules.Inventory.Domain.Transfers;
 using Microsoft.EntityFrameworkCore;
@@ -25,6 +26,12 @@ internal sealed class SaveLocationCommandHandler(ILocationRepository locations, 
         }
 
         var existing = await locations.LockAsync(command.Id, ct);
+        // Whoever only works at some locations neither changes the others nor adds one that they could not see.
+        if (existing is null ? access.Get().LocationIds is not null : !access.Get().CanUse(existing.Id))
+        {
+            return LocationErrors.NotYours;
+        }
+
         if (existing is null && (!command.IsNew || command.Id == Guid.Empty || command.Id == Location.InTransitId))
         {
             return LocationErrors.NotFound;
@@ -79,7 +86,7 @@ internal sealed class SaveLocationCommandHandler(ILocationRepository locations, 
 }
 
 internal sealed class CloseLocationCommandHandler(
-    ILocationRepository locations, IReadDb db, IEnumerable<ILocationUse> uses, ICurrentAccess access, IAuditLog audit, TimeProvider clock)
+    ILocationRepository locations, IReorderRepository suggestions, IReadDb db, IEnumerable<ILocationUse> uses, ICurrentAccess access, IAuditLog audit, TimeProvider clock)
     : ICommandHandler<CloseLocationCommand, Guid>
 {
     public async Task<Result<Guid>> HandleAsync(CloseLocationCommand command, CancellationToken ct)
@@ -89,7 +96,7 @@ internal sealed class CloseLocationCommandHandler(
             return AccessErrors.PeopleOnly;
         }
 
-        if (await locations.LockAsync(command.Id, ct) is not { } location)
+        if (await locations.LockAsync(command.Id, ct) is not { } location || !access.Get().CanUse(location.Id))
         {
             return LocationErrors.NotFound;
         }
@@ -104,6 +111,11 @@ internal sealed class CloseLocationCommandHandler(
             if (await FindReasonAsync(location, ct) is { } reason)
             {
                 return LocationErrors.StillInUse(reason);
+            }
+
+            foreach (var suggestion in await suggestions.GetOpenAtAsync(location.Id, ct))
+            {
+                suggestion.Replace();
             }
 
             location.Close(clock.GetUtcNow());
