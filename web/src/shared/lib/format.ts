@@ -5,6 +5,8 @@ export interface Shop {
   currencyDecimals: number
   numberFormat: string
   currencyDisplay: string
+  /** Only for people who work here. Visitors of the web shop see their own time. */
+  timeZone?: string
 }
 
 let shop: Shop = { name: '', currency: '', currencyDecimals: 2, numberFormat: '1,234.56', currencyDisplay: 'Code' }
@@ -45,4 +47,8 @@ export function formatMoney(value: string, currency?: string) {
 }
 
 export const formatTime = (value: string) =>
-  new Date(value).toLocaleString('en', { dateStyle: 'medium', timeStyle: 'short' })
+  new Date(value).toLocaleString('en', { dateStyle: 'medium', timeStyle: 'short', timeZone: shop.timeZone })
+
+/** The same moment, in a form that every spreadsheet understands. */
+export const formatSheetTime = (value: string) =>
+  new Date(value).toLocaleString('sv', { dateStyle: 'short', timeStyle: 'short', timeZone: shop.timeZone })

@@ -1,13 +1,13 @@
-using AnyShop.Common.Application.Access;
-using AnyShop.Modules.Identity.Contracts;
-using AnyShop.Modules.Orders.Application.CounterSales;
 using System.Collections.ObjectModel;
+using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Data;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Catalog.Contracts;
 using AnyShop.Modules.Configuration.Contracts;
+using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Inventory.Contracts;
+using AnyShop.Modules.Orders.Application.CounterSales;
 using AnyShop.Modules.Orders.Application.Offline.SyncSale;
 using AnyShop.Modules.Orders.Domain.Offline;
 using AnyShop.Modules.Orders.Domain.Orders;
@@ -64,7 +64,7 @@ internal sealed class OfflineBooks(
             .Select(id => $"{variants.Value[id].Label}: it was counted after this sale and before the sale arrived, so the goods may have left the stock twice. Count them again."));
         var returnDays = await settings.GetAsync(OrderSettings.ReturnDays, ct);
         var order = Order.SellAtCounter(sale.Id, await TakeNumberAsync(sale, till, content.Number!.Trim(), problems, ct), till.LocationId, currency, lines.Value,
-            new SaleTerms(content.PricesIncludeTax.Value, returnDays > 0 ? soldAt.AddDays((double)returnDays) : null),
+            new SaleTerms(content.PricesIncludeTax.Value, returnDays > 0 ? (await BusinessCalendar.LoadAsync(settings, ct)).EndAfter(soldAt, (int)returnDays) : null),
             string.IsNullOrWhiteSpace(content.DiscountReason) ? null : content.DiscountReason.Trim(), exchangeReturnId: null, access.Get().Actor, sale.Fingerprint, soldAt);
         if (order.Total != sale.Total)
         {

@@ -148,7 +148,7 @@ export function OfflineSell({ remembered, onLeave }: { remembered: Remembered; o
         },
         receipt: {
           number, currency: shop.currency, total: quote.total, createdAt: soldAt.toISOString(), discount: quote.discount, tax: quote.tax, exchangedFrom: null,
-          returnableUntil: list.returnDays > 0 ? new Date(soldAt.getTime() + list.returnDays * 86_400_000).toISOString() : null,
+          returnableUntil: list.returnEnds.find((end) => soldAt < new Date(end.soldBefore))?.until ?? null,
           lines: quote.lines.map((l, i) => {
             const item = prices.details.get(l.variantId)!
             return { ...l, id: String(i), productName: item.productName, options: item.options, orderDiscount: '0' }

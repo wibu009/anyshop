@@ -54,4 +54,7 @@ public enum Permission
 
     /// <summary>Decide about sales without a connection that do not fit (rule 8).</summary>
     ReviewOfflineSales,
+
+    /// <summary>See what the shop sold and what is in stock. The profit also needs <see cref="ViewCosts"/>.</summary>
+    ViewReports,
 }

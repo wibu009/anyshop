@@ -29,7 +29,8 @@ export interface PriceList {
   pricesIncludeTax: boolean
   maxDiscountPercent: Decimal
   discountReasonRequired: boolean
-  returnDays: number
+  /** One for each day on which the till can sell: what was sold before the first moment can come back until the second. */
+  returnEnds: { soldBefore: string; until: string }[]
   receiptHeader: string
   receiptFooter: string
   receiptPaper: string

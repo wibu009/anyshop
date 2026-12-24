@@ -2046,6 +2046,10 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("fulfillment_status");
 
+                    b.Property<DateTimeOffset?>("HandedOverAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("handed_over_at");
+
                     b.Property<bool>("IsOnTheWay")
                         .HasColumnType("boolean")
                         .HasColumnName("is_on_the_way");
@@ -2144,6 +2148,9 @@ namespace AnyShop.Api.Migrations
                     b.HasIndex("FoundTrackingHash")
                         .IsUnique()
                         .HasDatabaseName("ix_orders_found_tracking_hash");
+
+                    b.HasIndex("HandedOverAt")
+                        .HasDatabaseName("ix_orders_handed_over_at");
 
                     b.HasIndex("Number")
                         .IsUnique()

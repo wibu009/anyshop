@@ -1,9 +1,12 @@
+using System.Globalization;
+using System.Text.Json.Serialization;
 using AnyShop.Api.Extensions;
 using AnyShop.Api.Middleware;
 using AnyShop.Common.Application.Serialization;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Presentation.Endpoints;
 using AnyShop.Modules.Catalog.Infrastructure;
+using AnyShop.Modules.Configuration.Contracts;
 using AnyShop.Modules.Configuration.Infrastructure;
 using AnyShop.Modules.Identity.Application.Accounts;
 using AnyShop.Modules.Identity.Infrastructure;
@@ -14,7 +17,10 @@ using AnyShop.Modules.Orders.Infrastructure;
 using AnyShop.Modules.Payments.Infrastructure;
 using AnyShop.Modules.Payments.Infrastructure.Gateways;
 using AnyShop.Modules.Storefront.Infrastructure;
-using System.Text.Json.Serialization;
+
+// Every server works the same, whatever language it has.
+CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+ShopFormat.CheckTimeZones();
 
 var builder = WebApplication.CreateBuilder(args);
 

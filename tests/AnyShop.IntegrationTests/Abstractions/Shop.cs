@@ -4,6 +4,7 @@ using System.Text.Json;
 using AnyShop.Common.Application.Access;
 using AnyShop.Modules.Catalog.Application.ProductTypes;
 using AnyShop.Modules.Catalog.Application.Products;
+using AnyShop.Modules.Configuration.Contracts;
 using AnyShop.Modules.Identity.Application.Roles;
 using AnyShop.Modules.Identity.Application.Security;
 using AnyShop.Modules.Identity.Application.Staff;
@@ -58,6 +59,10 @@ public sealed class Shop : IAsyncLifetime
             name = "Book", attributes = new[] { new { key = "a1", name = "Author", kind = "Text", required = true } },
         });
     }
+
+    /// <summary>The end of a business day of a shop that never changed its time zone.</summary>
+    public static DateTimeOffset EndAfter(DateTimeOffset moment, int days) =>
+        new BusinessCalendar(TimeZoneInfo.FindSystemTimeZoneById("Asia/Ho_Chi_Minh"), 0).EndAfter(moment, days);
 
     public async ValueTask DisposeAsync()
     {

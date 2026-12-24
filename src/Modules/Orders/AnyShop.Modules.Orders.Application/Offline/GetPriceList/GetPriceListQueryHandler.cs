@@ -31,11 +31,12 @@ internal sealed class GetPriceListQueryHandler(
         }
 
         var now = clock.GetUtcNow();
+        var goodUntil = now.AddHours((double)await settings.GetAsync(OrderSettings.OfflineHours, ct));
         return new TillState(till.Status.ToString(), till.Name, new PriceList(
-            till.Prefix, till.LocationId, now, now.AddHours((double)await settings.GetAsync(OrderSettings.OfflineHours, ct)),
+            till.Prefix, till.LocationId, now, goodUntil,
             await settings.GetAsync(OrderSettings.PricesIncludeTax, ct),
             Math.Min(await settings.GetAsync(OrderSettings.MaxDiscountPercent, ct), access.Get().MaxDiscountPercent),
-            await settings.GetAsync(OrderSettings.DiscountReasonRequired, ct), (int)await settings.GetAsync(OrderSettings.ReturnDays, ct),
+            await settings.GetAsync(OrderSettings.DiscountReasonRequired, ct), await GetReturnEndsAsync(now, goodUntil, ct),
             await settings.GetAsync(OrderSettings.ReceiptHeader, ct), await settings.GetAsync(OrderSettings.ReceiptFooter, ct),
             await settings.GetAsync(OrderSettings.ReceiptPaper, ct),
             [
@@ -43,5 +44,23 @@ internal sealed class GetPriceListQueryHandler(
                     v.Variant.Price, v.Variant.TaxRate, v.Variant.HasSerials, v.Variant.IsArchived)),
             ],
             [.. (await inventory.GetFreeUnitsAsync(till.LocationId, ct)).Select(u => new PriceListPiece(u.VariantId, u.Serial, u.Price))]));
+    }
+
+    private async Task<IReadOnlyList<ReturnEnd>> GetReturnEndsAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken ct)
+    {
+        var days = (int)await settings.GetAsync(OrderSettings.ReturnDays, ct);
+        if (days == 0)
+        {
+            return [];
+        }
+
+        var calendar = await BusinessCalendar.LoadAsync(settings, ct);
+        var ends = new List<ReturnEnd>();
+        for (var day = calendar.DayOf(from); day <= calendar.DayOf(to); day = day.AddDays(1))
+        {
+            ends.Add(new ReturnEnd(calendar.StartOf(day.AddDays(1)), calendar.EndAfter(calendar.StartOf(day), days)));
+        }
+
+        return ends;
     }
 }

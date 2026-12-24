@@ -84,7 +84,7 @@ An order has three separate statuses because payment and delivery do not happen 
 - 7.5 A `Serial` return must match a unit sold on that order. If the shop bought the unit back and sold it again, only the new order can return it.
 - 7.6 Cash is handled in a shift, so without an open one, cash is neither taken nor paid out. Each cash register has at most one open shift. Expected cash is the opening float, plus cash sales and cash added, minus cash refunds and cash removed. The counted difference is recorded, not hidden. A refund or removal of more cash than expected in the drawer is refused; add cash first.
 - 7.7 A closed shift does not change. A later refund belongs to the current shift.
-- 7.8 A shop can limit the days in which goods can come back. The moment it ends, counted in whole days from the time of the sale, or of the delivery of an online order, is copied to the order. Once the shop has a time zone (10.5), it becomes the end of the last business day. A person whose role allows it can make an exception, which goes to the audit log.
+- 7.8 A shop can limit the days in which goods can come back. The moment it ends, the end of the last business day (10.5), counted from the day of the sale, or of the delivery of an online order, is copied to the order. A person whose role allows it can make an exception, which goes to the audit log.
 
 ## 8. Offline sales
 
@@ -110,7 +110,7 @@ An order has three separate statuses because payment and delivery do not happen 
 - 10.2 When a customer's data must be deleted, remove or anonymize personal details and keep the transaction records the shop is required to keep.
 - 10.3 An issued electronic invoice is never edited or deleted. Corrections go through the invoice provider and refer to the original. Check the current local rules when building the connector.
 - 10.4 A failed invoice request does not undo a sale. It is retried and shown to the owner.
-- 10.5 Times are stored in UTC. The shop's time zone and closing hour decide the business day.
+- 10.5 Times are stored in UTC. The shop's time zone and closing hour decide the business day. In reports, a sale counts on the day the customer got the goods, and a return on the day it came back. Net sales are without tax. The cost of goods that came back broken or got lost stays with the shop.
 - 10.6 Every order, payment, refund, return, goods receipt, movement and audit entry records its actor: type (`Human`, `AiAgent`, `Integration` or `System`), ID, and the person it acted for, if any.
 - 10.7 The name, phone number and address of an online order are kept apart from the order. People without the permission to see them get a masked phone number and no address. Removing them (10.2) also removes the words of the bank next to a transfer, bank accounts, tracking codes and the reasons people typed. It has to wait while the shop owes the customer money.
 

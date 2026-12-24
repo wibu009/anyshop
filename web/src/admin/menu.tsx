@@ -40,6 +40,7 @@ const groups: [name: string, entries: Entry[]][] = [
       ['write-off', 'Damaged or lost', (u) => can(u, 'AdjustStock')],
       ['ledger', 'Stock ledger', (u) => can(u, 'ViewLedger')],
       ['suppliers', 'Suppliers', (u) => can(u, 'ReceiveGoods')],
+      ['reports', 'Reports', (u) => can(u, 'ViewReports')],
     ],
   ],
   [
