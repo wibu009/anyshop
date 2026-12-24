@@ -14,6 +14,8 @@ namespace AnyShop.IntegrationTests.Accounting;
 /// <summary>The milestone 22 acceptance check: the bank book says the same as the statement of the bank, and nothing counts twice.</summary>
 public sealed class MoneyTests : IAsyncLifetime
 {
+    /// <summary>The page sends no day for cash.</summary>
+    private static readonly DateOnly? Dayless = DateOnly.MinValue;
     private Shop _shop = null!;
     private Guid _supplier;
 
@@ -111,7 +113,7 @@ public sealed class MoneyTests : IAsyncLifetime
             MoveAsync("CashToBank", 1), MoveAsync("CashToBank", 0, drawer: _shop.ShiftId), MoveAsync("CashToBank", 1, drawer: _shop.ShiftId, day: today.AddDays(-1)),
             MoveAsync("MoneyIn", 1, text: "x", day: today.AddDays(1)), MoveAsync("MoneyIn", 1), MoveAsync("GatewayPayout", 100, fee: 101), MoveAsync("SupplierPayment", 1, paidFrom: "Bank"),
             MoveAsync("SupplierPayment", 1, paidFrom: "Bank", supplier: Guid.NewGuid()), MoveAsync("SupplierPayment", 1, supplier: _supplier), MoveAsync("SupplierPayment", 1, paidFrom: "Drawer", supplier: _supplier),
-            MoveAsync("Stolen", 1), ReceiveAsync(await _shop.AddBookAsync(), 1, 1, "Later", noSupplier: true), ReceiveAsync(await _shop.AddBookAsync(), 1, 1, "Drawer"),
+            MoveAsync("Stolen", 1), ReceiveAsync(await _shop.AddBookAsync(), 1, 1, "Later", noSupplier: true), ReceiveAsync(await _shop.AddBookAsync(), 1, 1, "Bank", noSupplier: true), ReceiveAsync(await _shop.AddBookAsync(), 1, 1, "Drawer"),
         })
         {
             Assert.Equal(HttpStatusCode.BadRequest, (await refused).Status);
@@ -136,6 +138,58 @@ public sealed class MoneyTests : IAsyncLifetime
         await OkAsync(ReverseAsync(id, drawer: null));
         Assert.Equal(Today(), (await MoneyAsync()).Moves[0].Day);
         Assert.Empty((await BooksAsync(today, today)).Closed.Single().Changes);
+    }
+
+    /// <summary>The browser repeats a request whose answer got lost, and that can be on the next day.</summary>
+    [Fact]
+    public async Task Cash_that_moved_before_midnight_does_not_move_again_after_it()
+    {
+        var (toBank, toSupplier) = (Guid.NewGuid(), Guid.NewGuid());
+        Task<Reply> CashAsync() => MoveAsync("CashToBank", 300_000, drawer: _shop.ShiftId, id: toBank, day: Dayless);
+        Task<Reply> PayAsync() => MoveAsync("SupplierPayment", 100_000, paidFrom: "Drawer", supplier: _supplier, drawer: _shop.ShiftId, id: toSupplier, day: Dayless);
+        await OkAsync(CashAsync());
+        await OkAsync(PayAsync());
+        _shop.Factory.Clock.Skip(TimeSpan.FromHours(24));
+        await _shop.Owner.SignInAsync(ShopFactory.OwnerEmail, ShopFactory.OwnerPassword);
+        await OkAsync(CashAsync());
+        await OkAsync(PayAsync());
+        var money = await MoneyAsync();
+        Assert.Equal((300_000m, 600_000m), (Balance(money, "Bank"), Balance(money, "Cash")));
+        Assert.Equal(2, await _shop.CountAsync("money_moves"));
+    }
+
+    [Fact]
+    public async Task Cash_stays_with_the_people_of_its_location_and_leaves_a_trace()
+    {
+        var (elsewhere, payment) = (await _shop.AddLocationAsync(), Guid.NewGuid());
+        await OkAsync(MoveAsync("SupplierPayment", 200_000, paidFrom: "Drawer", supplier: _supplier, drawer: _shop.ShiftId, id: payment));
+        Assert.Equal(1, await _shop.CountAsync("audit_entries", "action = 'cash.removed'"));
+        var stranger = (await _shop.AddStaffAsync([Permission.PaySuppliers, Permission.ManageCash], locationId: elsewhere)).Client;
+        var far = Guid.NewGuid();
+        await OkAsync(stranger.SendAsync(HttpMethod.Post, "/api/cash-shifts", new { id = far, locationId = elsewhere, register = "Far", openingFloat = 0 }));
+        Assert.Equal(HttpStatusCode.NotFound, (await stranger.SendAsync(HttpMethod.Post, $"/api/money/moves/{payment}/reverse", new { id = Guid.NewGuid(), reason = "Mine now", cashShiftId = far })).Status);
+
+        // The books are for the whole shop, whatever somebody may do at one location.
+        var keeper = (await _shop.AddStaffAsync([Permission.KeepBooks])).Client;
+        Assert.Equal(HttpStatusCode.Forbidden, (await keeper.SendAsync(HttpMethod.Get, "/api/suppliers/debts")).Status);
+        Assert.Equal(HttpStatusCode.Forbidden, (await keeper.SendAsync(HttpMethod.Get, $"/api/suppliers/{_supplier}/account")).Status);
+
+        // An emoji where the words are cut.
+        await OkAsync(MoveAsync("CashToBank", 1_000, drawer: _shop.ShiftId, text: new string('x', 175) + "😀" + new string('y', 20)));
+        await _shop.CheckBooksAsync();
+    }
+
+    /// <summary>A form that adds goods and expenses must not count the price difference, because it is in the goods already.</summary>
+    [Theory]
+    [InlineData("gb-vat", "Box 7: total purchases without VAT")]
+    [InlineData("sg-gst", "Box 5: taxable purchases")]
+    public async Task Purchases_count_what_the_supplier_gave_for_goods_that_went_back(string pack, string box)
+    {
+        var book = await _shop.AddBookAsync();
+        await OkAsync(ReceiveAsync(book, 10, 40_000, "Later"));
+        await OkAsync(SpendAsync(30_000, "Bank"));
+        await OkAsync(_shop.PostAsync("/api/supplier-returns", new { id = Guid.NewGuid(), supplierId = _supplier, locationId = _shop.LocationId, lines = new[] { new { variantId = book, quantity = 4 } }, credit = 100_000 }));
+        Assert.Equal(330_000, Figure(await _shop.GetAsync<BooksResponse>($"/api/books?pack={pack}"), box));
     }
 
     [Fact]
@@ -230,7 +284,7 @@ public sealed class MoneyTests : IAsyncLifetime
 
     private Task<Reply> MoveAsync(
         string kind, decimal amount, decimal? fee = null, string? paidFrom = null, Guid? supplier = null, Guid? drawer = null, string? text = null, string? document = null, DateOnly? day = null, Guid? id = null) =>
-        _shop.PostAsync("/api/money/moves", new { id = id ?? Guid.NewGuid(), day = day ?? Today(), kind, amount, fee, paidFrom, supplierId = supplier, cashShiftId = drawer, text, document });
+        _shop.PostAsync("/api/money/moves", new { id = id ?? Guid.NewGuid(), day = day == Dayless ? (DateOnly?)null : day ?? Today(), kind, amount, fee, paidFrom, supplierId = supplier, cashShiftId = drawer, text, document });
 
     private Task<Reply> ReverseAsync(Guid moveId, Guid? drawer, Guid? id = null) => _shop.PostAsync($"/api/money/moves/{moveId}/reverse", new { id = id ?? Guid.NewGuid(), reason = "A mistake", cashShiftId = drawer });
 

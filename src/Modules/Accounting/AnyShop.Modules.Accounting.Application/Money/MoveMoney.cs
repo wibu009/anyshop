@@ -16,7 +16,7 @@ namespace AnyShop.Modules.Accounting.Application.Money;
 
 /// <summary>Writes down that money went from one account to another, or to a supplier.</summary>
 /// <param name="Id">Chosen by the client, so it can repeat the command safely (rule 5.9).</param>
-/// <param name="Day">In the statement of the bank. Today if cash moves.</param>
+/// <param name="Day">In the statement of the bank. Cash always moves today, so it needs none.</param>
 /// <param name="Amount">With the fee.</param>
 /// <param name="Fee">What a payment gateway kept.</param>
 /// <param name="PaidFrom">Only for suppliers.</param>
@@ -70,18 +70,16 @@ internal sealed class MoveMoneyCommandHandler(MoneyDesk desk, IBookRepository bo
             return AccessErrors.NotAllowed;
         }
 
-        if (!isForSupplier && !access.SeesWholeShop())
+        // Suppliers belong to the whole shop, so whoever may pay them needs no other location.
+        if (!access.SeesWholeShop() && !(isForSupplier && access.Get().Has(Permission.PaySuppliers)))
         {
             return BookErrors.WholeShop;
         }
 
-        var today = (await BusinessCalendar.LoadAsync(settings, ct)).DayOf(clock.GetUtcNow());
         var movesCash = command.Kind is MoneyMoveKind.CashToBank or MoneyMoveKind.BankToCash || (isForSupplier && command.PaidFrom == PaidFrom.Drawer);
         var checks = new InputChecks();
         RequestFingerprint.CheckId(checks, command.Id);
         checks.That(command.Kind is { } kind && Enum.IsDefined(kind), "kind", "Choose what happened with the money.");
-        checks.That(command.Day is { } on && on <= today && on >= today.AddYears(-10), "day", "Choose the day in the statement of the bank. It cannot be in the future.");
-        checks.That(!movesCash || command.Day == today, "day", "Cash moves today, so the drawer holds the right amount.");
         currency.CheckUnitAmount(checks, command.Amount, "amount", "The amount");
         checks.That(command.Amount != 0, "amount", "The amount must be more than zero.");
         if (command.Kind == MoneyMoveKind.GatewayPayout)
@@ -107,6 +105,19 @@ internal sealed class MoveMoneyCommandHandler(MoneyDesk desk, IBookRepository bo
             return RequestFingerprint.Compare(existing.Fingerprint, fingerprint);
         }
 
+        // Only now, because a day can end between a request and its repetition after a lost answer.
+        var today = (await BusinessCalendar.LoadAsync(settings, ct)).DayOf(clock.GetUtcNow());
+        if (movesCash && command.Day is not null && command.Day != today)
+        {
+            return Error.InvalidField("day", "Cash moves today, so the drawer holds the right amount.");
+        }
+
+        var day = movesCash ? today : command.Day;
+        if (day is null || day > today || day < today.AddYears(-10))
+        {
+            return Error.InvalidField("day", "Choose the day in the statement of the bank. It cannot be in the future.");
+        }
+
         string? partner = null;
         if (isForSupplier && (command.SupplierId is not { } supplierId || (partner = await suppliers.FindAsync(supplierId, ct)) is null))
         {
@@ -118,12 +129,12 @@ internal sealed class MoveMoneyCommandHandler(MoneyDesk desk, IBookRepository bo
             return BookErrors.NoDrawer;
         }
 
-        return await desk.WriteAsync(command.Id, command.Day!.Value, command.Kind!.Value, command.Amount!.Value, command.Kind == MoneyMoveKind.GatewayPayout ? command.Fee ?? 0 : 0,
+        return await desk.WriteAsync(command.Id, day.Value, command.Kind!.Value, command.Amount!.Value, command.Kind == MoneyMoveKind.GatewayPayout ? command.Fee ?? 0 : 0,
             isForSupplier ? command.PaidFrom : null, isForSupplier ? command.SupplierId : null, partner, movesCash ? command.CashShiftId : null, text, document, fingerprint, ct);
     }
 }
 
-internal sealed class ReverseMoveCommandHandler(MoneyDesk desk, IBookRepository books, ICurrentAccess access, ISettings settings, TimeProvider clock) : ICommandHandler<ReverseMoveCommand, SaveOutcome>
+internal sealed class ReverseMoveCommandHandler(MoneyDesk desk, IBookRepository books, IDrawers drawers, ICurrentAccess access, ISettings settings, TimeProvider clock) : ICommandHandler<ReverseMoveCommand, SaveOutcome>
 {
     public async Task<Result<SaveOutcome>> HandleAsync(ReverseMoveCommand command, CancellationToken ct)
     {
@@ -154,6 +165,12 @@ internal sealed class ReverseMoveCommandHandler(MoneyDesk desk, IBookRepository 
         if (await books.IsMoveReversedAsync(move.Id, ct))
         {
             return BookErrors.MoveReversed;
+        }
+
+        // The cash that is missing in one drawer must not come out of the books of another shop.
+        if (move.CashShiftId is { } from && !await drawers.CanUseAsync(from, ct))
+        {
+            return BookErrors.MoveNotFound;
         }
 
         if (move.CashShiftId is not null && command.CashShiftId is null)
@@ -213,7 +230,14 @@ internal sealed class MoneyDesk(IBookRepository books, IDrawers drawers, ICurren
             _ => "Money taken out",
         };
         var text = move.Text ?? move.Partner;
-        return text is null ? what : $"{what}: {text}"[..Math.Min(200, what.Length + 2 + text.Length)];
+        return text is null ? what : Shorten($"{what}: {text}", 200);
+    }
+
+    /// <summary>Never cuts a sign such as an emoji into two halves, which no database can save.</summary>
+    private static string Shorten(string text, int most)
+    {
+        var end = Math.Min(most, text.Length);
+        return end < text.Length && char.IsHighSurrogate(text[end - 1]) ? text[..(end - 1)] : text[..end];
     }
 }
 

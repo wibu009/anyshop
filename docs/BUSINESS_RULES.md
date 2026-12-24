@@ -134,7 +134,7 @@ An order has three separate statuses because payment and delivery do not happen 
 - 11.7 The bank book has what AnyShop knows: transfers of customers, payouts, expenses, and money that somebody wrote down. So its balance is the one of the statement as soon as nothing is missing. What was on the account before AnyShop is the first entry.
 - 11.8 Money that only goes from one account to another is neither revenue nor a cost: cash that goes to the bank or comes from it, the payout of a gateway, and money of the owner. Only the fee of the gateway is an expense. Such an entry is never edited or deleted: another one reverses it.
 - 11.9 Cash moves through an open drawer, on the day on which somebody writes it down. The drawer gets the same entry, so nobody writes it twice, and it never gives more than it holds.
-- 11.10 What the shop owes a supplier is a ledger: goods that arrived, minus goods that went back, minus payments. It counts only receipts for which somebody wrote down how they are paid, because nobody knows about the others. Goods are a cost when they are sold, so paying for them is none. Whoever may receive goods but not pay can only choose "later".
+- 11.10 What the shop owes a supplier is a ledger: goods that arrived, minus goods that went back, minus payments. It counts only receipts for which somebody wrote down how they are paid, because nobody knows about the others. Goods are a cost when they are sold, so paying for them is none. Whoever may receive goods but not pay can only choose "later". Suppliers belong to the whole shop, so whoever may pay them sees all of it, whatever the location. Only somebody of the same location can reverse a payment from a drawer.
 
 ## Edge cases that need tests
 

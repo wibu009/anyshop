@@ -1827,5 +1827,10 @@
   "See and download the books with all costs, write down expenses and money that moved, close periods": "Xem và tải sổ sách gồm mọi chi phí, ghi chi phí và tiền đã chuyển, khóa sổ",
   "How it is paid": "Trả tiền thế nào",
   "Sent back to the supplier": "Trả lại nhà cung cấp",
-  "Number in the statement (optional)": "Số trên sao kê (không bắt buộc)"
+  "Number in the statement (optional)": "Số trên sao kê (không bắt buộc)",
+  "Cash taken to the bank": "Nộp tiền mặt vào ngân hàng",
+  "Cash taken from the bank": "Rút tiền từ ngân hàng",
+  "Cash from deliveries": "Tiền mặt từ giao hàng",
+  "Corrected": "Điều chỉnh",
+  "expense": "chi phí"
 }

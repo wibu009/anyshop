@@ -1415,7 +1415,6 @@
   "This person may not deliver orders of this location. Choose somebody else.": "Người này không được giao đơn của địa điểm này. Hãy chọn người khác.",
   "This trip has ended, so nobody sees where you are. Start it again.": "Chuyến này đã kết thúc nên không ai thấy vị trí của bạn. Hãy bắt đầu lại.",
   "Choose how you pay.": "Hãy chọn cách trả tiền.",
-  "Choose the supplier that gets the money later.": "Hãy chọn nhà cung cấp sẽ nhận tiền sau.",
   "This entry does not exist.": "Mục này không tồn tại.",
   "Somebody reversed this entry already.": "Mục này đã được đảo lại rồi.",
   "This entry reverses another one. Write it down again instead.": "Mục này dùng để đảo một mục khác. Hãy ghi lại mục mới.",
@@ -1425,5 +1424,6 @@
   "Cash moves today, so the drawer holds the right amount.": "Tiền mặt chỉ ghi vào hôm nay để ngăn kéo khớp số tiền.",
   "The fee cannot be more than the amount.": "Phí không được lớn hơn số tiền.",
   "Choose a supplier.": "Hãy chọn nhà cung cấp.",
-  "Your role may not pay suppliers. Choose to pay later, and somebody else pays.": "Vai trò của bạn không được trả tiền nhà cung cấp. Hãy chọn trả sau để người khác trả."
+  "Your role may not pay suppliers. Choose to pay later, and somebody else pays.": "Vai trò của bạn không được trả tiền nhà cung cấp. Hãy chọn trả sau để người khác trả.",
+  "Choose the supplier that gets the money. If you have none, add one, such as “Market”.": "Hãy chọn nhà cung cấp nhận tiền. Nếu chưa có, hãy thêm một người, ví dụ “Chợ”."
 }

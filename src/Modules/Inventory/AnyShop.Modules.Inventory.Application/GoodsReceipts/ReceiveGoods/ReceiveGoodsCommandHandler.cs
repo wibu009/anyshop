@@ -71,9 +71,9 @@ internal sealed class ReceiveGoodsCommandHandler(
 
         // The same way of rounding as the book of purchases.
         var total = lines.Sum(l => currency.Round((l.Serials?.Count ?? l.Quantity!.Value) * l.UnitCost!.Value));
-        if (command.PaidFrom is { } source and not PaymentSource.Later && total > 0)
+        if (command.PaidFrom is { } way and not ReceiptPayment.Later && total > 0)
         {
-            var paid = await payments.PayAsync(command.Id, command.SupplierId, supplier?.Name, total, source, command.CashShiftId, command.SupplierReference?.Trim(), ct);
+            var paid = await payments.PayAsync(command.Id, command.SupplierId, supplier?.Name, total, Enum.Parse<PaymentSource>(way.ToString()), command.CashShiftId, command.SupplierReference?.Trim(), ct);
             if (!paid.IsSuccess)
             {
                 return paid.Error;

@@ -75,7 +75,7 @@ export function MoneyPage() {
           e.preventDefault()
           const { kind, amount, fee, text, document } = entry
           void move.submit(
-            { day, kind, amount, ...(kind === 'GatewayPayout' && fee && { fee }), ...(movesCash && { cashShiftId: drawer }), ...(text.trim() && { text }), ...(document.trim() && { document }) },
+            { ...(!movesCash && { day }), kind, amount, ...(kind === 'GatewayPayout' && fee && { fee }), ...(movesCash && { cashShiftId: drawer }), ...(text.trim() && { text }), ...(document.trim() && { document }) },
             done,
           )
         }}

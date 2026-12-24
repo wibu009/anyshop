@@ -31,10 +31,18 @@ public sealed record SupplierAccountResponse(Guid Id, string Name, DateOnly Toda
 /// <param name="Balance">What the shop owed after it.</param>
 public sealed record SupplierEntry(Guid Id, string Kind, DateOnly Day, string? Document, string? Text, string? PaidFrom, decimal Change, decimal Balance, bool CanReverse = false);
 
-internal sealed class GetSupplierDebtsQueryHandler(IReadDb db, ISupplierPayments payments, Currency currency) : IQueryHandler<GetSupplierDebtsQuery, IReadOnlyList<SupplierDebt>>
+internal sealed class GetSupplierDebtsQueryHandler(IReadDb db, ISupplierPayments payments, ICurrentAccess access, Currency currency) : IQueryHandler<GetSupplierDebtsQuery, IReadOnlyList<SupplierDebt>>
 {
+    internal static readonly Error WholeShop = Error.Forbidden("The books are about the whole shop. Only somebody who works at all locations can see them.");
+
     public async Task<Result<IReadOnlyList<SupplierDebt>>> HandleAsync(GetSupplierDebtsQuery query, CancellationToken ct)
     {
+        // Suppliers belong to the whole shop, like the books.
+        if (!access.Get().Has(Permission.PaySuppliers) && access.Get().LocationIds is not null)
+        {
+            return WholeShop;
+        }
+
         var decimals = currency.Decimals;
         var bought = await db.Query<GoodsReceipt>().Where(r => r.SupplierId != null && r.PaidFrom != null).SelectMany(r => r.Lines, (r, l) => new { r.SupplierId, l.Quantity, l.UnitCost })
             .GroupBy(l => l.SupplierId!.Value).Select(g => new { g.Key, Sum = g.Sum(l => Math.Round(l.Quantity * l.UnitCost, decimals)) }).ToDictionaryAsync(g => g.Key, g => g.Sum, ct);
@@ -49,10 +57,16 @@ internal sealed class GetSupplierDebtsQueryHandler(IReadDb db, ISupplierPayments
     }
 }
 
-internal sealed class GetSupplierAccountQueryHandler(IReadDb db, ISupplierPayments payments, ISettings settings, Currency currency, TimeProvider clock) : IQueryHandler<GetSupplierAccountQuery, SupplierAccountResponse>
+internal sealed class GetSupplierAccountQueryHandler(IReadDb db, ISupplierPayments payments, ISettings settings, ICurrentAccess access, Currency currency, TimeProvider clock) : IQueryHandler<GetSupplierAccountQuery, SupplierAccountResponse>
 {
     public async Task<Result<SupplierAccountResponse>> HandleAsync(GetSupplierAccountQuery query, CancellationToken ct)
     {
+        // Suppliers belong to the whole shop, like the books.
+        if (!access.Get().Has(Permission.PaySuppliers) && access.Get().LocationIds is not null)
+        {
+            return GetSupplierDebtsQueryHandler.WholeShop;
+        }
+
         if (await db.Query<Supplier>().SingleOrDefaultAsync(s => s.Id == query.SupplierId, ct) is not { } supplier)
         {
             return SupplierErrors.NotFound;

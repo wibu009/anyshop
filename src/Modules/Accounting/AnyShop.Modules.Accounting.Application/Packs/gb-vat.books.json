@@ -205,7 +205,19 @@
       "key": "other",
       "title": "Expenses without VAT",
       "sum": "expenses.net",
-      "note": "Wages and other things outside VAT do not belong in box 7."
+      "note": "Wages and other things outside VAT do not belong in box 7. Goods that went back count with what the supplier gave for them.",
+      "kinds": [
+        "Rent",
+        "Wages",
+        "Utilities",
+        "Transport",
+        "Marketing",
+        "Supplies",
+        "Repairs",
+        "Fees",
+        "Taxes",
+        "Other"
+      ]
     },
     {
       "key": "b7",

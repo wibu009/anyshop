@@ -1,7 +1,7 @@
 using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Idempotency;
 using AnyShop.Common.Application.Messaging;
-using AnyShop.Modules.Accounting.Contracts;
+using AnyShop.Modules.Inventory.Domain.GoodsReceipts;
 using AnyShop.Common.Domain;
 
 namespace AnyShop.Modules.Inventory.Application.GoodsReceipts.ReceiveGoods;
@@ -17,7 +17,7 @@ public sealed record ReceiptLine(
 /// <param name="CashShiftId">The drawer, if it was paid from one.</param>
 [Requires(Permission.ReceiveGoods)]
 public sealed record ReceiveGoodsCommand(
-    Guid Id, Guid LocationId, List<ReceiptLine>? Lines, Guid? SupplierId = null, string? SupplierReference = null, PaymentSource? PaidFrom = null,
+    Guid Id, Guid LocationId, List<ReceiptLine>? Lines, Guid? SupplierId = null, string? SupplierReference = null, ReceiptPayment? PaidFrom = null,
     Guid? CashShiftId = null)
     : ICommand<SaveOutcome>, ITransactionalCommand
 {

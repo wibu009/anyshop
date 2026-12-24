@@ -46,7 +46,7 @@ function PayForm({ account, onDone }: { account: SupplierAccount; onDone: () => 
       className="card"
       onSubmit={(e) => {
         e.preventDefault()
-        void payment.submit({ day, kind, amount, paidFrom, supplierId: account.id, ...(isCash && { cashShiftId: drawer }), ...(document.trim() && { document }) }, done)
+        void payment.submit({ ...(!isCash && { day }), kind, amount, paidFrom, supplierId: account.id, ...(isCash && { cashShiftId: drawer }), ...(document.trim() && { document }) }, done)
       }}
     >
       <h2>{t('Write a payment down')}</h2>

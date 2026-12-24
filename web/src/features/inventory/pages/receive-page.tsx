@@ -52,11 +52,14 @@ export function ReceivePage() {
   const [drawer, setDrawer] = useState('')
   const [rows, setRows] = useState([emptyRow(0)])
   const [saved, setSaved] = useState(false)
+  // How many receipts this page saved. Every one can change what a drawer holds.
+  const [turn, setTurn] = useState(0)
 
   const change = (id: number, patch: Partial<Row>) =>
     setRows((all) => all.map((row) => (row.id === id ? { ...row, ...patch } : row)))
   const done = () => {
     setSaved(true)
+    setTurn((n) => n + 1)
     setReference('')
     // The products stay chosen, because the next delivery is often the same.
     setRows((all) => all.map((row) => ({ ...emptyRow(row.id), variantId: row.variantId })))
@@ -97,8 +100,8 @@ export function ReceivePage() {
           error={fieldError(receipt.error, 'locationId')}
         />
         <div className="row">
-          <Field label={t('Supplier (optional)')} error={fieldError(receipt.error, 'supplierId')}>
-            <select value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>
+          <Field label={paidFrom ? t('Supplier') : t('Supplier (optional)')} error={fieldError(receipt.error, 'supplierId')}>
+            <select value={supplierId} onChange={(e) => setSupplierId(e.target.value)} required={paidFrom !== ''}>
               <option value="">{t('None')}</option>
               {suppliers.data
                 ?.filter((s) => !s.isArchived)
@@ -126,7 +129,7 @@ export function ReceivePage() {
                 ))}
             </select>
           </Field>
-          {paidFrom === 'Drawer' && <CashDrawer value={drawer} onChange={setDrawer} error={fieldError(receipt.error, 'cashShiftId')} />}
+          {paidFrom === 'Drawer' && <CashDrawer key={turn} value={drawer} onChange={setDrawer} error={fieldError(receipt.error, 'cashShiftId')} />}
         </div>
         {rows.map((row, index) => {
           const item = catalog.find(row.variantId)

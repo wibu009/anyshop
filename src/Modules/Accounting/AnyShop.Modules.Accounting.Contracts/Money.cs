@@ -5,8 +5,6 @@ namespace AnyShop.Modules.Accounting.Contracts;
 /// <summary>Where the money for a supplier comes from.</summary>
 public enum PaymentSource
 {
-    /// <summary>Nobody has paid yet, so the shop owes it.</summary>
-    Later,
     Bank,
     Drawer,
 
@@ -19,6 +17,9 @@ public interface IDrawers
 {
     /// <summary>All open drawers of the locations where the current account works.</summary>
     Task<IReadOnlyList<OpenDrawer>> GetOpenAsync(CancellationToken ct);
+
+    /// <summary>Whether the current account works where this drawer is.</summary>
+    Task<bool> CanUseAsync(Guid cashShiftId, CancellationToken ct);
 
     /// <summary>Puts cash into an open drawer, or takes it out. Refused if the drawer is closed or does not hold that much.</summary>
     /// <param name="id">The ID of what caused it, so the entry in the drawer has the same one.</param>
