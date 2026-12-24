@@ -4,7 +4,7 @@ import { ActorName } from '../../shared/ui/actor-name'
 
 export function OrderTable({ orders }: { orders: OrderSummary[] }) {
   return (
-    <div className="table">
+    <div className="table orders">
       <table>
         <thead>
           <tr>
