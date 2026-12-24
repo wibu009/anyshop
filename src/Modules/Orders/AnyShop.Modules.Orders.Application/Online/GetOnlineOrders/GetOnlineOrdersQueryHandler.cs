@@ -19,11 +19,12 @@ internal sealed class GetOnlineOrdersQueryHandler(IReadDb db, ITransferRefunds r
         var access = currentAccess.Get();
         var (locationIds, seesContacts) = (access.LocationIds, access.Has(Permission.ViewContacts));
         var waiting = (await refunds.GetAsync(orderId: null, ct)).Select(r => r.OrderId).ToHashSet();
+        var held = (await gateway.GetHeldOrdersAsync(ct)).ToHashSet();
         var orders = db.Query<Order>()
             .Where(o => o.Channel == OrderChannel.Online && (locationIds == null || locationIds.Contains(o.LocationId)));
         if (query.OpenOnly)
         {
-            orders = orders.Where(o => o.Status == OrderStatus.Confirmed || o.Owed > 0 || waiting.Contains(o.Id));
+            orders = orders.Where(o => o.Status == OrderStatus.Confirmed || o.Owed > 0 || waiting.Contains(o.Id) || held.Contains(o.Id));
         }
 
         if (query.Before is { } lastId)
@@ -44,6 +45,6 @@ internal sealed class GetOnlineOrdersQueryHandler(IReadDb db, ITransferRefunds r
             x.Order.FulfillmentStatus.ToString(), x.Order.IsOnTheWay, x.Order.Delivery!.Value.ToString(), x.Order.PaymentChoice!.Value.ToString(), x.Name,
             seesContacts ? x.Phone : Mask.Phone(x.Phone), x.Order.Currency, x.Order.Total, x.Order.CreatedAt, x.Order.PayBefore,
             waiting.Contains(x.Order.Id), x.Order.ConfirmBefore, x.Order.Owed, x.Shipment?.ToString(),
-            onItsWay.GetValueOrDefault(x.Order.Id)));
+            onItsWay.GetValueOrDefault(x.Order.Id), held.Contains(x.Order.Id)));
     }
 }

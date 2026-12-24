@@ -17,7 +17,7 @@ public sealed class SimulatedPayment(IReadOnlyDictionary<string, string> request
     public long Asked => long.Parse(Request["vnp_Amount"], CultureInfo.InvariantCulture);
     public long Amount { get; set; }
 
-    /// <summary>01 not finished, 00 paid, 02 failed, 24 cancelled.</summary>
+    /// <summary>01 not finished, 00 paid, 02 failed, 24 cancelled, 07 paid but suspicious.</summary>
     public string Status { get; set; } = "01";
     public string Number { get; } = RandomNumberGenerator.GetInt32(10_000_000, 99_999_999).ToString(CultureInfo.InvariantCulture);
     public List<SimulatedRefund> Refunds { get; } = [];
@@ -25,7 +25,7 @@ public sealed class SimulatedPayment(IReadOnlyDictionary<string, string> request
 
 public sealed record SimulatedRefund(string RequestId, string Type, long Amount, string Number)
 {
-    /// <summary>05 at VNPAY, 06 at the bank, 09 refused.</summary>
+    /// <summary>05 at VNPAY, 06 at the bank, 00 paid back, 09 refused.</summary>
     public string Status { get; set; } = "05";
 }
 
@@ -58,7 +58,7 @@ public sealed class Simulator
     public Trouble Trouble { get; set; }
 
     /// <summary>What a new refund becomes at once.</summary>
-    public string RefundStatus { get; set; } = "06";
+    public string RefundStatus { get; set; } = "00";
 
     public SimulatedPayment? Find(string reference) => _payments.GetValueOrDefault(reference);
 

@@ -26,10 +26,14 @@ public interface IGatewayPayments
     IReadOnlyDictionary<string, string>? ReplyTo(string gateway, GatewayMessageOutcome outcome);
 
     /// <summary>Talks to the gateway.</summary>
+    /// <returns>Null if the payment is known to be paid.</returns>
     Task<GatewayNews?> AskAsync(Guid paymentId, CancellationToken ct);
 
-    /// <summary>Tries of an order that have no result yet.</summary>
+    /// <summary>Tries of an order that have no result yet, the newest first.</summary>
     Task<IReadOnlyList<Guid>> GetOpenAsync(Guid orderId, CancellationToken ct);
+
+    /// <summary>Orders whose money the gateway keeps back at the moment.</summary>
+    Task<IReadOnlyList<Guid>> GetHeldOrdersAsync(CancellationToken ct);
 
     /// <summary>Records what the gateway said. Money counts in the amount that the gateway confirms, and only once.</summary>
     /// <returns>True if money arrived that was not recorded before.</returns>
@@ -74,6 +78,15 @@ public enum GatewayNewsKind
     Waiting,
     Paid,
     Failed,
+
+    /// <summary>The customer was charged, but the gateway keeps the money for now.</summary>
+    Held,
+
+    /// <summary>The owner removed the keys, so nobody can ask any more.</summary>
+    KeysRemoved,
+
+    /// <summary>This server cannot open the keys, for example because it was started with another "Secrets:Key".</summary>
+    KeysUnreadable,
 }
 
 public enum GatewayMessageOutcome
@@ -85,7 +98,8 @@ public enum GatewayMessageOutcome
     TryAgain,
 }
 
-public sealed record GatewayRefundNews(GatewayRefundNewsKind Kind, string? Detail = null);
+/// <param name="Number">The number of the refund at the gateway.</param>
+public sealed record GatewayRefundNews(GatewayRefundNewsKind Kind, string? Detail = null, string? Number = null);
 
 public enum GatewayRefundNewsKind
 {

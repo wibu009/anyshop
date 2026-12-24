@@ -16,6 +16,9 @@ public enum PaymentState
     Waiting,
     Paid,
     Failed,
+
+    /// <summary>The customer was charged, but the gateway keeps the money until it is sure.</summary>
+    Held,
 }
 
 /// <param name="Amount">What the gateway confirms. It may differ from what the shop asked for (rule 6.2).</param>
@@ -37,13 +40,14 @@ public enum RefundState
     /// <summary>The gateway did not answer, or its answer proves nothing. The money may have left.</summary>
     Unknown,
 
-    /// <summary>The gateway knows of no such refund, so it can be sent again.</summary>
+    /// <summary>The gateway knows of no such refund, and it is safe to send it again.</summary>
     NotReceived,
     Waiting,
     Done,
     Refused,
 }
 
+/// <param name="Number">The number of the refund that the answer is about. It may be another one than the shop asked about.</param>
 public sealed record RefundAnswer(RefundState State, string? Number = null, string? Detail = null)
 {
     public static readonly RefundAnswer NoAnswer = new(RefundState.Unknown);

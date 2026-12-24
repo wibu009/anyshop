@@ -15,6 +15,7 @@ public static class DependencyInjection
             .AddScoped<DailyRefunds>()
             .AddScoped<IPayments, PaymentService>()
             .AddScoped<ITransferRefunds, TransferRefunds>()
+            .AddScoped<OriginalSource>()
             .AddScoped<IDeliveryCash, DeliveryCash>()
             .AddScoped<GatewayAccounts>()
             .AddScoped<GatewayPayments>()

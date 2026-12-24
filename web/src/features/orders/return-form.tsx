@@ -216,8 +216,8 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
               {order.online && !isExchange && (
                 <p>
                   <label>
-                    <input type="checkbox" checked={refundLater} onChange={(e) => setRefundLater(e.target.checked)} /> Refund to a bank
-                    account later, not in cash
+                    <input type="checkbox" checked={refundLater} onChange={(e) => setRefundLater(e.target.checked)} /> Pay the money back
+                    later on this page, not in cash
                   </label>
                 </p>
               )}

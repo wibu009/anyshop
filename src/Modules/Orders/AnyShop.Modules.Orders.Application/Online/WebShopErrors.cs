@@ -24,6 +24,9 @@ internal static class WebShopErrors
 
     public static readonly Error NothingToPay = Error.Conflict("nothing_to_pay", "There is nothing to pay for this order.");
 
+    public static readonly Error PaymentIsChecked = Error.Conflict("payment_is_checked",
+        "We are still checking your last payment. Please wait a few minutes before you try again.");
+
     public static readonly Error PayingTimeOver = Error.Conflict("paying_time_over", "The time to pay for this order is over. Please order again.");
 
     public static Error NotForSale(string product) => Error.Conflict("not_for_sale", $"\"{product}\" is not for sale any more. Remove it from the cart.");

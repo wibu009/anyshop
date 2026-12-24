@@ -37,6 +37,7 @@ internal sealed class GatewayConfigurations
         builder.Property(r => r.Id).ValueGeneratedNever();
         builder.Property(r => r.Status).HasConversion<string>().HasMaxLength(20);
         builder.Property(r => r.Detail).HasMaxLength(300);
+        builder.Property(r => r.Number).HasMaxLength(100);
         builder.HasActor(r => r.RequestedBy, "requested_by");
         builder.HasIndex(r => r.OrderId);
         builder.HasIndex(r => r.PaymentId).IsUnique().HasFilter("status = 'Waiting'");

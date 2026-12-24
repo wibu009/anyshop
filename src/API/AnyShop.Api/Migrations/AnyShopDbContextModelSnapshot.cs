@@ -2279,6 +2279,11 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("needs_person");
 
+                    b.Property<string>("Number")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("number");
+
                     b.Property<Guid>("OrderId")
                         .HasColumnType("uuid")
                         .HasColumnName("order_id");

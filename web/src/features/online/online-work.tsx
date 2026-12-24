@@ -251,7 +251,7 @@ function RefundCard({ order, request, onChanged }: { order: Order; request: Refu
   )
 }
 
-const tryStates = { Open: 'Not finished', Paid: 'Paid', Failed: 'Did not work', Abandoned: 'No result' }
+const tryStates = { Open: 'Not finished', Paid: 'Paid', Failed: 'Did not work', Held: 'Paid, but the gateway keeps the money back', Abandoned: 'No result' }
 const wayBack = { Waiting: 'On its way back', Done: 'Paid back', Refused: 'The gateway refused it' }
 
 /** What happened at the payment gateway, and the way back for the money. */
@@ -393,6 +393,8 @@ export function OnlineWork(props: Props) {
   const isOpen = order.status === 'Confirmed'
   const waitsForMoney = online.payment !== 'OnReceipt' && online.due !== '0'
   const manages = can(user, 'ManageOnlineOrders')
+  // Money goes back the way it came. After a refusal, it can go to a bank account.
+  const canUseBank = !online.gatewayPayments.some((p) => p.refundable !== '0' && !online.gatewayRefunds.some((r) => r.paymentId === p.id && r.status === 'Refused'))
   return (
     <>
       <h2>Customer</h2>
@@ -460,7 +462,7 @@ export function OnlineWork(props: Props) {
         {online.gatewayPayments.map((payment) => (
           <GatewayCard key={`${payment.id} ${online.owed} ${online.gatewayRefunds.length}`} {...props} payment={payment} />
         ))}
-        {online.owed !== '0' && !online.gatewayPayments.some((p) => p.refundable !== '0') && can(user, 'ConfirmPayments') && <RefundForm key={`${online.owed} ${online.refundRequests.length}`} {...props} />}
+        {online.owed !== '0' && canUseBank && can(user, 'ConfirmPayments') && <RefundForm key={`${online.owed} ${online.refundRequests.length}`} {...props} />}
         {online.refundRequests.map((request) => (
           <RefundCard key={request.id} order={order} request={request} onChanged={onChanged} />
         ))}

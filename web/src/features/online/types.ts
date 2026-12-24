@@ -24,6 +24,8 @@ export interface OnlineOrderSummary {
   owed: Decimal
   /** The part of it that a payment gateway was asked to pay back. */
   onItsWayBack: Decimal
+  /** The customer paid, but the gateway keeps the money back. */
+  isMoneyHeld: boolean
   /** The status of the last shipment. */
   shipment: Shipment['status'] | null
 }
@@ -78,7 +80,7 @@ export interface OnlineOrder {
 export interface GatewayPayment {
   id: string
   gateway: string
-  status: 'Open' | 'Paid' | 'Failed' | 'Abandoned'
+  status: 'Open' | 'Paid' | 'Failed' | 'Held' | 'Abandoned'
   amount: Decimal
   receivedAmount: Decimal
   number: string | null

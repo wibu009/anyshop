@@ -76,6 +76,8 @@ function GatewaySection({ gateway, onChanged }: { gateway: Gateway; onChanged: (
   const { busy, error, run } = useAction()
   const [outcome, setOutcome] = useState<ChangeOutcome>()
   const [problem, setProblem] = useState<string>()
+  // A new form after saving, so the secret does not stay on the page.
+  const [saved, setSaved] = useState(0)
   const path = `/payment-gateways/${gateway.key}`
   const isUntested = setup !== null && setup.testedAt === null
 
@@ -94,6 +96,7 @@ function GatewaySection({ gateway, onChanged }: { gateway: Gateway; onChanged: (
   const save = (body: object) =>
     void sensitive.run(async () => {
       setOutcome(await api.put<ChangeOutcome>(path, body))
+      setSaved((n) => n + 1)
       await onChanged()
     })
   return (
@@ -160,7 +163,7 @@ function GatewaySection({ gateway, onChanged }: { gateway: Gateway; onChanged: (
         </div>
       )}
       <h3>{setup ? 'Other keys' : 'Your keys'}</h3>
-      <KeysForm key={setup?.createdAt} gateway={gateway} busy={sensitive.busy || !user.hasPasskey || !gateway.takesCurrency} error={sensitive.error} onSave={save} />
+      <KeysForm key={`${setup?.createdAt} ${saved}`} gateway={gateway} busy={sensitive.busy || !user.hasPasskey || !gateway.takesCurrency} error={sensitive.error} onSave={save} />
       {sensitive.dialog}
     </section>
   )

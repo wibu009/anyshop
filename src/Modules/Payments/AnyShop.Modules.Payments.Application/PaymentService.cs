@@ -14,7 +14,7 @@ namespace AnyShop.Modules.Payments.Application;
 
 internal sealed class PaymentService(
     IPaymentRepository payments, ICashShiftRepository shifts, IReadDb db, IUnitOfWork unitOfWork, ICurrentActor currentActor,
-    ICurrentAccess access, DailyRefunds daily, TimeProvider clock) : IPayments
+    ICurrentAccess access, DailyRefunds daily, OriginalSource source, TimeProvider clock) : IPayments
 {
     public async Task<Result<OrderBalance>> RecordSaleAsync(SalePayment payment, CancellationToken ct)
     {
@@ -109,6 +109,13 @@ internal sealed class PaymentService(
         if (refund.Cash > 0 && account.RefundedIn(PaymentMethod.Cash) + refund.Cash > access.Get().MaxRefund)
         {
             return PaymentErrors.RefundOverRole(access.Get().MaxRefund!.Value);
+        }
+
+        // What the customer takes other goods for is not paid out, but it uses up the same money.
+        var most = Math.Max(0, await source.GetCashAsync(refund.OrderId, account, ct) - refund.ExchangeCredit);
+        if (refund.Cash > most && refund.Cash + refund.ExchangeCredit <= account.Left)
+        {
+            return PaymentErrors.OriginalSource(most);
         }
 
         foreach (var (method, amount) in new[] { (PaymentMethod.Exchange, refund.ExchangeCredit), (PaymentMethod.Cash, refund.Cash) })

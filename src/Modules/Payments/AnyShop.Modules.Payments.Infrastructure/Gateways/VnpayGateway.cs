@@ -17,6 +17,11 @@ internal sealed partial class VnpayGateway(HttpClient http, VnpayOptions options
     public const string Secret = "secret";
 
     private const string Version = "2.1.0";
+    /// <summary>Charged, but VNPAY suspects fraud and wants to be asked first.</summary>
+    private const string Suspicious = "07";
+
+    /// <summary>Charged by the bank, but not finished at VNPAY.</summary>
+    private const string Stuck = "04";
     private const string TimeFormat = "yyyyMMddHHmmss";
 
     /// <summary>VNPAY reads and writes the time of Vietnam, which has no summer time.</summary>
@@ -104,11 +109,20 @@ internal sealed partial class VnpayGateway(HttpClient http, VnpayOptions options
             return RefundAnswer.NoAnswer;
         }
 
-        return answer.Text("vnp_TransactionType") is not ("02" or "03") ? new RefundAnswer(RefundState.NotReceived)
+        return answer.Text("vnp_TransactionType") is not ("02" or "03") ? NotReceived(refund)
             // The answer is about one refund. If this is not the one, a person has to look.
             : answer.Text("vnp_Amount") != ToText(refund.Amount) ? RefundAnswer.NoAnswer
             : ToRefundAnswer(answer);
     }
+
+    /// <summary>
+    /// VNPAY recognizes a repeated request only on the same day (of Vietnam). Later, a refund that is merely slow could be
+    /// paid a second time.
+    /// </summary>
+    private RefundAnswer NotReceived(RefundOrder refund) =>
+        refund.RequestedAt.ToOffset(Vietnam).Date == clock.GetUtcNow().ToOffset(Vietnam).Date
+            ? new RefundAnswer(RefundState.NotReceived)
+            : new RefundAnswer(RefundState.Unknown, Detail: "VNPAY does not know this refund a day later. Look in its portal whether the money went back.");
 
     public NotifiedPayment? ReadNotification(GatewayAccount account, IReadOnlyDictionary<string, string> message)
     {
@@ -125,8 +139,9 @@ internal sealed partial class VnpayGateway(HttpClient http, VnpayOptions options
             return null;
         }
 
-        // Two codes: one for the request and one for the money. Only both together are a payment.
-        var status = Text("vnp_ResponseCode") == "00" || Text("vnp_TransactionStatus") != "00" ? Text("vnp_TransactionStatus") : Text("vnp_ResponseCode");
+        // Two codes: one for the request and one for the money. Only both together are a payment. If they do not fit, the shop asks.
+        var status = Text("vnp_ResponseCode") == "00" || Text("vnp_TransactionStatus") != "00" ? Text("vnp_TransactionStatus")
+            : Text("vnp_ResponseCode") == Suspicious ? Suspicious : null;
         return new NotifiedPayment(reference, ToAnswer(status, Text("vnp_Amount"), Text("vnp_TransactionNo"), Text("vnp_ResponseCode")));
 
         string? Text(string key) => signed.GetValueOrDefault(key);
@@ -213,16 +228,18 @@ internal sealed partial class VnpayGateway(HttpClient http, VnpayOptions options
             status switch
             {
                 "00" => PaymentState.Paid,
-                // 01: not finished. 07: paid, but VNPAY suspects fraud and wants to be asked first.
-                "01" or "07" => PaymentState.Waiting,
-                null or "" => PaymentState.Unknown,
-                _ => PaymentState.Failed,
+                "01" => PaymentState.Waiting,
+                Suspicious or Stuck => PaymentState.Held,
+                "02" => PaymentState.Failed,
+                // Only what is known to have failed has failed.
+                _ => PaymentState.Unknown,
             },
             hundredths / 100, number is "0" or "" ? null : number,
             status switch
             {
-                "00" or "01" => null,
-                "07" => "VNPAY suspects fraud. Look at this payment in the merchant portal.",
+                Suspicious => "VNPAY suspects fraud. Look at this payment in the merchant portal.",
+                Stuck => "The bank took the money, but VNPAY has not finished the payment. Look at it in the merchant portal.",
+                not "02" => null,
                 _ => reason switch
                 {
                     "24" => "It was cancelled.",
@@ -238,9 +255,9 @@ internal sealed partial class VnpayGateway(HttpClient http, VnpayOptions options
     private static RefundAnswer ToRefundAnswer(Answer answer) => new(
         answer.Text("vnp_TransactionStatus") switch
         {
-            // 06: VNPAY gave it to the bank.
-            "00" or "06" => RefundState.Done,
-            "05" => RefundState.Waiting,
+            "00" => RefundState.Done,
+            // 05: VNPAY works on it. 06: it gave it to the bank, which can still refuse.
+            "05" or "06" => RefundState.Waiting,
             "09" => RefundState.Refused,
             _ => RefundState.Unknown,
         },

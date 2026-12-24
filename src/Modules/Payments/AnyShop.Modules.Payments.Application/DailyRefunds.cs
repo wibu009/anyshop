@@ -21,9 +21,9 @@ internal sealed class DailyRefunds(IReadDb db, IUnitOfWork unitOfWork, IRefundLi
         // Two refunds at once must not both fit under the limit.
         await unitOfWork.LockAsync("daily-refunds", ct);
         var since = clock.GetUtcNow().AddDays(-1);
-        var refunded = await db.Query<Refund>()
-            .Where(r => r.Method != PaymentMethod.Exchange && r.CreatedAt > since).SumAsync(r => r.Amount, ct)
-            + await db.Query<GatewayRefund>().Where(r => r.Status == GatewayRefundStatus.Waiting).SumAsync(r => r.Amount, ct);
+        // The waiting ones first: one that finishes in between then counts twice, and never not at all.
+        var refunded = await db.Query<GatewayRefund>().Where(r => r.Status == GatewayRefundStatus.Waiting).SumAsync(r => r.Amount, ct)
+            + await db.Query<Refund>().Where(r => r.Method != PaymentMethod.Exchange && r.CreatedAt > since).SumAsync(r => r.Amount, ct);
         return refunded + amount > most ? PaymentErrors.RefundOverDailyLimit(Math.Max(0, most - refunded)) : Result.Success;
     }
 }

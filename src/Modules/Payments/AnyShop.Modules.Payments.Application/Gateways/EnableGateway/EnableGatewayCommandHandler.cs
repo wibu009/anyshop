@@ -33,9 +33,9 @@ internal sealed class DisableGatewayCommandHandler(IGatewayRepository gateways, 
 {
     public async Task<Result<string>> HandleAsync(DisableGatewayCommand command, CancellationToken ct)
     {
-        if (await gateways.FindCurrentSetupAsync(command.Gateway, ct) is not { } setup)
+        if (await gateways.FindEnabledSetupAsync(ct) is not { } setup || setup.Gateway != command.Gateway)
         {
-            return GatewayErrors.NotSetUp;
+            return await gateways.FindCurrentSetupAsync(command.Gateway, ct) is null ? GatewayErrors.NotSetUp : command.Gateway;
         }
 
         setup.Enable(false);

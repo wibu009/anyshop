@@ -10,7 +10,13 @@ public sealed partial class OutboxWorker(IServiceScopeFactory scopes, ILogger<Ou
 {
     private static readonly TimeSpan Pause = TimeSpan.FromSeconds(3);
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    /// <summary>One slow answer from outside must not hold up everything else.</summary>
+    private const int AtOnce = 4;
+
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
+        Task.WhenAll(Enumerable.Range(0, AtOnce).Select(_ => WorkAsync(stoppingToken)));
+
+    private async Task WorkAsync(CancellationToken stoppingToken)
     {
         using var timer = new PeriodicTimer(Pause);
         try

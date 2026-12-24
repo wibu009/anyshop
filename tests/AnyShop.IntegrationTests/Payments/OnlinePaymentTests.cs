@@ -184,11 +184,15 @@ public sealed class OnlinePaymentTests : IAsyncLifetime
         Assert.Equal("refund_too_large", (await _shop.PostAsync("/api/refund-requests", new { id = Guid.NewGuid(), orderId = order.Id, amount = 30_001, destination = "123" })).ErrorCode);
         await _shop.CheckBooksAsync();
 
+        // The bank has it now, and can still refuse.
         payment.Refunds.Single().Status = "06";
         await WorkAsync(TimeSpan.FromMinutes(2));
+        Assert.Empty((await _shop.GetOrderAsync(order)).Refunds);
+        payment.Refunds.Single().Status = "00";
+        await WorkAsync(TimeSpan.FromMinutes(6));
         var done = await _shop.GetOrderAsync(order);
         Assert.Equal((30_000m, 50_000m, "Gateway"), (done.Online!.Owed, done.Refunds.Single().Amount, done.Refunds[0].Method));
-        _vnpay.Simulator.RefundStatus = "06";
+        _vnpay.Simulator.RefundStatus = "00";
         await RefundAsync(payment, 30_000);
         await WorkAsync(TimeSpan.Zero);
         Assert.Equal((0m, "Refunded"), ((await _shop.GetOrderAsync(order)).Online!.Owed, (await _shop.GetOrderAsync(order)).PaymentStatus));
@@ -202,6 +206,7 @@ public sealed class OnlinePaymentTests : IAsyncLifetime
     [InlineData(Trouble.Unreachable)]
     public async Task A_refund_without_an_answer_is_never_paid_twice(Trouble trouble)
     {
+        await UntilMorningAsync();
         var (order, payment) = await CancelledAfterPayingAsync();
         await RefundAsync(payment, 80_000);
         _vnpay.Simulator.Trouble = trouble;
@@ -358,6 +363,225 @@ public sealed class OnlinePaymentTests : IAsyncLifetime
         Assert.Contains("Simulator", Assert.ThrowsAny<Exception>(() => real.Services).ToString());
     }
 
+    /// <summary>Otherwise a table row stays that is worked on forever, with an error each time.</summary>
+    [Fact]
+    public async Task The_background_work_comes_to_an_end()
+    {
+        var (paid, unfinished) = (await OrderAsync(), await OrderAsync());
+        await NotifyAsync(await PayAsync(paid));
+        (await PayAsync(unfinished)).Status = "01";
+        await WorkAsync(TimeSpan.FromHours(1));
+        await WorkAsync(TimeSpan.FromHours(1));
+        Assert.Equal(0, await _shop.CountAsync("outbox_messages", "done_at IS NULL OR last_error IS NOT NULL"));
+        Assert.Equal("Abandoned", (await _shop.GetOrderAsync(unfinished)).Online!.GatewayPayments[0].Status);
+
+        // The owner removes the keys while somebody pays.
+        var cut = await OrderAsync();
+        await PayAsync(cut);
+        await _shop.Owner.ConfirmAsync(_device);
+        await PutAsync(new { });
+        await WorkAsync(TimeSpan.FromMinutes(5));
+        Assert.Equal(0, await _shop.CountAsync("outbox_messages", "done_at IS NULL OR last_error IS NOT NULL"));
+        Assert.Contains("keys were removed", (await _shop.GetOrderAsync(cut)).Online!.GatewayPayments[0].Detail);
+    }
+
+    /// <summary>The gateway describes only the last refund, which can be another one of the same amount.</summary>
+    [Theory]
+    [InlineData("00")]
+    [InlineData("09")]
+    public async Task The_answer_about_one_refund_is_not_taken_for_another(string first)
+    {
+        await UntilMorningAsync();
+        var (order, payment) = await CancelledAfterPayingAsync();
+        _vnpay.Simulator.RefundStatus = first;
+        await RefundAsync(payment, 40_000);
+        await WorkAsync(TimeSpan.Zero);
+        _vnpay.Simulator.Trouble = Trouble.Unreachable;
+        await RefundAsync(payment, 40_000);
+        await WorkAsync(TimeSpan.Zero);
+        _vnpay.Simulator.Trouble = Trouble.None;
+        for (var i = 0; i < 9; i++)
+        {
+            await WorkAsync(TimeSpan.FromMinutes(31));
+        }
+
+        var second = (await _shop.GetOrderAsync(order)).Online!.GatewayRefunds[1];
+        Assert.Equal(("Waiting", true), (second.Status, second.NeedsPerson));
+        Assert.Single(payment.Refunds);
+        await _shop.CheckBooksAsync();
+    }
+
+    /// <summary>VNPAY recognizes a repeated request only on the same day.</summary>
+    [Fact]
+    public async Task A_refund_is_not_sent_again_on_another_day_or_behind_the_back_of_a_person()
+    {
+        var (order, payment) = await CancelledAfterPayingAsync();
+        await RefundAsync(payment, 80_000);
+        _vnpay.Simulator.Trouble = Trouble.Unreachable;
+        await WorkAsync(TimeSpan.Zero);
+        _vnpay.Simulator.Trouble = Trouble.None;
+        await LaterAsync(TimeSpan.FromDays(1));
+        await WorkAsync(TimeSpan.Zero);
+        Assert.Empty(payment.Refunds);
+        Assert.True((await _shop.GetOrderAsync(order)).Online!.GatewayRefunds[0].NeedsPerson);
+        await WorkAsync(TimeSpan.FromHours(4));
+        Assert.Empty(payment.Refunds);
+    }
+
+    /// <summary>Rule 6.4: the customer was charged, so the shop must not forget it.</summary>
+    [Fact]
+    public async Task Money_that_the_gateway_keeps_back_stays_in_the_list_of_work()
+    {
+        var order = await OrderAsync();
+        var payment = await PayAsync(order);
+        payment.Status = "07";
+        Assert.Equal("00", await NotifyAsync(payment));
+        Assert.Equal("payment_is_checked", (await StartAsync(order)).ErrorCode);
+        await LaterAsync(TimeSpan.FromMinutes(61));
+        await _shop.ExpireOrdersAsync();
+        await LaterAsync(TimeSpan.FromDays(3));
+        await WorkAsync(TimeSpan.Zero);
+        var waiting = Assert.Single(await _shop.GetAsync<List<OnlineOrderSummary>>("/api/online-orders?open=true"));
+        Assert.Equal(("Cancelled", true), (waiting.Status, waiting.IsMoneyHeld));
+        payment.Status = "00";
+        await WorkAsync(TimeSpan.FromHours(4));
+        Assert.Equal((80_000m, "Paid"), ((await _shop.GetOrderAsync(order)).Online!.Owed, (await _shop.GetOrderAsync(order)).Online!.GatewayPayments[0].Status));
+
+        // A late doubt about a payment that is recorded changes nothing.
+        payment.Status = "07";
+        Assert.Equal("00", await NotifyAsync(payment));
+        Assert.Equal("Paid", (await _shop.GetOrderAsync(order)).Online!.GatewayPayments[0].Status);
+        await _shop.CheckBooksAsync();
+    }
+
+    [Fact]
+    public async Task The_same_debt_is_not_paid_back_through_the_gateway_and_to_a_bank_account()
+    {
+        var (order, payment) = await HalfReturnedAsync();
+        Task<Reply> AskAsync(Guid id) => _shop.PostAsync("/api/refund-requests", new { id, orderId = order.Id, amount = 80_000, destination = "123" });
+        Assert.Equal("original_source", (await AskAsync(Guid.NewGuid())).ErrorCode);
+
+        // Only when the gateway refuses, the money can go to a bank account.
+        _vnpay.Simulator.RefundStatus = "09";
+        await RefundAsync(payment, 80_000);
+        await WorkAsync(TimeSpan.Zero);
+        var id = Guid.NewGuid();
+        Assert.Equal(HttpStatusCode.OK, (await AskAsync(id)).Status);
+        Assert.Equal("refund_too_large", (await RefundAsync(payment, 80_000)).ErrorCode);
+        await _shop.Owner.ConfirmAsync(_device);
+        Assert.Equal(HttpStatusCode.OK, (await _shop.PostAsync($"/api/refund-requests/{id}/approve", new { })).Status);
+        Assert.Equal((80_000m, 0m), ((await _shop.GetOrderAsync(order)).Refunds.Sum(r => r.Amount), (await _shop.GetOrderAsync(order)).Online!.Owed));
+        await _shop.CheckBooksAsync();
+    }
+
+    /// <summary>The request is older than the refund through the gateway, for example because the page was open for long.</summary>
+    [Fact]
+    public async Task A_request_is_not_approved_for_a_debt_that_is_paid()
+    {
+        var (order, payment) = await HalfReturnedAsync();
+        _vnpay.Simulator.RefundStatus = "09";
+        await RefundAsync(payment, 80_000);
+        await WorkAsync(TimeSpan.Zero);
+        var id = Guid.NewGuid();
+        await _shop.PostAsync("/api/refund-requests", new { id, orderId = order.Id, amount = 80_000, destination = "123" });
+        await _shop.Database.ExecuteAsync($"UPDATE orders SET owed = 30000 WHERE id = '{order.Id}'");
+        await _shop.Owner.ConfirmAsync(_device);
+        Assert.Equal("refund_too_large", (await _shop.PostAsync($"/api/refund-requests/{id}/approve", new { })).ErrorCode);
+    }
+
+    /// <summary>Rule 6.6. Otherwise somebody pays with a stolen card and leaves with cash.</summary>
+    [Fact]
+    public async Task Money_from_the_gateway_is_not_paid_out_in_cash()
+    {
+        var order = await OrderAsync();
+        await NotifyAsync(await PayAsync(order));
+        await _shop.ReportAsync(await _shop.SendAsync(order), "Delivered");
+        Assert.Equal("original_source", (await TakeBackAsync(order, refundLater: false)).ErrorCode);
+        Assert.Equal(HttpStatusCode.Created, (await TakeBackAsync(order, refundLater: true)).Status);
+        Assert.Equal(80_000, (await _shop.GetOrderAsync(order)).Online!.Owed);
+        await _shop.CheckBooksAsync();
+    }
+
+    [Fact]
+    public async Task Entering_the_same_keys_again_loses_no_message()
+    {
+        await _shop.PostAsync("/api/payment-gateways/vnpay/disable", new { });
+        await SetUpAsync();
+        var payment = await PayAsync(await OrderAsync());
+        Assert.Equal("00", await NotifyAsync(payment));
+    }
+
+    [Fact]
+    public async Task A_server_with_another_key_for_secrets_gives_up_no_payment()
+    {
+        var order = await OrderAsync();
+        await PayAsync(order);
+        await using (var other = new ShopFactory(_shop.Database.ConnectionString)
+        {
+            Settings = new() { ["Gateways:Vnpay:Simulator"] = _vnpay.Address.ToString(), ["Secrets:Key"] = Convert.ToBase64String(new byte[32]) },
+        })
+        {
+            for (var day = 0; day < 3; day++)
+            {
+                other.Clock.Skip(TimeSpan.FromDays(1));
+                await WorkAsync(other);
+            }
+        }
+
+        _shop.Factory.Clock.Skip(TimeSpan.FromDays(4));
+        await WorkAsync(_shop.Factory);
+        await _shop.Owner.SignInAsync(_device);
+        Assert.Single((await _shop.GetOrderAsync(order)).Payments);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Turning_a_gateway_on_while_its_keys_are_removed_leaves_nothing_half_done(bool removeFirst)
+    {
+        await _shop.PostAsync("/api/payment-gateways/vnpay/disable", new { });
+        await _shop.Owner.ConfirmAsync(_device);
+        Func<Task<Reply>>[] both = [async () => await PutAsync(new { }), async () => await _shop.PostAsync("/api/payment-gateways/vnpay/enable", new { })];
+        await _shop.Database.OverlapInOrderAsync("SELECT 1 FROM gateway_setups FOR UPDATE", removeFirst ? both : [both[1], both[0]]);
+        Assert.Equal(0, await _shop.CountAsync("gateway_setups", "is_enabled"));
+    }
+
+    [Fact]
+    public async Task One_order_cannot_start_any_number_of_payments()
+    {
+        var order = await OrderAsync();
+        for (var i = 0; i < 5; i++)
+        {
+            Assert.Equal(HttpStatusCode.OK, (await StartAsync(order)).Status);
+        }
+
+        Assert.Equal("payment_is_checked", (await StartAsync(order)).ErrorCode);
+    }
+
+    /// <summary>Two pieces, paid online and delivered. One comes back.</summary>
+    private async Task<(WebOrder Order, SimulatedPayment Payment)> HalfReturnedAsync()
+    {
+        var order = await _shop.PlaceOkAsync(160_000, [(await _shop.AddBookAsync(stock: 2), 2)], payment: "Online");
+        var payment = await PayAsync(order);
+        await NotifyAsync(payment);
+        await _shop.ReportAsync(await _shop.SendAsync(order), "Delivered");
+        Assert.Equal(HttpStatusCode.Created, (await TakeBackAsync(order, refundLater: true)).Status);
+        return (order, payment);
+    }
+
+    private async Task<Reply> TakeBackAsync(WebOrder order, bool refundLater) => await _shop.PostAsync("/api/returns", new
+    {
+        id = Guid.NewGuid(), orderId = order.Id, refundLater,
+        lines = new[] { new { orderLineId = (await _shop.GetOrderAsync(order)).Lines[0].Id, quantity = 1, condition = "Resellable" } },
+    });
+
+    /// <summary>So a test about the same day does not run into midnight of Vietnam.</summary>
+    private async Task UntilMorningAsync()
+    {
+        var now = _shop.Factory.Clock.GetUtcNow();
+        await LaterAsync(now.Date.AddDays(1).AddHours(1) - now.UtcDateTime);
+    }
+
     private async Task<HttpClient> SignInWithDeviceAsync(ShopFactory factory)
     {
         var client = factory.CreateBrowser();
@@ -438,9 +662,14 @@ public sealed class OnlinePaymentTests : IAsyncLifetime
     private async Task WorkAsync(TimeSpan later)
     {
         _shop.Factory.Clock.Skip(later);
+        await WorkAsync(_shop.Factory);
+    }
+
+    private static async Task WorkAsync(ShopFactory factory)
+    {
         for (var more = true; more;)
         {
-            await using var scope = _shop.Factory.Services.CreateAsyncScope();
+            await using var scope = factory.Services.CreateAsyncScope();
             more = await scope.ServiceProvider.GetRequiredService<IOutboxProcessor>().ProcessNextAsync(CancellationToken.None);
         }
     }

@@ -40,7 +40,7 @@ internal sealed class TrackOrderQueryHandler(IReadDb db, IPayments payments, IGa
     private async Task<OnlinePaymentState> GetOnlineStateAsync(Guid orderId, CancellationToken ct)
     {
         var last = (await gateway.GetAsync(orderId, ct)).Payments.LastOrDefault();
-        return new OnlinePaymentState(await gateway.FindNameAsync(ct), last?.Status == "Open", last?.Status == "Failed" ? last.Detail ?? "" : null);
+        return new OnlinePaymentState(await gateway.FindNameAsync(ct), last?.Status is "Open" or "Held", last?.Status == "Failed" ? last.Detail ?? "" : null);
     }
 
     /// <summary>A customer can stop an order that nobody paid or packed yet. Everything else needs the shop.</summary>

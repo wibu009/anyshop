@@ -4,6 +4,7 @@ type Tone = 'wait' | 'good' | 'bad' | undefined
 
 /** What someone in the shop has to do next, in a few words. */
 export function nextStep(order: OnlineOrderSummary): [text: string, tone: Tone] {
+  if (order.isMoneyHeld) return ['Money held by the gateway', 'bad']
   if (order.isRefundWaiting) return ['Approve a refund', 'bad']
   if (order.shipment === 'Failed') return ['Delivery failed', 'bad']
   // An order that is still going on can owe money as well, but then sending it comes first.

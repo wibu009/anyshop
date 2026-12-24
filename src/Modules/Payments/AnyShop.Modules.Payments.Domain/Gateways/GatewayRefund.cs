@@ -29,6 +29,9 @@ public sealed class GatewayRefund
     /// <summary>The gateway gives no clear answer, so somebody has to look into its portal.</summary>
     public bool NeedsPerson { get; private set; }
     public string? Detail { get; private set; }
+
+    /// <summary>The number of the refund at the gateway. It tells two refunds of the same amount apart.</summary>
+    public string? Number { get; private set; }
     public DateTimeOffset RequestedAt { get; private set; }
     public Actor RequestedBy { get; private set; } = null!;
     public DateTimeOffset? ClosedAt { get; private set; }
@@ -51,6 +54,8 @@ public sealed class GatewayRefund
         (Status, Detail, ClosedAt, NeedsPerson) = (isDone ? GatewayRefundStatus.Done : GatewayRefundStatus.Refused, detail, now, false);
         return true;
     }
+
+    public void Identify(string number) => Number ??= number;
 
     public void AskPerson(string detail) => (NeedsPerson, Detail) = (Status == GatewayRefundStatus.Waiting, detail);
 }

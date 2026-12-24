@@ -27,6 +27,11 @@ public static class PaymentErrors
     public static Error RefundOverOwed(decimal owed) => Error.Conflict("refund_too_large",
         $"The shop owes only {DecimalText.Format(owed)} for this order that nobody asked to refund yet.");
 
+    /// <summary>Otherwise a stolen card could be turned into cash (rule 6.6).</summary>
+    public static Error OriginalSource(decimal most) => Error.Conflict("original_source",
+        $"This money came in through the payment gateway, so it goes back there. Only {DecimalText.Format(most)} can be paid back in another way. "
+        + "Take the goods back without paying out money, and then refund it on the page of the order.");
+
     public static Error RefundOverRole(decimal limit) => Error.Conflict("refund_over_limit",
         $"You can pay back at most {DecimalText.Format(limit)} for one order. Someone with a higher limit has to do it.");
 

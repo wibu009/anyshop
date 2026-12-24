@@ -6,6 +6,9 @@ public enum GatewayPaymentStatus
     Paid,
     Failed,
 
+    /// <summary>The customer was charged, but the gateway keeps the money until it is sure, for example because it suspects fraud.</summary>
+    Held,
+
     /// <summary>The time was over without an answer. If the money arrives after all, it still counts.</summary>
     Abandoned,
 }
@@ -68,13 +71,21 @@ public sealed class GatewayPayment
         }
     }
 
+    public void Hold(string? detail)
+    {
+        if (Status is GatewayPaymentStatus.Open or GatewayPaymentStatus.Held or GatewayPaymentStatus.Abandoned)
+        {
+            (Status, Detail) = (GatewayPaymentStatus.Held, detail);
+        }
+    }
+
     public void Abandon(string detail)
     {
-        if (Status == GatewayPaymentStatus.Open)
+        if (Status is GatewayPaymentStatus.Open or GatewayPaymentStatus.Held)
         {
             (Status, Detail) = (GatewayPaymentStatus.Abandoned, detail);
         }
     }
 
-    public void Note(string detail) => Detail = detail;
+    public void Note(string detail) => Detail = Status == GatewayPaymentStatus.Open ? detail : Detail;
 }

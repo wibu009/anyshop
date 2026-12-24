@@ -15,6 +15,9 @@ internal sealed class PayOnlineCommandHandler(
     /// <summary>One try. After that, the customer can start again as long as the order waits.</summary>
     private static readonly TimeSpan TimeForOneTry = TimeSpan.FromMinutes(15);
 
+    /// <summary>The shop asks the gateway about each one, so nobody can start any number of them.</summary>
+    private const int MostOpenTries = 5;
+
     public async Task<Result<Uri>> HandleAsync(PayOnlineCommand command, CancellationToken ct)
     {
         if (await TrackedOrders.FindIdAsync(db, command.Token, ct) is not { } orderId)
@@ -31,6 +34,11 @@ internal sealed class PayOnlineCommandHandler(
             if (order.Status != OrderStatus.Confirmed || order.PaymentChoice != PaymentChoice.Online || due == 0)
             {
                 return order.Status == OrderStatus.Cancelled ? WebShopErrors.PayingTimeOver : WebShopErrors.NothingToPay;
+            }
+
+            if ((await gateway.GetOpenAsync(order.Id, ct)).Count >= MostOpenTries || (await gateway.GetHeldOrdersAsync(ct)).Contains(order.Id))
+            {
+                return WebShopErrors.PaymentIsChecked;
             }
 
             // The gateway must not take money after the order has ended.
