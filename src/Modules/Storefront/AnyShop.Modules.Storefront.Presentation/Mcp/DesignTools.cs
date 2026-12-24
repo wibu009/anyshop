@@ -25,7 +25,7 @@ public sealed class DesignTools(WebAddress web)
         [Description("The ID of the draft.")] Guid id,
         IQueryHandler<ShareDraftQuery, SharedDraftResponse> handler, CancellationToken ct,
         [Description("The key of a page. Without it, the start page.")] string page = "home",
-        [Description("The key of an event, to see the shop as if it were going on. Without it, the normal look.")] string? shopEvent = null) =>
+        [Description("The key of an event, to see its look and start page, whatever day it is. Prices stay as they are today. Without it, the normal look.")] string? shopEvent = null) =>
         ToolAnswer.From(await handler.HandleAsync(new ShareDraftQuery(id, shopEvent), ct), shared => new { address = web.OfSharedDraft(shared.Token, page), shared.EndsAt });
 
     [McpServerTool(Name = "list_pictures", ReadOnly = true, OpenWorld = false)]

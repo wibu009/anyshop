@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using AnyShop.IntegrationTests.Abstractions;
 using AnyShop.Modules.Configuration.Application.Drafts.GetDraft;
@@ -211,7 +212,7 @@ public sealed class AiDesignTests : IAsyncLifetime
     [InlineData("file:///etc/passwd")]
     public async Task A_picture_never_comes_from_the_network_of_the_server(string address)
     {
-        var reply = await _worker.SendAsync(HttpMethod.Post, "/api/work/design/pictures", new { address, description = "A picture" });
+        var reply = await _worker.SendAsync(HttpMethod.Post, $"/api/work/design/wishes/{await TakeAsync()}/pictures", new { address, description = "A picture" });
         Assert.Equal(HttpStatusCode.BadRequest, reply.Status);
         Assert.Contains("address", reply.Body);
     }
@@ -220,12 +221,80 @@ public sealed class AiDesignTests : IAsyncLifetime
     public async Task A_worker_adds_a_picture_that_it_made()
     {
         const string dot = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
-        var added = await _worker.SendAsync(HttpMethod.Post, "/api/work/design/pictures", new { base64 = dot, description = "A dot" });
+        var added = await _worker.SendAsync(HttpMethod.Post, $"/api/work/design/wishes/{await TakeAsync()}/pictures", new { base64 = dot, description = "A dot" });
         Assert.True(added.Status == HttpStatusCode.OK, added.Body);
         var picture = Assert.Single((await _worker.SendAsync(HttpMethod.Get, "/api/work/design/pictures")).Read<PicturesForDesign>().Pictures);
         Assert.Equal((added.Read<PictureForDesign>().Id, "A dot", 1), (picture.Id, picture.Description, picture.Width));
         Assert.Single(await _shop.GetAsync<List<MediaResponse>>("/api/media"));
-        Assert.Equal(HttpStatusCode.BadRequest, (await _worker.SendAsync(HttpMethod.Post, "/api/work/design/pictures", new { base64 = "PHN2Zz4=", description = "No picture" })).Status);
+        Assert.Equal(HttpStatusCode.BadRequest, (await _worker.SendAsync(HttpMethod.Post, $"/api/work/design/wishes/{await TakeAsync()}/pictures", new { base64 = "PHN2Zz4=", description = "No picture" })).Status);
+    }
+
+    [Fact]
+    public async Task An_AI_cannot_fill_the_library_or_bring_back_what_a_person_took_away()
+    {
+        static string Picture(int i) => Convert.ToBase64String([0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 1, 0, 1, 0, 0, (byte)i]);
+        var wish = await TakeAsync();
+        Task<Reply> AddAsync(Guid id, int i) => _worker.SendAsync(HttpMethod.Post, $"/api/work/design/wishes/{id}/pictures", new { base64 = Picture(i), description = "A picture" });
+        Assert.Equal("wish_not_yours", (await AddAsync(Guid.NewGuid(), 0)).ErrorCode);
+        for (var i = 0; i < 50; i++)
+        {
+            Assert.Equal(HttpStatusCode.OK, (await AddAsync(wish, i)).Status);
+        }
+
+        Assert.Equal("enough_pictures", (await AddAsync(wish, 50)).ErrorCode);
+        var id = (await AddAsync(wish, 0)).Read<PictureForDesign>().Id;
+        Assert.Equal(HttpStatusCode.OK, (await _shop.PostAsync($"/api/media/{id}/delete", new { })).Status);
+        Assert.Equal("picture_taken_away", (await AddAsync(wish, 0)).ErrorCode);
+    }
+
+    /// <summary>A draft with "title" and "Title" could be saved, and never opened again.</summary>
+    [Fact]
+    public async Task Names_that_differ_only_in_capital_letters_are_the_same_name()
+    {
+        var draft = await DraftAsync();
+        var id = Guid.NewGuid();
+        await WishAsync(draft.Id, "Please", id);
+        await NextAsync(_worker);
+        Assert.Equal(HttpStatusCode.BadRequest, (await EditAsync(_worker, id, 1, new { section = "pages", key = "about", value = new { title = "About", blocks = Array.Empty<object>() } },
+            new { section = "pages", key = "about", path = "Title", value = "x" })).Status);
+        var whole = await _shop.Owner.SendAsync(HttpMethod.Put, $"/api/configuration/drafts/{draft.Id}",
+            new { revision = 1, title = "x", changes = new[] { new { section = "pages", key = "home", value = new Dictionary<string, string> { ["title"] = "a", ["Title"] = "b" } } } });
+        Assert.Equal(HttpStatusCode.BadRequest, whole.Status);
+        Assert.Equal(1, (await _shop.GetAsync<DraftResponse>($"/api/configuration/drafts/{draft.Id}")).Revision);
+    }
+
+    [Fact]
+    public async Task The_AI_knows_which_page_the_person_means()
+    {
+        var draft = await DraftAsync();
+        var id = Guid.NewGuid();
+        Task<Reply> AskAsync(string page, string text = "Shorter") => _shop.PostAsync($"/api/design/drafts/{draft.Id}/wishes", new { id, text, page });
+        Assert.Equal(HttpStatusCode.BadRequest, (await AskAsync("../admin")).Status);
+        Assert.Equal(HttpStatusCode.NoContent, (await AskAsync("about")).Status);
+        Assert.Equal("wish_id_taken", (await AskAsync("about", "Longer")).ErrorCode);
+        Assert.Equal("about", (await NextAsync(_worker)).Wish!.Page);
+        Assert.Contains("/about#look=", (await DesignAsync(id)).Look);
+    }
+
+    /// <summary>A Vietnamese letter is one letter, however it is written down.</summary>
+    [Fact]
+    public async Task A_long_Vietnamese_page_can_still_be_edited_in_small_steps()
+    {
+        var text = string.Concat(Enumerable.Repeat("ế", 3_000));
+        var page = new { title = "Home", blocks = Enumerable.Range(0, 12).Select(_ => new { type = "text", text }).ToArray() };
+        var body = JsonSerializer.Serialize(new { title = "Long", changes = new[] { new { section = "pages", key = "home", value = page } } }, new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
+        var made = await _shop.Owner.PostAsync("/api/configuration/drafts", new StringContent(body, System.Text.Encoding.UTF8, "application/json"));
+        var draft = JsonSerializer.Deserialize<DraftResponse>(await made.Content.ReadAsStringAsync(), ShopFactory.Json)!;
+        var id = Guid.NewGuid();
+        await WishAsync(draft.Id, "Please", id);
+        await NextAsync(_worker);
+        Assert.Equal(HttpStatusCode.OK, (await EditAsync(_worker, id, 1, new { section = "pages", key = "home", path = "title", value = "Start" })).Status);
+    }
+
+    private async Task<Guid> TakeAsync()
+    {
+        await WishAsync((await DraftAsync()).Id, "Please");
+        return (await NextAsync(_worker)).Wish!.Id;
     }
 
     private async Task<DraftResponse> DraftAsync() =>

@@ -20,6 +20,16 @@ import { api, ApiError } from '../shared/api/client'
 import { setShopFormat } from '../shared/lib/format'
 import { ErrorBoundary } from '../shared/ui/error-boundary'
 
+/** Somebody who tries out a draft must not order anything by accident. */
+function NoOrders() {
+  return (
+    <div className="inner simple">
+      <h1>This is only a draft</h1>
+      <p>Nobody can order here. The real shop is at the same address, without this link.</p>
+    </div>
+  )
+}
+
 function Page() {
   // With an event, prices begin and end. What is on the screen loads again then.
   const during = String(useShop().front.eventEndsAt)
@@ -43,7 +53,7 @@ function Page() {
     case 'cart':
       return <CartPage />
     case 'checkout':
-      return <CheckoutPage />
+      return isSharedDraft ? <NoOrders /> : <CheckoutPage />
     case 'track':
       return <TrackPage />
     case 'order':
@@ -62,7 +72,12 @@ function useShopState() {
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined
     let isGone = false
-    const again = (wait: number) => void (timer = setTimeout(() => void load().catch(() => !isGone && again(60_000)), wait))
+    const again = (wait: number) => void (timer = setTimeout(() => void load().catch((e: unknown) => {
+      if (isGone) return
+      // The link has ended, or somebody published the draft.
+      if (isSharedDraft && e instanceof ApiError && e.status === 404) setError(e)
+      else again(60_000)
+    }), wait))
     const load = async () => {
       if (isSharedDraft) {
         // The shop itself can still be closed, and then it has no products to show.

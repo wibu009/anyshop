@@ -199,7 +199,6 @@ public sealed class DraftTests : IAsyncLifetime
     [InlineData("""{"name":"X","attributes":[{"key":"a","name":"A","kind":"text"}]}""", "")]
     [InlineData("""{"name":"X","attributes":[{"key":"a","name":"A","kind":"Text, Number"}]}""", "")]
     [InlineData("""{"name":"X","attributes":[{"key":"a","name":"A","kind":"Text","Required":true}]}""", "")]
-    [InlineData("""{"name":"X","Name":"Y","attributes":[]}""", "")]
     [InlineData("""{"name":"X","attributes":[{"key":"Bad Key","name":"A","kind":"Text"}]}""", "attributes.0")]
     [InlineData("""{"name":"X","attributes":[{"key":"a","name":"A","kind":"Text"},{"key":"a","name":"B","kind":"Text"}]}""", "attributes.1")]
     [InlineData("""{"name":"X","attributes":[{"key":"a","name":"A","kind":"Choice"}]}""", "attributes.0")]
@@ -214,6 +213,18 @@ public sealed class DraftTests : IAsyncLifetime
 
         Assert.Equal(("productTypes", field), (draft.Problems[0].Section, draft.Problems[0].Field));
         Assert.Equal("configuration_invalid", (await Owner.DraftActionAsync(draft, "approve")).ErrorCode);
+    }
+
+    /// <summary>The database reads names without looking at capital letters, so nobody could open such a draft again.</summary>
+    [Fact]
+    public async Task A_name_that_differs_only_in_capital_letters_is_refused_at_once()
+    {
+        var reply = await _shop.PostAsync("/api/configuration/drafts", new
+        {
+            title = "Twice", changes = new[] { new { section = "productTypes", key = "x", value = System.Text.Json.Nodes.JsonNode.Parse("""{"name":"X","Name":"Y","attributes":[]}""") } },
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, reply.Status);
+        Assert.Contains("cannot repeat a field", reply.Body);
     }
 
     [Fact]

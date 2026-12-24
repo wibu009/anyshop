@@ -17,6 +17,9 @@ const patience = 30_000
 
 interface Props {
   draftId?: string
+  /** The page in the preview. The AI thinks of it when somebody writes "this page". */
+  page: string
+  pageName: string
   wishes: Wish[]
   /** Saves what is on the screen, so the AI starts from it, and gives the draft. */
   onSave: () => Promise<string>
@@ -24,7 +27,7 @@ interface Props {
 }
 
 /** People say in their own words what they want. An AI worker changes the draft, and they watch. */
-export function AskAi({ draftId, wishes, onSave, onAsked }: Props) {
+export function AskAi({ draftId, page, pageName, wishes, onSave, onAsked }: Props) {
   const user = useUser()
   const [text, setText] = useState('')
   const [link, setLink] = useState<{ address: string; endsAt: string }>()
@@ -36,7 +39,7 @@ export function AskAi({ draftId, wishes, onSave, onAsked }: Props) {
   const ask = () =>
     run(async () => {
       const draft = await onSave()
-      await api.post<void>(`/design/drafts/${draft}/wishes`, { id, text, page: 'home' })
+      await api.post<void>(`/design/drafts/${draft}/wishes`, { id, text, page })
       setText('')
       setId(crypto.randomUUID())
       onAsked(draft)
@@ -53,7 +56,7 @@ export function AskAi({ draftId, wishes, onSave, onAsked }: Props) {
         <div className="design-field">
           <label htmlFor="wish">What should change?</label>
           <textarea id="wish" rows={5} maxLength={2000} value={text} placeholder={examples[wishes.length % examples.length]} onChange={(e) => setText(e.target.value)} />
-          <small className="muted">In your own words, in any language. You see every change here at once, and undo what you do not like. Nobody else sees it before you publish.</small>
+          <small className="muted">You look at: {pageName}. Write in your own words, in any language. You see every change here at once, and undo what you do not like. Nobody else sees it before you publish.</small>
         </div>
         <button disabled={busy || open !== undefined || text.trim() === ''}>Ask</button>
       </form>

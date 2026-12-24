@@ -149,6 +149,8 @@ People write what they want in the designer, on the tab "Ask AI". An AI worker c
    ANYSHOP_WORKER_KEY=... ops/design-worker.sh
    ```
 
+   Whoever may prepare a design tells this AI what to do, so run the script as a user of its own on that computer. The server needs `Secrets:Key`, or the AI gets no link to look at.
+
    For a real shop, also set `ANYSHOP_URL` and `ANYSHOP_WEB` to its address. The script takes the command of another AI as its arguments.
 
 An AI assistant that you talk to can do the same through MCP: it changes parts of a draft, adds pictures and gets a link that shows the draft. Open the draft in the designer to watch it.

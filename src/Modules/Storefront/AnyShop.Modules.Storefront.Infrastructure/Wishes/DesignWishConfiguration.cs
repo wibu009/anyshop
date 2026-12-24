@@ -13,6 +13,7 @@ internal sealed class DesignWishConfiguration : IEntityTypeConfiguration<DesignW
         builder.Property(w => w.Id).ValueGeneratedNever();
         builder.Property(w => w.Text).HasMaxLength(2000);
         builder.Property(w => w.Page).HasMaxLength(100);
+        builder.Ignore(w => w.EventKey);
         builder.Property(w => w.Status).HasConversion<string>().HasMaxLength(20);
         builder.Property(w => w.Answer).HasMaxLength(2000);
         builder.HasIndex(w => new { w.DraftId, w.CreatedAt });

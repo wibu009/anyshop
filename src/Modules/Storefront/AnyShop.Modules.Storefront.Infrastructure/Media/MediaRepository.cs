@@ -10,6 +10,8 @@ internal sealed class MediaRepository(AnyShopDbContext db) : IMediaRepository
 
     public Task<MediaFile?> FindByHashAsync(string hash, CancellationToken ct) => db.Set<MediaFile>().SingleOrDefaultAsync(m => m.Hash == hash, ct);
 
+    public Task<int> CountSinceAsync(Guid actorId, DateTimeOffset since, CancellationToken ct) => db.Set<MediaFile>().CountAsync(m => m.Actor.Id == actorId && m.CreatedAt >= since, ct);
+
     public Task<long> GetTotalSizeAsync(CancellationToken ct) => db.Set<MediaFile>().Where(m => m.DeletedAt == null).SumAsync(m => (long)m.Size, ct);
 
     public Task DeleteContentAsync(Guid id, CancellationToken ct) => db.Set<MediaContent>().Where(c => c.Id == id).ExecuteDeleteAsync(ct);

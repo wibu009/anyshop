@@ -1,3 +1,5 @@
+using System.Text.Encodings.Web;
+using System.Text.Json;
 using AnyShop.Common.Domain;
 using AnyShop.Modules.Configuration.Domain;
 
@@ -13,12 +15,15 @@ internal static class DraftLimits
 
     private const int MaxJsonLength = 200_000;
 
+    /// <summary>Counts a letter such as "ế" as one, like the text that a person sends.</summary>
+    private static readonly JsonSerializerOptions Plain = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
     /// <summary>The same for a draft that was put together from small steps.</summary>
     public static void Check(IReadOnlyCollection<ConfigurationChange> changes, InputChecks checks)
     {
         checks.That(changes.Count <= MaxChanges, "edits", $"A draft can have at most {MaxChanges} changes.");
-        checks.That(changes.All(c => DraftValue.IsShallow(c.Value)), "edits", DraftValue.Requirement);
-        checks.That(changes.Sum(c => c.Value?.ToJsonString().Length ?? 0) <= MaxJsonLength, "edits", "The draft is too large.");
+        checks.That(changes.All(c => DraftValue.IsGood(c.Value)), "edits", DraftValue.Requirement);
+        checks.That(changes.Sum(c => c.Value is null ? 0 : JsonSerializer.Serialize(c.Value, Plain).Length) <= MaxJsonLength, "edits", "The draft is too large.");
     }
 
     public static void Check(IReadOnlyCollection<ChangeInput?>? changes, InputChecks checks)

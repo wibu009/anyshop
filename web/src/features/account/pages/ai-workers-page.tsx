@@ -8,6 +8,8 @@ import { ErrorBox } from '../../../shared/ui/error-box'
 import { Field, fieldError } from '../../../shared/ui/field'
 
 interface NewKey {
+  /** What it is for. The browser remembers this, the server does not say it. */
+  job: string
   name: string
   key: string
 }
@@ -122,7 +124,7 @@ function WorkerCard({ worker, jobName, onKey, onChanged }: { worker: AiWorker; j
             onSubmit={(e) => {
               e.preventDefault()
               void run(async () => {
-                onKey(await api.post<NewKey>(`/ai-workers/${worker.id}/new-key`, { daysValid: Number(daysValid), limits }))
+                onKey({ ...(await api.post<NewKey>(`/ai-workers/${worker.id}/new-key`, { daysValid: Number(daysValid), limits })), job: worker.job })
                 await onChanged()
               })
             }}
@@ -180,7 +182,7 @@ export function AiWorkersPage() {
             Key: <code data-testid="new-key">{created.key}</code>
           </p>
           <p>
-            Tell the AI to read <code>{window.location.origin}/api/work/reorder</code> with the header <code>Authorization: Bearer &lt;key&gt;</code>. It finds its
+            Tell the AI to read <code>{window.location.origin}/api/work/{created.job.toLowerCase()}</code> with the header <code>Authorization: Bearer &lt;key&gt;</code>. It finds its
             instructions there.
           </p>
           <button type="button" className="secondary" onClick={() => setCreated(undefined)}>
@@ -196,7 +198,7 @@ export function AiWorkersPage() {
           error={error}
           onCreate={(body) =>
             void run(async () => {
-              setCreated(await api.post<NewKey>('/ai-workers', body))
+              setCreated({ ...(await api.post<NewKey>('/ai-workers', body)), job: String((body as { job?: string }).job) })
               await reload()
             })
           }

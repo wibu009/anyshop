@@ -86,7 +86,7 @@ internal sealed class GetDesignForWishQueryHandler(
             design[section] = await configuration.GetDraftItemsAsync(draft.Id, section, ct) ?? new Dictionary<string, JsonObject>();
         }
 
-        return new DesignForWish(draft.Revision, shared.IsReady ? web.OfSharedDraft(shared.Share(draft.Id).Token, wish.Page) : null,
+        return new DesignForWish(draft.Revision, shared.IsReady ? web.OfSharedDraft(shared.Share(draft.Id, wish.EventKey).Token, wish.EventKey is null ? wish.Page : DesignWish.StartPage) : null,
             shared.IsReady ? design[EventsSection.SectionName].Keys.ToDictionary(key => key, key => web.OfSharedDraft(shared.Share(draft.Id, key).Token)) : [], design,
             (await configuration.GetItemsAsync(EventsSection.ProductTypes, ct)).ToDictionary(t => t.Key, t => t.Value["name"]?.ToString() ?? t.Key), await check.FindProblemsAsync(draft.Id, ct));
     }
@@ -165,10 +165,16 @@ internal sealed class GetPicturesForDesignQueryHandler(IReadDb db) : IQueryHandl
     }
 }
 
-internal sealed class AddPictureForDesignCommandHandler(WebPictures pictures) : ICommandHandler<AddPictureForDesignCommand, PictureForDesign>
+internal sealed class AddPictureForDesignCommandHandler(WebPictures pictures, IReadDb db, ICurrentActor currentActor) : ICommandHandler<AddPictureForDesignCommand, PictureForDesign>
 {
     public async Task<Result<PictureForDesign>> HandleAsync(AddPictureForDesignCommand command, CancellationToken ct)
     {
+        var worker = currentActor.Get().Id;
+        if (!await db.Query<DesignWish>().AnyAsync(w => w.Id == command.WishId && w.Status == WishStatus.Working && w.WorkerId == worker, ct))
+        {
+            return WishErrors.NotYours;
+        }
+
         var added = await pictures.AddAsync(command.Address, command.Base64, command.Description, ct);
         return added.IsSuccess ? new PictureForDesign(added.Value.Id, added.Value.Description, added.Value.Width, added.Value.Height) : added.Error;
     }

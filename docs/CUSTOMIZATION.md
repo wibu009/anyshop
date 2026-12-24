@@ -66,9 +66,9 @@ Everything in the designer can also be done by an AI, in two ways. A person talk
 
 - **Small steps:** an edit has a path such as `blocks/2/title`, so nobody sends a whole page to change a title. A person who has the draft open sees each step within seconds and can undo it.
 - **Seeing:** a link shows the draft for two hours without an account. It shows the normal look, or one event as if it were going on. `ops/look.mjs` takes pictures of it for an AI without a browser.
-- **Pictures:** the AI lists and sees those of the shop, and adds new ones from a public address or its own. Videos come from YouTube or Vimeo, by their address.
+- **Pictures:** the AI lists those of the shop with their descriptions, and adds new ones from a public address or its own. Videos come from YouTube or Vimeo, by their address.
 
-If a person and the AI change the draft at the same time, nobody loses work: the AI has to read the draft again, and the person chooses which one to show.
+If a person and the AI change the draft at the same time, nobody loses work: the AI has to read the draft again. The person sees that there is a newer one and chooses, also if they left the page and come back later.
 
 ## MCP server
 

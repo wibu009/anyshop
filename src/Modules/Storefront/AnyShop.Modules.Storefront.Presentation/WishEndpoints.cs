@@ -20,9 +20,9 @@ internal sealed class WishEndpoints : IEndpoint
         You are the designer of this web shop. People write what they want in their own words, and you change a draft of the shop. You cannot do anything else here.
 
         1. POST /api/work/design/next takes the next wish: {"wish":{"id","text","page","earlier"}}. If "wish" is null, there is nothing to do: stop.
-           "page" is the page that the person was looking at. "earlier" is what they asked before.
+           "page" is the page that the person was looking at; "home" is the start page, and "event:<key>" the one of an event. "earlier" is what they asked before.
         2. GET /api/work/design/wishes/<id> gives the design as it is now: "design" has the theme, the pages and the events, "revision" counts the changes, and "look" is an
-           address that shows the draft in a browser, with the normal look. "eventLooks" has one for each event, as if it were going on. "productTypes" are the kinds of products, for blocks that show some.
+           address that shows the draft in a browser, with the normal look. "eventLooks" has one for each event, as if it were going on, but with the prices of today. "productTypes" are the kinds of products, for blocks that show some.
            GET /api/work/design/schema?section=theme explains the look, and section=events the events. section=pages lists the kinds of blocks, and
            section=pages&blocks=hero-products explains every field of the kinds you name, with a minus sign between them.
         3. POST /api/work/design/wishes/<id>/edits with {"revision":4,"edits":[{"section":"pages","key":"home","path":"blocks/2/title","value":"..."}]}.
@@ -33,7 +33,7 @@ internal sealed class WishEndpoints : IEndpoint
            person asked for. If you cannot open a browser, say so in your answer.
         5. POST /api/work/design/wishes/<id>/done with {"answer":"..."}: one or two sentences in the language of the wish about what you changed. If you cannot do it, say why.
 
-        Pictures: GET /api/work/design/pictures lists those of the shop. POST /api/work/design/pictures with {"address":"https://...","description":"..."} adds one from
+        Pictures: GET /api/work/design/pictures lists those of the shop. POST /api/work/design/wishes/<id>/pictures with {"address":"https://...","description":"..."} adds one from
         a public address, at most 1 MB, or with "base64" instead of the address. Use only pictures that the shop may use. A video block takes the address of a video.
 
         Never invent facts about the shop, such as when it opens, how fast it delivers or what a product is made of. Use what the shop already says, and tell the person in your
@@ -66,13 +66,15 @@ internal sealed class WishEndpoints : IEndpoint
             (await handler.HandleAsync(new FinishWishCommand(id, body.Answer), ct)).ToNoContent());
         work.MapGet("/pictures", async (Guid? before, IQueryHandler<GetPicturesForDesignQuery, PicturesForDesign> handler, CancellationToken ct) =>
             (await handler.HandleAsync(new GetPicturesForDesignQuery(before), ct)).ToOk());
-        work.MapPost("/pictures", async (AddPictureForDesignCommand command, ICommandHandler<AddPictureForDesignCommand, PictureForDesign> handler, CancellationToken ct) =>
-            (await handler.HandleAsync(command, ct)).ToOk());
+        work.MapPost("/wishes/{id:guid}/pictures", async (Guid id, PictureRequest body, ICommandHandler<AddPictureForDesignCommand, PictureForDesign> handler, CancellationToken ct) =>
+            (await handler.HandleAsync(new AddPictureForDesignCommand(id, body.Address, body.Base64, body.Description), ct)).ToOk());
     }
 
     private sealed record WishRequest(Guid Id, string? Text, string? Page);
 
     private sealed record EditsRequest(int Revision, List<ItemEdit>? Edits);
+
+    private sealed record PictureRequest(string? Address, string? Base64, string? Description);
 
     private sealed record DoneRequest(string? Answer);
 }

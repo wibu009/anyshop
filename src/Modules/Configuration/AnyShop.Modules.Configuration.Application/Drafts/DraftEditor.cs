@@ -94,14 +94,17 @@ internal sealed class DraftEditor(
             return tooMuch;
         }
 
-        var before = DraftAudit.Content(draft);
         var edited = draft.Edit(revision, draft.Title, changes, currentActor.Get(), clock.GetUtcNow());
         if (!edited.IsSuccess)
         {
             return edited.Error;
         }
 
-        audit.Record(DraftAudit.For(draft, "edited", "Edited") with { Before = before, After = DraftAudit.Content(draft) });
+        audit.Record(DraftAudit.For(draft, "edited", "Edited") with
+        {
+            // Only the steps. All of the draft for every small step would fill the log.
+            After = new { draft.Revision, edits = steps },
+        });
         return new DraftState(draft.Id, draft.Title, draft.Revision, IsOpen: true);
     }
 }

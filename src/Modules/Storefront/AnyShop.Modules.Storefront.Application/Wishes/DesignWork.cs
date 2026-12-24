@@ -80,7 +80,7 @@ public sealed record PicturesForDesign(IReadOnlyList<PictureForDesign> Pictures)
 public sealed record PictureForDesign(Guid Id, string Description, int Width, int Height);
 
 [Job(AiJob.Design)]
-public sealed record AddPictureForDesignCommand(string? Address, string? Base64, string? Description) : ICommand<PictureForDesign>, ICounted
+public sealed record AddPictureForDesignCommand(Guid WishId, string? Address, string? Base64, string? Description) : ICommand<PictureForDesign>, ICounted
 {
     int ICounted.Records => 1;
 }

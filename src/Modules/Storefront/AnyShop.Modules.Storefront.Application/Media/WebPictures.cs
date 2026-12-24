@@ -41,6 +41,6 @@ internal sealed class WebPictures(IPictureDownload download, MediaSaver saver, I
             bytes = got.Value;
         }
 
-        return await unitOfWork.InTransactionAsync(MediaSaver.LockKey, () => saver.SaveAsync(bytes, description, ct), ct);
+        return await unitOfWork.InTransactionAsync(MediaSaver.LockKey, () => saver.SaveAsync(bytes, description, isByAi: true, ct), ct);
     }
 }

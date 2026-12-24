@@ -86,4 +86,16 @@ test('work that is not saved survives a change of the AI', async ({ page }) => {
   await expect(page.getByLabel('Title', { exact: true })).toHaveValue('From somebody else')
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(page.getByLabel('Title', { exact: true })).toHaveValue('My own title')
+
+  // The person leaves without saving, and somebody else goes on. Coming back, nothing gets lost in silence.
+  await page.goto('/admin/#/orders')
+  await expect(page.getByRole('heading', { name: 'Orders' })).toBeVisible()
+  const third = await page.request.put(`/api/configuration/drafts/${draft.id}`, { data: { title: 'x', revision: 2, changes: [{ section: 'pages', key: `ai-${id}`, value: { title: 'Even newer', blocks: [] } }] } })
+  expect(third.status()).toBe(200)
+  await page.goto(`/admin/#/design/${draft.id}`)
+  await expect(page.getByText('your own work is not saved')).toBeVisible()
+  await page.getByRole('button', { name: 'Save as draft' }).click()
+  await expect(page.getByRole('button', { name: 'Save my work as a new draft' })).toBeVisible()
+  const kept = (await (await page.request.get(`/api/configuration/drafts/${draft.id}`)).json()) as { changes: { value: { title: string } }[] }
+  expect(kept.changes[0]!.value.title).toBe('Even newer')
 })

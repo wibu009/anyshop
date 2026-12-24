@@ -72,7 +72,7 @@ A **link to a draft** shows the web shop with that draft to everybody who has it
 
 An AI can **add pictures from the web**. The server loads them only over HTTPS and only from public addresses. It checks the address of the connection itself, also after a redirect, so no name can lead it into the network of the shop. It takes nothing but JPEG, PNG, WebP and GIF up to 1 MB. It uses no proxy, because the check would not hold there.
 
-The design worker reads wishes from people who may prepare drafts, and changes only the look, the pages and the events of the draft that a wish belongs to. An event can lower prices, so the person who publishes reads them first. A wish that a worker began six times ends, because every try costs money.
+The design worker reads wishes from people who may prepare drafts, and changes only the look, the pages and the events of the draft that a wish belongs to. An event can lower prices, so the person who publishes reads them first. It adds pictures only while it works on a wish. No AI adds more than 50 in a day or brings back a picture that a person took away. A wish that workers began a few times and never finished ends, because every try costs money. The words of a wish lead the AI, so the computer of a worker outside should hold nothing that people who prepare designs must not see.
 
 Every request above 1 MB is refused before it is read, and a draft can have at most 100 changes and 200,000 characters.
 

@@ -51,6 +51,12 @@ function changesTo(design: Design, published: Design): Change[] {
   return [...(same(design.theme, published.theme) ? [] : [{ section: 'theme', key: 'theme', value: design.theme }]), ...itemsOf('pages'), ...itemsOf('events')]
 }
 
+/** Work that waits in the browser, and the revision of the draft it began with. */
+interface Unsaved {
+  design: Design
+  revision?: number
+}
+
 /** Asking the AI opens the new draft, and the same tab should be open there. */
 const askingKey = 'anyshop.design.asking'
 
@@ -139,6 +145,8 @@ export function DesignPage({ draftId }: { draftId?: string }) {
   const [selected, setSelected] = useState<number>()
   const [device, setDevice] = useState<keyof typeof widths>('Computer')
   const { busy, error, run } = useAction()
+  // Also while "Ask AI" saves, so the own new revision is not taken for one of somebody else.
+  const [isSaving, setIsSaving] = useState(false)
 
   const storeKey = `anyshop.design.${draftId ?? 'new'}`
   const sections = configuration.data?.sections
@@ -146,26 +154,32 @@ export function DesignPage({ draftId }: { draftId?: string }) {
   useEffect(() => {
     if (!sections) return
     // Work that was not saved, for example because someone opened another page or the session ended.
+    const stored = readStored<Unsaved | Design>(session, storeKey)
+    const work: Unsaved | undefined = stored && !('design' in stored) ? { design: stored } : stored
+    /** Gives whether there is work that is not saved. */
     const begin = (saved: Design) => {
-      const stored = readStored<Design>(session, storeKey)
       // Work from before there were events.
-      const unsaved = stored && { ...stored, events: stored.events ?? saved.events }
-      setIsRestored(unsaved !== undefined && !same(unsaved, saved))
-      start(unsaved ?? saved)
+      const unsaved = work && { ...work.design, events: work.design.events ?? saved.events }
+      const isUnsaved = unsaved !== undefined && !same(unsaved, saved)
+      setIsRestored(isUnsaved)
+      start(isUnsaved ? unsaved : saved)
+      return isUnsaved
     }
-    if (!draftId) return begin(designOf(sections))
+    if (!draftId) return void begin(designOf(sections))
     api.get<Draft>(`/configuration/drafts/${draftId}`).then((loaded) => {
-      setDraft(loaded)
-      if (loaded.status === 'Open') begin(designOf(sections, loaded.changes))
+      const isUnsaved = loaded.status === 'Open' && begin(designOf(sections, loaded.changes))
+      // The work began with this revision. If there is a newer one, the person chooses, and saving never overwrites it.
+      setDraft(isUnsaved ? { ...loaded, revision: work?.revision ?? loaded.revision } : loaded)
     }, setDraftError)
   }, [sections, draftId, storeKey, start])
 
   const changes = design && published ? changesTo(design, published) : []
   const saved = published && designOf(sections!, draft?.changes)
   const isChanged = Boolean(design && saved && !same(design, saved))
+  const revision = draft?.revision
   useEffect(() => {
-    if (design) store(session, storeKey, isChanged ? design : undefined)
-  }, [design, isChanged, storeKey])
+    if (design) store(session, storeKey, isChanged ? { design, revision } : undefined)
+  }, [design, isChanged, revision, storeKey])
   useEffect(() => store(session, askingKey, undefined), [])
   // The AI, or another person, saved a new revision. Without own work it shows up at once, as a step that can be undone.
   const isBehind = draft !== undefined && activity !== undefined && activity.revision > draft.revision
@@ -178,7 +192,7 @@ export function DesignPage({ draftId }: { draftId?: string }) {
     [sections, change, step],
   )
   useEffect(() => {
-    if (!isBehind || busy) return
+    if (!isBehind || busy || isSaving) return
     let current = true
     api.get<Draft>(`/configuration/drafts/${draft.id}`).then(
       (next) => {
@@ -189,7 +203,7 @@ export function DesignPage({ draftId }: { draftId?: string }) {
     return () => {
       current = false
     }
-  }, [isBehind, busy, draft?.id, activity?.revision, isChanged, adopt])
+  }, [isBehind, busy, isSaving, draft?.id, activity?.revision, isChanged, adopt])
   // Undoing "Add page" removes the page that is open.
   const isPageGone = design !== undefined && pageKey !== 'home' && !withEventPages(design)[pageKey]
   if (isPageGone) setPageKey('home')
@@ -210,7 +224,8 @@ export function DesignPage({ draftId }: { draftId?: string }) {
   }, [step, undo, redo])
 
   // While an event is shown, the start page in the preview can be the one of the event.
-  const openEvent = tab === 'events' ? eventKey : tab === 'pages' && pageKey.startsWith(eventPage) ? pageKey.slice(eventPage.length) : undefined
+  const isOnPage = tab === 'pages' || tab === 'ask'
+  const openEvent = tab === 'events' ? eventKey : isOnPage && pageKey.startsWith(eventPage) ? pageKey.slice(eventPage.length) : undefined
   const shown = useMemo(() => {
     if (!design || !fields.data) return undefined
     // An event that somebody edits is shown as if it were going on.
@@ -261,12 +276,18 @@ export function DesignPage({ draftId }: { draftId?: string }) {
   const saveDraft = async (draft?: Draft) => {
     const others = draft?.changes.filter((c) => !['theme', 'pages', 'events'].includes(c.section)) ?? []
     const body = { title: draft?.title ?? 'New design of the web shop', changes: [...others, ...changes] }
-    const next = draft
-      ? await api.put<Draft>(`/configuration/drafts/${draft.id}`, { ...body, revision: draft.revision })
-      : await api.post<Draft>('/configuration/drafts', body)
-    store(session, storeKey, undefined)
-    setDraft(next)
-    return next
+    setIsSaving(true)
+    try {
+      const next = draft
+        ? await api.put<Draft>(`/configuration/drafts/${draft.id}`, { ...body, revision: draft.revision })
+        : await api.post<Draft>('/configuration/drafts', body)
+      store(session, storeKey, undefined)
+      setNewer(undefined)
+      setDraft(next)
+      return next
+    } finally {
+      setIsSaving(false)
+    }
   }
   const save = (draft?: Draft) =>
     run(async () => {
@@ -302,7 +323,7 @@ export function DesignPage({ draftId }: { draftId?: string }) {
           </button>
         )}
         {draft?.isOutdated && <p className="warning">The shop published something else since this draft began. You can go on here, and move the draft to the current version later.</p>}
-        {newer && isChanged && (
+        {newer && draft && newer.revision > draft.revision && isChanged && (
           <p className="warning">
             {newer.updatedBy.name} changed this draft, and your own work is not saved.{' '}
             <button type="button" className="secondary" onClick={() => adopt(newer)}>
@@ -338,6 +359,8 @@ export function DesignPage({ draftId }: { draftId?: string }) {
         {tab === 'ask' && (
           <AskAi
             draftId={draft?.id}
+            page={pageKey}
+            pageName={String(withEventPages(design)[pageKey]?.title ?? 'Start page')}
             wishes={activity?.wishes ?? []}
             onSave={async () => (draft && !isChanged ? draft.id : (await saveDraft(draft)).id)}
             onAsked={(id) => {
@@ -414,7 +437,7 @@ export function DesignPage({ draftId }: { draftId?: string }) {
       </aside>
       <Preview
         draft={shown}
-        path={showsProducts ? '/products?preview=1' : `/${tab !== 'pages' || pageKey === 'home' || pageKey.startsWith(eventPage) ? '' : pageKey}?preview=1`}
+        path={showsProducts ? '/products?preview=1' : `/${!isOnPage || pageKey === 'home' || pageKey.startsWith(eventPage) ? '' : pageKey}?preview=1`}
         width={widths[device]}
         selected={tab === 'pages' ? selected : undefined}
         onMove={(shownPage, block, item, moved) => {

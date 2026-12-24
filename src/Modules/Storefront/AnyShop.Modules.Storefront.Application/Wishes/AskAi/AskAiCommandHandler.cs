@@ -13,7 +13,8 @@ internal sealed class AskAiCommandHandler(IWishRepository wishes, IDraftEditor d
     {
         var checks = new InputChecks();
         var text = checks.Text(command.Text, "text", "Your wish", 2000);
-        var page = checks.OptionalText(command.Page, "page", "The page", 100) ?? "home";
+        var page = checks.OptionalText(command.Page, "page", "The page", 100) ?? DesignWish.StartPage;
+        checks.That(ConfigurationKey.IsValid(page[(page.IndexOf(':') + 1)..]) && page.Count(c => c == ':') <= 1, "page", "This is not a page.");
         checks.That(command.Id != Guid.Empty, "id", "The wish needs an ID.");
         if (checks.Error is { } error)
         {
@@ -22,7 +23,8 @@ internal sealed class AskAiCommandHandler(IWishRepository wishes, IDraftEditor d
 
         if (await wishes.FindAsync(command.Id, ct) is { } earlier)
         {
-            return earlier.Id;
+            // The browser asks again if an answer got lost. Something else is a mistake that must not get lost.
+            return (earlier.DraftId, earlier.Text) == (command.DraftId, text) ? earlier.Id : WishErrors.IdTaken;
         }
 
         if (await drafts.FindAsync(command.DraftId, ct) is not { IsOpen: true })

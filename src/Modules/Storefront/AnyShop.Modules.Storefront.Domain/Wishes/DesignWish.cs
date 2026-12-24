@@ -20,8 +20,12 @@ public sealed class DesignWish
     public Guid DraftId { get; private set; }
     public string Text { get; private set; } = null!;
 
-    /// <summary>The page that was on the screen.</summary>
+    public const string StartPage = "home";
+    private const string EventPrefix = "event:";
+
+    /// <summary>The page that was on the screen: its key, or <c>event:</c> and a key for the start page of an event.</summary>
     public string Page { get; private set; } = null!;
+    public string? EventKey => Page.StartsWith(EventPrefix, StringComparison.Ordinal) ? Page[EventPrefix.Length..] : null;
     public WishStatus Status { get; private set; }
 
     /// <summary>What the AI says at the end.</summary>

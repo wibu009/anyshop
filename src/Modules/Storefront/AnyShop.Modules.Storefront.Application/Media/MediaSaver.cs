@@ -12,7 +12,11 @@ internal sealed class MediaSaver(IMediaRepository media, ISettings settings, ICu
 {
     public const string LockKey = "media";
 
-    public async Task<Result<MediaResponse>> SaveAsync(byte[] bytes, string? about, CancellationToken ct)
+    /// <summary>Enough for a new design, and too little to fill the space of the shop.</summary>
+    private const int MostByAiPerDay = 50;
+
+    /// <param name="isByAi">An AI gets a limit, and cannot bring back what a person took away.</param>
+    public async Task<Result<MediaResponse>> SaveAsync(byte[] bytes, string? about, bool isByAi, CancellationToken ct)
     {
         var checks = new InputChecks();
         var description = checks.OptionalText(about, "description", "The description", 200) ?? "";
@@ -30,6 +34,12 @@ internal sealed class MediaSaver(IMediaRepository media, ISettings settings, ICu
         var hash = Convert.ToHexStringLower(SHA256.HashData(bytes));
         if (await media.FindByHashAsync(hash, ct) is { } existing)
         {
+            if (isByAi)
+            {
+                // A person took it away on purpose.
+                return existing.DeletedAt is null && !existing.IsArchived ? MediaResponse.From(existing) : MediaErrors.TakenAway;
+            }
+
             if (existing.DeletedAt is null)
             {
                 existing.Archive(false);
@@ -40,6 +50,11 @@ internal sealed class MediaSaver(IMediaRepository media, ISettings settings, ICu
             }
 
             return MediaResponse.From(existing);
+        }
+
+        if (isByAi && await media.CountSinceAsync(currentActor.Get().Id, clock.GetUtcNow().AddDays(-1), ct) >= MostByAiPerDay)
+        {
+            return MediaErrors.EnoughForToday;
         }
 
         var space = await settings.GetAsync(WebShopFeature.PictureSpace, ct);
