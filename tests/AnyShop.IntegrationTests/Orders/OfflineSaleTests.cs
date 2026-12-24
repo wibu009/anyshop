@@ -232,7 +232,7 @@ public sealed class OfflineSaleTests : IAsyncLifetime
         var sale = Sale([Line(book, 1)], 80_000);
         foreach (var (wrong, field) in new (SaleBody, string)[]
         {
-            (sale with { Lines = [] }, "lines"), (sale with { Number = " " }, "number"), (sale with { Total = -1 }, "total"),
+            (sale with { Lines = [] }, "lines"), (sale with { Number = " " }, "number"), (sale with { Number = "T1-000000000000000001" }, "number"), (sale with { Total = -1 }, "total"),
             (sale with { Lines = [Line(book, 0)] }, "lines.0.quantity"), (sale with { Lines = [Line(book, 1, -1)] }, "lines.0.unitPrice"),
         })
         {

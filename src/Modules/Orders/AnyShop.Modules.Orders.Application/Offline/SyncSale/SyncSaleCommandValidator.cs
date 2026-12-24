@@ -11,7 +11,7 @@ internal sealed class SyncSaleCommandValidator(Currency currency) : IValidator<S
     public void Validate(SyncSaleCommand command, InputChecks checks)
     {
         RequestFingerprint.CheckId(checks, command.Id);
-        checks.Text(command.Number, "number", "The number", 30);
+        checks.Text(command.Number, "number", "The number", 20);
         checks.That(command.SoldAt is not null, "soldAt", "The time of the sale is required.");
         checks.That(command.SoldBy is not null, "soldBy", "Say who sold it.");
         checks.That(command.PricesFrom is not null, "pricesFrom", "The age of the price list is required.");
