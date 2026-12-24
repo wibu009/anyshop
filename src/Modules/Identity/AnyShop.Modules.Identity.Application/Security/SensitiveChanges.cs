@@ -17,7 +17,7 @@ namespace AnyShop.Modules.Identity.Application.Security;
 /// </summary>
 internal sealed class SensitiveChanges(
     ISecurityRepository security, IUserRepository users, IPasskeyRepository passkeys, IShopActivity shop, SecurityMessages messages,
-    IAuditLog audit, ICurrentAccess access, IUnitOfWork unitOfWork, TimeProvider clock)
+    IEnumerable<ISensitiveSetting> settings, IAuditLog audit, ICurrentAccess access, IUnitOfWork unitOfWork, TimeProvider clock) : ISensitiveSettings
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -58,6 +58,12 @@ internal sealed class SensitiveChanges(
         return new ChangeOutcome(change.EffectiveAt);
     }
 
+    async Task<Result<SensitiveOutcome>> ISensitiveSettings.RequestAsync(string kind, string summary, object content, bool isStricter, CancellationToken ct)
+    {
+        var outcome = await RequestAsync(Enum.Parse<ChangeKind>(kind), summary, content, ct, isStricter);
+        return outcome.IsSuccess ? new SensitiveOutcome(outcome.Value.WaitsUntil) : outcome.Error;
+    }
+
     /// <summary>Puts a change into effect. The caller has locked it and saves the result.</summary>
     public async Task ApplyAsync(PendingChange change, CancellationToken ct)
     {
@@ -94,7 +100,8 @@ internal sealed class SensitiveChanges(
 
                 break;
             default:
-                throw new InvalidOperationException($"Nothing applies the change {change.Kind}.");
+                await settings.Single(s => s.Kind == change.Kind.ToString()).ApplyAsync(change.Content, ct);
+                break;
         }
 
         change.Apply(clock.GetUtcNow());

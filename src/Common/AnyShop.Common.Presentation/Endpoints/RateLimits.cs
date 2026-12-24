@@ -18,6 +18,9 @@ public static class RateLimits
     /// <summary>Anything where trying many values could reveal something.</summary>
     public const string Guess = "public-guess";
 
+    /// <summary>Messages of a payment gateway, which come from a few addresses for all customers.</summary>
+    public const string Gateway = "gateway";
+
     /// <summary>Signing in. Several tills of one shop can share an address.</summary>
     public const string SignIn = "sign-in";
 }
