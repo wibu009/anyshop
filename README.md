@@ -105,7 +105,7 @@ Backups, restoring them, and what to do after losing every device: [docs/OPERATI
 An assistant can read the configuration and write drafts. Only you can approve and publish them.
 
 1. On the page "Configuration", turn on "AI assistant". Approve and publish the draft.
-2. On the page "AI assistants", create a key. It is shown once.
+2. On the page "AI", choose "Connect an AI" and create a key. It is shown once.
 3. The same page shows how to connect Claude Code, Cursor, VS Code, Codex or another AI, with a text to copy, and lists everything that an AI can do. In short: connect your assistant to the MCP server `http://localhost:5080/api/mcp` with the header `Authorization: Bearer <key>`. For Claude Code:
 
    ```bash
@@ -122,11 +122,11 @@ An assistant can read the configuration and write drafts. Only you can approve a
 
 To try it, use the built application (`npm run build` and `npx vite preview` in `web/`), because the development server does not save it in the browser. Then turn on "Offline" in the network tab of the browser's developer tools. A real shop needs HTTPS for this, as browsers save applications only then.
 
-## Let an AI worker watch the stock
+## Let an AI watch the stock
 
-An AI worker does one job by itself. The first one suggests what to order again.
+An AI employee does one job by itself. This one works on a computer of yours and suggests what to order again.
 
-1. On the page "AI workers", create one. Its key is shown once and is valid for at most 14 days.
+1. On the page "AI", add an AI to the job "Suggest what to order again". Its key is shown once and is valid for at most 14 days.
 2. Give the key to an AI, for example to Claude Code every night with cron. `ops/work.sh` reaches only the work of this key, so a product with a malicious name cannot make the AI send the key elsewhere:
 
    ```bash
@@ -139,13 +139,13 @@ The worker sees products, stock and sold quantities. It sees no customers, order
 
 ## Ask an AI to design the web shop
 
-People write what they want in the designer, on the tab "Ask AI". An AI worker changes the draft, and the preview changes in front of them. Only a person publishes.
+People write what they want in the designer, on the tab "Ask AI". An AI employee changes the draft, and the preview changes in front of them. Only a person publishes.
 
-The simple way: on the page "AI employees", the owner gives an AI a name, chooses a provider and a model, and enters a key. There can be up to ten of them. The server needs `Secrets:Key` for that. The provider sends the bill.
+The simple way: on the page "AI", the owner adds an AI to the job "Design the web shop", gives it a name, chooses a provider and a model, and enters a key. There can be up to ten of them. A local AI such as Ollama needs no key, see `docs/OPERATIONS.md`. The same page shows every step of what they do and did. The server needs `Secrets:Key` for that. The provider sends the bill.
 
-The other way is a worker on a computer of your own. It can also look at pictures of the page:
+The other way is an AI on a computer of your own. It can also look at pictures of the page:
 
-1. On the page "AI workers", create one with the job "Design the web shop".
+1. On the page "AI", add an AI to the job "Design the web shop" and choose "On your computer".
 2. On a computer with this repository, prepare the browser that takes the pictures for the AI, once: `npm ci` and `npx playwright install chromium` in `web/`.
 3. Let it wait for wishes. It starts Claude Code only when somebody asks for something:
 

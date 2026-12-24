@@ -55,7 +55,7 @@ if (vnpay.Simulator is not null && !builder.Environment.IsDevelopment() && !buil
 
 builder.Services
     .AddConfigurationModule(webUrl)
-    .AddStorefrontModule(webUrl)
+    .AddStorefrontModule(webUrl, builder.Configuration.GetValue<Uri>("Ai:LocalAddress"))
     .AddCatalogModule()
     .AddInventoryModule(new InventorySettings(identity.AiAgentAccounts ? ["Main shop", AiAgentAccounts.LocationName] : ["Main shop"]))
     .AddPaymentsModule(vnpay, webUrl)

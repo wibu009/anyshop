@@ -47,6 +47,6 @@ internal sealed partial class DesignerService(IServiceScopeFactory scopes, ILogg
         }
     }
 
-    [LoggerMessage(LogLevel.Error, "An AI employee failed and will try again")]
+    [LoggerMessage(LogLevel.Error, "An AI failed and will try again")]
     private partial void LogFailed(Exception e);
 }

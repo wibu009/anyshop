@@ -30,7 +30,7 @@ public sealed class DesignerAccount
     public int MostPerDay { get; private set; }
     public Guid WorkerId { get; private set; }
 
-    /// <summary>On a break. It keeps its key and gets no wishes.</summary>
+    /// <summary>On a break. It keeps its key and gets no wishes, until somebody calls it back.</summary>
     public bool IsPaused { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
 
@@ -40,7 +40,7 @@ public sealed class DesignerAccount
     public static DesignerAccount Create(Guid id, DateTimeOffset now) => new() { Id = id, CreatedAt = now };
 
     public void Change(string name, string style, string provider, string? address, string model, string keyBox, int mostPerDay, Guid workerId, DateTimeOffset now) =>
-        (Name, Style, Provider, Address, Model, KeyBox, MostPerDay, WorkerId, IsPaused, ChangedAt) = (name, style, provider, address, model, keyBox, mostPerDay, workerId, false, now);
+        (Name, Style, Provider, Address, Model, KeyBox, MostPerDay, WorkerId, ChangedAt) = (name, style, provider, address, model, keyBox, mostPerDay, workerId, now);
 
     public void Pause(bool isPaused, DateTimeOffset now) => (IsPaused, ChangedAt) = (isPaused, now);
 }

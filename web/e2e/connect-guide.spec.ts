@@ -13,7 +13,8 @@ test('the owner connects an AI with what the guide says', async ({ browser, page
     await boss.goto(`/admin/#/configuration/drafts/${((await draft.json()) as { id: string }).id}`)
     await approveAndPublish(boss)
   }
-  await open(boss, 'AI assistants')
+  await open(boss, 'AI')
+  await boss.getByRole('button', { name: /^Connect an AI/ }).click()
   await expect(boss.getByText('<key>', { exact: true }).first()).toBeVisible()
   await boss.getByLabel('Name', { exact: true }).fill('AI - Guide')
   await boss.getByRole('button', { name: 'Create key' }).click()
@@ -42,8 +43,9 @@ test('the owner connects an AI with what the guide says', async ({ browser, page
 
 test('the owner sees who can work, and people choose whom they ask', async ({ browser }) => {
   const boss = await openAsOwner(browser)
-  await open(boss, 'AI employees')
-  await boss.getByRole('button', { name: 'Employ an AI' }).click()
+  await open(boss, 'AI')
+  await boss.getByRole('button', { name: 'Add an AI: Design the web shop' }).click()
+  await boss.getByRole('button', { name: 'In this shop' }).click()
   // A well-known provider needs no address and brings its models.
   await boss.getByLabel('Provider').selectOption({ label: 'Gemini (Google)' })
   await expect(boss.getByLabel('Address')).toHaveCount(0)
@@ -61,5 +63,5 @@ test('the owner sees who can work, and people choose whom they ask', async ({ br
   await expect(boss.getByRole('region', { name: 'AI - Mai' })).toHaveCount(0)
   await open(boss, 'Design')
   await boss.getByRole('button', { name: 'Ask AI' }).click()
-  await expect(boss.getByText('This shop employs no AI yet.')).toBeVisible()
+  await expect(boss.getByText('No AI works in this shop itself.')).toBeVisible()
 })

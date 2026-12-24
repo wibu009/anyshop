@@ -31,6 +31,15 @@ In the portal of VNPAY, enter the address from the page "Payment gateways" as th
 
 A message of a gateway that did not arrive is no problem: the server asks by itself after 2 minutes. `outbox_messages` shows such work. A row without `done_at` and with many `attempts` needs a look, and `last_error` says what kind of error it was.
 
+## A local AI
+
+The AIs of the shop can use a model on a computer of your own, for example with Ollama or LM Studio. It needs no key and costs nothing, and nothing about the design leaves your network.
+
+- Set `Ai__LocalAddress` to its address, such as `http://localhost:11434/v1` for Ollama or `http://localhost:1234/v1` for LM Studio. `localhost` is the computer on which the server runs. From a container, use the address of the computer instead.
+- Then "Local AI" is in the list of providers on the page "AI". Only this setting can point into your network. An address that the owner types in the browser must be public.
+- Take a model that can use tools. Give it a long context, because Ollama starts with a short one: `OLLAMA_CONTEXT_LENGTH=64000 ollama serve`.
+- A wish may take an hour, because such a model can be slow.
+
 ## Restore
 
 1. Stop the application, so nobody sells into the old database.

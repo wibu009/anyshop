@@ -1,11 +1,10 @@
 import { useState } from 'react'
-import { AiWays } from '../connect-guide'
-import { useSensitiveAction } from '../use-sensitive-action'
-import { api } from '../../../shared/api/client'
-import { useLoad } from '../../../shared/hooks/use-load'
-import { formatTime } from '../../../shared/lib/format'
-import { ErrorBox } from '../../../shared/ui/error-box'
-import { Field, fieldError } from '../../../shared/ui/field'
+import type { AiWork } from './ai-work'
+import { useSensitiveAction } from './use-sensitive-action'
+import { api } from '../../shared/api/client'
+import { formatTime } from '../../shared/lib/format'
+import { ErrorBox } from '../../shared/ui/error-box'
+import { Field, fieldError } from '../../shared/ui/field'
 
 interface Provider {
   key: string
@@ -13,6 +12,8 @@ interface Provider {
   /** Null if the owner enters it. */
   address: string | null
   keysPage: string | null
+  /** A local AI has no key. */
+  needsKey: boolean
   models: { id: string; name: string; fits: string }[]
 }
 
@@ -31,7 +32,7 @@ interface Employee {
   createdAt: string
 }
 
-interface Team {
+export interface Team {
   canKeepSecrets: boolean
   providers: Provider[]
   designers: Employee[]
@@ -40,7 +41,8 @@ interface Team {
 const otherModel = 'other'
 const styles = ['Calm and tidy. Few words, much space.', 'Loves bright colors and short jokes. Good for events.', 'Careful with texts: simple words, no exaggeration.']
 
-function EmployeeForm({ team, employee, onSaved, onCancel }: { team: Team; employee?: Employee; onSaved: (team: Team) => void; onCancel: () => void }) {
+/** An AI that works in this shop with the key of its provider. */
+export function EmployeeForm({ team, employee, onSaved, onCancel }: { team: Team; employee?: Employee; onSaved: (team: Team) => void; onCancel: () => void }) {
   // Made once, so sending again after a lost answer does not employ two.
   const [id] = useState(() => employee?.id ?? crypto.randomUUID())
   const [name, setName] = useState(employee?.name ?? '')
@@ -62,6 +64,7 @@ function EmployeeForm({ team, employee, onSaved, onCancel }: { team: Team; emplo
     setModel(next.models[0]?.id ?? '')
     setIsTyping(next.models.length === 0)
   }
+  const hasLocal = team.providers.some((p) => !p.needsKey)
   return (
     <>
       <form
@@ -71,7 +74,7 @@ function EmployeeForm({ team, employee, onSaved, onCancel }: { team: Team; emplo
           void run(async () => onSaved(await api.put<Team>(`/ai-employees/${id}`, { ...access, name, style, model, mostPerDay: Number(mostPerDay) })))
         }}
       >
-        <h2>{employee ? `Change ${employee.name}` : 'Employ an AI'}</h2>
+        <h2>{employee ? `Change ${employee.name}` : 'An AI in this shop'}</h2>
         <Field label="Name" error={fieldError(error, 'name')}>
           <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="Mai" required />
         </Field>
@@ -89,9 +92,15 @@ function EmployeeForm({ team, employee, onSaved, onCancel }: { team: Team; emplo
             <input value={address} onChange={(e) => setAddress(e.target.value)} placeholder="https://openrouter.ai/api/v1" required />
           </Field>
         )}
-        <Field label="Key" error={fieldError(error, 'key')}>
-          <input type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} placeholder={keepsKey ? 'Saved. Leave it empty to keep it.' : ''} required={!keepsKey} />
-        </Field>
+        {!hasLocal && (
+          <p className="muted">An AI on a computer of yours, such as Ollama or LM Studio, works too. Whoever runs the server sets its address as Ai:LocalAddress, and then it is in this list.</p>
+        )}
+        {!provider.needsKey && <p className="muted">It needs no key and costs nothing, but it is slower. Take a model that can use tools, and give it a context of 32,000 tokens or more.</p>}
+        {provider.needsKey && (
+          <Field label="Key" error={fieldError(error, 'key')}>
+            <input type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} placeholder={keepsKey ? 'Saved. Leave it empty to keep it.' : ''} required={!keepsKey} />
+          </Field>
+        )}
         {provider.keysPage && (
           <p className="muted">
             You make one at{' '}
@@ -136,7 +145,7 @@ function EmployeeForm({ team, employee, onSaved, onCancel }: { team: Team; emplo
           </Field>
         )}
         <p>
-          <button type="button" className="secondary" disabled={busy || (!key && !keepsKey)} onClick={() => void run(async () => setLoaded(await api.post<string[]>('/ai-employees/models', { ...access, id })))}>
+          <button type="button" className="secondary" disabled={busy || (provider.needsKey && !key && !keepsKey)} onClick={() => void run(async () => setLoaded(await api.post<string[]>('/ai-employees/models', { ...access, id })))}>
             {loaded ? `${loaded.length} models loaded` : 'Load all models of this key'}
           </button>
         </p>
@@ -160,12 +169,12 @@ function EmployeeForm({ team, employee, onSaved, onCancel }: { team: Team; emplo
   )
 }
 
-function EmployeeCard({ employee, team, onEdit, onChanged }: { employee: Employee; team: Team; onEdit: () => void; onChanged: (team: Team) => void }) {
+export function EmployeeCard({ employee, team, now, onEdit, onChanged }: { employee: Employee; team: Team; now?: AiWork; onEdit: () => void; onChanged: (team: Team) => void }) {
   const { busy, error, run, dialog } = useSensitiveAction()
   const provider = team.providers.find((p) => p.key === employee.provider)
   const model = provider?.models.find((m) => m.id === employee.model)?.name ?? employee.model
   const isDone = employee.doneToday >= employee.mostPerDay
-  const [state, tone] = employee.problem ? ['Cannot work', 'bad'] : employee.isPaused ? ['On a break', undefined] : isDone ? ['Done for today', 'wait'] : ['At work', 'good']
+  const [state, tone] = employee.problem ? ['Cannot work', 'bad'] : employee.isPaused ? ['On a break', undefined] : now ? ['Works', 'wait'] : isDone ? ['Done for today', 'wait'] : ['Ready', 'good']
   return (
     <section className="card" aria-label={employee.name}>
       <h3>{employee.name}</h3>
@@ -174,9 +183,16 @@ function EmployeeCard({ employee, team, onEdit, onChanged }: { employee: Employe
           {state}
         </span>
       </p>
+      {now && (
+        <p>
+          “{now.text}” <span className="muted">{now.steps.at(-1)?.text}</span>
+        </p>
+      )}
       {employee.problem && <p className="error">{employee.problem} Change it and save to start it anew.</p>}
       {employee.style && <p className="muted">{employee.style}</p>}
       <dl>
+        <dt>Works</dt>
+        <dd>In this shop</dd>
         <dt>Model</dt>
         <dd>{model}</dd>
         <dt>Provider</dt>
@@ -197,7 +213,7 @@ function EmployeeCard({ employee, team, onEdit, onChanged }: { employee: Employe
           className="secondary"
           disabled={busy}
           aria-label={employee.isPaused ? `Call ${employee.name} back` : `Give ${employee.name} a break`}
-          onClick={() => void run(async () => onChanged(await api.post<Team>(`/ai-employees/${employee.id}/pause`, { isPaused: !employee.isPaused })))}
+          onClick={() => void run(async () => onChanged(await api.post<Team>(`/ai-employees/${employee.id}/${employee.isPaused ? 'call-back' : 'pause'}`, {})))}
         >
           {employee.isPaused ? 'Call back' : 'Break'}
         </button>
@@ -206,7 +222,7 @@ function EmployeeCard({ employee, team, onEdit, onChanged }: { employee: Employe
           className="plain"
           disabled={busy}
           aria-label={`Remove ${employee.name}`}
-          onClick={() => confirm(`Remove ${employee.name} and forget the key?`) && void run(async () => onChanged(await api.post<Team>(`/ai-employees/${employee.id}/remove`, {})))}
+          onClick={() => confirm(`Remove ${employee.name}${provider?.needsKey === false ? '' : ' and forget the key'}?`) && void run(async () => onChanged(await api.post<Team>(`/ai-employees/${employee.id}/remove`, {})))}
         >
           Remove
         </button>
@@ -214,51 +230,5 @@ function EmployeeCard({ employee, team, onEdit, onChanged }: { employee: Employe
       <ErrorBox error={error} />
       {dialog}
     </section>
-  )
-}
-
-/** AIs with a name and a key. They do what people ask for on the tab "Ask AI", without another computer. */
-export function AiEmployeesPage() {
-  const loading = useLoad<Team>('/ai-employees')
-  const [changed, setChanged] = useState<Team>()
-  const [editing, setEditing] = useState<string>()
-  const team = changed ?? loading.data
-  const done = (next?: Team) => {
-    if (next) setChanged(next)
-    setEditing(undefined)
-  }
-  return (
-    <>
-      <h1>AI employees</h1>
-      <p className="muted">
-        Give an AI a name and the key of its provider, and it does what people ask for on the tab “Ask AI” in the <a href="#/design">designer</a>. Employ several: a strong one for big changes, a cheap
-        one for small ones. All of them only change drafts, and a person publishes.
-      </p>
-      <AiWays here="ai-employees" />
-      <ErrorBox error={loading.error} />
-      {team && !team.canKeepSecrets && <p className="warning">The server cannot keep a key yet. Whoever runs it has to set Secrets:Key first.</p>}
-      {team && editing === undefined && (
-        <>
-          {team.canKeepSecrets && (
-            <button type="button" onClick={() => setEditing('new')}>
-              Employ an AI
-            </button>
-          )}
-          <div className="team">
-            {team.designers.map((d) => (
-              <EmployeeCard key={d.id} employee={d} team={team} onEdit={() => setEditing(d.id)} onChanged={done} />
-            ))}
-          </div>
-        </>
-      )}
-      {team && editing !== undefined && <EmployeeForm key={editing} team={team} employee={team.designers.find((d) => d.id === editing)} onSaved={done} onCancel={() => done()} />}
-      <h2>Good to know</h2>
-      <ul>
-        <li>The provider sends you the bill for every wish. How much depends on the model, so try a few and look at it there.</li>
-        <li>They work for the shop and for nothing else. A wish such as “write me a program” gets a no after one question.</li>
-        <li>The provider gets the wish, the design of the web shop, the names of your kinds of products and the descriptions of your pictures. It gets no customers, orders, costs or stock.</li>
-        <li>These AIs cannot see the page. They are good at colors, texts and the order of things. An AI that also looks at pictures of the page needs a <a href="#/ai-workers">computer of its own</a>.</li>
-      </ul>
-    </>
   )
 }

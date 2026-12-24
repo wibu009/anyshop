@@ -12,6 +12,8 @@ interface Tool {
 
 const json = (value: object) => JSON.stringify(value, null, 2)
 
+const cursor = (address: string, key: string) => json({ mcpServers: { anyshop: { url: address, headers: { Authorization: `Bearer ${key}` } } } })
+
 interface Client {
   name: string
   /** Where the text goes. */
@@ -29,7 +31,7 @@ const clients: Client[] = [
   {
     name: 'Cursor',
     steps: ['Put this into the file .cursor/mcp.json in your home folder. If the file has other servers, add only the part "anyshop".', 'Open the MCP settings of Cursor and check that "anyshop" is on.'],
-    text: (address, key) => json({ mcpServers: { anyshop: { url: address, headers: { Authorization: `Bearer ${key}` } } } }),
+    text: cursor,
   },
   {
     name: 'VS Code',
@@ -46,6 +48,11 @@ const clients: Client[] = [
     text: (address) => `[mcp_servers.anyshop]\nurl = "${address}"\nbearer_token_env_var = "ANYSHOP_KEY"`,
   },
   {
+    name: 'LM Studio',
+    steps: ['Open the file mcp.json in LM Studio: the tab "Program", "Install", "Edit mcp.json". Put this into it. If the file has other servers, add only the part "anyshop".', 'Load a model that can use tools, and turn on "anyshop" in the chat. The AI then runs on your own computer.'],
+    text: cursor,
+  },
+  {
     name: 'Another AI',
     steps: ['Look for "MCP server", "connector" or "tools" in its settings, and add a remote server of the kind "Streamable HTTP" with these values.', 'It has to let you enter a header. Chat websites that only offer a sign-in page cannot connect yet.'],
     text: (address, key) => `Address: ${address}\nHeader:  Authorization: Bearer ${key}`,
@@ -60,6 +67,9 @@ const wishes = [
   'Add this picture to the start page: https://…',
 ]
 
+/** Without https, a browser has no clipboard at all. */
+const copy = async (text: string) => navigator.clipboard.writeText(text)
+
 export function CopyText({ text }: { text: string }) {
   const [state, setState] = useState<'copied' | 'failed'>()
   return (
@@ -67,7 +77,7 @@ export function CopyText({ text }: { text: string }) {
       <pre>
         <code>{text}</code>
       </pre>
-      <button type="button" className="secondary" onClick={() => void navigator.clipboard.writeText(text).then(() => setState('copied'), () => setState('failed'))}>
+      <button type="button" className="secondary" onClick={() => void copy(text).then(() => setState('copied'), () => setState('failed'))}>
         Copy
       </button>
       <span role="status" className="muted">
@@ -106,6 +116,7 @@ export function ConnectGuide({ newKey }: { newKey?: string }) {
         <li>Ask for something, such as “{wishes[0]}”.</li>
       </ol>
       <CopyText key={name + String(newKey)} text={client.text(address, newKey ?? '<key>')} />
+      {hasKey && <p className="muted">The key is then in a file on your computer, so do this only on one that is yours. If it gets lost, disconnect the AI on the page “AI”.</p>}
       {isHere && <p className="muted">This address works only on this computer. A real shop has its own, and then an AI anywhere can connect.</p>}
 
       <h2>What you can ask for</h2>
@@ -140,27 +151,5 @@ export function ConnectGuide({ newKey }: { newKey?: string }) {
         <li>Change staff, roles, keys, payment gateways or your security settings.</li>
       </ul>
     </section>
-  )
-}
-
-/** The three ways side by side, so nobody sets up the wrong one. */
-export function AiWays({ here }: { here: 'ai-employees' | 'ai-assistants' | 'ai-workers' }) {
-  const ways = [
-    { page: 'ai-employees', name: 'AI employees', text: 'You enter the key of an AI provider, and “Ask AI” in the designer works. The easiest way, with as many AIs as you like. The provider sends a bill.' },
-    { page: 'ai-assistants', name: 'AI assistant', text: 'You talk to an AI that you already use, such as Claude Code or Cursor, and it prepares drafts here through MCP. Your subscription there pays for it.' },
-    { page: 'ai-workers', name: 'AI worker', text: 'A script on a computer that is always on. It does one job by itself, and can look at pictures of the web shop.' },
-  ]
-  return (
-    <details>
-      <summary>Three ways to use an AI. Which one fits?</summary>
-      <dl className="ways">
-        {ways.map((way) => (
-          <div key={way.page}>
-            <dt>{way.page === here ? `${way.name} (this page)` : <a href={`#/${way.page}`}>{way.name}</a>}</dt>
-            <dd>{way.text}</dd>
-          </div>
-        ))}
-      </dl>
-    </details>
   )
 }

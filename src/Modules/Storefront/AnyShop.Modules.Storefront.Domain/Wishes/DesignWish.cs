@@ -9,11 +9,14 @@ public sealed class DesignWish
     /// <summary>After this time without a sign of life, another worker may take the wish.</summary>
     public static readonly TimeSpan Patience = TimeSpan.FromMinutes(10);
 
-    /// <summary>A person who sets up an AI because of a wish still gets it.</summary>
-    public static readonly TimeSpan Freshness = TimeSpan.FromHours(1);
+    /// <summary>After this time nobody expects any more that a waiting wish happens, and costs money. Longer than a day, because a limit for a day can hold it up.</summary>
+    public static readonly TimeSpan Freshness = TimeSpan.FromDays(2);
 
     /// <summary>Enough to say what changed, and too short to deliver a program or an essay.</summary>
     public const int LongestAnswer = 600;
+
+    /// <summary>All text that an AI may write into a draft for one wish. Enough for several pages of a shop.</summary>
+    public const int MostText = 30_000;
 
     private const int MostTakes = 6;
     private const int MostRuns = 3;
@@ -38,8 +41,21 @@ public sealed class DesignWish
 
     /// <summary>What the AI says at the end.</summary>
     public string? Answer { get; private set; }
-    /// <summary>The AI employee that the person chose, or that took it. Null while anybody may take it.</summary>
+
+    /// <summary>The AI that the person asked for. Others do it only if this one cannot. Null if anybody may do it.</summary>
+    public Guid? ChosenId { get; private set; }
+
+    /// <summary>The AI in the server that last worked on it.</summary>
     public Guid? DesignerId { get; private set; }
+
+    /// <summary>The name of whoever works on it or did it. It stays in the history when the AI is gone.</summary>
+    public string? DoneBy { get; private set; }
+
+    /// <summary>What the provider counted, or a guess if it does not count. Only for an AI in the server.</summary>
+    public long Tokens { get; private set; }
+
+    /// <summary>How much text it brought into the draft so far.</summary>
+    public int Written { get; private set; }
     public Guid? WorkerId { get; private set; }
 
     /// <summary>How often a worker asked for it. A script and the AI that it starts both ask.</summary>
@@ -58,11 +74,11 @@ public sealed class DesignWish
 
     public bool IsOpen => Status is WishStatus.Waiting or WishStatus.Working;
 
-    public static DesignWish Create(Guid id, Guid draftId, string text, string page, Guid? designerId, Actor actor, DateTimeOffset now) =>
-        new() { DesignerId = designerId, Id = id, DraftId = draftId, Text = text, Page = page, Status = WishStatus.Waiting, Actor = actor, CreatedAt = now, MovedAt = now };
+    public static DesignWish Create(Guid id, Guid draftId, string text, string page, Guid? chosenId, Actor actor, DateTimeOffset now) =>
+        new() { ChosenId = chosenId, Id = id, DraftId = draftId, Text = text, Page = page, Status = WishStatus.Waiting, Actor = actor, CreatedAt = now, MovedAt = now };
 
     /// <returns>False if workers began with it again and again and never finished. Every try costs somebody money.</returns>
-    public bool TryTake(Guid workerId, DateTimeOffset now)
+    public bool TryTake(Guid workerId, string name, DateTimeOffset now)
     {
         if (Takes >= MostTakes)
         {
@@ -70,7 +86,7 @@ public sealed class DesignWish
             return false;
         }
 
-        (Status, DesignerId, WorkerId, RunId, Takes, MovedAt) = (WishStatus.Working, null, workerId, null, Takes + 1, now);
+        (Status, DoneBy, WorkerId, RunId, Takes, MovedAt) = (WishStatus.Working, name, workerId, null, Takes + 1, now);
         return true;
     }
 
@@ -83,6 +99,18 @@ public sealed class DesignWish
         }
 
         MovedAt = now;
+        return Result.Success;
+    }
+
+    /// <summary>The worker wants to put more text into the draft.</summary>
+    public Result Write(int characters)
+    {
+        if (characters > MostText - Written)
+        {
+            return WishErrors.TooMuchText;
+        }
+
+        Written += characters;
         return Result.Success;
     }
 
@@ -111,7 +139,7 @@ public sealed class DesignWish
 
     /// <summary>The designer in the server begins. Every run has an ID of its own, because all servers of a shop are the same worker.</summary>
     /// <returns>False if somebody works on it, or if it was tried often enough.</returns>
-    public bool TryRun(Guid designerId, Guid workerId, Guid runId, DateTimeOffset now)
+    public bool TryRun(Guid designerId, string name, Guid workerId, Guid runId, DateTimeOffset now)
     {
         if (Status == WishStatus.Working && now - MovedAt <= Patience)
         {
@@ -124,13 +152,14 @@ public sealed class DesignWish
             return false;
         }
 
-        // It counts for the day on which it began, so a wish that was interrupted can go on.
-        (Status, DesignerId, WorkerId, RunId, Runs, BuiltInAt, MovedAt) = (WishStatus.Working, designerId, workerId, runId, Runs + 1, BuiltInAt ?? now, now);
+        // It counts for the day on which this AI began, so a wish that was interrupted can go on.
+        (BuiltInAt, DesignerId) = (DesignerId == designerId ? BuiltInAt ?? now : now, designerId);
+        (Status, DoneBy, WorkerId, RunId, Runs, MovedAt) = (WishStatus.Working, name, workerId, runId, Runs + 1, now);
         return true;
     }
 
     /// <summary>The run ended without an answer. It says so only if nobody else has the wish by now.</summary>
-    /// <param name="why">For the person who wished. Null if the server stops, so another run goes on later.</param>
+    /// <param name="why">For the person who wished. Null if it was not the fault of the wish, so another run goes on.</param>
     public void EndRun(Guid runId, string? why, DateTimeOffset now)
     {
         if (Status != WishStatus.Working || RunId != runId)
@@ -140,7 +169,7 @@ public sealed class DesignWish
 
         if (why is null)
         {
-            (Status, WorkerId, RunId, MovedAt) = (WishStatus.Waiting, null, null, now);
+            (Status, DoneBy, WorkerId, RunId, MovedAt) = (WishStatus.Waiting, null, null, null, now);
         }
         else
         {

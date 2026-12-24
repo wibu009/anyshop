@@ -29,12 +29,12 @@ internal sealed class CreateAiWorkerCommandHandler(
         var key = AssistantKeys.Generate();
         var worker = AiWorker.Create(name, job!.Job, limits!, currentActor.Get(), AssistantKeys.Hash(key), command.DaysValid!.Value, clock.GetUtcNow());
         workers.Add(worker);
-        audit.Record(new AuditEvent("ai-worker.created", "AI worker", worker.Id.ToString(), $"Created the AI worker \"{name}\": {job.Name}")
+        audit.Record(new AuditEvent("ai-worker.created", "AI employee", worker.Id.ToString(), $"Created the AI \"{name}\": {job.Name}")
         {
             After = new { worker.KeyExpiresAt, worker.Limits },
         });
-        await messages.TellOwnerAsync("A new AI worker",
-            $"The AI worker \"{name}\" got a key for your shop. Its only job: {job.Name}. If you did not do this, close it on the page \"AI workers\", "
+        await messages.TellOwnerAsync("A new AI",
+            $"The AI \"{name}\" got a key for your shop. Its only job: {job.Name}. If you did not do this, close it on the page \"AI\", "
             + "and sign out everywhere else on the page \"My account\".", ct);
         await unitOfWork.SaveChangesAsync(ct);
         return new NewWorkerKeyResponse(worker.Id, name, worker.KeyExpiresAt, key);
@@ -73,14 +73,14 @@ internal sealed class RestartAiWorkerCommandHandler(
             var key = AssistantKeys.Generate();
             var reason = worker.LockReason;
             worker.Restart(AssistantKeys.Hash(key), command.DaysValid!.Value, limits!, clock.GetUtcNow());
-            audit.Record(new AuditEvent("ai-worker.restarted", "AI worker", worker.Id.ToString(),
-                $"Gave the AI worker \"{worker.Name}\" a new key{(reason is null ? "" : $", after it was locked: {reason}")}")
+            audit.Record(new AuditEvent("ai-worker.restarted", "AI employee", worker.Id.ToString(),
+                $"Gave the AI \"{worker.Name}\" a new key{(reason is null ? "" : $", after it was locked: {reason}")}")
             {
                 After = new { worker.KeyExpiresAt, worker.Limits },
             });
-            await messages.TellOwnerAsync("A new key for an AI worker",
-                $"The AI worker \"{worker.Name}\" got a new key for your shop. It may send {limits!.RequestsPerHour} requests in an hour, and read {limits.ReadPerDay} and change "
-                + $"{limits.ChangedPerDay} records in a day. If you did not do this, close it on the page \"AI workers\", and sign out everywhere else on the page \"My account\".", ct);
+            await messages.TellOwnerAsync("A new key for an AI",
+                $"The AI \"{worker.Name}\" got a new key for your shop. It may send {limits!.RequestsPerHour} requests in an hour, and read {limits.ReadPerDay} and change "
+                + $"{limits.ChangedPerDay} records in a day. If you did not do this, close it on the page \"AI\", and sign out everywhere else on the page \"My account\".", ct);
             return new NewWorkerKeyResponse(worker.Id, worker.Name, worker.KeyExpiresAt, key);
         }, ct);
 }

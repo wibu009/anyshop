@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import type { Step } from './wish-steps'
 import { api } from '../../shared/api/client'
 
 export interface Wish {
@@ -6,7 +7,9 @@ export interface Wish {
   text: string
   status: 'Waiting' | 'Working' | 'Done' | 'Cancelled' | 'Declined'
   answer: string | null
-  /** The AI employee that does it, or was asked to. */
+  /** What it did so far. Only for the newest wish. */
+  steps: Step[]
+  /** The AI that does it, or was asked to. */
   by: string | null
   createdAt: string
   movedAt: string

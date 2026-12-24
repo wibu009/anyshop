@@ -4,9 +4,7 @@ import { Sign } from './sign'
 import { HomePage } from './pages/home-page'
 import { NewPasswordForm } from '../features/account/new-password-form'
 import { AccountPage } from '../features/account/pages/account-page'
-import { AiEmployeesPage } from '../features/account/pages/ai-employees-page'
-import { AiWorkersPage } from '../features/account/pages/ai-workers-page'
-import { AiAssistantsPage } from '../features/account/pages/ai-assistants-page'
+import { AiPage } from '../features/account/pages/ai-page'
 import { AuditLogPage } from '../features/account/pages/audit-log-page'
 import { CancelChangePage } from '../features/account/pages/cancel-change-page'
 import { RolesPage } from '../features/account/pages/roles-page'
@@ -91,10 +89,12 @@ function Page({ path, onAccountChanged }: { path: string[]; onAccountChanged: ()
       return <ReportsPage />
     case 'reorder':
       return <ReorderPage />
-    case 'ai-employees':
-      return <AiEmployeesPage />
+    case 'ai':
+    // The addresses in older messages.
     case 'ai-workers':
-      return <AiWorkersPage />
+    case 'ai-assistants':
+    case 'ai-employees':
+      return <AiPage />
     case 'gateways':
       return <GatewaysPage />
     case 'account':
@@ -105,8 +105,6 @@ function Page({ path, onAccountChanged }: { path: string[]; onAccountChanged: ()
       return <RolesPage />
     case 'security':
       return <SecurityPage />
-    case 'ai-assistants':
-      return <AiAssistantsPage />
     case 'audit-log':
       return <AuditLogPage />
     case 'settings':

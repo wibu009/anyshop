@@ -11,7 +11,7 @@ namespace AnyShop.Modules.Storefront.Application.Designer;
 
 public interface IDesignerWork
 {
-    /// <summary>All AI employees that are not on a break.</summary>
+    /// <summary>All AIs that are not on a break. Nobody while there is no wish.</summary>
     Task<IReadOnlyList<Guid>> GetTeamAsync(CancellationToken ct);
 
     /// <summary>One AI employee does its next wish: one that somebody gave to it, or that anybody may do.</summary>
@@ -47,13 +47,17 @@ internal sealed class DesignerWork(IServiceScopeFactory scopes, IDesignerAi ai, 
     /// <summary>A normal wish needs one to three minutes.</summary>
     private static readonly TimeSpan MostTime = TimeSpan.FromMinutes(15);
 
+    /// <summary>A model on a normal computer is slow, and costs nothing.</summary>
+    private static readonly TimeSpan MostTimeForLocal = TimeSpan.FromHours(1);
+
     /// <summary>How often a run looks whether somebody cancelled the wish while the provider thinks.</summary>
     private static readonly TimeSpan Pause = TimeSpan.FromSeconds(3);
 
     public async Task<IReadOnlyList<Guid>> GetTeamAsync(CancellationToken ct)
     {
         await using var scope = scopes.CreateAsyncScope();
-        return [.. (await scope.ServiceProvider.GetRequiredService<IDesignerRepository>().GetAllAsync(ct)).Where(d => !d.IsPaused).Select(d => d.Id)];
+        return !await scope.ServiceProvider.GetRequiredService<IWishRepository>().IsAnyOpenAsync(ct) ? []
+            : [.. (await scope.ServiceProvider.GetRequiredService<IDesignerRepository>().GetAllAsync(ct)).Where(d => !d.IsPaused).Select(d => d.Id)];
     }
 
     public async Task<bool> DoNextAsync(Guid designerId, CancellationToken ct)
@@ -63,18 +67,19 @@ internal sealed class DesignerWork(IServiceScopeFactory scopes, IDesignerAi ai, 
             return false;
         }
 
-        using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        stop.CancelAfter(MostTime);
-        var tools = new DesignerTools(scopes, run.WorkerId, run.Wish.Id, run.Task, token => IsStillMineAsync(run, token));
+        using var late = new CancellationTokenSource(run.Setup.IsLocal ? MostTimeForLocal : MostTime);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct, late.Token);
+        var tools = new DesignerTools(scopes, run.WorkerId, run.Wish.Id, run.Wish.Text, token => IsStillMineAsync(run, token), clock);
         var watch = WatchAsync(run, stop);
         var worked = await ai.WorkAsync(run.Setup, run.Instructions, run.Task, tools, stop.Token);
-        var isLate = stop.IsCancellationRequested && !ct.IsCancellationRequested;
+        var isLate = late.IsCancellationRequested;
         await stop.CancelAsync();
         await watch;
+        await CountAsync(run, tools.Tokens);
         if (!tools.IsDone)
         {
-            // Not with the token: a server that stops still says that the wish is free again.
-            await EndAsync(run, ct.IsCancellationRequested ? null
+            // If the server stops, or the owner gives the AI a break, somebody else can go on. A cancelled wish stays cancelled.
+            await EndAsync(run, ct.IsCancellationRequested || run.IsTakenAway ? null
                 : isLate ? "The AI needed too long. Look at what it changed, or try a smaller wish."
                 : worked.IsSuccess ? "The AI stopped without an answer. Look at what it changed, or try a smaller wish." : worked.Error.Message);
         }
@@ -87,8 +92,7 @@ internal sealed class DesignerWork(IServiceScopeFactory scopes, IDesignerAi ai, 
         await using var scope = scopes.CreateAsyncScope();
         var services = scope.ServiceProvider;
         var (wishes, accounts) = (services.GetRequiredService<IWishRepository>(), services.GetRequiredService<DesignerAccounts>());
-        var team = await services.GetRequiredService<IDesignerRepository>().GetAllAsync(ct);
-        if (team.SingleOrDefault(d => d.Id == designerId) is not { IsPaused: false } account || !await wishes.IsAnyOpenAsync(ct)
+        if (await services.GetRequiredService<IDesignerRepository>().FindAsync(designerId, ct) is not { IsPaused: false } account || !await wishes.IsAnyOpenAsync(ct)
             || await accounts.FindProblemAsync(account, ct) is not null || accounts.Open(account) is not { } setup)
         {
             return null;
@@ -105,17 +109,17 @@ internal sealed class DesignerWork(IServiceScopeFactory scopes, IDesignerAi ai, 
                 {
                     wish.Cancel(now);
                 }
-                else if (wish.DesignerId is { } chosen && chosen != account.Id && team.Any(d => d.Id == chosen))
+                else if (wish.Status == WishStatus.Waiting && now - wish.MovedAt > DesignWish.Freshness)
+                {
+                    wish.GiveUp("No AI was free for too long. Ask again if you still want it.", now);
+                }
+                else if (wish.ChosenId != account.Id && await accounts.IsReservedAsync(wish, ct))
                 {
                     // Somebody asked a colleague.
                 }
-                else if (wish.Status == WishStatus.Waiting && wish.CreatedAt < team.Min(d => d.CreatedAt) - DesignWish.Freshness)
+                else if ((!isDayOver || wish.DesignerId == account.Id) && wish.TryRun(account.Id, account.Name, account.WorkerId, runId, now))
                 {
-                    // Nobody expects that an old wish suddenly happens, and costs money.
-                    wish.GiveUp("This wish is from before the shop had this AI. Ask again if you still want it.", now);
-                }
-                else if ((!isDayOver || wish.BuiltInAt is not null) && wish.TryRun(account.Id, account.WorkerId, runId, now))
-                {
+                    wishes.Add(WishStep.Create(wish.Id, $"{account.Name} began", now));
                     taken = wish;
                     break;
                 }
@@ -142,10 +146,12 @@ internal sealed class DesignerWork(IServiceScopeFactory scopes, IDesignerAi ai, 
         await using var scope = scopes.CreateAsyncScope();
         var services = scope.ServiceProvider;
         // The owner removes the key, enters another one or gives the AI a break: it stops.
-        return await services.GetRequiredService<IDesignerRepository>().FindAsync(run.AccountId, ct) is { } account && account.ChangedAt == run.AccountChangedAt
+        var isMine = await services.GetRequiredService<IDesignerRepository>().FindAsync(run.AccountId, ct) is { } account && account.ChangedAt == run.AccountChangedAt
             && await services.GetRequiredService<IBuiltInWorkers>().FindProblemAsync(run.WorkerId, ct) is null
             && await services.GetRequiredService<IDraftEditor>().FindAsync(run.Wish.DraftId, ct) is { IsOpen: true }
             && await services.GetRequiredService<IWishRepository>().KeepRunAsync(run.Wish.Id, run.Id, clock.GetUtcNow(), ct);
+        run.IsTakenAway |= !isMine;
+        return isMine;
     }
 
     /// <summary>Also ends a request that the provider is still answering.</summary>
@@ -168,6 +174,12 @@ internal sealed class DesignerWork(IServiceScopeFactory scopes, IDesignerAi ai, 
         }
     }
 
+    private async Task CountAsync(Run run, long tokens)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<IWishRepository>().AddTokensAsync(run.Wish.Id, tokens, CancellationToken.None);
+    }
+
     private async Task EndAsync(Run run, string? why)
     {
         await using var scope = scopes.CreateAsyncScope();
@@ -181,5 +193,9 @@ internal sealed class DesignerWork(IServiceScopeFactory scopes, IDesignerAi ai, 
 
     /// <param name="Task">What the AI reads first.</param>
     private sealed record Run(
-        Guid Id, Guid AccountId, DateTimeOffset AccountChangedAt, Guid WorkerId, DesignWish Wish, DesignerSetup Setup, string Instructions, string Task);
+        Guid Id, Guid AccountId, DateTimeOffset AccountChangedAt, Guid WorkerId, DesignWish Wish, DesignerSetup Setup, string Instructions, string Task)
+    {
+        /// <summary>The AI may not go on: because of the owner, or because nobody wants the wish any more.</summary>
+        public bool IsTakenAway { get; set; }
+    }
 }

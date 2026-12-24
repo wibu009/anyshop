@@ -30,7 +30,12 @@ public sealed record RemoveDesignerCommand(Guid Id) : ICommand<DesignersResponse
 
 /// <summary>A break costs nothing and needs no confirmation, because it has to be quick.</summary>
 [OwnerOnly]
-public sealed record PauseDesignerCommand(Guid Id, bool IsPaused) : ICommand<DesignersResponse>;
+public sealed record PauseDesignerCommand(Guid Id) : ICommand<DesignersResponse>;
+
+/// <summary>From here on it costs money again.</summary>
+[OwnerOnly]
+[Confirmed]
+public sealed record CallDesignerBackCommand(Guid Id) : ICommand<DesignersResponse>;
 
 /// <summary>Asks the provider which models this key can use, so the list is never older than today.</summary>
 /// <param name="Id">Of an AI employee whose saved key to use, if <paramref name="Key"/> is empty.</param>

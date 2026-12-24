@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using AnyShop.Common.Application;
 using AnyShop.Common.Application.Data;
@@ -5,7 +6,9 @@ using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Configuration.Contracts;
+using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Storefront.Application.Design;
+using AnyShop.Modules.Storefront.Application.Designer;
 using AnyShop.Modules.Storefront.Application.Front;
 using AnyShop.Modules.Storefront.Application.Media;
 using AnyShop.Modules.Storefront.Domain.Media;
@@ -38,12 +41,13 @@ internal sealed class DesignCheck(IConfigurationReader configuration, IEnumerabl
     }
 }
 
-internal sealed class TakeWishCommandHandler(IWishRepository wishes, IDraftEditor drafts, IReadDb db, ICurrentActor currentActor, TimeProvider clock)
+internal sealed class TakeWishCommandHandler(IWishRepository wishes, DesignerAccounts accounts, IDraftEditor drafts, IReadDb db, IActorNames actorNames, ICurrentActor currentActor, TimeProvider clock)
     : ICommandHandler<TakeWishCommand, NextWish>
 {
     public async Task<Result<NextWish>> HandleAsync(TakeWishCommand command, CancellationToken ct)
     {
-        var (worker, now) = (currentActor.Get().Id, clock.GetUtcNow());
+        var (actor, now) = (currentActor.Get(), clock.GetUtcNow());
+        var name = (await actorNames.LoadAsync([actor], ct))[actor].Name;
         foreach (var wish in await wishes.GetOpenAsync(ct))
         {
             if (await drafts.FindAsync(wish.DraftId, ct) is not { IsOpen: true })
@@ -54,9 +58,10 @@ internal sealed class TakeWishCommandHandler(IWishRepository wishes, IDraftEdito
             }
 
             // A worker that starts again goes on with its own wish.
-            // Somebody asked a certain AI employee, so workers outside leave it alone, unless that one began and died.
-            if (((wish.Status == WishStatus.Waiting && wish.DesignerId is null) || wish.WorkerId == worker || (wish.Status == WishStatus.Working && now - wish.MovedAt > DesignWish.Patience)) && wish.TryTake(worker, now))
+            var isFree = wish.WorkerId == actor.Id || (wish.Status == WishStatus.Working ? now - wish.MovedAt > DesignWish.Patience : !await accounts.IsReservedAsync(wish, ct));
+            if (isFree && wish.TryTake(actor.Id, name, now))
             {
+                wishes.Add(WishStep.Create(wish.Id, $"{name} began", now));
                 var earlier = await db.Query<DesignWish>().Where(w => w.DraftId == wish.DraftId && w.Status == WishStatus.Done).OrderByDescending(w => w.CreatedAt).Take(5)
                     .Select(w => new EarlierWish(w.Text, w.Answer)).ToListAsync(ct);
                 earlier.Reverse();
@@ -116,16 +121,35 @@ internal sealed class EditDesignCommandHandler(IWishRepository wishes, IDraftEdi
             return allowed.Error;
         }
 
+        var written = wish.Write((command.Edits ?? []).Sum(e => e.Value is { } value ? CountText(value) : 0));
+        if (!written.IsSuccess)
+        {
+            return written.Error;
+        }
+
         var edited = await drafts.EditAsync(wish.DraftId, command.Revision, command.Edits, DesignSections.All, ct);
         if (!edited.IsSuccess)
         {
             return edited.Error;
         }
 
+        if (command.Edits is { Count: > 0 } edits)
+        {
+            wishes.Add(WishStep.Create(wish.Id, StepText.Of(edits), clock.GetUtcNow()));
+        }
+
         // The check reads what is saved.
         await unitOfWork.SaveChangesAsync(ct);
         return new EditedDesign(edited.Value.Revision, await check.FindProblemsAsync(wish.DraftId, ct));
     }
+
+    private static int CountText(JsonElement value) => value.ValueKind switch
+    {
+        JsonValueKind.String => value.GetString()!.Length,
+        JsonValueKind.Array => value.EnumerateArray().Sum(CountText),
+        JsonValueKind.Object => value.EnumerateObject().Sum(p => p.Name.Length + CountText(p.Value)),
+        _ => 0,
+    };
 }
 
 internal sealed class FinishWishCommandHandler(IWishRepository wishes, ICurrentActor currentActor, TimeProvider clock) : ICommandHandler<FinishWishCommand, Guid>
@@ -187,7 +211,7 @@ internal sealed class GetPicturesForDesignQueryHandler(IReadDb db) : IQueryHandl
     }
 }
 
-internal sealed class AddPictureForDesignCommandHandler(WebPictures pictures, IReadDb db, ICurrentActor currentActor) : ICommandHandler<AddPictureForDesignCommand, PictureForDesign>
+internal sealed class AddPictureForDesignCommandHandler(WebPictures pictures, IWishRepository wishes, IUnitOfWork unitOfWork, IReadDb db, ICurrentActor currentActor, TimeProvider clock) : ICommandHandler<AddPictureForDesignCommand, PictureForDesign>
 {
     public async Task<Result<PictureForDesign>> HandleAsync(AddPictureForDesignCommand command, CancellationToken ct)
     {
@@ -198,6 +222,13 @@ internal sealed class AddPictureForDesignCommandHandler(WebPictures pictures, IR
         }
 
         var added = await pictures.AddAsync(command.Address, command.Base64, command.Description, ct);
-        return added.IsSuccess ? new PictureForDesign(added.Value.Id, added.Value.Description, added.Value.Width, added.Value.Height) : added.Error;
+        if (!added.IsSuccess)
+        {
+            return added.Error;
+        }
+
+        wishes.Add(WishStep.Create(command.WishId, $"Added a picture: {added.Value.Description}", clock.GetUtcNow()));
+        await unitOfWork.SaveChangesAsync(ct);
+        return new PictureForDesign(added.Value.Id, added.Value.Description, added.Value.Width, added.Value.Height);
     }
 }

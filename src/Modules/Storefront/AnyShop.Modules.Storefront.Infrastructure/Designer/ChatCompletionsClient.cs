@@ -11,9 +11,12 @@ namespace AnyShop.Modules.Storefront.Infrastructure.Designer;
 /// Speaks the language of OpenAI, which most providers understand. An answer goes back exactly as it came: Gemini, DeepSeek
 /// and Kimi put their thoughts next to a tool call and refuse the conversation if somebody drops them.
 /// </summary>
-/// <param name="sendsLimit">Whether to send how long an answer may be. Only OpenAI knows the name of that field for sure.</param>
-internal sealed class ChatCompletionsClient(HttpClient http, Uri address, string key, string model, bool sendsLimit) : IChatClient
+/// <param name="limitField">How this provider calls the longest answer.</param>
+internal sealed class ChatCompletionsClient(HttpClient http, Uri address, string key, string model, string limitField) : IChatClient
 {
+    /// <summary>A careful guess. English has about four, other languages fewer.</summary>
+    private const int CharactersPerToken = 2;
+
     public async Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
     {
         var body = new JsonObject { ["model"] = model, ["messages"] = new JsonArray([.. messages.SelectMany(Write)]) };
@@ -26,9 +29,9 @@ internal sealed class ChatCompletionsClient(HttpClient http, Uri address, string
             })]);
         }
 
-        if (sendsLimit && options?.MaxOutputTokens is { } most)
+        if (options?.MaxOutputTokens is { } most)
         {
-            body["max_completion_tokens"] = most;
+            body[limitField] = most;
         }
 
         var answer = await SendAsync(HttpMethod.Post, "chat/completions", body, cancellationToken);
@@ -40,8 +43,17 @@ internal sealed class ChatCompletionsClient(HttpClient http, Uri address, string
         return new ChatResponse(Read(said))
         {
             FinishReason = choices[0]!["finish_reason"]?.ToString() switch { "length" => ChatFinishReason.Length, "tool_calls" => ChatFinishReason.ToolCalls, _ => ChatFinishReason.Stop },
-            Usage = answer["usage"] is JsonObject usage ? new UsageDetails { TotalTokenCount = (long?)(usage["total_tokens"] as JsonValue)?.GetValue<decimal>() } : null,
+            Usage = new UsageDetails { TotalTokenCount = CountTokens(answer["usage"] as JsonObject) ?? (body.ToJsonString().Length + said.ToJsonString().Length) / CharactersPerToken },
         };
+    }
+
+    /// <returns>Null if the provider does not say it. Then the caller has to guess, because without a number a wish has no limit.</returns>
+    private static long? CountTokens(JsonObject? usage)
+    {
+        var total = Math.Max(Read("total_tokens"), Read("prompt_tokens") + Read("completion_tokens"));
+        return total > 0 ? total : null;
+
+        long Read(string field) => usage?[field] is JsonValue value && value.TryGetValue<int>(out var number) ? Math.Max(number, 0) : 0;
     }
 
     /// <summary>The models that this key can use.</summary>
@@ -98,8 +110,15 @@ internal sealed class ChatCompletionsClient(HttpClient http, Uri address, string
         var message = new ChatMessage(ChatRole.Assistant, (said["content"] as JsonValue)?.ToString()) { RawRepresentation = said };
         foreach (var call in (said["tool_calls"] as JsonArray ?? []).OfType<JsonObject>())
         {
-            message.Contents.Add(FunctionCallContent.CreateFromParsedArguments(call["function"]?["arguments"]?.ToString() ?? "{}", call["id"]?.ToString() ?? "", call["function"]?["name"]?.ToString() ?? "",
-                arguments => JsonSerializer.Deserialize<Dictionary<string, object?>>(arguments)));
+            var content = FunctionCallContent.CreateFromParsedArguments(call["function"]?["arguments"]?.ToString() ?? "{}", call["id"]?.ToString() ?? "", call["function"]?["name"]?.ToString() ?? "",
+                arguments => JsonSerializer.Deserialize<Dictionary<string, object?>>(arguments));
+            if (content.Exception is not null && call["function"] is JsonObject function)
+            {
+                // The AI hears about its mistake, and the provider would refuse to read it again.
+                function["arguments"] = "{}";
+            }
+
+            message.Contents.Add(content);
         }
 
         return message;

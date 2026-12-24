@@ -81,8 +81,8 @@ The MCP server lets an owner's AI assistant configure the shop. It is a thin ada
 | Validate a draft and get a preview link | Change payout details, keys or security settings |
 | Suggest product types, pages and toggles | Create payments or refunds |
 
-The page "AI assistants" lists all tools, straight from the server, with a guide for connecting. An AI reads how to work here when it connects (`AssistantTools.Instructions`). There is no tool to approve, publish or roll back, and the commands behind those refuse an AI as well.
+The page "AI" lists all tools under "Connect an AI", straight from the server, with a guide for connecting. An AI reads how to work here when it connects (`AssistantTools.Instructions`). There is no tool to approve, publish or roll back, and the commands behind those refuse an AI as well.
 
-The server is at `/api/mcp`. It is off until the owner turns on the feature "AI assistant". The owner creates a key for each assistant on the page "AI assistants". The key opens only the MCP server, expires after at most 90 days, and can be revoked at once. An assistant can have at most 20 open drafts.
+The server is at `/api/mcp`. It is off until the owner turns on the feature "AI assistant". The owner creates a key for each assistant on the page "AI". The key opens only the MCP server, expires after at most 90 days, and can be revoked at once. An assistant can have at most 20 open drafts.
 
 An AI assistant connects with its own identity and never signs in as the owner, so the audit log shows which changes came from AI. Its tokens are scoped, expire and can be revoked. Tool results mark customer-written text, such as reviews, as untrusted data, because it may contain instructions aimed at the AI. Human approval limits the damage if the AI follows them.

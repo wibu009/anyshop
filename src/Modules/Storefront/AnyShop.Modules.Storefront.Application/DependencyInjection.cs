@@ -30,6 +30,7 @@ public static class DependencyInjection
             .AddScoped<SharedDrafts>()
             .AddScoped<DesignCheck>()
             .AddScoped<DesignerAccounts>()
+            .AddScoped<DesignerBreaks>()
             .AddScoped<IDesignerWork, DesignerWork>()
             .AddScoped<MediaSaver>()
             .AddScoped<WebPictures>();

@@ -143,6 +143,9 @@ The goal is one thin, working path. It may look plain.
 - [x] The list of what an AI can do comes from the server, so it is always right. Next to it: what one can ask for, and what an AI can never do
 - [x] An AI that connects learns from the server how to work here
 - [x] Several AI employees, each with a name, a way of working, a provider, a key and a limit. People choose who does a wish, or leave it to whoever is free. An employee can have a break
+- [x] One page "AI", sorted by what an AI does for the shop: design it, suggest what to order again, or set it up in a chat
+- [x] People watch every step of an AI while it works, and the owner sees what all of them did and how much they used
+- [x] A local AI such as Ollama or LM Studio, without a key
 - [x] A list of well-known providers with their models: Claude, OpenAI, Gemini, DeepSeek, Qwen, Kimi, GLM and MiniMax. The server can load all models of a key from the provider
 - [x] AIs work for the shop only: a wish about anything else gets a no after one question
 

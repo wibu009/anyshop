@@ -25,7 +25,7 @@ interface Suggestion {
   orderedAt: string | null
 }
 
-/** What an AI worker suggests to order again. A person decides, and orders at the supplier. */
+/** What an AI employee suggests to order again. A person decides, and orders at the supplier. */
 export function ReorderPage() {
   const { data, error: loadError, reload } = useLoad<{ suggestions: Suggestion[]; moreOpen: number }>('/reorder-suggestions')
   const { busy, error, run } = useAction()
@@ -70,8 +70,8 @@ export function ReorderPage() {
     <>
       <h1>What to reorder</h1>
       <p className="muted">
-        An AI worker looks at what was sold and what is left. You decide. Ordering at the supplier is up to you, and the goods count once you receive them.
-        The owner sets up the worker on the page “AI workers”.
+        An AI looks at what was sold and what is left. You decide. Ordering at the supplier is up to you, and the goods count once you receive them.
+        The owner adds it on the page “AI”.
       </p>
       <ErrorBox error={loadError ?? error} />
       {data && open.length === 0 && <p>There is nothing to decide.</p>}

@@ -30,7 +30,7 @@ internal sealed class BuiltInWorkers(AnyShopDbContext db, ICurrentActor currentA
     public async Task<string?> FindProblemAsync(Guid workerId, CancellationToken ct)
     {
         var worker = await db.Set<AiWorker>().AsNoTracking().SingleOrDefaultAsync(w => w.Id == workerId, ct);
-        return worker is null || worker.ClosedAt is not null ? "Somebody closed it on the page \"AI workers\"."
+        return worker is null || worker.ClosedAt is not null ? "Somebody closed it on the page \"AI\"."
             : worker.LockReason is { } reason ? $"It is locked, because it went over a limit: {reason}." : null;
     }
 

@@ -10,8 +10,14 @@ public sealed record GetDraftActivityQuery(Guid DraftId) : IQuery<DraftActivityR
 /// <param name="Wishes">The last ones. The newest comes first.</param>
 public sealed record DraftActivityResponse(int Revision, bool IsOpen, IReadOnlyList<WishResponse> Wishes);
 
-/// <param name="By">The AI employee that does it, or was asked to.</param>
-public sealed record WishResponse(Guid Id, string Text, string Status, string? Answer, string? By, DateTimeOffset CreatedAt, DateTimeOffset MovedAt);
+/// <param name="By">The AI that does it or did it, or was asked to.</param>
+/// <param name="Steps">What it did, the oldest first. Only for the newest wish, because people watch that one.</param>
+public sealed record WishResponse(Guid Id, string Text, string Status, string? Answer, string? By, DateTimeOffset CreatedAt, DateTimeOffset MovedAt)
+{
+    public IReadOnlyList<StepResponse> Steps { get; init; } = [];
+}
+
+public sealed record StepResponse(DateTimeOffset At, string Text);
 
 /// <summary>Whom one can ask. People who design see names and nothing about keys.</summary>
 [Requires(Permission.PrepareConfiguration)]
@@ -32,6 +38,6 @@ public enum DesignerState
     /// <summary>The owner gave it a break.</summary>
     Paused,
 
-    /// <summary>It cannot work. The owner reads why on the page "AI employees".</summary>
+    /// <summary>It cannot work. The owner reads why on the page "AI".</summary>
     Stopped,
 }

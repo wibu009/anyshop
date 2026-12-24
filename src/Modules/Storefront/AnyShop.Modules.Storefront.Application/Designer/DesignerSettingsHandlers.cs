@@ -5,6 +5,7 @@ using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Storefront.Domain.Designer;
+using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Storefront.Application.Designer;
 
@@ -14,7 +15,7 @@ internal sealed class GetDesignersQueryHandler(IDesignerRepository designers, De
 }
 
 internal sealed class SaveDesignerCommandHandler(
-    IDesignerRepository designers, DesignerAccounts accounts, IDesignerAi ai, IBuiltInWorkers workers, IAuditLog audit, IUnitOfWork unitOfWork, TimeProvider clock)
+    IDesignerRepository designers, IReadDb db, DesignerAccounts accounts, IDesignerAi ai, IBuiltInWorkers workers, IAuditLog audit, IUnitOfWork unitOfWork, TimeProvider clock)
     : ICommandHandler<SaveDesignerCommand, DesignersResponse>
 {
     public async Task<Result<DesignersResponse>> HandleAsync(SaveDesignerCommand command, CancellationToken ct)
@@ -25,12 +26,14 @@ internal sealed class SaveDesignerCommandHandler(
         }
 
         var checks = new InputChecks();
-        checks.That(command.Id != Guid.Empty, "id", "The AI employee needs an ID.");
+        checks.That(command.Id != Guid.Empty, "id", "The AI needs an ID.");
         var name = checks.Text(command.Name, "name", "Name", 60);
         var style = checks.OptionalText(command.Style, "style", "The description", 500) ?? "";
         var model = checks.Text(command.Model, "model", "The model", 100);
         checks.That(command.MostPerDay is >= 1 and <= DesignerAccounts.MostPerDay, "mostPerDay", $"Choose 1 to {DesignerAccounts.MostPerDay} wishes in a day.");
-        var setup = accounts.Read(checks, command.Provider, command.Address, model, command.Key, await designers.FindAsync(command.Id, ct));
+        // Not tracked, so the transaction below reads what is there by then.
+        var before = await db.Query<DesignerAccount>().SingleOrDefaultAsync(d => d.Id == command.Id, ct);
+        var setup = accounts.Read(checks, command.Provider, command.Address, model, command.Key, before);
         if (checks.Error is { } error)
         {
             return error;
@@ -47,6 +50,12 @@ internal sealed class SaveDesignerCommandHandler(
         {
             var all = await designers.GetAllAsync(ct);
             var account = all.SingleOrDefault(d => d.Id == command.Id);
+            if (account?.ChangedAt != before?.ChangedAt)
+            {
+                // Otherwise a slow try could bring back a key that the owner replaced a moment ago.
+                return DesignerErrors.ChangedMeanwhile;
+            }
+
             if (all.Any(d => d != account && string.Equals(d.Name, name, StringComparison.OrdinalIgnoreCase)))
             {
                 return DesignerErrors.NameTaken;
@@ -99,19 +108,28 @@ internal sealed class RemoveDesignerCommandHandler(IDesignerRepository designers
         }, ct);
 }
 
-internal sealed class PauseDesignerCommandHandler(IDesignerRepository designers, DesignerAccounts accounts, IAuditLog audit, IUnitOfWork unitOfWork, TimeProvider clock)
-    : ICommandHandler<PauseDesignerCommand, DesignersResponse>
+internal sealed class PauseDesignerCommandHandler(DesignerBreaks breaks) : ICommandHandler<PauseDesignerCommand, DesignersResponse>
 {
-    public async Task<Result<DesignersResponse>> HandleAsync(PauseDesignerCommand command, CancellationToken ct) =>
+    public Task<Result<DesignersResponse>> HandleAsync(PauseDesignerCommand command, CancellationToken ct) => breaks.SetAsync(command.Id, true, ct);
+}
+
+internal sealed class CallDesignerBackCommandHandler(DesignerBreaks breaks) : ICommandHandler<CallDesignerBackCommand, DesignersResponse>
+{
+    public Task<Result<DesignersResponse>> HandleAsync(CallDesignerBackCommand command, CancellationToken ct) => breaks.SetAsync(command.Id, false, ct);
+}
+
+internal sealed class DesignerBreaks(IDesignerRepository designers, DesignerAccounts accounts, IAuditLog audit, IUnitOfWork unitOfWork, TimeProvider clock)
+{
+    public async Task<Result<DesignersResponse>> SetAsync(Guid id, bool isPaused, CancellationToken ct) =>
         await unitOfWork.InTransactionAsync<DesignersResponse>(DesignerAccounts.LockKey, async () =>
         {
-            if (await designers.FindAsync(command.Id, ct) is not { } account)
+            if (await designers.FindAsync(id, ct) is not { } account)
             {
                 return DesignerErrors.NotFound;
             }
 
-            account.Pause(command.IsPaused, clock.GetUtcNow());
-            audit.Record(new AuditEvent("ai-employee.changed", "AI employee", account.Id.ToString(), $"{(command.IsPaused ? "Gave a break to" : "Called back")} the AI \"{account.Name}\""));
+            account.Pause(isPaused, clock.GetUtcNow());
+            audit.Record(new AuditEvent("ai-employee.changed", "AI employee", account.Id.ToString(), $"{(isPaused ? "Gave a break to" : "Called back")} the AI \"{account.Name}\""));
             await unitOfWork.SaveChangesAsync(ct);
             return await accounts.ShowAsync(await designers.GetAllAsync(ct), ct);
         }, ct);

@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace AnyShop.Api.Migrations
 {
     [DbContext(typeof(AnyShopDbContext))]
-    [Migration("20261224084032_AiEmployees")]
+    [Migration("20261224091200_AiEmployees")]
     partial class AiEmployees
     {
         /// <inheritdoc />
@@ -3202,6 +3202,10 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("built_in_at");
 
+                    b.Property<Guid?>("ChosenId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("chosen_id");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -3209,6 +3213,11 @@ namespace AnyShop.Api.Migrations
                     b.Property<Guid?>("DesignerId")
                         .HasColumnType("uuid")
                         .HasColumnName("designer_id");
+
+                    b.Property<string>("DoneBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("done_by");
 
                     b.Property<Guid>("DraftId")
                         .HasColumnType("uuid")
@@ -3248,9 +3257,17 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("character varying(2000)")
                         .HasColumnName("text");
 
+                    b.Property<long>("Tokens")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tokens");
+
                     b.Property<Guid?>("WorkerId")
                         .HasColumnType("uuid")
                         .HasColumnName("worker_id");
+
+                    b.Property<int>("Written")
+                        .HasColumnType("integer")
+                        .HasColumnName("written");
 
                     b.ComplexProperty(typeof(Dictionary<string, object>), "Actor", "AnyShop.Modules.Storefront.Domain.Wishes.DesignWish.Actor#Actor", b1 =>
                         {
@@ -3278,6 +3295,35 @@ namespace AnyShop.Api.Migrations
                         .HasDatabaseName("ix_design_wishes_draft_id_created_at");
 
                     b.ToTable("design_wishes", (string)null);
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Storefront.Domain.Wishes.WishStep", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("text");
+
+                    b.Property<Guid>("WishId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("wish_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_design_wish_steps");
+
+                    b.HasIndex("WishId", "At")
+                        .HasDatabaseName("ix_design_wish_steps_wish_id_at");
+
+                    b.ToTable("design_wish_steps", (string)null);
                 });
 
             modelBuilder.Entity("AnyShop.Modules.Catalog.Domain.Products.Product", b =>
@@ -3661,6 +3707,16 @@ namespace AnyShop.Api.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_media_contents_media_files_id");
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Storefront.Domain.Wishes.WishStep", b =>
+                {
+                    b.HasOne("AnyShop.Modules.Storefront.Domain.Wishes.DesignWish", null)
+                        .WithMany()
+                        .HasForeignKey("WishId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_design_wish_steps_design_wishes_wish_id");
                 });
 
             modelBuilder.Entity("AnyShop.Modules.Catalog.Domain.Products.Product", b =>

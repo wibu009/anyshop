@@ -3,12 +3,14 @@ using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Configuration.Contracts;
+using AnyShop.Modules.Storefront.Application.Designer;
+using AnyShop.Modules.Storefront.Application.Wishes.GetDraftActivity;
 using AnyShop.Modules.Storefront.Domain.Designer;
 using AnyShop.Modules.Storefront.Domain.Wishes;
 
 namespace AnyShop.Modules.Storefront.Application.Wishes.AskAi;
 
-internal sealed class AskAiCommandHandler(IWishRepository wishes, IDesignerRepository designers, IDraftEditor drafts, ICurrentActor currentActor, TimeProvider clock) : ICommandHandler<AskAiCommand, Guid>
+internal sealed class AskAiCommandHandler(IWishRepository wishes, IDesignerRepository designers, DesignerAccounts accounts, IDraftEditor drafts, ICurrentActor currentActor, TimeProvider clock) : ICommandHandler<AskAiCommand, Guid>
 {
     public async Task<Result<Guid>> HandleAsync(AskAiCommand command, CancellationToken ct)
     {
@@ -33,9 +35,17 @@ internal sealed class AskAiCommandHandler(IWishRepository wishes, IDesignerRepos
             return WishErrors.DraftClosed;
         }
 
-        if (command.DesignerId is { } designer && await designers.FindAsync(designer, ct) is null)
+        if (command.DesignerId is { } chosen)
         {
-            return DesignerErrors.NotFound;
+            if (await designers.FindAsync(chosen, ct) is not { } designer)
+            {
+                return DesignerErrors.NotFound;
+            }
+
+            if (await accounts.GetStateAsync(designer, ct) != DesignerState.Ready)
+            {
+                return WishErrors.Away;
+            }
         }
 
         if (await wishes.IsAnyOpenAsync(command.DraftId, ct))

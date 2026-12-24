@@ -23,7 +23,12 @@ internal sealed class GetDraftActivityQueryHandler(IDraftEditor drafts, IReadDb 
 
         var wishes = await db.Query<DesignWish>().Where(w => w.DraftId == query.DraftId).OrderByDescending(w => w.CreatedAt).Take(MostShown)
             .Select(w => new WishResponse(w.Id, w.Text, w.Status.ToString(), w.Answer,
-                db.Query<DesignerAccount>().Where(d => d.Id == w.DesignerId).Select(d => d.Name).FirstOrDefault(), w.CreatedAt, w.MovedAt)).ToListAsync(ct);
+                w.DoneBy ?? db.Query<DesignerAccount>().Where(d => d.Id == w.ChosenId).Select(d => d.Name).FirstOrDefault(), w.CreatedAt, w.MovedAt)).ToListAsync(ct);
+        if (wishes is [var newest, ..])
+        {
+            wishes[0] = newest with { Steps = await db.Query<WishStep>().Where(s => s.WishId == newest.Id).OrderBy(s => s.At).ThenBy(s => s.Id).Select(s => new StepResponse(s.At, s.Text)).ToListAsync(ct) };
+        }
+
         return new DraftActivityResponse(draft.Revision, draft.IsOpen, wishes);
     }
 }
@@ -32,13 +37,12 @@ internal sealed class GetDesignTeamQueryHandler(IDesignerRepository designers, D
 {
     public async Task<Result<IReadOnlyList<TeamMemberResponse>>> HandleAsync(GetDesignTeamQuery query, CancellationToken ct)
     {
-        var busy = await db.Query<DesignWish>().Where(w => w.Status == WishStatus.Working && w.DesignerId != null).Select(w => w.DesignerId).ToListAsync(ct);
+        var busy = await db.Query<DesignWish>().Where(w => w.Status == WishStatus.Working && w.RunId != null).Select(w => w.DesignerId).ToListAsync(ct);
         var team = new List<TeamMemberResponse>();
         foreach (var d in await designers.GetAllAsync(ct))
         {
-            var state = d.IsPaused ? DesignerState.Paused : await accounts.FindProblemAsync(d, ct) is not null ? DesignerState.Stopped
-                : busy.Contains(d.Id) ? DesignerState.Busy : await accounts.CountTodayAsync(d.Id, ct) >= d.MostPerDay ? DesignerState.DoneForToday : DesignerState.Ready;
-            team.Add(new TeamMemberResponse(d.Id, d.Name, d.Style, state));
+            var state = await accounts.GetStateAsync(d, ct);
+            team.Add(new TeamMemberResponse(d.Id, d.Name, d.Style, state == DesignerState.Ready && busy.Contains(d.Id) ? DesignerState.Busy : state));
         }
 
         return team;
