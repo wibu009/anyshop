@@ -42,6 +42,7 @@ This is the source of truth for how selling works. If another document disagrees
 - 4.2 `Quantity` items use a moving average cost across the shop. `Serial` items use their actual cost. If stock is zero or negative before a receipt, the new average is the receipt's cost. The average is a unit cost, not an amount, so it keeps six decimal places; only amounts calculated from it are rounded.
 - 4.3 An order line copies its unit cost at the time of sale. Later receipts do not change past profit. Profit is the line total without tax, minus the cost.
 - 4.4 Returned goods go back into stock at the cost copied on the original line. This updates the moving average in the same way as a receipt at that cost.
+- 4.5 Goods that go back to a supplier leave the stock at their cost: the average cost, or the cost of the piece. The supplier can give another amount for them. The difference is an expense or lowers one, so the profit is right.
 
 ## 5. Orders
 
@@ -126,11 +127,14 @@ An order has three separate statuses because payment and delivery do not happen 
 
 - 11.1 The books show what the ledgers of the shop say, line by line, and every line leads back to its document. Nobody types a number into them. They use the business days and the days of the reports (10.5), so revenue and the cost of the goods belong to the day on which the customer got them, also if a sale without a connection arrives later.
 - 11.2 The form of a country is only a suggestion. Nobody has verified it, and every page and every file says so. Rates and limits are data that a shop can change, because laws change more often than programs. A person who knows the law checks everything before it is handed in.
-- 11.3 An expense is what the shop paid for other things than goods. It is never edited or deleted: another entry reverses it. Income tax and value added tax leave the bank, but they are no cost. Cash that came out of a drawer is in the cash shift, so the books of money take it from there.
+- 11.3 An expense is what the shop paid for other things than goods. It is never edited or deleted: another entry reverses it. Income tax and value added tax leave the bank, but they are no cost. An expense that a drawer pays takes the cash out of that drawer in the same moment, unless somebody did that before. The books of money take cash from the cash shifts.
 - 11.4 A person can close the books of days that are over, never an AI. Then nobody writes expenses into them, and a correction belongs to the day on which somebody makes it. If something changes all the same, such as a late sale of a till without a connection or an expense for an earlier day, the books say what is different from the moment of closing: sums, tax rates, and what was in the drawers, in the bank and in stock at the end. Closed books can be opened again with a reason, and that stays in the history.
 - 11.5 The value of goods in the books is the sum of the stock ledger at the cost of each movement (4.2). It can differ from the value in the stock report by the smallest amounts, because the average cost is rounded. Goods on the way to a customer have left the stock and are not a cost yet.
 - 11.6 The cash in the books is what the drawers hold. What changed between the count of one shift and the start of the next one is a line of its own. Cash of a late sale that the count already contained is no difference (8.6), and cash that belongs to no shift has an account of its own.
-- 11.7 The bank book has only what AnyShop knows. Payments to suppliers, cash taken to the bank, money of the owner and payouts of a gateway are missing, and the form says so.
+- 11.7 The bank book has what AnyShop knows: transfers of customers, payouts, expenses, and money that somebody wrote down. So its balance is the one of the statement as soon as nothing is missing. What was on the account before AnyShop is the first entry.
+- 11.8 Money that only goes from one account to another is neither revenue nor a cost: cash that goes to the bank or comes from it, the payout of a gateway, and money of the owner. Only the fee of the gateway is an expense. Such an entry is never edited or deleted: another one reverses it.
+- 11.9 Cash moves through an open drawer, on the day on which somebody writes it down. The drawer gets the same entry, so nobody writes it twice, and it never gives more than it holds.
+- 11.10 What the shop owes a supplier is a ledger: goods that arrived, minus goods that went back, minus payments. It counts only receipts for which somebody wrote down how they are paid, because nobody knows about the others. Goods are a cost when they are sold, so paying for them is none. Whoever may receive goods but not pay can only choose "later".
 
 ## Edge cases that need tests
 

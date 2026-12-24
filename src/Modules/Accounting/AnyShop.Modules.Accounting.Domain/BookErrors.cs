@@ -9,6 +9,10 @@ public static class BookErrors
     public static readonly Error ExpenseNotFound = Error.NotFound("This expense does not exist.");
     public static readonly Error Reversed = Error.Conflict("already_reversed", "Somebody reversed this expense already.");
     public static readonly Error IsReversal = Error.Conflict("is_reversal", "This entry reverses another one. Write the expense down again instead.");
+    public static readonly Error MoveNotFound = Error.NotFound("This entry does not exist.");
+    public static readonly Error MoveReversed = Error.Conflict("already_reversed", "Somebody reversed this entry already.");
+    public static readonly Error MoveIsReversal = Error.Conflict("is_reversal", "This entry reverses another one. Write it down again instead.");
+    public static readonly Error NoDrawer = Error.InvalidField("cashShiftId", "Choose an open cash register.");
     public static readonly Error PeriodNotFound = Error.NotFound("This period does not exist.");
     public static readonly Error NotOver = Error.InvalidField("to", "This period is not over yet.");
 

@@ -57,6 +57,9 @@ public sealed class Expense
     /// <summary>A part of the total.</summary>
     public decimal Tax { get; private set; }
     public PaidFrom PaidFrom { get; private set; }
+
+    /// <summary>The drawer that paid it. Its entry there has the same ID. Empty if somebody took the cash out by hand.</summary>
+    public Guid? CashShiftId { get; private set; }
     public Guid? ReversesId { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
     public Actor Actor { get; private set; } = null!;
@@ -64,17 +67,17 @@ public sealed class Expense
 
     public static Expense Create(
         Guid id, DateOnly day, ExpenseKind kind, string text, string? partner, string? document, decimal total, decimal taxRate, PaidFrom paidFrom, Currency currency, Actor actor,
-        string fingerprint, DateTimeOffset now) => new()
+        string fingerprint, DateTimeOffset now, Guid? cashShiftId = null) => new()
         {
-            Id = id, Day = day, Kind = kind, Text = text, Partner = partner, Document = document, Total = total, TaxRate = taxRate,
+            CashShiftId = cashShiftId, Id = id, Day = day, Kind = kind, Text = text, Partner = partner, Document = document, Total = total, TaxRate = taxRate,
             Tax = currency.Round(total * taxRate / (100 + taxRate)), PaidFrom = paidFrom, Actor = actor, Fingerprint = fingerprint, CreatedAt = now,
         };
 
     /// <summary>The opposite of this expense.</summary>
     /// <param name="day">Its own day if the books of that day are still open.</param>
-    public Expense Reverse(Guid id, DateOnly day, string reason, Actor actor, string fingerprint, DateTimeOffset now) => new()
+    public Expense Reverse(Guid id, DateOnly day, string reason, Actor actor, string fingerprint, DateTimeOffset now, Guid? cashShiftId = null) => new()
     {
-        Id = id, Day = day, Kind = Kind, Text = reason, Partner = Partner, Document = Document, Total = -Total, TaxRate = TaxRate, Tax = -Tax, PaidFrom = PaidFrom,
+        CashShiftId = cashShiftId, Id = id, Day = day, Kind = Kind, Text = reason, Partner = Partner, Document = Document, Total = -Total, TaxRate = TaxRate, Tax = -Tax, PaidFrom = PaidFrom,
         ReversesId = Id, Actor = actor, Fingerprint = fingerprint, CreatedAt = now,
     };
 }

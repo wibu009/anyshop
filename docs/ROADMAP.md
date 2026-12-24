@@ -224,9 +224,9 @@ The goal is one thin, working path. It may look plain.
 
 ## Milestone 22: Money that moves between accounts
 
-- [ ] Cash taken to the bank, payouts of a gateway with their fee, and payments to suppliers
-- [ ] What the shop owes each supplier, from its goods receipts and payments
-- [ ] Goods that go back to a supplier
+- [x] Cash taken to the bank, payouts of a gateway with their fee, and payments to suppliers
+- [x] What the shop owes each supplier, from its goods receipts and payments
+- [x] Goods that go back to a supplier
 
 **Fits with:** cash shifts, expenses, goods receipts, stock and cost, the money report, all forms of the books and closed periods.
 

@@ -18,6 +18,8 @@ internal sealed class GoodsBook(IReadDb db, ICatalog catalog, Currency currency)
         var receipts = await db.Query<GoodsReceipt>().Include(r => r.Lines).Where(r => r.CreatedAt >= from && r.CreatedAt < before).ToListAsync(ct);
         var suppliers = await db.Query<Supplier>().ToDictionaryAsync(s => s.Id, s => s.Name, ct);
         var writeOffs = await db.Query<StockWriteOff>().Where(w => w.CreatedAt >= from && w.CreatedAt < before).Select(w => new { w.Id, w.Reason, w.Note }).ToDictionaryAsync(w => w.Id, ct);
+        var returns = await db.Query<SupplierReturn>().Include(r => r.Lines).Where(r => r.CreatedAt >= from && r.CreatedAt < before).ToListAsync(ct);
+        var returnedTo = returns.ToDictionary(r => r.Id, r => r.SupplierId);
         var known = receipts.ToDictionary(r => r.Id);
         var moves = await db.Query<StockMovement>().Where(m => m.CreatedAt >= from && m.CreatedAt < before && m.Reason != MovementReason.Transfer).OrderBy(m => m.Id).ToListAsync(ct);
         var variants = await LoadAsync([.. moves.Select(m => m.VariantId).Distinct()], ct);
@@ -28,6 +30,10 @@ internal sealed class GoodsBook(IReadDb db, ICatalog catalog, Currency currency)
                 // The same way of rounding as below, so both books have the same amount.
                 Partner = Supplier(r.SupplierId), Net = r.Lines.Sum(l => currency.Round(l.Quantity * l.UnitCost)),
             }),
+            .. returns.Select(r => new BookLine(Book.Purchases, r.CreatedAt, "", "Return", $"Goods sent back, {r.Lines.Count} products") { Partner = Supplier(r.SupplierId), Net = -r.Credit }),
+            // The supplier gave more or less than the goods cost. The profit has to know it.
+            .. returns.Select(r => (Return: r, Loss: r.Lines.Sum(l => currency.Round(l.Quantity * l.UnitCost)) - r.Credit)).Where(r => r.Loss != 0)
+                .Select(r => new BookLine(Book.Expenses, r.Return.CreatedAt, "", "PriceDifference", "Goods sent back for another price than their cost") { Partner = Supplier(r.Return.SupplierId), Net = r.Loss }),
             .. moves.Select(m =>
             {
                 var (variant, value, quantity) = (variants[m.VariantId], currency.Round(Math.Abs(m.Quantity) * m.UnitCost), Math.Abs(m.Quantity));
@@ -37,11 +43,12 @@ internal sealed class GoodsBook(IReadDb db, ICatalog catalog, Currency currency)
                     MovementReason.Receipt => "Goods received",
                     MovementReason.Sale => "Sold",
                     MovementReason.Return => "Came back",
+                    MovementReason.SupplierReturn => "Sent back to the supplier",
                     MovementReason.WriteOff => writeOffs.GetValueOrDefault(m.SourceId) is { } w ? string.Join(": ", new[] { w.Reason.ToString(), w.Note }.Where(t => !string.IsNullOrEmpty(t))) : "Written off",
                     _ => isIn ? "Found when counting" : "Missing when counting",
                 })
                 {
-                    SourceId = m.Reason == MovementReason.Sale ? m.SourceId : null, ReturnId = m.Reason == MovementReason.Return ? m.SourceId : null, Partner = m.Reason == MovementReason.Receipt ? Supplier(known.GetValueOrDefault(m.SourceId)?.SupplierId) : null,
+                    SourceId = m.Reason == MovementReason.Sale ? m.SourceId : null, ReturnId = m.Reason == MovementReason.Return ? m.SourceId : null, Partner = m.Reason == MovementReason.Receipt ? Supplier(known.GetValueOrDefault(m.SourceId)?.SupplierId) : m.Reason == MovementReason.SupplierReturn ? Supplier(returnedTo.GetValueOrDefault(m.SourceId)) : null,
                     VariantId = m.VariantId, Product = variant.Label, Sku = variant.Sku, In = isIn ? value : 0, Out = isIn ? 0 : value, QuantityIn = isIn ? quantity : 0, QuantityOut = isIn ? 0 : quantity,
                 };
             }),

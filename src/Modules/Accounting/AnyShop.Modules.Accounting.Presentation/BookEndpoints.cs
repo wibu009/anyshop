@@ -4,6 +4,8 @@ using AnyShop.Common.Presentation.Endpoints;
 using AnyShop.Common.Presentation.Results;
 using AnyShop.Modules.Accounting.Application.Books;
 using AnyShop.Modules.Accounting.Application.Expenses;
+using AnyShop.Modules.Accounting.Application.Money;
+using AnyShop.Modules.Accounting.Contracts;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -26,15 +28,20 @@ internal sealed class BookEndpoints : IEndpoint
         api.MapPost("/books/periods", async (ClosePeriodCommand command, ICommandHandler<ClosePeriodCommand, Guid> handler, CancellationToken ct) => (await handler.HandleAsync(command, ct)).ToNoContent());
         api.MapPost("/books/periods/{id:guid}/open", async (Guid id, ReasonBody body, ICommandHandler<OpenPeriodCommand, Guid> handler, CancellationToken ct) =>
             (await handler.HandleAsync(new OpenPeriodCommand(id, body.Reason), ct)).ToNoContent());
+        api.MapGet("/money", async (DateOnly? from, DateOnly? to, IQueryHandler<GetMoneyQuery, MoneyResponse> handler, CancellationToken ct) => (await handler.HandleAsync(new GetMoneyQuery(from, to), ct)).ToOk());
+        api.MapGet("/money/drawers", async (IQueryHandler<GetDrawersQuery, IReadOnlyList<OpenDrawer>> handler, CancellationToken ct) => (await handler.HandleAsync(new GetDrawersQuery(), ct)).ToOk());
+        api.MapPost("/money/moves", async (MoveMoneyCommand command, ICommandHandler<MoveMoneyCommand, SaveOutcome> handler, CancellationToken ct) => (await handler.HandleAsync(command, ct)).ToNoContent());
+        api.MapPost("/money/moves/{id:guid}/reverse", async (Guid id, ReverseBody body, ICommandHandler<ReverseMoveCommand, SaveOutcome> handler, CancellationToken ct) =>
+            (await handler.HandleAsync(new ReverseMoveCommand(body.Id, id, body.Reason, body.CashShiftId), ct)).ToNoContent());
         api.MapGet("/expenses", async (DateOnly? from, DateOnly? to, IQueryHandler<GetExpensesQuery, ExpensesResponse> handler, CancellationToken ct) =>
             (await handler.HandleAsync(new GetExpensesQuery(from, to), ct)).ToOk());
         api.MapPost("/expenses", async (WriteExpenseCommand command, ICommandHandler<WriteExpenseCommand, SaveOutcome> handler, CancellationToken ct) => (await handler.HandleAsync(command, ct)).ToNoContent());
         api.MapPost("/expenses/{id:guid}/reverse", async (Guid id, ReverseBody body, ICommandHandler<ReverseExpenseCommand, SaveOutcome> handler, CancellationToken ct) =>
-            (await handler.HandleAsync(new ReverseExpenseCommand(body.Id, id, body.Reason), ct)).ToNoContent());
+            (await handler.HandleAsync(new ReverseExpenseCommand(body.Id, id, body.Reason, body.CashShiftId), ct)).ToNoContent());
     }
 
     private sealed record ReasonBody(string? Reason);
 
     /// <param name="Id">Of the new entry.</param>
-    private sealed record ReverseBody(Guid Id, string? Reason);
+    private sealed record ReverseBody(Guid Id, string? Reason, Guid? CashShiftId = null);
 }

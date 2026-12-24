@@ -36,7 +36,8 @@ test('the owner writes down an expense and gives the books to the accountant', a
 
   // A mistake is taken back by another entry.
   await open(boss, 'Expenses')
-  boss.on('dialog', (question) => void question.accept('Only a test'))
   await boss.getByRole('button', { name: `Reverse AI - Rent ${id}` }).click()
+  await boss.getByLabel('What was wrong?').fill('Only a test')
+  await boss.getByRole('button', { name: 'Reverse it' }).click()
   await expect(boss.getByRole('row', { name: 'Only a test' })).toContainText('-110,000')
 })

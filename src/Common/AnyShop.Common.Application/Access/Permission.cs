@@ -69,4 +69,7 @@ public enum Permission
 
     /// <summary>Bring orders to customers: see the addresses of the own deliveries, share the own position, and report what happened.</summary>
     Deliver,
+
+    /// <summary>Pay suppliers, and see what the shop owes them.</summary>
+    PaySuppliers,
 }

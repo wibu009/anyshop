@@ -4,6 +4,7 @@ using AnyShop.Modules.Catalog.Contracts;
 using AnyShop.Modules.Inventory.Application.Locations;
 using AnyShop.Modules.Inventory.Application.Reports;
 using AnyShop.Modules.Inventory.Application.Stock;
+using AnyShop.Modules.Inventory.Application.Suppliers.SupplierAccounts;
 using AnyShop.Modules.Inventory.Application.Units;
 using AnyShop.Modules.Inventory.Contracts;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,6 +18,7 @@ public static class DependencyInjection
         services
             .AddHandlers(typeof(DependencyInjection).Assembly)
             .AddScoped<IBookSource, GoodsBook>()
+            .AddScoped<ISupplierNames, SupplierNames>()
             .AddScoped<StockKeeper>()
             .AddScoped<Reservations>()
             .AddScoped<UnitDesk>()

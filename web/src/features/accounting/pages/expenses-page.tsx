@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import type { Expenses } from '../types'
 import { lastPeriods } from '../book-period'
+import { DrawerSelect, useDrawers } from '../drawers'
+import { ReverseMove } from '../reverse-move'
 import { api } from '../../../shared/api/client'
 import { useAction } from '../../../shared/hooks/use-action'
 import { useLoad } from '../../../shared/hooks/use-load'
@@ -29,6 +31,8 @@ export function ExpensesPage() {
   const [chosenDay, setDay] = useState<string>()
   const day = chosenDay ?? today
   const [entry, setEntry] = useState(empty)
+  const [drawer, setDrawer] = useState('')
+  const drawers = useDrawers()
   // Kept until the expense has arrived, so sending it again after an error does not write it twice.
   const [id, setId] = useState(() => crypto.randomUUID())
   const { busy, error, run } = useAction()
@@ -43,10 +47,10 @@ export function ExpensesPage() {
           e.preventDefault()
           void run(async () => {
             const { partner, document, taxRate, ...rest } = entry
-            await api.post('/expenses', { id, day, ...rest, ...(partner && { partner }), ...(document && { document }), ...(taxRate && { taxRate }) })
+            await api.post('/expenses', { id, day, ...rest, ...(partner && { partner }), ...(document && { document }), ...(taxRate && { taxRate }), ...(entry.paidFrom === 'Drawer' && drawer && { cashShiftId: drawer }) })
             setId(crypto.randomUUID())
             setEntry({ ...empty, kind: entry.kind, paidFrom: entry.paidFrom })
-            await expenses.reload()
+            await Promise.all([expenses.reload(), drawers.reload()])
           })
         }}
       >
@@ -87,8 +91,16 @@ export function ExpensesPage() {
           <Field label={t('Number of the invoice (optional)')} error={fieldError(error, 'document')}>
             <input value={entry.document} onChange={set('document')} maxLength={60} />
           </Field>
+          {entry.paidFrom === 'Drawer' && (
+            <DrawerSelect
+              drawers={drawers}
+              value={drawer}
+              onChange={setDrawer}
+              error={fieldError(error, 'cashShiftId')}
+              other={<option value="">{t('Somebody took it out already, on the page “Cash shifts”')}</option>}
+            />
+          )}
         </div>
-        {entry.paidFrom === 'Drawer' && <p className="muted">{t('Take the cash out of the drawer on the page “Cash shifts”, too. The cash book gets it from there.')}</p>}
         <button disabled={busy}>{t('Write it down')}</button>
         <ErrorBox error={error} />
       </form>
@@ -141,22 +153,7 @@ export function ExpensesPage() {
                   <td className="number">{formatMoney(e.total, shopCurrency())}</td>
                   <td>
                     {!e.reversesId && !e.isReversed && (
-                      <button
-                        type="button"
-                        className="plain"
-                        disabled={busy}
-                        aria-label={t('Reverse {text}', { text: e.text })}
-                        onClick={() => {
-                          const reason = prompt(t('What was wrong? The entry stays, and another one takes it back.'))
-                          if (reason?.trim())
-                            void run(async () => {
-                              await api.post(`/expenses/${e.id}/reverse`, { id: crypto.randomUUID(), reason })
-                              await expenses.reload()
-                            })
-                        }}
-                      >
-                        {t('Reverse')}
-                      </button>
+                      <ReverseMove path={`/expenses/${e.id}/reverse`} name={e.text} movesCash={e.movesCash} onDone={async () => void (await Promise.all([expenses.reload(), drawers.reload()]))} />
                     )}
                   </td>
                 </tr>

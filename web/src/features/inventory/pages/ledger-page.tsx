@@ -11,7 +11,7 @@ import { OlderButton } from '../../../shared/ui/older-button'
 import { t } from '../../../shared/i18n/t'
 import { say } from '../../../shared/i18n/say'
 
-const reasons: Record<string, string> = { WriteOff: t('Damaged or lost') }
+const reasons: Record<string, string> = { WriteOff: t('Damaged or lost'), SupplierReturn: t('Sent back to the supplier') }
 
 export function LedgerPage() {
   const user = useUser()

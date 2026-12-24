@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { LocationSelect } from '../location-select'
 import type { Location, Supplier } from '../types'
+import { DrawerSelect, useDrawers } from '../../accounting/drawers'
 import { can, useUser } from '../../account/user-context'
 import { useCatalog } from '../../catalog/use-catalog'
 import { useLoad } from '../../../shared/hooks/use-load'
@@ -16,6 +17,8 @@ interface ReceiveBody {
   locationId: string
   supplierId: string | null
   supplierReference: string | null
+  paidFrom?: string
+  cashShiftId?: string
   lines: { variantId: string; quantity?: string; serials?: string[]; unitCost: string; price?: string }[]
 }
 
@@ -30,6 +33,12 @@ interface Row {
 
 const emptyRow = (id: number): Row => ({ id, variantId: '', quantity: '', serials: '', unitCost: '', price: '' })
 
+const waysToPay: Record<string, string> = { Later: t('Later: the shop owes it'), Bank: t('Paid from the bank account'), Drawer: t('Paid in cash from a drawer'), Owner: t('The owner paid it privately') }
+
+function CashDrawer(props: { value: string; onChange: (id: string) => void; error?: string }) {
+  return <DrawerSelect drawers={useDrawers()} {...props} />
+}
+
 export function ReceivePage() {
   const user = useUser()
   const catalog = useCatalog()
@@ -39,6 +48,8 @@ export function ReceivePage() {
   const [locationId, setLocationId] = useState('')
   const [supplierId, setSupplierId] = useState('')
   const [reference, setReference] = useState('')
+  const [paidFrom, setPaidFrom] = useState('')
+  const [drawer, setDrawer] = useState('')
   const [rows, setRows] = useState([emptyRow(0)])
   const [saved, setSaved] = useState(false)
 
@@ -62,7 +73,7 @@ export function ReceivePage() {
           }
         : { variantId: row.variantId, quantity: row.quantity, unitCost: row.unitCost },
     )
-    void receipt.submit({ locationId, supplierId: supplierId || null, supplierReference: reference || null, lines }, done)
+    void receipt.submit({ locationId, supplierId: supplierId || null, supplierReference: reference || null, ...(paidFrom && { paidFrom }), ...(paidFrom === 'Drawer' && { cashShiftId: drawer }), lines }, done)
   }
 
   return (
@@ -101,6 +112,21 @@ export function ReceivePage() {
           <Field label={t('Number on their document (optional)')} error={fieldError(receipt.error, 'supplierReference')}>
             <input value={reference} onChange={(e) => setReference(e.target.value)} maxLength={100} />
           </Field>
+        </div>
+        <div className="row">
+          <Field label={t('How it is paid')} error={fieldError(receipt.error, 'paidFrom')}>
+            <select value={paidFrom} onChange={(e) => setPaidFrom(e.target.value)}>
+              <option value="">{t('Do not write it down')}</option>
+              {Object.entries(waysToPay)
+                .filter(([way]) => way === 'Later' || can(user, 'PaySuppliers', 'KeepBooks'))
+                .map(([way, name]) => (
+                  <option key={way} value={way}>
+                    {name}
+                  </option>
+                ))}
+            </select>
+          </Field>
+          {paidFrom === 'Drawer' && <CashDrawer value={drawer} onChange={setDrawer} error={fieldError(receipt.error, 'cashShiftId')} />}
         </div>
         {rows.map((row, index) => {
           const item = catalog.find(row.variantId)

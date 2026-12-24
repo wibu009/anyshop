@@ -1,5 +1,6 @@
 using AnyShop.Common.Application;
 using AnyShop.Modules.Accounting.Application.Expenses;
+using AnyShop.Modules.Accounting.Application.Money;
 using AnyShop.Modules.Accounting.Application.Packs;
 using AnyShop.Modules.Accounting.Contracts;
 using AnyShop.Modules.Configuration.Contracts;
@@ -13,6 +14,9 @@ public static class DependencyInjection
         .AddHandlers(typeof(DependencyInjection).Assembly)
         .AddScoped<IConfigurationSection, BooksSection>()
         .AddScoped<IBookSource, ExpenseBook>()
+        .AddScoped<IBookSource, MoneyMoveBook>()
+        .AddScoped<ISupplierPayments, SupplierPayments>()
+        .AddScoped<MoneyDesk>()
         .AddScoped<PackLibrary>()
         .AddScoped<BookKeeper>();
 }

@@ -16,6 +16,7 @@ internal sealed class GoodsReceiptConfiguration : IEntityTypeConfiguration<Goods
         builder.HasActor(r => r.Actor);
         builder.Property(r => r.Fingerprint).HasMaxLength(64);
         builder.Property(r => r.SupplierReference).HasMaxLength(100);
+        builder.Property(r => r.PaidFrom).HasConversion<string>().HasMaxLength(20);
         builder.HasIndex(r => r.CreatedAt);
         builder.HasOne<Supplier>().WithMany().HasForeignKey(r => r.SupplierId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Location>().WithMany().HasForeignKey(r => r.LocationId).OnDelete(DeleteBehavior.Restrict);

@@ -1,10 +1,12 @@
-using AnyShop.Modules.Inventory.Application.Stock;
-using AnyShop.Common.Application;
 using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Idempotency;
 using AnyShop.Common.Application.Messaging;
+using AnyShop.Common.Application;
 using AnyShop.Common.Domain.Results;
+using AnyShop.Common.Domain;
+using AnyShop.Modules.Accounting.Contracts;
 using AnyShop.Modules.Catalog.Contracts;
+using AnyShop.Modules.Inventory.Application.Stock;
 using AnyShop.Modules.Inventory.Contracts;
 using AnyShop.Modules.Inventory.Domain.GoodsReceipts;
 using AnyShop.Modules.Inventory.Domain.Stock;
@@ -14,14 +16,14 @@ namespace AnyShop.Modules.Inventory.Application.GoodsReceipts.ReceiveGoods;
 
 internal sealed class ReceiveGoodsCommandHandler(
     IGoodsReceiptRepository receipts, ISupplierRepository suppliers, IStockRepository stock, Reservations reservations, StockKeeper keeper, IInventory inventory,
-    ICatalog catalog, ICurrentAccess access, ICurrentActor currentActor, TimeProvider clock) : ICommandHandler<ReceiveGoodsCommand, SaveOutcome>
+    ICatalog catalog, ISupplierPayments payments, Currency currency, ICurrentAccess access, ICurrentActor currentActor, TimeProvider clock) : ICommandHandler<ReceiveGoodsCommand, SaveOutcome>
 {
     public async Task<Result<SaveOutcome>> HandleAsync(ReceiveGoodsCommand command, CancellationToken ct)
     {
         var lines = command.Lines!;
         var fingerprint = RequestFingerprint.Of(new
         {
-            command.LocationId, Lines = lines.OrderBy(l => l.VariantId), command.SupplierId, command.SupplierReference,
+            command.LocationId, Lines = lines.OrderBy(l => l.VariantId), command.SupplierId, command.SupplierReference, PaidFrom = command.PaidFrom?.ToString(), command.CashShiftId,
         });
         if (await receipts.FindAsync(command.Id, ct) is { } existing)
         {
@@ -39,7 +41,8 @@ internal sealed class ReceiveGoodsCommandHandler(
             return StockErrors.PriceNotAllowed;
         }
 
-        if (command.SupplierId is { } supplierId && await suppliers.FindAsync(supplierId, ct) is not { IsArchived: false })
+        var supplier = command.SupplierId is { } supplierId ? await suppliers.FindAsync(supplierId, ct) : null;
+        if (command.SupplierId is not null && supplier is not { IsArchived: false })
         {
             return SupplierErrors.NotChosen;
         }
@@ -63,8 +66,20 @@ internal sealed class ReceiveGoodsCommandHandler(
 
         receipts.Add(GoodsReceipt.Create(command.Id, command.LocationId, command.SupplierId, command.SupplierReference?.Trim(),
             lines.Select(l => GoodsReceiptLine.Create(l.VariantId, l.Serials?.Count ?? l.Quantity!.Value, l.UnitCost!.Value)),
-            currentActor.Get(), fingerprint, clock.GetUtcNow()));
+            currentActor.Get(), fingerprint, clock.GetUtcNow(), command.PaidFrom));
         await keeper.BringInAsync(MovementReason.Receipt, command.Id, command.LocationId, stockLines, ct);
+
+        // The same way of rounding as the book of purchases.
+        var total = lines.Sum(l => currency.Round((l.Serials?.Count ?? l.Quantity!.Value) * l.UnitCost!.Value));
+        if (command.PaidFrom is { } source and not PaymentSource.Later && total > 0)
+        {
+            var paid = await payments.PayAsync(command.Id, command.SupplierId, supplier?.Name, total, source, command.CashShiftId, command.SupplierReference?.Trim(), ct);
+            if (!paid.IsSuccess)
+            {
+                return paid.Error;
+            }
+        }
+
         return SaveOutcome.Created;
     }
 

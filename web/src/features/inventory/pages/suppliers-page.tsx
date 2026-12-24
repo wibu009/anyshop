@@ -1,3 +1,6 @@
+import { can, useUser } from '../../account/user-context'
+import type { Decimal } from '../../../shared/api/types'
+import { formatMoney, shopCurrency } from '../../../shared/lib/format'
 import { useState } from 'react'
 import type { Supplier } from '../types'
 import { api } from '../../../shared/api/client'
@@ -42,7 +45,18 @@ function SupplierForm({ initial, onSaved }: { initial?: Supplier; onSaved: () =>
   )
 }
 
+/** What the shop owes each supplier. Only for people who may know it. */
+function useDebts() {
+  const user = useUser()
+  const isShown = can(user, 'PaySuppliers', 'KeepBooks')
+  const { data } = useLoad<{ supplierId: string; owed: Decimal }[]>(isShown ? '/suppliers/debts' : '/suppliers')
+  return isShown ? data : undefined
+}
+
 export function SuppliersPage() {
+  const user = useUser()
+  const debts = useDebts()
+  const mayChange = can(user, 'ReceiveGoods')
   const suppliers = useLoad<Supplier[]>('/suppliers')
   const [editing, setEditing] = useState<Supplier>()
   const { busy, error, run } = useAction()
@@ -50,6 +64,13 @@ export function SuppliersPage() {
     <>
       <h1>{t('Suppliers')}</h1>
       <ErrorBox error={suppliers.error ?? error} />
+      {mayChange && (
+        <p>
+          <a className="button secondary" href="#/send-back">
+            {t('Send goods back')}
+          </a>
+        </p>
+      )}
       {suppliers.data?.length === 0 && <p>{t('There are no suppliers yet. You can also receive goods without one.')}</p>}
       <div className="table">
         <table>
@@ -58,6 +79,7 @@ export function SuppliersPage() {
               <th>{t('Name')}</th>
               <th>{t('Phone')}</th>
               <th>{t('Note')}</th>
+              {debts && <th className="number">{t('We owe')}</th>}
               <th />
             </tr>
           </thead>
@@ -65,12 +87,15 @@ export function SuppliersPage() {
             {suppliers.data?.map((s) => (
               <tr key={s.id}>
                 <td>
-                  {s.name}
+                  {debts ? <a href={`#/supplier/${s.id}`}>{s.name}</a> : s.name}
                   {s.isArchived && <div className="muted">{t('Archived: not offered for new receipts')}</div>}
                 </td>
                 <td>{s.phone}</td>
                 <td>{s.note}</td>
+                {debts && <td className="number">{formatMoney(debts.find((d) => d.supplierId === s.id)?.owed ?? '0', shopCurrency())}</td>}
                 <td>
+                  {mayChange && (
+                    <>
                   <button type="button" className="secondary" aria-label={t('Edit {name}', { name: s.name })} onClick={() => setEditing(s)}>
                     {t('Edit')}
                   </button>{' '}
@@ -88,12 +113,16 @@ export function SuppliersPage() {
                   >
                     {s.isArchived ? t('Bring back') : t('Archive')}
                   </button>
+                    </>
+                  )}
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      {mayChange && (
+        <>
       <h2>{editing ? t('Edit {name}', { name: editing.name }) : t('New supplier')}</h2>
       <SupplierForm
         key={editing?.id ?? ''}
@@ -103,6 +132,8 @@ export function SuppliersPage() {
           await suppliers.reload()
         }}
       />
+        </>
+      )}
     </>
   )
 }
