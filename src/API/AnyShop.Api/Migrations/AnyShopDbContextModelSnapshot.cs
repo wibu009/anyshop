@@ -3113,6 +3113,83 @@ namespace AnyShop.Api.Migrations
                     b.ToTable("media_files", (string)null);
                 });
 
+            modelBuilder.Entity("AnyShop.Modules.Storefront.Domain.Wishes.DesignWish", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Answer")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("answer");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("DraftId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("draft_id");
+
+                    b.Property<DateTimeOffset>("MovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("moved_at");
+
+                    b.Property<string>("Page")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("page");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<int>("Takes")
+                        .HasColumnType("integer")
+                        .HasColumnName("takes");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("text");
+
+                    b.Property<Guid?>("WorkerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("worker_id");
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Actor", "AnyShop.Modules.Storefront.Domain.Wishes.DesignWish.Actor#Actor", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<Guid>("Id")
+                                .HasColumnType("uuid")
+                                .HasColumnName("actor_id");
+
+                            b1.Property<Guid?>("OnBehalfOfId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("actor_on_behalf_of_id");
+
+                            b1.Property<string>("Type")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("actor_type");
+                        });
+
+                    b.HasKey("Id")
+                        .HasName("pk_design_wishes");
+
+                    b.HasIndex("DraftId", "CreatedAt")
+                        .HasDatabaseName("ix_design_wishes_draft_id_created_at");
+
+                    b.ToTable("design_wishes", (string)null);
+                });
+
             modelBuilder.Entity("AnyShop.Modules.Catalog.Domain.Products.Product", b =>
                 {
                     b.HasOne("AnyShop.Modules.Catalog.Domain.ProductTypes.ProductType", "Type")

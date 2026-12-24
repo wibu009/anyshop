@@ -123,9 +123,9 @@ The goal is one thin, working path. It may look plain.
 
 ## Milestone 12: An AI that sees what it designs
 
-- [ ] The AI assistant finds and adds pictures, and gets a link that shows its draft for a short time without an account, so it can look at it
-- [ ] A draft that is open in the designer changes at once when the AI changes it
-- [ ] "Ask the AI" in the designer: a person writes a wish, and an AI worker prepares the draft
+- [x] The AI assistant finds and adds pictures, and gets a link that shows its draft for a short time without an account, so it can look at it
+- [x] A draft that is open in the designer changes at once when the AI changes it
+- [x] "Ask the AI" in the designer: a person writes a wish, and an AI worker prepares the draft
 
 **Acceptance check:** a person asks for another look in their own words, watches the preview change, and publishes it. The AI cannot publish, and its link shows nothing else.
 

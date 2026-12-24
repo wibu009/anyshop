@@ -84,7 +84,7 @@ public sealed class LayerTests
 
         // Only these work without signing in.
         Assert.Equal(["CancelByCustomerCommand", "CancelChangeByLinkCommand", "CheckPaymentCommand", "FindTrackingCommand", "FinishPasskeySignInCommand", "GetFrontPageQuery",
-                "GetFrontQuery", "GetGoesWithQuery", "GetKindsQuery", "GetMediaContentQuery", "GetShopProductQuery", "GetShopProductsQuery", "PayOnlineCommand", "PlaceOrderCommand",
+                "GetFrontQuery", "GetGoesWithQuery", "GetKindsQuery", "GetMediaContentQuery", "GetShopProductQuery", "GetShopProductsQuery", "OpenSharedDraftQuery", "PayOnlineCommand", "PlaceOrderCommand",
                 "QuoteCartQuery", "ReceiveGatewayMessageCommand", "SignInCommand", "StartPasskeySignInCommand", "TrackOrderQuery"],
             requests.Where(t => t.GetCustomAttribute<PublicAttribute>() is not null).Select(t => t.Name).Order());
     }

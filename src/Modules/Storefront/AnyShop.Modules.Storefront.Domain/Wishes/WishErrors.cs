@@ -1,0 +1,11 @@
+using AnyShop.Common.Domain.Results;
+
+namespace AnyShop.Modules.Storefront.Domain.Wishes;
+
+public static class WishErrors
+{
+    public static readonly Error NotFound = Error.NotFound("This wish does not exist.");
+    public static readonly Error DraftClosed = Error.Conflict("draft_closed", "This draft is closed. Start a new one.");
+    public static readonly Error OneAtATime = Error.Conflict("wish_open", "The AI still works on your last wish. Wait for it, or cancel it.");
+    public static readonly Error NotYours = Error.Conflict("wish_not_yours", "This wish is finished or cancelled, or another worker has it. Stop working on it and ask for the next one.");
+}

@@ -224,7 +224,7 @@ a:has(> .giant-word) { display: block; text-decoration: none; }
   .shop[data-hover='wiggle'] .product-card a:hover .picture { animation: wiggle .5s; }
   .shop:not([data-motion='none']) .product-card { transition: rotate .35s, translate .35s; }
   .shop[data-crooked='true'] .product-card:hover { rotate: 0deg; translate: 0 -.3rem; }
-  .shop .block:is([data-enter='rise'], [data-enter='slide'], [data-enter='zoom'], [data-enter='turn']) > .inner { animation: rise both; animation-timeline: view(); animation-range: entry 0% entry 45%; }
+  .shop:not(:has(> .draft-note)) .block:is([data-enter='rise'], [data-enter='slide'], [data-enter='zoom'], [data-enter='turn']) > .inner { animation: rise both; animation-timeline: view(); animation-range: entry 0% entry 45%; }
   .shop .block[data-enter='slide'] > .inner { animation-name: slide; }
   .shop .block[data-enter='zoom'] > .inner { animation-name: grow; }
   .shop .block[data-enter='turn'] > .inner { animation-name: turn; }

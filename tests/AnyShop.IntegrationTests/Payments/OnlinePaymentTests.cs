@@ -353,7 +353,7 @@ public sealed class OnlinePaymentTests : IAsyncLifetime
         Assert.Contains("\"environment\"", (await PutAsync(new { values = new { code = "A", secret = "B" } })).Body);
         Assert.Contains("\"values.secret\"", (await PutAsync(new { environment = "Practice", values = new { code = "A" } })).Body);
 
-        await using var poor = new ShopFactory(_shop.Database.ConnectionString);
+        await using var poor = new ShopFactory(_shop.Database.ConnectionString) { Settings = new() { ["Secrets:Key"] = "" } };
         var gateways = await System.Net.Http.Json.HttpClientJsonExtensions.GetFromJsonAsync<GatewaysResponse>(await SignInWithDeviceAsync(poor), "/api/payment-gateways", ShopFactory.Json);
         Assert.False(gateways!.CanKeepSecrets);
         Assert.DoesNotContain(Modules.Payments.Application.Gateways.GatewayEnvironment.Practice, gateways.Gateways[0].Environments);

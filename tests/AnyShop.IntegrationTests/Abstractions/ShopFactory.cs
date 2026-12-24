@@ -40,6 +40,8 @@ public sealed class ShopFactory(string connectionString) : WebApplicationFactory
         builder.UseEnvironment(EnvironmentName);
         builder.UseSetting("ConnectionStrings:AnyShop", connectionString);
         builder.UseSetting("SampleData:AiAgentAccounts", "false");
+        // A test can still take the key away.
+        builder.UseSetting("Secrets:Key", Convert.ToBase64String(new byte[32]));
         foreach (var limit in new[] { "Read", "Picture", "Order", "Guess", "SignIn" })
         {
             // All tests come from the same address. The test for the limits sets its own.

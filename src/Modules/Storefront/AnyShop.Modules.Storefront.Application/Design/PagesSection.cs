@@ -43,6 +43,21 @@ internal sealed class PagesSection(IMediaLibrary media) : IConfigurationSection
         }
     }
 
+    /// <summary>All of a page, but only the chosen kinds of blocks in full. The others are names with their fields.</summary>
+    internal static JsonObject SchemaFor(IReadOnlyList<string> blocks)
+    {
+        var schema = PageSchema;
+        var items = schema["properties"]![PageDefinition.BlocksField]!["items"]!.AsObject();
+        items["oneOf"] = new JsonArray([.. items["oneOf"]!.AsArray().Select(block => blocks.Contains(TypeOf(block!)) ? block!.DeepClone() : new JsonObject
+        {
+            ["type"] = TypeOf(block!), ["description"] = block!["description"]!.DeepClone(),
+            ["fields"] = string.Join(", ", block["properties"]!.AsObject().Select(f => f.Key).Where(name => name != PageDefinition.TypeField)),
+        })]);
+        return schema;
+
+        static string TypeOf(JsonNode block) => block["properties"]![PageDefinition.TypeField]!["const"]!.ToString();
+    }
+
     public Task<IReadOnlyDictionary<string, JsonObject>> ExportAsync(CancellationToken ct) =>
         Task.FromResult<IReadOnlyDictionary<string, JsonObject>>(ReadOnlyDictionary<string, JsonObject>.Empty);
 

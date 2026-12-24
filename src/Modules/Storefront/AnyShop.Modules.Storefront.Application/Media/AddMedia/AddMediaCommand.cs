@@ -7,5 +7,5 @@ namespace AnyShop.Modules.Storefront.Application.Media.AddMedia;
 [Requires(Permission.ManageProducts, Permission.PrepareConfiguration)]
 public sealed record AddMediaCommand(byte[] Bytes, string? Description) : ICommand<MediaResponse>, ITransactionalCommand
 {
-    string ITransactionalCommand.LockKey => "media";
+    string ITransactionalCommand.LockKey => MediaSaver.LockKey;
 }

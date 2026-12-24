@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ownedByShop } from '../events'
+import { AskAi } from '../ask-ai'
 import { EventsPanel } from '../events-panel'
 import { FieldInputs } from '../field-input'
 import { LookChoices } from '../looks'
@@ -7,6 +8,7 @@ import { surprise } from '../palette'
 import { PaletteMaker } from '../palette-maker'
 import { PagesPanel } from '../pages-panel'
 import { blocksOf, complete, type Design, type DesignFields, type Media } from '../types'
+import { useDraftActivity } from '../use-draft-activity'
 import { useHistory } from '../use-history'
 import type { ProductType } from '../../catalog/types'
 import type { Change, Configuration, Draft, Item, Preset } from '../../configuration/types'
@@ -48,6 +50,9 @@ function changesTo(design: Design, published: Design): Change[] {
       .map((key) => ({ section, key, value: design[section][key] ?? null }))
   return [...(same(design.theme, published.theme) ? [] : [{ section: 'theme', key: 'theme', value: design.theme }]), ...itemsOf('pages'), ...itemsOf('events')]
 }
+
+/** Asking the AI opens the new draft, and the same tab should be open there. */
+const askingKey = 'anyshop.design.asking'
 
 /** The start page of an event is edited like every other page. Real pages have no colon in their key. */
 const eventPage = 'event:'
@@ -124,7 +129,10 @@ export function DesignPage({ draftId }: { draftId?: string }) {
   const { now: design, canUndo, canRedo, start, change, undo, redo } = useHistory<Design>()
   // The blocks may be in another order then, so none stays open.
   const step = useCallback((go: () => void) => (setSelected(undefined), go()), [])
-  const [tab, setTab] = useState<'look' | 'pages' | 'events'>('look')
+  const [tab, setTab] = useState<'look' | 'pages' | 'events' | 'ask'>(() => (readStored<boolean>(session, askingKey) ? 'ask' : 'look'))
+  // Somebody else changed the draft, while there is work here that is not saved.
+  const [newer, setNewer] = useState<Draft>()
+  const { activity, reload: reloadActivity } = useDraftActivity(draft?.status === 'Open' ? draft.id : undefined)
   const [pageKey, setPageKey] = useState('home')
   const [eventKey, setEventKey] = useState<string>()
   const [showsProducts, setShowsProducts] = useState(false)
@@ -158,6 +166,30 @@ export function DesignPage({ draftId }: { draftId?: string }) {
   useEffect(() => {
     if (design) store(session, storeKey, isChanged ? design : undefined)
   }, [design, isChanged, storeKey])
+  useEffect(() => store(session, askingKey, undefined), [])
+  // The AI, or another person, saved a new revision. Without own work it shows up at once, as a step that can be undone.
+  const isBehind = draft !== undefined && activity !== undefined && activity.revision > draft.revision
+  const adopt = useCallback(
+    (next: Draft) => {
+      setNewer(undefined)
+      setDraft(next)
+      if (sections && next.status === 'Open') step(() => change(`revision ${next.revision}`, () => designOf(sections, next.changes)))
+    },
+    [sections, change, step],
+  )
+  useEffect(() => {
+    if (!isBehind || busy) return
+    let current = true
+    api.get<Draft>(`/configuration/drafts/${draft.id}`).then(
+      (next) => {
+        if (current) (isChanged ? setNewer : adopt)(next)
+      },
+      () => undefined,
+    )
+    return () => {
+      current = false
+    }
+  }, [isBehind, busy, draft?.id, activity?.revision, isChanged, adopt])
   // Undoing "Add page" removes the page that is open.
   const isPageGone = design !== undefined && pageKey !== 'home' && !withEventPages(design)[pageKey]
   if (isPageGone) setPageKey('home')
@@ -226,16 +258,19 @@ export function DesignPage({ draftId }: { draftId?: string }) {
 
   const pageOf = (page: string) => (page === 'home' && openEvent && design.events[openEvent]?.home ? eventPage + openEvent : page)
 
+  const saveDraft = async (draft?: Draft) => {
+    const others = draft?.changes.filter((c) => !['theme', 'pages', 'events'].includes(c.section)) ?? []
+    const body = { title: draft?.title ?? 'New design of the web shop', changes: [...others, ...changes] }
+    const next = draft
+      ? await api.put<Draft>(`/configuration/drafts/${draft.id}`, { ...body, revision: draft.revision })
+      : await api.post<Draft>('/configuration/drafts', body)
+    store(session, storeKey, undefined)
+    setDraft(next)
+    return next
+  }
   const save = (draft?: Draft) =>
     run(async () => {
-      const others = draft?.changes.filter((c) => !['theme', 'pages', 'events'].includes(c.section)) ?? []
-      const body = { title: draft?.title ?? 'New design of the web shop', changes: [...others, ...changes] }
-      const next = draft
-        ? await api.put<Draft>(`/configuration/drafts/${draft.id}`, { ...body, revision: draft.revision })
-        : await api.post<Draft>('/configuration/drafts', body)
-      store(session, storeKey, undefined)
-      setDraft(next)
-      window.location.hash = `#/configuration/drafts/${next.id}`
+      window.location.hash = `#/configuration/drafts/${(await saveDraft(draft)).id}`
     })
 
   return (
@@ -267,6 +302,15 @@ export function DesignPage({ draftId }: { draftId?: string }) {
           </button>
         )}
         {draft?.isOutdated && <p className="warning">The shop published something else since this draft began. You can go on here, and move the draft to the current version later.</p>}
+        {newer && isChanged && (
+          <p className="warning">
+            {newer.updatedBy.name} changed this draft, and your own work is not saved.{' '}
+            <button type="button" className="secondary" onClick={() => adopt(newer)}>
+              Show the new one
+            </button>{' '}
+            You can go back to yours with “Undo”.
+          </p>
+        )}
         {isRestored && isChanged && saved && (
           <p className="warning">
             This is your work from before, which was not saved.{' '}
@@ -287,7 +331,22 @@ export function DesignPage({ draftId }: { draftId?: string }) {
           <button type="button" className="secondary" aria-pressed={tab === 'events'} onClick={() => (setTab('events'), setShowsProducts(false))}>
             Events
           </button>
+          <button type="button" className="secondary" aria-pressed={tab === 'ask'} onClick={() => (setTab('ask'), setShowsProducts(false))}>
+            Ask AI
+          </button>
         </div>
+        {tab === 'ask' && (
+          <AskAi
+            draftId={draft?.id}
+            wishes={activity?.wishes ?? []}
+            onSave={async () => (draft && !isChanged ? draft.id : (await saveDraft(draft)).id)}
+            onAsked={(id) => {
+              if (id === draftId) return void reloadActivity()
+              store(session, askingKey, true)
+              window.location.hash = `#/design/${id}`
+            }}
+          />
+        )}
         {tab === 'events' && (
           <EventsPanel
             fields={fields.data}

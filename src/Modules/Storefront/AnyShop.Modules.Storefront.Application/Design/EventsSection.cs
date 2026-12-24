@@ -14,7 +14,7 @@ internal sealed class EventsSection(IMediaLibrary media, ISettings settings, ICo
     public const string SectionName = "events";
 
     /// <summary>The section of the catalog.</summary>
-    private const string ProductTypes = "productTypes";
+    internal const string ProductTypes = "productTypes";
 
     public string Name => SectionName;
 

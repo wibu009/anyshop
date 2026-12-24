@@ -1,4 +1,5 @@
 using AnyShop.Common.Domain;
+using AnyShop.Modules.Configuration.Domain;
 
 namespace AnyShop.Modules.Configuration.Application.Drafts;
 
@@ -11,6 +12,14 @@ internal static class DraftLimits
     public const int MaxOpenDraftsPerAi = 20;
 
     private const int MaxJsonLength = 200_000;
+
+    /// <summary>The same for a draft that was put together from small steps.</summary>
+    public static void Check(IReadOnlyCollection<ConfigurationChange> changes, InputChecks checks)
+    {
+        checks.That(changes.Count <= MaxChanges, "edits", $"A draft can have at most {MaxChanges} changes.");
+        checks.That(changes.All(c => DraftValue.IsShallow(c.Value)), "edits", DraftValue.Requirement);
+        checks.That(changes.Sum(c => c.Value?.ToJsonString().Length ?? 0) <= MaxJsonLength, "edits", "The draft is too large.");
+    }
 
     public static void Check(IReadOnlyCollection<ChangeInput?>? changes, InputChecks checks)
     {

@@ -1,4 +1,5 @@
 using AnyShop.Common.Application.Messaging;
+using AnyShop.Common.Domain;
 using AnyShop.Common.Presentation.Endpoints;
 using AnyShop.Common.Presentation.Results;
 using AnyShop.Modules.Identity.Contracts;
@@ -35,7 +36,7 @@ internal sealed class ReorderEndpoints : IEndpoint
 
     public void Map(IEndpointRouteBuilder api)
     {
-        var work = api.MapGroup("/work/reorder").RequireAuthorization(AccessPolicies.AiWorker);
+        var work = api.MapGroup("/work/reorder").RequireAuthorization(AccessPolicies.AiWorker).RequireJob(AiJob.Reorder);
         work.MapGet("/", () => TypedResults.Text(Instructions));
         work.MapGet("/stock", async (int? days, Guid? after, IQueryHandler<GetStockToReviewQuery, StockToReview> handler, CancellationToken ct) =>
             (await handler.HandleAsync(new GetStockToReviewQuery(days ?? 60, after), ct)).ToOk());

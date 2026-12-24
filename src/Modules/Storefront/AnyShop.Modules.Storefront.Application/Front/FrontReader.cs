@@ -13,11 +13,12 @@ namespace AnyShop.Modules.Storefront.Application.Front;
 /// <summary>Turns the theme and the pages of a configuration into what the web shop shows.</summary>
 internal sealed class FrontReader(ISettings settings, IReadDb db, Currency currency, TimeProvider clock)
 {
+    /// <param name="shown">The event that lies over the normal look, if there is one.</param>
     public async Task<FrontResponse> ReadAsync(
-        IReadOnlyDictionary<string, JsonObject> themes, IReadOnlyDictionary<string, JsonObject> pages, IReadOnlyDictionary<string, JsonObject> events, bool isOpen,
-        CancellationToken ct)
+        IReadOnlyDictionary<string, JsonObject> themes, IReadOnlyDictionary<string, JsonObject> pages, IReadOnlyDictionary<string, JsonObject> events, JsonObject? shown,
+        bool isOpen, CancellationToken ct)
     {
-        var (now, shown) = (clock.GetUtcNow(), FindEvent(events));
+        var now = clock.GetUtcNow();
         // What is published passed the checks. A draft may be broken; then its broken parts do not show up.
         var good = pages.Where(p => !PageDefinition.Check(p.Key, p.Value).Any()).ToDictionary(p => p.Key, p => PageDefinition.Complete(p.Value));
         var theme = ThemeSection.Complete(EventDefinition.Dress(themes.GetValueOrDefault(ThemeSection.SectionName), shown)) ?? ThemeSection.Complete(null)!;
@@ -32,12 +33,13 @@ internal sealed class FrontReader(ISettings settings, IReadDb db, Currency curre
             shown?[EventDefinition.PricesField] is JsonArray { Count: > 0 }, EventDefinition.FindNextChange(events, now));
     }
 
-    /// <summary>The start page of the event that lasts now, if it has one.</summary>
-    public JsonObject? FindEventHome(IReadOnlyDictionary<string, JsonObject> events) => FindEvent(events)?[EventDefinition.HomeField] as JsonObject;
+    /// <summary>The event that lasts now. A draft may have a broken one, and it does not show up.</summary>
+    public JsonObject? FindEvent(IReadOnlyDictionary<string, JsonObject> events) => Good(EventDefinition.FindCurrent(events, clock.GetUtcNow()));
 
-    /// <summary>A draft may have a broken event. It does not show up.</summary>
-    private JsonObject? FindEvent(IReadOnlyDictionary<string, JsonObject> events) =>
-        EventDefinition.FindCurrent(events, clock.GetUtcNow()) is { } found && !EventDefinition.Check("", found).Any() ? found : null;
+    /// <summary>A certain event, whatever day it is.</summary>
+    public static JsonObject? FindEvent(IReadOnlyDictionary<string, JsonObject> events, string? key) => Good(key is null ? null : events.GetValueOrDefault(key));
+
+    private static JsonObject? Good(JsonObject? found) => found is not null && !EventDefinition.Check("", found).Any() ? found : null;
 
     /// <summary>A page with what its pictures show, for people who cannot see them.</summary>
     public async Task<FrontPageResponse> ReadPageAsync(string key, JsonObject page, CancellationToken ct)

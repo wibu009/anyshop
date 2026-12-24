@@ -1,0 +1,95 @@
+using AnyShop.Common.Domain;
+using AnyShop.Common.Domain.Results;
+
+namespace AnyShop.Modules.Storefront.Domain.Wishes;
+
+/// <summary>What a person asks the AI to change in a draft, in their own words.</summary>
+public sealed class DesignWish
+{
+    /// <summary>After this time without a sign of life, another worker may take the wish.</summary>
+    public static readonly TimeSpan Patience = TimeSpan.FromMinutes(10);
+
+    private const int MostTakes = 6;
+
+    private DesignWish()
+    {
+    }
+
+    /// <summary>Made by the browser, so asking again after a lost answer is not a second wish.</summary>
+    public Guid Id { get; private set; }
+    public Guid DraftId { get; private set; }
+    public string Text { get; private set; } = null!;
+
+    /// <summary>The page that was on the screen.</summary>
+    public string Page { get; private set; } = null!;
+    public WishStatus Status { get; private set; }
+
+    /// <summary>What the AI says at the end.</summary>
+    public string? Answer { get; private set; }
+    public Guid? WorkerId { get; private set; }
+
+    /// <summary>How often a worker asked for it. A script and the AI that it starts both ask.</summary>
+    public int Takes { get; private set; }
+
+    /// <summary>When it last changed or was worked on.</summary>
+    public DateTimeOffset MovedAt { get; private set; }
+    public Actor Actor { get; private set; } = null!;
+    public DateTimeOffset CreatedAt { get; private set; }
+
+    public bool IsOpen => Status is WishStatus.Waiting or WishStatus.Working;
+
+    public static DesignWish Create(Guid id, Guid draftId, string text, string page, Actor actor, DateTimeOffset now) =>
+        new() { Id = id, DraftId = draftId, Text = text, Page = page, Status = WishStatus.Waiting, Actor = actor, CreatedAt = now, MovedAt = now };
+
+    /// <returns>False if workers began with it again and again and never finished. Every try costs somebody money.</returns>
+    public bool TryTake(Guid workerId, DateTimeOffset now)
+    {
+        if (Takes >= MostTakes)
+        {
+            (Status, Answer, MovedAt) = (WishStatus.Cancelled, "The AI began several times and never finished. Try a smaller wish.", now);
+            return false;
+        }
+
+        (Status, WorkerId, Takes, MovedAt) = (WishStatus.Working, workerId, Takes + 1, now);
+        return true;
+    }
+
+    /// <summary>The worker is still at it.</summary>
+    public Result Continue(Guid workerId, DateTimeOffset now)
+    {
+        if (Status != WishStatus.Working || WorkerId != workerId)
+        {
+            return WishErrors.NotYours;
+        }
+
+        MovedAt = now;
+        return Result.Success;
+    }
+
+    public Result Finish(Guid workerId, string answer, DateTimeOffset now)
+    {
+        var allowed = Continue(workerId, now);
+        if (allowed.IsSuccess)
+        {
+            (Status, Answer) = (WishStatus.Done, answer);
+        }
+
+        return allowed;
+    }
+
+    public void Cancel(DateTimeOffset now)
+    {
+        if (IsOpen)
+        {
+            (Status, MovedAt) = (WishStatus.Cancelled, now);
+        }
+    }
+}
+
+public enum WishStatus
+{
+    Waiting,
+    Working,
+    Done,
+    Cancelled,
+}

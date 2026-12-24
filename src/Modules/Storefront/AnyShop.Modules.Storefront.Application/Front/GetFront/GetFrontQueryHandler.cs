@@ -9,8 +9,15 @@ namespace AnyShop.Modules.Storefront.Application.Front.GetFront;
 
 internal sealed class GetFrontQueryHandler(IWebShop shop, IConfigurationReader configuration, FrontReader reader) : IQueryHandler<GetFrontQuery, FrontResponse>
 {
-    public async Task<Result<FrontResponse>> HandleAsync(GetFrontQuery query, CancellationToken ct) => await shop.IsVisibleAsync(ct)
-        ? await reader.ReadAsync(await configuration.GetItemsAsync(ThemeSection.SectionName, ct), await configuration.GetItemsAsync(PagesSection.SectionName, ct),
-            await configuration.GetItemsAsync(EventsSection.SectionName, ct), await shop.IsOpenAsync(ct), ct)
-        : FrontErrors.Closed;
+    public async Task<Result<FrontResponse>> HandleAsync(GetFrontQuery query, CancellationToken ct)
+    {
+        if (!await shop.IsVisibleAsync(ct))
+        {
+            return FrontErrors.Closed;
+        }
+
+        var events = await configuration.GetItemsAsync(EventsSection.SectionName, ct);
+        return await reader.ReadAsync(await configuration.GetItemsAsync(ThemeSection.SectionName, ct), await configuration.GetItemsAsync(PagesSection.SectionName, ct), events,
+            reader.FindEvent(events), await shop.IsOpenAsync(ct), ct);
+    }
 }

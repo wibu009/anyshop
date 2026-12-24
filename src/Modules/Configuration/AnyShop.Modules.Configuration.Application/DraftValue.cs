@@ -9,6 +9,31 @@ internal static class DraftValue
     /// <summary>Far more than any item needs, and far less than the JSON readers that show it later accept.</summary>
     private const int MaxDepth = 10;
 
+    /// <summary>Whether an item that was put together from parts is still small enough.</summary>
+    public static bool IsShallow(JsonNode? node, int depth = 1) => depth <= MaxDepth && node switch
+    {
+        JsonObject o => o.All(p => IsShallow(p.Value, depth + 1)),
+        JsonArray list => list.All(item => IsShallow(item, depth + 1)),
+        _ => true,
+    };
+
+    public const string Requirement = "The value cannot repeat a field, nest deeply or hold huge numbers.";
+
+    /// <summary>A part of an item. The whole item is read again before it is saved.</summary>
+    public static bool TryCopy(JsonElement element, out JsonNode? value)
+    {
+        try
+        {
+            value = Copy(element, 1);
+            return true;
+        }
+        catch (Exception e) when (e is InvalidOperationException or ArgumentException)
+        {
+            value = null;
+            return false;
+        }
+    }
+
     public static bool TryRead(JsonElement element, out JsonObject? value)
     {
         value = null;

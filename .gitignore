@@ -25,3 +25,4 @@ CLAUDE.local.md
 .vs/
 .DS_Store
 Thumbs.db
+.design-worker/

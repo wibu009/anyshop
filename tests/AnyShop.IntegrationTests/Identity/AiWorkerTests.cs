@@ -121,7 +121,8 @@ public sealed class AiWorkerTests : IAsyncLifetime
             var method = route.Metadata.GetRequiredMetadata<HttpMethodMetadata>().HttpMethods[0];
             var path = route.RoutePattern.RawText!.Replace("{id:guid}", Guid.NewGuid().ToString()).Replace("{number:int}", "1").Replace("{key}", "x");
             var reply = await worker.SendAsync(new HttpMethod(method), path, method == "GET" ? null : new { });
-            Assert.True(reply.Status == HttpStatusCode.Unauthorized, $"{method} {path} answered {reply.Status}");
+            // The addresses of other jobs know the key and refuse it. All others do not even know it.
+            Assert.True(reply.Status == (path.Contains("/work/") ? HttpStatusCode.Forbidden : HttpStatusCode.Unauthorized), $"{method} {path} answered {reply.Status}");
         }
 
         // What it does see says nothing about customers, prices or costs.

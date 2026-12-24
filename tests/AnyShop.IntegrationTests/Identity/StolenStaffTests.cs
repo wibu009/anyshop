@@ -33,7 +33,7 @@ public sealed class StolenStaffTests(Shop shop) : IClassFixture<Shop>
                 // Its signature decides, not an account.
                 && !e.RoutePattern.RawText.EndsWith("/gateways/{key}/notify")
                 // Only the key of a worker opens it.
-                && !e.RoutePattern.RawText.Contains("/work/reorder"))
+                && !e.RoutePattern.RawText.Contains("/work/"))
             .Select(e => (Method: e.Metadata.GetRequiredMetadata<HttpMethodMetadata>().HttpMethods[0], Path: "/" + e.RoutePattern.RawText!.TrimStart('/'))).ToList();
         Assert.Empty(ForEveryone.Except(routes.Select(r => $"{r.Method} {r.Path}")));
 
