@@ -8,9 +8,11 @@ public static class StockErrors
     public static readonly Error PriceNotAllowed = Error.Forbidden(
         "Your role does not allow setting prices. Receive the pieces without a price of their own.");
 
-    public static Error Insufficient(string product, string sku, decimal onHand, decimal requested) =>
-        Error.Conflict("insufficient_stock",
-            $"Not enough stock of \"{product}\" ({sku}): {DecimalText.Format(onHand)} available, "
+    /// <param name="expired">Somebody sees these on the shelf and wonders.</param>
+    public static Error Insufficient(string product, string sku, decimal onHand, decimal requested, decimal expired = 0) =>
+        Error.Conflict("insufficient_stock", expired > 0
+            ? $"Not enough stock of \"{product}\" ({sku}): {DecimalText.Format(onHand)} available, {DecimalText.Format(requested)} requested. {DecimalText.Format(expired)} more have expired."
+            : $"Not enough stock of \"{product}\" ({sku}): {DecimalText.Format(onHand)} available, "
             + $"{DecimalText.Format(requested)} requested.");
 
     /// <summary>For customers, who do not know the codes of the shop.</summary>
@@ -34,6 +36,8 @@ public static class StockErrors
 
     public static Error HasNone(string product) =>
         Error.InvalidField("lines", $"\"{product}\" is made when somebody orders it, so it has no stock.");
+
+    public static readonly Error BatchExists = Error.Conflict("batch_exists", "There is another batch with this number and date already. Write this one off, and receive it again.");
 
     public static readonly Error BatchNotFound = Error.NotFound("This batch does not exist.");
 

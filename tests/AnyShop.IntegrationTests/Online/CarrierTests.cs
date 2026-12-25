@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
@@ -6,6 +7,7 @@ using AnyShop.CarrierSimulator;
 using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Outbox;
 using AnyShop.IntegrationTests.Abstractions;
+using AnyShop.Modules.Catalog.Application.Products;
 using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Orders.Application.Online.Carriers;
 using AnyShop.Modules.Orders.Application.Online.Carriers.Bookings;
@@ -535,6 +537,31 @@ public sealed class CarrierTests : IAsyncLifetime
         await BookAsync(village, link);
         await _shop.RunOutboxAsync();
         Assert.Equal("Xã Thạnh An", (string)Simulator.Find("ghn").Request["to_ward_name"]!);
+    }
+
+    /// <summary>Rule 2.16: the parcel is gone, whatever its date says when the shop hears of it.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_carrier_that_took_goods_on_their_last_day_is_believed_later(bool hasOthers)
+    {
+        var type = await _shop.AddTypeAsync("food", new { name = "Food", trackingMode = "Batch", attributes = Array.Empty<object>() });
+        _book = (await _shop.PostAsync("/api/products", new { productTypeId = type.Id, name = "Milk", sku = "MILK", price = 20_000 })).Read<ProductResponse>().Variants[0].Id;
+        foreach (var (batch, days) in new[] { ("SOON", 0), ("LATE", 30) }.Take(hasOthers ? 2 : 1))
+        {
+            var expiresOn = TimeZoneInfo.ConvertTimeBySystemTimeZoneId(_shop.Factory.Clock.GetUtcNow(), "Asia/Ho_Chi_Minh").AddDays(days).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            Assert.Equal(HttpStatusCode.Created, (await _shop.PostAsync("/api/goods-receipts", new { id = Guid.NewGuid(), locationId = _shop.LocationId, lines = new[] { new { variantId = _book, quantity = 1, unitCost = 1, batch, expiresOn } } })).Status);
+        }
+
+        var link = await ConnectAsync("ghn");
+        var order = await PlaceAsync(1);
+        await BookAsync(order, link);
+        await _shop.RunOutboxAsync();
+        _shop.Factory.Clock.Skip(TimeSpan.FromDays(1));
+        await MoveAsync("ghn", link, "picked");
+        Assert.Equal(hasOthers ? 1 : 0, await _shop.CountAsync("stock_batches", "on_hand = 1 AND code = 'LATE'"));
+        Assert.Equal(1, await _shop.CountAsync("stock_batches", "on_hand = 0 AND code = 'SOON' AND location_id = '" + _shop.LocationId + "'"));
+        await _shop.CheckBooksAsync();
     }
 
     private static string PickUpOf(string provider) => provider == "ghn" ? Simulator.GhnShop : Simulator.GhtkPickUp;

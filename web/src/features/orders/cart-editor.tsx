@@ -10,7 +10,7 @@ import { api } from '../../shared/api/client'
 import { useLoad } from '../../shared/hooks/use-load'
 import { describeExtras } from '../../shared/lib/extras'
 import { formatMoney } from '../../shared/lib/format'
-import { formatPrice, formatQuantity, isDivided } from '../../shared/lib/units'
+import { formatPrice, formatQuantity, isDivided, roundQuantity } from '../../shared/lib/units'
 import { ExtrasFields } from '../../shared/ui/extras-fields'
 import { Field } from '../../shared/ui/field'
 import { t } from '../../shared/i18n/t'
@@ -72,8 +72,10 @@ export function CartPicker({ cart, onChange, onScanning, catalog, levels, locati
   const [code, setCode] = useState('')
   const [failed, setFailed] = useState<string[]>([])
   const scans = useRef({ last: Promise.resolve(), waiting: 0 })
-  const onHand = (variantId: string) =>
-    levels?.find((l) => l.variantId === variantId && l.locationId === locationId)?.onHand ?? '0'
+  const onHand = (variantId: string) => {
+    const level = levels?.find((l) => l.variantId === variantId && l.locationId === locationId)
+    return level ? String(roundQuantity(Number(level.onHand) - Number(level.expired))) : '0'
+  }
 
   // A scan waits for the network, and the list of products may arrive in the meantime.
   const newest = useRef(catalog)

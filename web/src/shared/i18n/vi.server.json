@@ -1820,5 +1820,7 @@
   "These goods have expired already. Send them back.": "Hàng này đã hết hạn. Hãy trả lại nhà cung cấp.",
   "This is not a date on a box.": "Đây không phải ngày in trên hộp.",
   "This product has batches with expiry dates. Import it without stock, and then use the page \"Receive goods\".": "Sản phẩm này quản lý theo lô và hạn dùng. Hãy nhập danh sách không kèm tồn kho, rồi dùng trang \"Nhập hàng\".",
-  "Batches with expiry dates": "Lô hàng có hạn dùng"
+  "Batches with expiry dates": "Lô hàng có hạn dùng",
+  "There is another batch with this number and date already. Write this one off, and receive it again.": "Đã có một lô khác với số lô và hạn dùng này. Hãy hủy lô này rồi nhập lại.",
+  "Not enough stock of \"{0}\" ({1}): {2} available, {3} requested. {4} more have expired.": "Không đủ hàng “{0}” ({1}): còn {2}, cần {3}. Còn {4} đã hết hạn."
 }

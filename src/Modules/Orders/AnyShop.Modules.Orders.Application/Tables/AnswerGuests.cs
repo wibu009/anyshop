@@ -68,7 +68,7 @@ public sealed record AcceptGuestsCommand(Guid Id, List<ConfirmedRule>? Confirmed
     string ITransactionalCommand.LockKey => $"guest-request:{Id}";
 }
 
-internal sealed class AcceptGuestsCommandHandler(ITableRepository tables, TableDesk desk, TabDesk tabs, IInventory inventory, ICatalog catalog, ShopRules rules, ICurrentAccess access, ICurrentActor actor, TimeProvider clock)
+internal sealed class AcceptGuestsCommandHandler(ITableRepository tables, TableDesk desk, TabDesk tabs, IInventory inventory, ICatalog catalog, IAvailability availability, ShopRules rules, ICurrentAccess access, ICurrentActor actor, TimeProvider clock)
     : ICommandHandler<AcceptGuestsCommand, Guid>
 {
     public async Task<Result<Guid>> HandleAsync(AcceptGuestsCommand command, CancellationToken ct)
@@ -112,6 +112,11 @@ internal sealed class AcceptGuestsCommandHandler(ITableRepository tables, TableD
         }
 
         IReadOnlyList<PricedItem> items = [.. request.Lines.Select(l => l.ToItem())];
+        if (await TabDates.CheckAsync(availability, items, variants.Value, request.LocationId, ct) is { } expired)
+        {
+            return expired;
+        }
+
         var (_, outcome) = await rules.ApplyAsync(items, variants.Value, RulePlace.Counter, coupon: null, ct);
         var allowed = ShopRules.Check(outcome, command.ConfirmedRules);
         if (!allowed.IsSuccess)

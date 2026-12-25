@@ -76,7 +76,7 @@ internal sealed class SellAtCounterCommandHandler(
             tab.Settle(sale.Lines.Where(l => l.TabLineId is not null).Select(l => (l.TabLineId!.Value, l.Quantity!.Value)), order.CreatedAt);
         }
 
-        var handedOver = await seller.HandOverAsync(order, variants.Value, ct);
+        var handedOver = await seller.HandOverAsync(order, variants.Value, ct, tab?.OpenedAt);
         if (!handedOver.IsSuccess)
         {
             return handedOver.Error;

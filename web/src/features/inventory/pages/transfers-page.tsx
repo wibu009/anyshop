@@ -134,7 +134,7 @@ function SendForm({ onSent }: { onSent: () => void }) {
                 <li key={index}>
                   <span>
                     {item?.name}
-                    <small className="muted">{t('{onHand} in stock', { onHand: formatQuantity(String(roundQuantity(Number(level?.onHand ?? '0') - Number(level?.reserved ?? '0'))), item?.unit) })}</small>
+                    <small className="muted">{t('{onHand} in stock', { onHand: formatQuantity(String(roundQuantity(Number(level?.onHand ?? '0') - Number(level?.expired ?? '0') - Number(level?.reserved ?? '0'))), item?.unit) })}</small>
                   </span>
                   <input
                     aria-label={item?.hasSerials ? t('Serial number of {name}', { name: item.name }) : t('Quantity of {name}', { name: item?.name ?? '' })}

@@ -37,6 +37,8 @@ export interface StockLevel {
   onHand: Decimal
   /** The part that online orders hold. */
   reserved: Decimal
+  /** The part that nobody may sell any more. */
+  expired: Decimal
 }
 
 export interface Movement {

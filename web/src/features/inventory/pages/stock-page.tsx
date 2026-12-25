@@ -139,6 +139,7 @@ export function StockPage() {
                     <td key={l.id} className="number">
                       {item.hasStock ? formatQuantity(level?.onHand ?? '0', item.unit) : <span className="muted">{t('Made to order')}</span>}
                       {level && level.reserved !== '0' && <div className="muted">{t('{reserved} reserved', { reserved: formatQuantity(level.reserved, item.unit) })}</div>}
+                      {level && level.expired !== '0' && <div className="muted">{t('{expired} expired', { expired: formatQuantity(level.expired, item.unit) })}</div>}
                     </td>
                   )
                 })}

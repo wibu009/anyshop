@@ -47,6 +47,11 @@ namespace AnyShop.Api.Migrations
                 column: "batch_id");
 
             migrationBuilder.CreateIndex(
+                name: "ix_stock_movements_source_id",
+                table: "stock_movements",
+                column: "source_id");
+
+            migrationBuilder.CreateIndex(
                 name: "ix_stock_batches_expires_on",
                 table: "stock_batches",
                 column: "expires_on",
@@ -87,6 +92,10 @@ namespace AnyShop.Api.Migrations
 
             migrationBuilder.DropIndex(
                 name: "ix_stock_movements_batch_id",
+                table: "stock_movements");
+
+            migrationBuilder.DropIndex(
+                name: "ix_stock_movements_source_id",
                 table: "stock_movements");
 
             migrationBuilder.DropColumn(

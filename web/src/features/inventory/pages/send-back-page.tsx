@@ -55,7 +55,11 @@ export function SendBackPage() {
           void parcel.submit({ supplierId, locationId, lines, ...(credit && { credit }), ...(note.trim() && { note }) }, done)
         }}
       >
-        <LocationSelect locations={locations.data} value={locationId} onChange={setLocationId} error={fieldError(error, 'locationId')} />
+        <LocationSelect locations={locations.data} value={locationId} onChange={(id) => {
+          setLocationId(id)
+          // A batch belongs to one location.
+          setRows((all) => all.map((row) => ({ ...row, batchId: '' })))
+        }} error={fieldError(error, 'locationId')} />
         <Field label={t('Supplier')} error={fieldError(error, 'supplierId')}>
           <select value={supplierId} onChange={(e) => setSupplierId(e.target.value)} required>
             <option value="">{t('Choose…')}</option>

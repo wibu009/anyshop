@@ -80,7 +80,8 @@ internal sealed class OnlineDesk(
 
     /// <summary>Takes the reserved goods out of stock (rule 5.3). The order must be locked.</summary>
     /// <param name="actor">A carrier that says it has them, if nobody of the shop did.</param>
-    public async Task<Result> TakeOutAsync(Order order, CancellationToken ct, Actor? actor = null)
+    /// <param name="goneSince">Then the goods have left already, whatever their date says.</param>
+    public async Task<Result> TakeOutAsync(Order order, CancellationToken ct, Actor? actor = null, DateTimeOffset? goneSince = null)
     {
         var variants = await LockVariantsAsync(order, ct);
         if (!variants.IsSuccess)
@@ -89,7 +90,7 @@ internal sealed class OnlineDesk(
         }
 
         var issued = await inventory.IssueReservedAsync(order.Id, order.LocationId,
-            [.. order.Lines.Select(l => new StockLine(variants.Value[l.VariantId], l.Quantity, l.UnitCost, l.UnitId))], ct, actor);
+            [.. order.Lines.Select(l => new StockLine(variants.Value[l.VariantId], l.Quantity, l.UnitCost, l.UnitId) { GoneSince = goneSince })], ct, actor);
         if (issued.IsSuccess)
         {
             await inventory.UseIngredientsAsync(order.Id, order.LocationId, Ingredients.Of(order, variants.Value), ct, actor);

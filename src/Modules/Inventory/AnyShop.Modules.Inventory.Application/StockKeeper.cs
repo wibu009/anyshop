@@ -26,7 +26,7 @@ internal sealed class StockKeeper(IStockRepository stock, ICatalog catalog, Batc
         lines = OnlyStocked(lines);
         var levels = await GetLevelsAsync(lines, ct);
         var units = await GetUnitsAsync(lines, ct);
-        var shelf = await batches.OpenAsync(lines, ct);
+        var shelf = await batches.OpenAsync(lines, ct, locationId);
         var isSale = reason == MovementReason.Sale;
         foreach (var line in lines)
         {
@@ -36,11 +36,13 @@ internal sealed class StockKeeper(IStockRepository stock, ICatalog catalog, Batc
             }
 
             var level = levels.SingleOrDefault(l => l.VariantId == line.Variant.Id && l.LocationId == locationId);
-            // Nobody sells what has expired (rule 2.16).
-            var expired = isSale && line.Variant.HasBatches ? shelf.ExpiredAt(line.Variant.Id, locationId) : 0;
-            if (level?.TryRemove(line.Quantity, leaveReserved, expired) != true)
+            // Nobody sells what has expired (rule 2.16). An order that holds goods can never get those either.
+            var expired = line.Variant.HasBatches ? shelf.ExpiredAt(line.Variant.Id, locationId) : 0;
+            var free = Math.Max(0, ((leaveReserved ? level?.Available : level?.OnHand) ?? 0) - expired)
+                + (line.BatchId is { } batchId ? shelf.ExpiredIn(batchId, locationId) : isSale && line.GoneSince is null ? 0 : expired);
+            if (free < line.Quantity || level?.TryRemove(line.Quantity, leaveReserved: false) != true)
             {
-                return StockErrors.Insufficient(line.Variant.Label, line.Variant.Sku, Math.Max(0, ((leaveReserved ? level?.Available : level?.OnHand) ?? 0) - expired), line.Quantity);
+                return StockErrors.Insufficient(line.Variant.Label, line.Variant.Sku, free, line.Quantity, isSale ? expired : 0);
             }
 
             if (!line.Variant.HasBatches)
@@ -71,7 +73,7 @@ internal sealed class StockKeeper(IStockRepository stock, ICatalog catalog, Batc
         lines = OnlyStocked(lines);
         var levels = (await GetLevelsAsync(lines, ct)).ToList();
         var units = await GetUnitsAsync(lines, ct);
-        var shelf = await batches.OpenAsync(lines, ct);
+        var shelf = await batches.OpenAsync(lines, ct, locationId);
         var problems = new List<string>();
         foreach (var line in lines)
         {
@@ -91,7 +93,7 @@ internal sealed class StockKeeper(IStockRepository stock, ICatalog catalog, Batc
             }
 
             level.RemoveInAnyCase(line.Quantity);
-            foreach (var (batchId, quantity) in line.Variant.HasBatches ? shelf.TakeInAnyCase(line, locationId).Select(p => ((Guid?)p.Batch.Id, p.Quantity)) : [(null, line.Quantity)])
+            foreach (var (batchId, quantity) in line.Variant.HasBatches ? (await shelf.TakeInAnyCaseAsync(line, locationId, ct)).Select(p => ((Guid?)p.Batch.Id, p.Quantity)) : [(null, line.Quantity)])
             {
                 Record(line, locationId, -quantity, MovementReason.Sale, orderId, actor, batchId);
             }
@@ -117,7 +119,7 @@ internal sealed class StockKeeper(IStockRepository stock, ICatalog catalog, Batc
     {
         var levels = (await GetLevelsAsync(lines, ct)).ToList();
         var units = await GetUnitsAsync(lines, ct);
-        var shelf = await batches.OpenAsync(lines, ct);
+        var shelf = await batches.OpenAsync(lines, ct, fromId, toId);
         foreach (var line in lines)
         {
             if (line.UnitId is { } unitId && !units[unitId].TryMove(fromId, toId))
@@ -130,7 +132,7 @@ internal sealed class StockKeeper(IStockRepository stock, ICatalog catalog, Batc
             var expired = line.Variant.HasBatches && line.BatchId is null ? shelf.ExpiredAt(line.Variant.Id, fromId) : 0;
             if (from?.TryRemove(line.Quantity, leaveReserved: true, expired) != true)
             {
-                return StockErrors.Insufficient(line.Variant.Label, line.Variant.Sku, Math.Max(0, (from?.Available ?? 0) - expired), line.Quantity);
+                return StockErrors.Insufficient(line.Variant.Label, line.Variant.Sku, Math.Max(0, (from?.Available ?? 0) - expired), line.Quantity, expired);
             }
 
             var to = levels.SingleOrDefault(l => l.VariantId == line.Variant.Id && l.LocationId == toId);
@@ -157,7 +159,7 @@ internal sealed class StockKeeper(IStockRepository stock, ICatalog catalog, Batc
             foreach (var (batch, quantity) in parts)
             {
                 Record(line, fromId, -quantity, MovementReason.Transfer, sourceId, batchId: batch.Id);
-                foreach (var (arrived, part) in shelf.Put(line with { Quantity = quantity, Lot = new Lot(batch.Code, batch.ExpiresOn) }, toId))
+                foreach (var (arrived, part) in await shelf.PutAsync(line with { Quantity = quantity, Lot = new Lot(batch.Code, batch.ExpiresOn) }, toId, ct))
                 {
                     Record(line, toId, part, MovementReason.Transfer, sourceId, batchId: arrived.Id);
                 }
@@ -173,7 +175,7 @@ internal sealed class StockKeeper(IStockRepository stock, ICatalog catalog, Batc
     {
         lines = OnlyStocked(lines);
         var levels = (await GetLevelsAsync(lines, ct)).ToList();
-        var shelf = await batches.OpenAsync(lines, ct);
+        var shelf = await batches.OpenAsync(lines, ct, locationId);
         var averages = lines.Select(l => l.Variant).DistinctBy(v => v.Id).ToDictionary(v => v.Id, v => v.AverageCost);
         foreach (var line in lines)
         {
@@ -195,7 +197,7 @@ internal sealed class StockKeeper(IStockRepository stock, ICatalog catalog, Batc
             }
 
             level.Add(line.Quantity);
-            foreach (var (batchId, quantity) in line.Variant.HasBatches ? shelf.Put(line, locationId).Select(p => ((Guid?)p.Batch.Id, p.Quantity)) : [(null, line.Quantity)])
+            foreach (var (batchId, quantity) in line.Variant.HasBatches ? (await shelf.PutAsync(line, locationId, ct)).Select(p => ((Guid?)p.Batch.Id, p.Quantity)) : [(null, line.Quantity)])
             {
                 Record(line, locationId, quantity, reason, sourceId, batchId: batchId);
             }

@@ -29,11 +29,14 @@ export function WriteOffPage() {
   const [note, setNote] = useState('')
   const [saved, setSaved] = useState(false)
   const [batchId, setBatchId] = useState('')
+  // The list of batches is read again after every entry.
+  const [turn, setTurn] = useState(0)
   const { hasSerials, hasBatches } = catalog.find(variantId) ?? {}
   const done = () => {
     setSaved(true)
     setAmount('')
     setBatchId('')
+    setTurn((n) => n + 1)
     setNote('')
   }
 
@@ -54,7 +57,10 @@ export function WriteOffPage() {
           void writeOff.submit({ locationId, reason, note, lines: [line] }, done)
         }}
       >
-        <LocationSelect locations={locations.data} value={locationId} onChange={setLocationId} error={fieldError(writeOff.error, 'locationId')} />
+        <LocationSelect locations={locations.data} value={locationId} onChange={(id) => {
+          setLocationId(id)
+          setBatchId('')
+        }} error={fieldError(writeOff.error, 'locationId')} />
         <Field label={t('Product')}>
           <select
             value={variantId}
@@ -73,7 +79,7 @@ export function WriteOffPage() {
             ))}
           </select>
         </Field>
-        {hasBatches && locationId && <BatchSelect key={`${variantId} ${locationId}`} variantId={variantId} locationId={locationId} value={batchId} onChange={setBatchId} />}
+        {hasBatches && locationId && <BatchSelect key={`${variantId} ${locationId} ${turn}`} variantId={variantId} locationId={locationId} value={batchId} onChange={setBatchId} />}
         <Field label={hasSerials ? t('Serial number') : t('Quantity')} error={fieldError(writeOff.error, hasSerials ? 'lines.0.serial' : 'lines.0.quantity')}>
           <input value={amount} onChange={(e) => setAmount(e.target.value)} required inputMode={hasSerials ? 'text' : 'decimal'} />
         </Field>

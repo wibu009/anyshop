@@ -118,12 +118,13 @@ internal sealed class CounterSeller(
     }
 
     /// <summary>Saves the order and takes its goods out of stock.</summary>
-    public async Task<Result> HandOverAsync(Order order, IReadOnlyDictionary<Guid, VariantInfo> variants, CancellationToken ct)
+    /// <param name="goneSince">Guests of a table have the goods already.</param>
+    public async Task<Result> HandOverAsync(Order order, IReadOnlyDictionary<Guid, VariantInfo> variants, CancellationToken ct, DateTimeOffset? goneSince = null)
     {
         orders.Add(order);
         await unitOfWork.SaveChangesAsync(ct);
         var issued = await inventory.IssueForSaleAsync(order.Id, order.LocationId,
-            [.. order.Lines.Select(l => new StockLine(variants[l.VariantId], l.Quantity, l.UnitCost, l.UnitId))], ct);
+            [.. order.Lines.Select(l => new StockLine(variants[l.VariantId], l.Quantity, l.UnitCost, l.UnitId) { GoneSince = goneSince })], ct);
         if (issued.IsSuccess)
         {
             await inventory.UseIngredientsAsync(order.Id, order.LocationId, Ingredients.Of(order, variants), ct);

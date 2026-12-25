@@ -29,5 +29,8 @@ public sealed class StockBatch
 
     public bool IsExpired(DateOnly today) => ExpiresOn < today;
 
+    /// <summary>Somebody read the box again.</summary>
+    public void Correct(string code, DateOnly expiresOn) => (Code, ExpiresOn) = (code, expiresOn);
+
     public void Move(decimal quantity) => OnHand += quantity;
 }

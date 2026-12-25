@@ -10,6 +10,12 @@ public sealed record StockLine(VariantInfo Variant, decimal Quantity, decimal Un
     /// <summary>Which batch the goods that arrive belong to.</summary>
     public Lot? Lot { get; init; }
 
+    /// <summary>
+    /// The goods are gone already since then: a carrier has them, or guests have eaten them. Nothing is refused because of a
+    /// date, and what expires first on that day is what left.
+    /// </summary>
+    public DateTimeOffset? GoneSince { get; init; }
+
     /// <summary>The batch that somebody took them from. Without it, what expires first leaves first.</summary>
     public Guid? BatchId { get; init; }
 }

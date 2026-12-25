@@ -18,6 +18,7 @@ export interface Batch {
   daysLeft: number | null
   onHand: string
   unit: Unit
+  isOnTheWay: boolean
 }
 
 export const batchText = (batch: Batch) =>
@@ -25,9 +26,9 @@ export const batchText = (batch: Batch) =>
 
 /** Which box somebody took the goods from. */
 export function BatchSelect({ variantId, locationId, value, onChange }: { variantId: string; locationId: string; value: string; onChange: (id: string) => void }) {
-  const { data } = useLoad<Batch[]>(`/stock-batches?variantId=${variantId}`)
+  const { data, error } = useLoad<Batch[]>(`/stock-batches?variantId=${variantId}`)
   return (
-    <Field label={t('Batch')}>
+    <Field label={t('Batch')} error={error instanceof Error ? error.message : undefined}>
       <select value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="">{t('What expires first')}</option>
         {data

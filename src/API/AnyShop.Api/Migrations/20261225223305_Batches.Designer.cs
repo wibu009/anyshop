@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace AnyShop.Api.Migrations
 {
     [DbContext(typeof(AnyShopDbContext))]
-    [Migration("20261225220944_Batches")]
+    [Migration("20261225223305_Batches")]
     partial class Batches
     {
         /// <inheritdoc />
@@ -2379,6 +2379,9 @@ namespace AnyShop.Api.Migrations
 
                     b.HasIndex("LocationId")
                         .HasDatabaseName("ix_stock_movements_location_id");
+
+                    b.HasIndex("SourceId")
+                        .HasDatabaseName("ix_stock_movements_source_id");
 
                     b.HasIndex("UnitId")
                         .HasDatabaseName("ix_stock_movements_unit_id");
