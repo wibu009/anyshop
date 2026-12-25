@@ -1533,5 +1533,9 @@
   "The server cannot read the key of this carrier any more. The owner has to enter it again on the page \"Carriers\".": "Máy chủ không đọc được token của hãng này nữa. Chủ shop phải nhập lại ở trang \"Hãng vận chuyển\".",
   "The place where it fetches the goods is gone. Connect the carrier again and choose another one.": "Nơi lấy hàng không còn nữa. Hãy kết nối lại hãng và chọn nơi khác.",
   "Sign in on developer.ghn.vn and copy the token under \"Manage token\". The test system is on developer.ghn.dev, with an account and a token of its own.": "Đăng nhập developer.ghn.vn rồi chép token ở mục \"Quản lý token\". Hệ thống thử nằm ở developer.ghn.dev, có tài khoản và token riêng.",
-  "The carrier does not know this parcel.": "Hãng không biết kiện hàng này."
+  "The carrier does not know this parcel.": "Hãng không biết kiện hàng này.",
+  "No location sends orders yet. Choose one on the page \"Locations\".": "Chưa có địa điểm nào gửi đơn. Hãy chọn một nơi ở trang \"Địa điểm\".",
+  "Choose how the customer gets the order.": "Hãy chọn cách khách nhận hàng.",
+  "Choose how the customer pays.": "Hãy chọn cách khách trả tiền.",
+  "Choose where the order came from.": "Hãy chọn đơn đến từ đâu."
 }

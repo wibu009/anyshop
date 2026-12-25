@@ -2,6 +2,8 @@ import { api, ApiError } from '../shared/api/client'
 import { local, readStored, store } from '../shared/lib/storage'
 import type { TrackedOrder } from './types'
 
+export { newToken } from '../shared/lib/token'
+
 /** Orders of this browser. Only the secret of the link is kept, so the page of an order always asks the server. */
 export interface KnownOrder {
   token: string
@@ -21,15 +23,6 @@ export function rememberOrder(token: string, order: TrackedOrder) {
 
 /** Where the customer continues at the payment gateway. */
 export const startPayment = (token: string) => api.post<string>('/web-shop/orders/pay', { token })
-
-/** 32 random bytes in the letters that an address may contain. */
-export function newToken() {
-  const bytes = crypto.getRandomValues(new Uint8Array(32))
-  return btoa(String.fromCharCode(...bytes))
-    .replaceAll('+', '-')
-    .replaceAll('/', '_')
-    .replaceAll('=', '')
-}
 
 export interface PendingOrder {
   id: string

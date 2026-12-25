@@ -46,6 +46,7 @@ import { OfflineSalesPage } from '../features/offline/pages/offline-sales-page'
 import { TillPage } from '../features/offline/pages/till-page'
 import { canSellOffline, hasUnansweredSale, TillContext, useTill, useTillState } from '../features/offline/use-till'
 import { DeliveryCashPage } from '../features/online/pages/delivery-cash-page'
+import { NewOrderPage } from '../features/online/pages/new-order-page'
 import { OnlineOrdersPage } from '../features/online/pages/online-orders-page'
 import { WebShopPage } from '../features/online/pages/web-shop-page'
 import { ReorderPage } from '../features/inventory/pages/reorder-page'
@@ -87,6 +88,8 @@ function Page({ path, onAccountChanged }: { path: string[]; onAccountChanged: ()
       if (id === 'drafts' && item) return <DraftPage key={item} id={item} />
       if (id === 'versions' && item) return <VersionPage key={item} number={item} />
       return <ConfigurationPage />
+    case 'new-order':
+      return <NewOrderPage />
     case 'online-orders':
       return <OnlineOrdersPage />
     case 'delivery-cash':

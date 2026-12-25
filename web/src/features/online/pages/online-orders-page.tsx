@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { nextStep } from '../next-step'
+import { sourceNames } from '../sources'
 import type { OnlineOrderSummary, OwedSale } from '../types'
 import { can, useUser } from '../../account/user-context'
 import { useLoad } from '../../../shared/hooks/use-load'
@@ -60,6 +61,7 @@ function OrderTable({ isOpen }: { isOpen: boolean }) {
                     <td>
                       {order.customer}
                       <div className="muted">{order.phone}</div>
+                      {order.source !== 'Web' && <div className="muted">{sourceNames[order.source]}</div>}
                     </td>
                     <td>{formatTime(order.createdAt)}</td>
                     <td className="number">{formatMoney(order.total, order.currency)}</td>
@@ -98,6 +100,11 @@ export function OnlineOrdersPage() {
   return (
     <>
       <h1>{t('Online orders')}</h1>
+      {can(user, 'ManageOnlineOrders') && (
+        <p>
+          <a href="#/new-order">{t('Write down an order')}</a>
+        </p>
+      )}
       <div className="tabs" role="group" aria-label={t('Which orders')}>
         <button type="button" className="secondary" aria-pressed={isOpen} onClick={() => setIsOpen(true)}>
           {t('To do')}

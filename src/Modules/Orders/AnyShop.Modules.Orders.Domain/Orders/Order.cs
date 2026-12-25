@@ -65,6 +65,9 @@ public sealed class Order
     /// <summary>The hash of the secret in the customer's link (rule 10.1).</summary>
     public string? TrackingHash { get; private set; }
 
+    /// <summary>Empty for a counter sale.</summary>
+    public OrderSource? Source { get; private set; }
+
     /// <summary>The same for a link that somebody got with the order number and the phone number. It can look, but not cancel.</summary>
     public string? FoundTrackingHash { get; private set; }
 
@@ -116,10 +119,13 @@ public sealed class Order
         return order;
     }
 
-    /// <summary>A customer orders in the web shop. The caller reserves the goods in the same transaction (rule 5.3).</summary>
+    /// <summary>
+    /// A customer orders in the web shop, or somebody of the shop writes the order down. The caller reserves the goods in
+    /// the same transaction (rule 5.3).
+    /// </summary>
     public static Order PlaceOnline(
-        Guid id, string number, Guid locationId, Currency currency, IEnumerable<OrderLine> lines, OnlineTerms terms, string fingerprint,
-        DateTimeOffset now)
+        Guid id, string number, Guid locationId, Currency currency, IEnumerable<OrderLine> lines, OnlineTerms terms, Actor actor,
+        string fingerprint, DateTimeOffset now)
     {
         var order = new Order
         {
@@ -127,7 +133,7 @@ public sealed class Order
             PaymentStatus = PaymentStatus.Unpaid, FulfillmentStatus = FulfillmentStatus.Unfulfilled, Currency = currency.Code,
             PricesIncludeTax = terms.PricesIncludeTax, Delivery = terms.Delivery, PaymentChoice = terms.Payment, DeliveryFee = terms.DeliveryFee,
             PayBefore = terms.PayBefore, ConfirmBefore = terms.ConfirmBefore, ReturnDays = terms.ReturnDays, ArriveFrom = terms.ArriveFrom, ArriveUntil = terms.ArriveUntil, CarrierId = terms.CarrierId, TrackingHash = terms.TrackingHash,
-            CreatedAt = now, Actor = Actor.Customer, Fingerprint = fingerprint,
+            Source = terms.Source, DiscountReason = terms.DiscountReason, CreatedAt = now, Actor = actor, Fingerprint = fingerprint,
         };
         order._lines.AddRange(lines);
         order.Total = order._lines.Sum(l => l.LineTotal) + terms.DeliveryFee;

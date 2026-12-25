@@ -5,14 +5,15 @@ using AnyShop.Modules.Payments.Contracts;
 
 namespace AnyShop.Modules.Orders.Application.Orders.GetOrder;
 
-/// <summary>The part of an order that only orders from the web shop have.</summary>
+/// <summary>The part of an order that a counter sale does not have.</summary>
+/// <param name="Source">Where it came from. Everything but "Web" was written down by the staff.</param>
 /// <param name="IsLate">The goods should be with the customer already.</param>
 /// <param name="Due">What the customer still has to pay.</param>
 public sealed record OnlineOrderResponse(
     string Delivery, string Payment, decimal DeliveryFee, DateTimeOffset? PayBefore, DateTimeOffset? ConfirmBefore, bool IsOnTheWay, decimal Due,
     DateTimeOffset? CancelledAt, string? CancelReason, ContactResponse Contact, IReadOnlyList<ShipmentResponse> Shipments,
     IReadOnlyList<GatewayPaymentInfo> GatewayPayments, IReadOnlyList<GatewayRefundResponse> GatewayRefunds,
-    ExpectedDays? Arrives, bool IsLate, IReadOnlyList<JourneyStep> Journey, IReadOnlyList<BookingResponse> Bookings, bool IsBooked);
+    ExpectedDays? Arrives, bool IsLate, IReadOnlyList<JourneyStep> Journey, IReadOnlyList<BookingResponse> Bookings, bool IsBooked, string Source);
 
 /// <summary>What the shop agreed with a connected carrier.</summary>
 /// <param name="Problem">What went wrong, or the words of the carrier.</param>

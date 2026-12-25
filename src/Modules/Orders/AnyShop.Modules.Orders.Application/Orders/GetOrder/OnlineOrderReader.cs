@@ -48,6 +48,6 @@ internal sealed class OnlineOrderReader(
             online.Payments, [.. online.Refunds.Select(r => new GatewayRefundResponse(r.Id, r.PaymentId, r.Amount, r.Status, r.NeedsPerson, r.Detail, r.RequestedAt, names[r.RequestedBy]))],
             expected.Days, expected.IsLate, Journey.Of(order, shipments, steps, (await payments.GetMoneyAsync(order.Id, ct)).Payments),
             bookings.ConvertAll(b => new BookingResponse(b.Booking.Id, b.Link.Name, b.Link.Environment != nameof(CarrierEnvironment.Live), b.Booking.Status.ToString(), b.Booking.Stage.ToString(), b.Booking.TrackingCode,
-                b.Booking.ToCollect, b.Booking.Fee, b.Booking.Problem, b.Booking.NeedsLook, b.Booking.ShipmentId, b.Booking.PaidOutAt, b.Booking.CreatedAt, names[b.Booking.Actor])), order.IsBooked);
+                b.Booking.ToCollect, b.Booking.Fee, b.Booking.Problem, b.Booking.NeedsLook, b.Booking.ShipmentId, b.Booking.PaidOutAt, b.Booking.CreatedAt, names[b.Booking.Actor])), order.IsBooked, order.Source!.Value.ToString());
     }
 }

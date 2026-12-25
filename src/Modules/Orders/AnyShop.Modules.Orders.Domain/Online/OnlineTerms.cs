@@ -9,4 +9,5 @@ namespace AnyShop.Modules.Orders.Domain.Online;
 /// <param name="CarrierId">Whose fee the customer pays, if the shop asked a carrier for it.</param>
 public sealed record OnlineTerms(
     DeliveryMethod Delivery, PaymentChoice Payment, decimal DeliveryFee, bool PricesIncludeTax, DateTimeOffset? PayBefore, DateTimeOffset? ConfirmBefore,
-    int ReturnDays, string TrackingHash, DateOnly? ArriveFrom = null, DateOnly? ArriveUntil = null, Guid? CarrierId = null);
+    int ReturnDays, string TrackingHash, DateOnly? ArriveFrom = null, DateOnly? ArriveUntil = null, Guid? CarrierId = null,
+    OrderSource Source = OrderSource.Web, string? DiscountReason = null);
