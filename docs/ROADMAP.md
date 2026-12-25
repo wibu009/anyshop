@@ -286,8 +286,10 @@ A customer writes a message or calls, and somebody of the shop makes the order.
 
 ## Milestone 28: Messages to customers
 
-- [ ] An email when an order is placed, paid, sent, delivered, cancelled or refunded, in the language of the shop
-- [ ] The owner chooses which messages go out. A lost connection never sends one twice or stops a sale
+- [x] An email when an order is placed, paid, sent, delivered, cancelled or refunded, in the language of the shop
+- [x] The owner chooses which messages go out. A lost connection never sends one twice or stops a sale
+
+**Acceptance check:** a customer orders with an email address and gets one message for every step until the goods arrive. A mail server that is away holds up neither an order nor a carrier.
 
 ## Milestone 29: Coupons, points and gift cards
 

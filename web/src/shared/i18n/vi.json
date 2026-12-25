@@ -2076,5 +2076,13 @@
   "Save the order": "Lưu đơn",
   "The goods are kept until {time}. Without the money, the order ends then.": "Hàng được giữ đến {time}. Chưa có tiền thì đơn tự hủy lúc đó.",
   "Copy it now. It is not shown again.": "Chép ngay nhé, link không hiện lại lần nữa.",
-  "Came from": "Đến từ"
+  "Came from": "Đến từ",
+  "Order received": "Đã nhận đơn",
+  "Money received": "Đã nhận tiền",
+  "On its way": "Đang giao",
+  "Money paid back": "Đã hoàn tiền",
+  "Emails to the customer": "Email gửi khách",
+  "sent {time}": "đã gửi {time}",
+  "goes out soon": "sắp gửi",
+  "not sent": "không gửi"
 }

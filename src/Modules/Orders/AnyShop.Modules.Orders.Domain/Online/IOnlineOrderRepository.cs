@@ -31,6 +31,8 @@ public interface IOnlineOrderRepository
     Task ReloadAsync(CarrierBooking booking, CancellationToken ct);
     Task<IReadOnlyList<CarrierBooking>> GetBookingsAsync(Guid orderId, CancellationToken ct);
     void Add(CarrierBooking booking);
+    Task<CustomerMessage?> FindMessageAsync(Guid id, CancellationToken ct);
+
     void Add(DeliveryStep step);
     void Add(CarrierLink link);
     void Add(OrderContact contact);

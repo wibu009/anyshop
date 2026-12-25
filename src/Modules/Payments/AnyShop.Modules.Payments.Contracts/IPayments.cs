@@ -38,6 +38,9 @@ public interface IPayments
 
     Task<OrderBalance> GetBalanceAsync(Guid orderId, CancellationToken ct);
 
+    /// <summary>The money that really went back. In an exchange, goods pay for goods, and that part is not in it.</summary>
+    Task<decimal> GetPaidBackAsync(Guid orderId, CancellationToken ct);
+
     /// <summary>
     /// Records a refund. Refused if refunds would exceed the money received (rule 6.5), if the drawer does not
     /// hold that much cash, or if a refund limit is reached.

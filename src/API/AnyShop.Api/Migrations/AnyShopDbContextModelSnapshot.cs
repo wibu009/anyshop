@@ -2932,6 +2932,59 @@ namespace AnyShop.Api.Migrations
                     b.ToTable("carrier_links", (string)null);
                 });
 
+            modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Online.CustomerMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("News")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("news");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_id");
+
+                    b.Property<string>("Problem")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("problem");
+
+                    b.Property<string>("SealedToken")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("sealed_token");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<int>("Tries")
+                        .HasColumnType("integer")
+                        .HasColumnName("tries");
+
+                    b.HasKey("Id")
+                        .HasName("pk_customer_messages");
+
+                    b.HasIndex("OrderId", "CreatedAt")
+                        .HasDatabaseName("ix_customer_messages_order_id_created_at");
+
+                    b.ToTable("customer_messages", (string)null);
+                });
+
             modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Online.DeliveryStep", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3262,6 +3315,11 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("numeric(28,4)")
                         .HasColumnName("owed");
 
+                    b.Property<decimal>("PaidBack")
+                        .HasPrecision(28, 4)
+                        .HasColumnType("numeric(28,4)")
+                        .HasColumnName("paid_back");
+
                     b.Property<DateTimeOffset?>("PayBefore")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("pay_before");
@@ -3299,6 +3357,10 @@ namespace AnyShop.Api.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("status");
+
+                    b.Property<bool>("TellsCustomer")
+                        .HasColumnType("boolean")
+                        .HasColumnName("tells_customer");
 
                     b.Property<decimal>("Total")
                         .HasPrecision(28, 4)
@@ -4955,6 +5017,16 @@ namespace AnyShop.Api.Migrations
                         .HasForeignKey("ShipmentId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_carrier_bookings_shipment_shipment_id");
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Online.CustomerMessage", b =>
+                {
+                    b.HasOne("AnyShop.Modules.Orders.Domain.Orders.Order", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_customer_messages_order_order_id");
                 });
 
             modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Online.DeliveryStep", b =>

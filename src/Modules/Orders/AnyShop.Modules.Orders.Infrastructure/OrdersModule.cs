@@ -1,3 +1,4 @@
+using AnyShop.Common.Infrastructure.Data;
 using AnyShop.Common.Presentation.Endpoints;
 using AnyShop.Modules.Orders.Application;
 using AnyShop.Modules.Orders.Application.Online;
@@ -38,6 +39,7 @@ public static class OrdersModule
             .AddScoped<ICustomerRepository, CustomerRepository>()
             .AddScoped<IReturnRepository, ReturnRepository>()
             .AddScoped<IOnlineOrderRepository, OnlineOrderRepository>()
+            .AddScoped<ISaveStep, CustomerNews>()
             .AddScoped<IOfflineRepository, OfflineRepository>()
             .AddScoped(typeof(Answer<>))
             .AddHostedService<OrderWorkerService>();

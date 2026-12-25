@@ -3,6 +3,9 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="MailKit" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../../../Common/AnyShop.Common.Infrastructure/AnyShop.Common.Infrastructure.csproj" />
     <ProjectReference Include="../AnyShop.Modules.Identity.Application/AnyShop.Modules.Identity.Application.csproj" />
     <ProjectReference Include="../AnyShop.Modules.Identity.Presentation/AnyShop.Modules.Identity.Presentation.csproj" />

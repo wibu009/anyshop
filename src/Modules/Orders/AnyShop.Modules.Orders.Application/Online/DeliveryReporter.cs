@@ -32,6 +32,7 @@ internal sealed class DeliveryReporter(IOnlineOrderRepository online, IPayments 
         if (report == DeliveryReport.Delivered)
         {
             order.Arrive(now, (await BusinessCalendar.LoadAsync(settings, ct)).EndAfter);
+            order.Tell(OrderNews.Delivered);
             if ((collected ?? shipment.ToCollect) is > 0 and var cash)
             {
                 await payments.RecordCashOnDeliveryAsync(order.Id, cash, ct, actor);

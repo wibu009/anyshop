@@ -1,11 +1,13 @@
 using AnyShop.Common.Application.Data;
 using AnyShop.Common.Application.Idempotency;
+using AnyShop.Common.Application.Secrets;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Catalog.Contracts;
 using AnyShop.Modules.Configuration.Contracts;
 using AnyShop.Modules.Inventory.Contracts;
 using AnyShop.Modules.Orders.Application.Online.Carriers;
+using AnyShop.Modules.Orders.Application.Online.Messages;
 using AnyShop.Modules.Orders.Application.Rules;
 using AnyShop.Modules.Orders.Domain.Online;
 using AnyShop.Modules.Orders.Domain.Orders;
@@ -17,7 +19,7 @@ namespace AnyShop.Modules.Orders.Application.Online;
 /// <summary>Makes an order that goes to a customer later, whoever wrote it down.</summary>
 internal sealed class OrderPlacer(
     IOrderRepository orders, IOnlineOrderRepository online, OnlineSeller seller, DeliveryQuotes quotes, DeliveryDates dates, ICatalog catalog, IInventory inventory, ISettings settings,
-    IUnitOfWork unitOfWork, Currency currency, TimeProvider clock)
+    ISecretBox secrets, IUnitOfWork unitOfWork, Currency currency, TimeProvider clock)
 {
     /// <summary>More than a real customer needs, too few to lock up the stock.</summary>
     private const int MaxOpenOrders = 5;
@@ -106,8 +108,9 @@ internal sealed class OrderPlacer(
             // Nobody can pay a free order, so it waits for nothing.
             goods + fee > 0 ? await seller.GetTimeToPayAsync(payment, request.Staff, ct) is { } time ? now + time : null : null,
             hoursToConfirm > 0 ? now.AddHours(hoursToConfirm) : null,
-            (int)await settings.GetAsync(OrderSettings.ReturnDays, ct), request.TrackingHash, days.From, days.Until, quote?.CarrierId, request.Source,
-            request.Staff?.Discount is null ? null : request.DiscountReason);
+            (int)await settings.GetAsync(OrderSettings.ReturnDays, ct), TrackingToken.Hash(request.TrackingToken), days.From, days.Until, quote?.CarrierId, request.Source,
+            request.Staff?.Discount is null ? null : request.DiscountReason, contact.Email is not null,
+            contact.Email is not null && secrets.IsReady ? secrets.Close(CustomerMessenger.Purpose, request.TrackingToken) : null);
         var order = Order.PlaceOnline(request.Id, await orders.NextNumberAsync("W", ct), location.Value, currency, lines.Value.Lines, terms, request.Actor, request.Fingerprint, now);
         order.Remember(lines.Value.Rules.Applied);
         if (order.Total != request.ExpectedTotal)
@@ -126,5 +129,5 @@ internal sealed class OrderPlacer(
 
 /// <param name="Staff">Empty if the customer orders without help.</param>
 internal sealed record OrderRequest(
-    Guid Id, IReadOnlyList<CartLine> Lines, DeliveryMethod Delivery, PaymentChoice Payment, ContactDetails Contact, string TrackingHash, decimal ExpectedTotal,
+    Guid Id, IReadOnlyList<CartLine> Lines, DeliveryMethod Delivery, PaymentChoice Payment, ContactDetails Contact, string TrackingToken, decimal ExpectedTotal,
     IReadOnlyCollection<ConfirmedRule>? ConfirmedRules, string Fingerprint, Actor Actor, OrderSource Source = OrderSource.Web, StaffSale? Staff = null, string? DiscountReason = null);

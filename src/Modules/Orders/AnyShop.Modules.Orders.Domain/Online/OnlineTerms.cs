@@ -10,4 +10,4 @@ namespace AnyShop.Modules.Orders.Domain.Online;
 public sealed record OnlineTerms(
     DeliveryMethod Delivery, PaymentChoice Payment, decimal DeliveryFee, bool PricesIncludeTax, DateTimeOffset? PayBefore, DateTimeOffset? ConfirmBefore,
     int ReturnDays, string TrackingHash, DateOnly? ArriveFrom = null, DateOnly? ArriveUntil = null, Guid? CarrierId = null,
-    OrderSource Source = OrderSource.Web, string? DiscountReason = null);
+    OrderSource Source = OrderSource.Web, string? DiscountReason = null, bool TellsCustomer = false, string? SealedToken = null);

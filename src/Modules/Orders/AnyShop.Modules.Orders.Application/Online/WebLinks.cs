@@ -4,6 +4,12 @@ namespace AnyShop.Modules.Orders.Application.Online;
 /// <param name="WebUrl">Where the web app runs.</param>
 public sealed record WebLinks(Uri WebUrl)
 {
+    /// <summary>With the secret behind the #, so the browser never sends it to a server on its own.</summary>
+    public Uri Order(string token) => new(WebUrl, $"/order#{token}");
+
+    /// <summary>Where a customer finds an order without the secret.</summary>
+    public Uri Track => new(WebUrl, "/track");
+
     /// <summary>
     /// Where a customer comes back to after paying. The secret of the order is not in it, because the gateway sees the
     /// address. The browser still knows the secret.

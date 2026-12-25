@@ -12,6 +12,7 @@ using AnyShop.Modules.Orders.Application.Online;
 using AnyShop.Modules.Orders.Application.Online.Carriers;
 using AnyShop.Modules.Orders.Application.Online.Carriers.Bookings;
 using AnyShop.Modules.Orders.Application.Online.Courier;
+using AnyShop.Modules.Orders.Application.Online.Messages;
 using AnyShop.Modules.Orders.Application.Online.QuoteCart;
 using AnyShop.Modules.Orders.Application.Online.RemoveContact;
 using AnyShop.Modules.Orders.Application.Online.WhereIsIt;
@@ -28,7 +29,7 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddOrdersApplication(this IServiceCollection services)
     {
-        foreach (var setting in OrderSettings.All.Concat(WebShop.Settings))
+        foreach (var setting in OrderSettings.All.Concat(WebShop.Settings).Concat(CustomerMail.Settings))
         {
             services.AddSingleton(setting);
         }
@@ -47,6 +48,8 @@ public static class DependencyInjection
             .AddScoped<OfflineBooks>()
             .AddScoped<OnlineSeller>()
             .AddScoped<OrderPlacer>()
+            .AddScoped<IOutboxHandler, CustomerMessenger>()
+            .AddSingleton<MailLane>()
             .AddScoped<CartQuoter>()
             .AddScoped<DeliveryDates>()
             .AddScoped<CarrierAccounts>()

@@ -1,7 +1,7 @@
 import { sourceNames } from './sources'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { BookForm, BookingCard, type Parcel } from './carrier-booking'
-import type { GatewayPayment, OnlineOrder, Shipment } from './types'
+import type { CustomerMessage, GatewayPayment, OnlineOrder, Shipment } from './types'
 import { useSensitiveAction } from '../account/use-sensitive-action'
 import { can, useUser } from '../account/user-context'
 import { keepEnter } from '../orders/scanner'
@@ -12,6 +12,7 @@ import { ShiftSelect, useShift } from '../payments/shift-select'
 import { api } from '../../shared/api/client'
 import { useAction } from '../../shared/hooks/use-action'
 import { useSafeSubmit } from '../../shared/hooks/use-safe-submit'
+import { say } from '../../shared/i18n/say'
 import { formatMoney, formatTime } from '../../shared/lib/format'
 import { ActorName } from '../../shared/ui/actor-name'
 import { ErrorBox } from '../../shared/ui/error-box'
@@ -258,8 +259,37 @@ function Way(props: Props) {
       )}
       {hasCourier && found?.position && <DeliveryMapView shop={found.shop} door={found.door} position={found.position} tiles={found.tiles} label={t('Map with the order')} />}
       <Journey steps={online.journey} />
+      <Messages messages={online.messages} />
       {isOpen && can(user, 'ManageOnlineOrders') && <StepForm {...props} />}
     </section>
+  )
+}
+
+const newsNames: Record<string, string> = {
+  Placed: t('Order received'),
+  Paid: t('Money received'),
+  ReadyForPickup: t('Ready to be picked up'),
+  Sent: t('On its way'),
+  Delivered: t('Delivered'),
+  Cancelled: t('Cancelled'),
+  Refunded: t('Money paid back'),
+}
+
+/** Somebody who calls and asks may have got a message, or not. */
+function Messages({ messages }: { messages: CustomerMessage[] }) {
+  if (messages.length === 0) return null
+  return (
+    <details>
+      <summary>{t('Emails to the customer')}</summary>
+      <ul>
+        {messages.map((m) => (
+          <li key={m.id}>
+            {newsNames[m.news]}: {m.status === 'Sent' ? t('sent {time}', { time: formatTime(m.closedAt ?? m.createdAt) }) : m.status === 'Waiting' || m.status === 'Sending' ? t('goes out soon') : t('not sent')}
+            {m.problem && <span className="muted"> {say(m.problem)}</span>}
+          </li>
+        ))}
+      </ul>
+    </details>
   )
 }
 

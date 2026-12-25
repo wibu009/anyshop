@@ -5,10 +5,15 @@ using Npgsql;
 
 namespace AnyShop.Common.Infrastructure.Data;
 
-internal sealed class UnitOfWork(AnyShopDbContext db) : IUnitOfWork
+internal sealed class UnitOfWork(AnyShopDbContext db, IEnumerable<ISaveStep> steps) : IUnitOfWork
 {
     public async Task SaveChangesAsync(CancellationToken ct)
     {
+        foreach (var step in steps)
+        {
+            step.Prepare(db);
+        }
+
         try
         {
             await db.SaveChangesAsync(ct);

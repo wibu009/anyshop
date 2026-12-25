@@ -5,7 +5,7 @@ namespace AnyShop.Modules.Orders.Application.Online;
 
 /// <summary>
 /// The secret in the link that a guest follows an order with (rule 10.1). The browser of the customer makes it, so
-/// sending the same order again leads to the same link, and the server only keeps a hash.
+/// sending the same order again leads to the same link, and the server only keeps a hash. For the first email, it also waits encrypted until that has left.
 /// </summary>
 internal static class TrackingToken
 {

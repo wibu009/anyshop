@@ -110,6 +110,10 @@ const collect = (value, path) => {
 }
 for (const path of globSync('../src/Modules/Configuration/*/Presets/*.preset.json', { cwd: here })) for (const change of JSON.parse(read(path)).changes) if (change.section !== 'theme') collect(change.value, path)
 
+/** The words of the messages to customers. */
+const mailCode = read('../src/Modules/Orders/AnyShop.Modules.Orders.Application/Online/Messages/MailText.cs')
+const mails = new Map(textsOf(mailCode.slice(mailCode.indexOf(' English ='), mailCode.indexOf('IEnumerable<string> All'))).map((text) => [text, 'MailText.cs']))
+
 for (const file of globSync('src/shared/i18n/*.json', { cwd: here })) {
   if (file.endsWith('.starter.json')) {
     const words = JSON.parse(read(file))
@@ -119,10 +123,11 @@ for (const file of globSync('src/shared/i18n/*.json', { cwd: here })) {
   }
   const words = JSON.parse(read(file))
   const isServer = file.endsWith('.server.json')
-  for (const [text, place] of isServer ? refusals : own) if (!(text in words)) problems.push(`${file}: ${JSON.stringify(text)} is missing (${place})`)
+  const texts = isServer ? refusals : file.endsWith('.mail.json') ? mails : own
+  for (const [text, place] of texts) if (!(text in words)) problems.push(`${file}: ${JSON.stringify(text)} is missing (${place})`)
   for (const [text, translation] of Object.entries(words)) {
     if (holes(text) !== holes(translation)) problems.push(`${file}: ${JSON.stringify(text)} has other places in its translation`)
-    if (!isServer && !own.has(text)) problems.push(`${file}: ${JSON.stringify(text)} is not used any more`)
+    if (!isServer && !texts.has(text)) problems.push(`${file}: ${JSON.stringify(text)} is not used any more`)
   }
 }
 
