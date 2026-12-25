@@ -72,6 +72,8 @@ export function MoneyPage() {
             <li key={d.kind}>
               {d.kind === 'CustomersOwe'
                 ? t('{link} still have to pay {amount}.', { link: <a href="#/customers">{t('Customers')}</a>, amount: formatMoney(d.amount, shopCurrency()) })
+                : d.kind === 'ShopOwesGiftCards'
+                ? t('Customers have {amount} on {link} that they did not spend yet.', { link: <a href="#/gift-cards">{t('gift cards')}</a>, amount: formatMoney(d.amount, shopCurrency()) })
                 : t('The shop still has to pay {amount} to its {link}.', { link: <a href="#/suppliers">{t('suppliers')}</a>, amount: formatMoney(d.amount, shopCurrency()) })}
             </li>
           ))}

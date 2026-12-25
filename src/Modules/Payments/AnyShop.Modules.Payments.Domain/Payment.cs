@@ -56,6 +56,12 @@ public sealed class Payment
             Id = id, OrderId = orderId, Method = PaymentMethod.Gateway, Amount = amount, Actor = Actor.Customer, CreatedAt = now,
         };
 
+    public static Payment GiftCard(Guid orderId, decimal amount, Actor actor, DateTimeOffset now) =>
+        new()
+        {
+            Id = Guid.CreateVersion7(), OrderId = orderId, Method = PaymentMethod.GiftCard, Amount = amount, Actor = actor, CreatedAt = now,
+        };
+
     public static Payment Exchange(Guid orderId, decimal amount, Actor actor, DateTimeOffset now) =>
         new()
         {

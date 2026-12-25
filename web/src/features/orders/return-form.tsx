@@ -7,11 +7,12 @@ import type { ExchangeQuote, Order, SaleLine } from './types'
 import { can, useUser } from '../account/user-context'
 import { useCatalog } from '../catalog/use-catalog'
 import type { Location, StockLevel } from '../inventory/types'
-import { CounterPayment, useCounterPayment, type PaymentPart } from '../payments/counter-payment'
+import { CounterPayment, hasCardCode, useCounterPayment, type PaymentPart } from '../payments/counter-payment'
 import { ShiftSelect, useShift } from '../payments/shift-select'
 import { api } from '../../shared/api/client'
 import { useLoad } from '../../shared/hooks/use-load'
 import { useSafeSubmit } from '../../shared/hooks/use-safe-submit'
+import { addAmounts } from '../../shared/lib/amounts'
 import type { Discount } from '../../shared/lib/discount'
 import { formatMoney, formatNumber, formatTime } from '../../shared/lib/format'
 import { ErrorBox } from '../../shared/ui/error-box'
@@ -50,6 +51,12 @@ interface ExchangeBody extends PaymentPart {
   locationId?: string
 }
 
+/** What goes back to a gift card, because it paid (rule 6.6). */
+interface CardShare {
+  lastFour: string
+  amount: string
+}
+
 /** Takes goods back for cash, or for other goods. */
 export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message: string) => void }) {
   const user = useUser()
@@ -63,7 +70,7 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
   const locationId = chosenPlace || (!open || open.some((l) => l.id === order.locationId) ? order.locationId : (open[0]?.id ?? order.locationId))
   const place = locationId === order.locationId ? {} : { locationId }
   const goodsReturn = useSafeSubmit<ReturnBody, Order>(`return of order ${order.id}`, '/returns')
-  const exchange = useSafeSubmit<ExchangeBody, Order>(`exchange of order ${order.id}`, '/exchanges')
+  const exchange = useSafeSubmit<ExchangeBody, Order>(`exchange of order ${order.id}`, '/exchanges', { isPersonal: hasCardCode })
   const [chosen, setChosen] = useState<ReturnedLine[]>([])
   const [isExchange, setIsExchange] = useState(false)
   const [cart, setCart] = useState<Cart>(emptyCart)
@@ -72,9 +79,10 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
   const [refundLater, setRefundLater] = useState(order.online !== null || isTransferred)
   const [refund, setRefund] = useState<string>()
   const [lessDue, setLessDue] = useState('0')
+  const [toCards, setToCards] = useState<CardShare[]>([])
   const [quote, setQuote] = useState<ExchangeQuote>()
   const pays = quote !== undefined && !quote.difference.startsWith('-') && quote.difference !== '0'
-  const payment = useCounterPayment(pays ? quote.difference : undefined)
+  const payment = useCounterPayment(pays ? quote.difference : undefined, true)
   const [confirmed, setConfirmed] = useConfirmations(quote?.sale.rules, !quote)
   const [quoteError, setQuoteError] = useState<unknown>()
   const content = useMemo(() => (isExchange ? readCart(cart) : undefined), [cart, isExchange])
@@ -91,14 +99,19 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
     if (chosen.length > 0 && chosen.every((l) => l.quantity.trim())) {
       if (content) {
         const body = { orderId: order.id, returnedLines: chosen, ...content, locationId }
-        api.post<ExchangeQuote>('/exchanges/quote', body).then((q) => current && setQuote(q), fail)
+        api.post<ExchangeQuote & { toGiftCards: CardShare[] }>('/exchanges/quote', body).then((q) => {
+          if (!current) return
+          setQuote(q)
+          setToCards(q.toGiftCards)
+        }, fail)
       } else if (!isExchange) {
         api
-          .post<{ amount: string; lessDue: string }>('/returns/quote', { orderId: order.id, lines: chosen })
+          .post<{ amount: string; lessDue: string; toGiftCards: CardShare[] }>('/returns/quote', { orderId: order.id, lines: chosen })
           .then((q) => {
             if (!current) return
             setRefund(q.amount)
             setLessDue(q.lessDue)
+            setToCards(q.toGiftCards)
           }, fail)
       }
     }
@@ -115,11 +128,13 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
     void levels.reload()
   }
   const paysBack = quote?.difference.startsWith('-')
+  // Everything goes back to gift cards, so nobody hands out money.
+  const isOnlyCards = !isExchange && refund !== undefined && Number(refund) > 0 && toCards.length > 0 && addAmounts(toCards.map((c) => c.amount)) === refund
   // The goods only make the debt smaller, so no money moves.
   const isOnlyDebt = !isExchange && refund === '0' && lessDue !== '0'
   const returned = () => {
     reset()
-    onSaved(isOnlyDebt ? t('Goods are taken back. The customer has to pay less now.') : refundLater ? t('Goods are taken back. The shop owes the customer the money.') : t('Goods are taken back and the cash is refunded.'))
+    onSaved(isOnlyDebt ? t('Goods are taken back. The customer has to pay less now.') : isOnlyCards ? t('Goods are taken back, and the money is on the gift card again.') : refundLater ? t('Goods are taken back. The shop owes the customer the money.') : t('Goods are taken back and the cash is refunded.'))
   }
   const exchanged = (newOrder: Order) => {
     reset()
@@ -254,12 +269,17 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
                   </label>
                 </p>
               )}
-              {(isExchange || !refundLater) && !isOnlyDebt && <ShiftSelect shift={shift} />}
+              {(isExchange || !refundLater) && !isOnlyDebt && !isOnlyCards && <ShiftSelect shift={shift} />}
             </>
           )}
           <ErrorBox error={quoteError ?? catalog.error ?? lastError} />
           {refund !== undefined && lessDue !== '0' && <p>{t('The customer has to pay {lessDue} less for this order.', { lessDue: formatMoney(lessDue, order.currency) })}</p>}
           {refund !== undefined && !isOnlyDebt && <p className="total">{t('Give back: {refund}', { refund: formatMoney(refund, order.currency) })}</p>}
+          {(refund !== undefined || paysBack) && toCards.map((c) => (
+            <p key={c.lastFour} className="warning">
+              {t('{amount} of it goes back to the gift card …{lastFour}, and not to the customer in cash.', { amount: formatMoney(c.amount, order.currency), lastFour: c.lastFour })}
+            </p>
+          ))}
           {quote && (
             <>
               <SaleRules rules={quote.sale.rules} currency={quote.sale.currency} confirmed={confirmed} onConfirm={setConfirmed} />
@@ -273,7 +293,7 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
             </>
           )}
           <button disabled={isExchange ? !quote || isScanning || (pays && !payment.isReady) || !isAllowed(quote.sale.rules, confirmed) : refund === undefined}>
-            {isExchange ? t('Complete exchange') : refundLater || isOnlyDebt ? t('Take the goods back') : t('Take back and refund cash')}
+            {isExchange ? t('Complete exchange') : refundLater || isOnlyDebt || isOnlyCards ? t('Take the goods back') : t('Take back and refund cash')}
           </button>
         </fieldset>
       </form>

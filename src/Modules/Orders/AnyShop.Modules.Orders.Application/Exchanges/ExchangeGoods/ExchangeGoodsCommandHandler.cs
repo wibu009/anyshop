@@ -26,7 +26,7 @@ internal sealed class ExchangeGoodsCommandHandler(
         var fingerprint = RequestFingerprint.Of(new
         {
             Exchange = command.OrderId, Returned = items, Lines = sale.SortedLines, command.ExpectedDifference, sale.Discount, sale.DiscountReason,
-            command.CashShiftId, command.CashReceived, command.Transfer, command.LocationId,
+            command.CashShiftId, command.CashReceived, command.Transfer, command.LocationId, command.GiftCards,
         });
         if ((await orders.FindAsync(command.Id, ct))?.Fingerprint is { } existing)
         {
@@ -95,7 +95,7 @@ internal sealed class ExchangeGoodsCommandHandler(
         }
 
         await debt.UpdateAsync(oldOrder, ct);
-        var payment = await counter.TakeAsync(newOrder, newOrder.Total - credit, command.Transfer, command.CashShiftId, command.CashReceived, ct, credit);
+        var payment = await counter.TakeAsync(newOrder, newOrder.Total - credit, command.Transfer, command.CashShiftId, command.CashReceived, ct, credit, giftCards: command.GiftCards);
         if (!payment.IsSuccess)
         {
             return payment.Error;

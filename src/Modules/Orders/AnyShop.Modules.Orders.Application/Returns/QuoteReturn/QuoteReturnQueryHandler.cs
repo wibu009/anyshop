@@ -4,10 +4,11 @@ using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Orders.Domain.Orders;
 using Microsoft.EntityFrameworkCore;
+using AnyShop.Modules.Payments.Contracts;
 
 namespace AnyShop.Modules.Orders.Application.Returns.QuoteReturn;
 
-internal sealed class QuoteReturnQueryHandler(IReadDb db, ReturnDesk desk, ICurrentAccess access) : IQueryHandler<QuoteReturnQuery, ReturnQuoteResponse>
+internal sealed class QuoteReturnQueryHandler(IReadDb db, ReturnDesk desk, IPayments payments, ICurrentAccess access) : IQueryHandler<QuoteReturnQuery, ReturnQuoteResponse>
 {
     public async Task<Result<ReturnQuoteResponse>> HandleAsync(QuoteReturnQuery query, CancellationToken ct)
     {
@@ -23,6 +24,6 @@ internal sealed class QuoteReturnQueryHandler(IReadDb db, ReturnDesk desk, ICurr
         }
 
         var refund = await desk.GetRefundAsync(order, goodsReturn.Value, ct);
-        return new ReturnQuoteResponse(order.Currency, refund, Math.Min(order.Due, goodsReturn.Value.Amount - refund));
+        return new ReturnQuoteResponse(order.Currency, refund, Math.Min(order.Due, goodsReturn.Value.Amount - refund), (await payments.SplitRefundAsync(order.Id, refund, ct)).GiftCards);
     }
 }

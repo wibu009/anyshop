@@ -29,8 +29,10 @@ public static class PaymentErrors
 
     /// <summary>Otherwise a stolen card could be turned into cash (rule 6.6).</summary>
     public static Error OriginalSource(decimal most) => Error.Conflict("original_source",
-        $"This money came in through the payment gateway, so it goes back there. Only {DecimalText.Format(most)} can be paid back in another way. "
+        $"This money came in through the payment gateway or a gift card, so it goes back there. Only {DecimalText.Format(most)} can be paid back in another way. "
         + "Take the goods back without paying out money, and then refund it on the page of the order.");
+
+    public static readonly Error RefundChanged = Error.Conflict("refund_changed", "Somebody paid money of this order back in this moment. Look at it again and repeat it.");
 
     public static readonly Error OwnTransfer = Error.Conflict("own_transfer",
         "You recorded a bank transfer for these goods, so somebody else has to pay it back in cash. Or take the goods back without paying out money, and ask for a refund to the bank account of the customer.");

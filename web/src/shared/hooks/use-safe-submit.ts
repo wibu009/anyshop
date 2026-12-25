@@ -18,8 +18,8 @@ function setRunning(key: string, isRunning: boolean) {
   watchers.forEach((update) => update())
 }
 
-function useStoredRequests(prefix: string, storage: Storage) {
-  const read = useCallback(() => Object.keys(storage).filter((key) => key.startsWith(prefix)).sort(), [prefix, storage])
+function useStoredRequests(prefix: string) {
+  const read = useCallback(() => [localStorage, sessionStorage].flatMap((storage) => Object.keys(storage)).filter((key) => key.startsWith(prefix)).sort(), [prefix])
   const [keys, setKeys] = useState(read)
   useEffect(() => {
     const update = () => setKeys(read())
@@ -44,17 +44,17 @@ export function forgetPersonalRequests(exceptUserId?: string) {
  * somebody changes it, and could be sent a second time.
  * Every request has its own entry, so another tab, page or account never overwrites or clears it.
  */
-export function useSafeSubmit<TBody extends object, TResult>(name: string, path: string, { isPersonal = false } = {}) {
-  // Details of customers stay in this tab, so they do not wait on a computer that many people use.
-  const storage = isPersonal ? sessionStorage : localStorage
+export function useSafeSubmit<TBody extends object, TResult>(name: string, path: string, { isPersonal = false }: { isPersonal?: boolean | ((body: TBody) => boolean) } = {}) {
   const prefix = `anyshop.unanswered.${useContext(UserIdContext)}.${name}.`
-  const keys = useStoredRequests(prefix, storage)
+  const keys = useStoredRequests(prefix)
   const { busy, error, run, setError } = useAction()
   const unanswered = keys.filter((key) => !running.has(key))
   const oldest = unanswered[0]
 
   const send = (key: string, body: string, onDone: (result: TResult, body: TBody) => void) =>
     run(async () => {
+      // Details of customers stay in this tab, so they do not wait on a computer that many people use.
+      const storage = (typeof isPersonal === 'function' ? isPersonal(JSON.parse(body) as TBody) : isPersonal) ? sessionStorage : localStorage
       storage.setItem(key, body)
       setRunning(key, true)
       try {
@@ -80,13 +80,13 @@ export function useSafeSubmit<TBody extends object, TResult>(name: string, path:
       return send(prefix + id, JSON.stringify({ id, ...body }), onDone)
     },
     retry: async (onDone: (result: TResult, body: TBody) => void) => {
-      const body = oldest && storage.getItem(oldest)
+      const body = oldest && (sessionStorage.getItem(oldest) ?? localStorage.getItem(oldest))
       // Another tab may have settled it already.
       if (body) await send(oldest, body, onDone)
       else watchers.forEach((update) => update())
     },
     discard: () => {
-      if (oldest) storage.removeItem(oldest)
+      if (oldest) for (const storage of [localStorage, sessionStorage]) storage.removeItem(oldest)
       watchers.forEach((update) => update())
       setError(undefined)
     },

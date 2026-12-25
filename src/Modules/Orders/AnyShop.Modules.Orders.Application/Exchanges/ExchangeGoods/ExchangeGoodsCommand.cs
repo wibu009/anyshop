@@ -22,7 +22,7 @@ namespace AnyShop.Modules.Orders.Application.Exchanges.ExchangeGoods;
 public sealed record ExchangeGoodsCommand(
     Guid Id, Guid OrderId, List<ReturnLineInput>? ReturnedLines, List<SaleLine>? Lines, decimal? ExpectedDifference,
     Discount? Discount = null, string? DiscountReason = null, Guid? CashShiftId = null, decimal? CashReceived = null, bool AllowLate = false,
-    List<ConfirmedRule>? ConfirmedRules = null, TransferPart? Transfer = null, Guid? LocationId = null)
+    List<ConfirmedRule>? ConfirmedRules = null, TransferPart? Transfer = null, Guid? LocationId = null, List<CardPart>? GiftCards = null)
     : ICommand<SaveOutcome>, ITransactionalCommand
 {
     string ITransactionalCommand.LockKey => $"order:{Id}";

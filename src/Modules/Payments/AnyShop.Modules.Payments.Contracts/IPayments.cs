@@ -47,5 +47,9 @@ public interface IPayments
     /// </summary>
     Task<Result<OrderBalance>> RefundAsync(ReturnRefund refund, CancellationToken ct);
 
+    /// <summary>Where the money of a refund would go now.</summary>
+    /// <param name="exchangeCredit">What pays for other goods in the same moment.</param>
+    Task<RefundSplit> SplitRefundAsync(Guid orderId, decimal amount, CancellationToken ct, decimal exchangeCredit = 0);
+
     Task<OrderMoney> GetMoneyAsync(Guid orderId, CancellationToken ct);
 }

@@ -1,13 +1,14 @@
 using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Data;
+using AnyShop.Modules.Payments.Application.GiftCards;
 using AnyShop.Modules.Payments.Domain;
 using AnyShop.Modules.Payments.Domain.Gateways;
 using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Payments.Application;
 
-/// <summary>Money that came in through a gateway goes back there (rule 6.6).</summary>
-internal sealed class OriginalSource(IReadDb db, ICurrentAccess access)
+/// <summary>Money that came in through a gateway or a gift card goes back there (rule 6.6).</summary>
+internal sealed class OriginalSource(IReadDb db, GiftCardDesk giftCards, ICurrentAccess access)
 {
     /// <summary>What can be paid back in cash.</summary>
     public Task<decimal> GetCashAsync(Guid orderId, OrderAccount account, CancellationToken ct) => GetAsync(orderId, account, afterRefusal: false, ct);
@@ -51,6 +52,7 @@ internal sealed class OriginalSource(IReadDb db, ICurrentAccess access)
         var bound = paid
             .Where(p => !afterRefusal || !refunds.Any(r => r.PaymentId == p.Id && r.Status == GatewayRefundStatus.Refused))
             .Sum(p => p.ReceivedAmount - refunds.Where(r => r.PaymentId == p.Id && r.Status != GatewayRefundStatus.Refused).Sum(r => r.Amount));
-        return Math.Max(0, account.Left - bound);
+        // The same for gift cards, also after an exchange.
+        return Math.Max(0, account.Left - bound - (await giftCards.GetBoundAsync(orderId, ct)).Sum(c => c.Amount));
     }
 }

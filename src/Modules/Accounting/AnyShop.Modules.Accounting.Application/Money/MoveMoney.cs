@@ -280,7 +280,8 @@ internal sealed class GetMoneyQueryHandler(IReadDb db, IEnumerable<IBookSource> 
         var reversed = await db.Query<MoneyMove>().Where(m => ids.Contains(m.ReversesId)).Select(m => m.ReversesId!.Value).ToListAsync(ct);
         var names = await actorNames.LoadAsync(moves.Select(m => m.Actor), ct);
         return new MoneyResponse(period.From, period.To, period.Today,
-            [.. MoneyAccounts.All.Where(a => a is MoneyAccounts.Cash or MoneyAccounts.Bank || balances.GetValueOrDefault(a) != 0).Select(a => new AccountBalance(a, balances.GetValueOrDefault(a)))],
+            // What is on gift cards is no money that the shop has. It is with the debts.
+            [.. MoneyAccounts.All.Where(a => a is not MoneyAccounts.GiftCards).Where(a => a is MoneyAccounts.Cash or MoneyAccounts.Bank || balances.GetValueOrDefault(a) != 0).Select(a => new AccountBalance(a, balances.GetValueOrDefault(a)))],
             [.. debts.Where(d => d.Amount != 0)],
             moves.ConvertAll(m => new MoneyMoveResponse(m.Id, m.Day, m.Kind.ToString(), m.Amount, m.Fee, m.PaidFrom?.ToString(), m.Partner, m.Text, m.Document, m.CashShiftId is not null,
                 m.ReversesId, reversed.Contains(m.Id), m.CreatedAt, names[m.Actor])));

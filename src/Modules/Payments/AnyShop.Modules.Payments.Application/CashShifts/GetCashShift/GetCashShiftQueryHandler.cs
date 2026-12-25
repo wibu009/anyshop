@@ -5,6 +5,7 @@ using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Payments.Domain;
 using AnyShop.Modules.Payments.Domain.CashShifts;
+using AnyShop.Modules.Payments.Domain.GiftCards;
 using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Payments.Application.CashShifts.GetCashShift;
@@ -26,6 +27,7 @@ internal sealed class GetCashShiftQueryHandler(IReadDb db, ICashShiftRepository 
             shift.ClosedAt, shift.ClosedBy is null ? null : names[shift.ClosedBy],
             CashFlowResponse.From(await shifts.GetCashFlowAsync(shift, ct)), shift.CountedCash, shift.Difference, shift.ClosingNote,
             movements.ConvertAll(m => new CashMovementResponse(m.Id, m.Kind.ToString(), m.Amount, m.Reason, m.CreatedAt, names[m.Actor])),
-            await db.Query<Payment>().Where(p => p.CashShiftId == shift.Id && p.Method == PaymentMethod.BankTransfer).SumAsync(p => p.Amount, ct));
+            await db.Query<Payment>().Where(p => p.CashShiftId == shift.Id && p.Method == PaymentMethod.BankTransfer).SumAsync(p => p.Amount, ct)
+                + await db.Query<GiftCardMove>().Where(m => m.CashShiftId == shift.Id && m.Kind == GiftCardMoveKind.Sold).SumAsync(m => m.Amount - m.Cash, ct));
     }
 }

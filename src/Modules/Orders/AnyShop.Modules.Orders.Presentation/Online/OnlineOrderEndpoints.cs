@@ -43,7 +43,7 @@ internal sealed class OnlineOrderEndpoints : IEndpoint
         api.MapPost("/online-orders/{id:guid}/cancel", (Guid id, ReasonBody body, Answer<CancelOrderCommand> answer, CancellationToken ct) =>
             answer.AfterAsync(new CancelOrderCommand(id, body.Reason), ct));
         api.MapPost("/online-orders/{id:guid}/hand-over", (Guid id, HandOverBody body, Answer<HandOverOrderCommand> answer, CancellationToken ct) =>
-            answer.AfterAsync(new HandOverOrderCommand(id, body.ExpectedAmount, body.CashShiftId, body.CashReceived, body.Transfer), ct));
+            answer.AfterAsync(new HandOverOrderCommand(id, body.ExpectedAmount, body.CashShiftId, body.CashReceived, body.Transfer, body.GiftCards), ct));
         api.MapPost("/online-orders/{id:guid}/remove-contact", (Guid id, Answer<RemoveContactCommand> answer, CancellationToken ct) =>
             answer.AfterAsync(new RemoveContactCommand(id), ct));
         api.MapPost("/online-orders/{id:guid}/keep", (Guid id, Answer<KeepOrderCommand> answer, CancellationToken ct) =>
@@ -77,7 +77,7 @@ internal sealed class OnlineOrderEndpoints : IEndpoint
 
     private sealed record ReasonBody(string? Reason);
 
-    private sealed record HandOverBody(decimal? ExpectedAmount, Guid? CashShiftId, decimal? CashReceived, TransferPart? Transfer = null);
+    private sealed record HandOverBody(decimal? ExpectedAmount, Guid? CashShiftId, decimal? CashReceived, TransferPart? Transfer = null, List<CardPart>? GiftCards = null);
 
     private sealed record ReportBody(DeliveryReport? Report, string? Reason, decimal? Collected, Guid? CourierId);
 

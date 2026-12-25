@@ -5,16 +5,19 @@ using AnyShop.Common.Application.Idempotency;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Identity.Contracts;
+using AnyShop.Modules.Payments.Application.CashShifts;
+using AnyShop.Modules.Payments.Application.GiftCards;
 using AnyShop.Modules.Payments.Contracts;
 using AnyShop.Modules.Payments.Domain;
 using AnyShop.Modules.Payments.Domain.CashShifts;
 using AnyShop.Modules.Payments.Domain.Gateways;
+using AnyShop.Modules.Payments.Domain.GiftCards;
 using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Payments.Application;
 
 internal sealed class PaymentService(
-    IPaymentRepository payments, ICashShiftRepository shifts, IReadDb db, IUnitOfWork unitOfWork, ICurrentActor currentActor,
+    IPaymentRepository payments, ICashShiftRepository shifts, ShiftFinder drawers, IGiftCardRepository cards, GiftCardDesk giftCards, IReadDb db, IUnitOfWork unitOfWork, ICurrentActor currentActor,
     ICurrentAccess access, DailyRefunds daily, OriginalSource source, TimeProvider clock) : IPayments
 {
     public async Task<Result<OrderBalance>> RecordSaleAsync(SalePayment payment, CancellationToken ct)
@@ -33,7 +36,7 @@ internal sealed class PaymentService(
         Guid? shiftId = null;
         if (payment.Cash > 0)
         {
-            var shift = await FindShiftAsync(payment.LocationId, payment.CashShiftId, shifts.KeepOpenAsync, ct);
+            var shift = await drawers.KeepOpenAsync(payment.LocationId, payment.CashShiftId, ct);
             if (!shift.IsSuccess)
             {
                 return shift.Error;
@@ -45,13 +48,29 @@ internal sealed class PaymentService(
         else if (payment.Transfer is not null)
         {
             // It needs no drawer, so it also works without a shift.
-            var shift = await FindShiftAsync(payment.LocationId, payment.CashShiftId, shifts.KeepOpenAsync, ct);
+            var shift = await drawers.KeepOpenAsync(payment.LocationId, payment.CashShiftId, ct);
             shiftId = shift.IsSuccess ? shift.Value.Id : null;
         }
 
         if (payment.Transfer is { } transfer)
         {
             AddTransfer(payment.OrderId, transfer, shiftId, now);
+        }
+
+        if (payment.GiftCards is { Count: > 0 } parts)
+        {
+            var taken = await giftCards.TakeAsync(parts, ct);
+            if (!taken.IsSuccess)
+            {
+                return taken.Error;
+            }
+
+            foreach (var (card, amount) in taken.Value)
+            {
+                var paid = Payment.GiftCard(payment.OrderId, amount, actor, now);
+                payments.Add(paid);
+                cards.Add(GiftCardMove.Spent(paid, card.Id));
+            }
         }
 
         await unitOfWork.SaveChangesAsync(ct);
@@ -127,10 +146,12 @@ internal sealed class PaymentService(
 
     public async Task<Result<OrderBalance>> RefundAsync(ReturnRefund refund, CancellationToken ct)
     {
+        // Looked at before anything is locked, only to know whether a drawer is needed. The real split comes under the lock.
+        var cash = refund.OnlyGiftCards ? 0 : (await SplitRefundAsync(refund.OrderId, refund.Cash, ct, refund.ExchangeCredit)).Rest;
         CashShift? shift = null;
-        if (refund.Cash > 0)
+        if (cash > 0)
         {
-            var found = await FindShiftAsync(refund.LocationId, refund.CashShiftId, shifts.LockAsync, ct);
+            var found = await drawers.LockAsync(refund.LocationId, refund.CashShiftId, ct);
             if (!found.IsSuccess)
             {
                 return found.Error;
@@ -138,15 +159,12 @@ internal sealed class PaymentService(
 
             shift = found.Value;
             var expected = (await shifts.GetCashFlowAsync(shift, ct)).Expected;
-            if (expected < refund.Cash)
+            if (expected < cash)
             {
                 return CashShiftErrors.NotEnoughCash(expected);
             }
-        }
 
-        if (refund.Cash > 0)
-        {
-            var withinLimit = await daily.CheckAsync(refund.Cash, ct);
+            var withinLimit = await daily.CheckAsync(cash, ct);
             if (!withinLimit.IsSuccess)
             {
                 return withinLimit.Error;
@@ -154,34 +172,57 @@ internal sealed class PaymentService(
         }
 
         var account = await payments.LockAccountAsync(refund.OrderId, ct);
+        var pool = (await giftCards.GetBoundAsync(refund.OrderId, ct)).ToList();
+        var bound = pool.Sum(c => c.Amount);
+        // What goods pay for other goods comes out of the cards first, and stays bound to them there.
+        GiftCardDesk.TakeFirst(pool, refund.ExchangeCredit);
+        var toCards = GiftCardDesk.TakeFirst(pool, refund.Cash);
+        if (refund.Cash - toCards.Sum(c => c.Amount) is var rest && !refund.OnlyGiftCards && rest != cash)
+        {
+            return PaymentErrors.RefundChanged;
+        }
+
         // All refunds of the order count together, so splitting a return does not get around the limit.
-        if (refund.Cash > 0 && account.RefundedIn(PaymentMethod.Cash) + refund.Cash > access.Get().MaxRefund)
+        if (cash > 0 && account.RefundedIn(PaymentMethod.Cash) + cash > access.Get().MaxRefund)
         {
             return PaymentErrors.RefundOverRole(access.Get().MaxRefund!.Value);
         }
 
         // What the customer takes other goods for is not paid out, but it uses up the same money.
-        var most = Math.Max(0, await source.GetCashAsync(refund.OrderId, account, ct) - refund.ExchangeCredit);
-        if (refund.Cash > most && refund.Cash + refund.ExchangeCredit <= account.Left)
+        var most = Math.Max(0, await source.GetCashAsync(refund.OrderId, account, ct) - Math.Max(0, refund.ExchangeCredit - bound));
+        if (cash > most && refund.Cash + refund.ExchangeCredit <= account.Left)
         {
             return PaymentErrors.OriginalSource(most);
         }
 
-        if (refund.Cash > 0 && await source.GetOwnTransfersAsync(refund.OrderId, ct) is var own and > 0
-            && account.RefundedIn(PaymentMethod.Cash) + refund.Cash > Math.Max(0, account.Paid - own))
+        if (cash > 0 && await source.GetOwnTransfersAsync(refund.OrderId, ct) is var own and > 0
+            && account.RefundedIn(PaymentMethod.Cash) + cash > Math.Max(0, account.Paid - own - await giftCards.GetReceivedAsync(refund.OrderId, ct)))
         {
             return PaymentErrors.OwnTransfer;
         }
 
-        foreach (var (method, amount) in new[] { (PaymentMethod.Exchange, refund.ExchangeCredit), (PaymentMethod.Cash, refund.Cash) })
+        var (actor, now) = (currentActor.Get(), clock.GetUtcNow());
+        await cards.LockAsync([.. toCards.Select(c => c.CardId)], ct);
+        foreach (var (cardId, amount) in toCards.GroupBy(c => c.CardId).Select(g => new CardMoney(g.Key, g.Sum(c => c.Amount))))
+        {
+            var back = account.Refund(refund.ReturnId, PaymentMethod.GiftCard, amount, cashShiftId: null, actor, now);
+            if (!back.IsSuccess)
+            {
+                return back.Error;
+            }
+
+            payments.Add(back.Value);
+            cards.Add(GiftCardMove.GivenBack(back.Value, cardId));
+        }
+
+        foreach (var (method, amount) in new[] { (PaymentMethod.Exchange, refund.ExchangeCredit), (PaymentMethod.Cash, cash) })
         {
             if (amount == 0)
             {
                 continue;
             }
 
-            var part = account.Refund(refund.ReturnId, method, amount,
-                method == PaymentMethod.Cash ? shift!.Id : null, currentActor.Get(), clock.GetUtcNow());
+            var part = account.Refund(refund.ReturnId, method, amount, method == PaymentMethod.Cash ? shift!.Id : null, actor, now);
             if (!part.IsSuccess)
             {
                 return part.Error;
@@ -194,32 +235,23 @@ internal sealed class PaymentService(
         return new OrderBalance(account.Paid, account.Refunded);
     }
 
+    public async Task<RefundSplit> SplitRefundAsync(Guid orderId, decimal amount, CancellationToken ct, decimal exchangeCredit = 0)
+    {
+        var pool = (await giftCards.GetBoundAsync(orderId, ct)).ToList();
+        GiftCardDesk.TakeFirst(pool, exchangeCredit);
+        var back = GiftCardDesk.TakeFirst(pool, amount);
+        var ids = back.ConvertAll(c => c.CardId);
+        var names = await db.Query<GiftCard>().Where(c => ids.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.LastFour, ct);
+        return new RefundSplit([.. back.GroupBy(c => c.CardId).Select(g => new GiftCardShare(names[g.Key], g.Sum(c => c.Amount)))], amount - back.Sum(c => c.Amount));
+    }
+
     public async Task<OrderMoney> GetMoneyAsync(Guid orderId, CancellationToken ct) =>
         new(
             await db.Query<Payment>().Where(p => p.OrderId == orderId).OrderBy(p => p.Id)
                 .Select(p => new PaymentInfo(p.Id, p.OrderId, p.Method.ToString(), p.Amount, p.CashReceived,
                     db.Query<TransferReference>().Where(r => r.PaymentId == p.Id).Select(r => r.Text).SingleOrDefault()
-                        ?? db.Query<GatewayPayment>().Where(g => g.Id == p.Id).Select(g => g.Number).SingleOrDefault(), p.CreatedAt, p.Actor)).ToListAsync(ct),
+                        ?? db.Query<GatewayPayment>().Where(g => g.Id == p.Id).Select(g => g.Number).SingleOrDefault()
+                        ?? db.Query<GiftCardMove>().Where(m => m.Id == p.Id).Select(m => "…" + db.Query<GiftCard>().Single(c => c.Id == m.GiftCardId).LastFour).SingleOrDefault(), p.CreatedAt, p.Actor)).ToListAsync(ct),
             await db.Query<Refund>().Where(r => r.OrderId == orderId).OrderBy(r => r.Id)
                 .Select(r => new RefundInfo(r.Id, r.ReturnId, r.Method.ToString(), r.Amount, r.CreatedAt, r.Actor)).ToListAsync(ct));
-
-    /// <param name="lockShift">Checks the shift again after it was locked, because it may have been closed in between.</param>
-    private async Task<Result<CashShift>> FindShiftAsync(
-        Guid locationId, Guid? chosenId, Func<Guid, CancellationToken, Task<CashShift?>> lockShift, CancellationToken ct)
-    {
-        if (chosenId is not { } id)
-        {
-            var open = await shifts.GetOpenIdsAsync(locationId, ct);
-            if (open.Count != 1)
-            {
-                return open.Count == 0 ? CashShiftErrors.NoneOpen : CashShiftErrors.SeveralOpen;
-            }
-
-            id = open[0];
-        }
-
-        return await lockShift(id, ct) is not { } shift || shift.LocationId != locationId ? CashShiftErrors.NotFound
-            : shift.IsOpen ? shift
-            : CashShiftErrors.Closed;
-    }
 }

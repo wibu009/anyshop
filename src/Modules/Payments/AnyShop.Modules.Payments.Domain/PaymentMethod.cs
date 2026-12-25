@@ -15,4 +15,7 @@ public enum PaymentMethod
 
     /// <summary>A payment gateway confirmed it (rule 6.2).</summary>
     Gateway,
+
+    /// <summary>A gift card paid. The money came in when the card was sold (rule 6.10).</summary>
+    GiftCard,
 }

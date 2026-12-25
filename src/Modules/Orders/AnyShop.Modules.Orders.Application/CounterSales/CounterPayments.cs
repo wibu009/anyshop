@@ -25,6 +25,23 @@ public sealed record TransferPart(decimal? Amount, string? Reference = null)
     internal SaleTransfer ToPayment() => new(Amount!.Value, string.IsNullOrWhiteSpace(Reference) ? null : Reference.Trim());
 }
 
+/// <summary>The part that a gift card pays (rule 6.10).</summary>
+public sealed record CardPart(string? Code, decimal? Amount)
+{
+    private const int Most = 10;
+
+    internal static void Check(InputChecks checks, List<CardPart>? cards, Currency currency)
+    {
+        if (cards is null)
+        {
+            return;
+        }
+
+        checks.That(cards.Count <= Most && cards.All(c => c is { Code.Length: > 0 and <= 40, Amount: > 0 } && currency.Round(c.Amount.Value) == c.Amount), "giftCards", "Every gift card needs its code and an amount.");
+        checks.That(cards.Select(c => GiftCardPart.Clean(c?.Code)).Distinct().Count() == cards.Count, "giftCards", "A gift card appears twice.");
+    }
+}
+
 /// <summary>Takes the money at the counter, in the same way for a sale, an exchange and an online order that the customer picks up.</summary>
 internal sealed class CounterPayments(IPayments payments, ICurrentAccess access)
 {
@@ -34,20 +51,33 @@ internal sealed class CounterPayments(IPayments payments, ICurrentAccess access)
     private static readonly Error NoTransfers = Error.Forbidden("Your role may not take bank transfers. Take cash, or ask somebody who may.");
 
     /// <param name="due">What the customer pays now. What is not transferred is cash.</param>
+    /// <param name="giftCards">What gift cards pay of it.</param>
     /// <param name="credit">What returned goods pay.</param>
     /// <param name="locationId">Where the money comes in, if it is not where the goods were sold.</param>
     public async Task<Result<OrderBalance>> TakeAsync(
-        Order order, decimal due, TransferPart? transfer, Guid? cashShiftId, decimal? cashReceived, CancellationToken ct, decimal credit = 0, Guid? locationId = null)
+        Order order, decimal due, TransferPart? transfer, Guid? cashShiftId, decimal? cashReceived, CancellationToken ct, decimal credit = 0, Guid? locationId = null,
+        IReadOnlyList<CardPart>? giftCards = null)
     {
         if (transfer is not null && MayTakeTransfers.Check(access.Get()) is not null)
         {
             return NoTransfers;
         }
 
+        var cards = giftCards?.Select(c => new GiftCardPart(c.Code!, c.Amount!.Value)).ToList();
+        if (cards?.Sum(c => c.Amount) is { } byCard)
+        {
+            if (byCard > due)
+            {
+                return Error.InvalidField("giftCards", $"The customer has to pay {DecimalText.Format(due)}, so the gift cards cannot pay more.");
+            }
+
+            due -= byCard;
+        }
+
         var part = transfer?.ToPayment();
         return part?.Amount > due
             ? Error.InvalidField("transfer", $"The customer has to pay {DecimalText.Format(due)}, so the transfer cannot be more.")
             : await payments.RecordSaleAsync(
-                new SalePayment(order.Id, locationId ?? order.LocationId, cashShiftId, due - (part?.Amount ?? 0), credit, cashReceived, part), ct);
+                new SalePayment(order.Id, locationId ?? order.LocationId, cashShiftId, due - (part?.Amount ?? 0), credit, cashReceived, part, cards), ct);
     }
 }

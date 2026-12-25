@@ -15,6 +15,7 @@ internal sealed class HandOverOrderCommandHandler(OnlineDesk desk, CounterPaymen
     {
         var checks = new InputChecks();
         TransferPart.Check(checks, command.Transfer, currency);
+        CardPart.Check(checks, command.GiftCards, currency);
         if (checks.Error is { } error)
         {
             return error;
@@ -56,7 +57,7 @@ internal sealed class HandOverOrderCommandHandler(OnlineDesk desk, CounterPaymen
             return taken.Error;
         }
 
-        var balance = await payments.TakeAsync(order, due, command.Transfer, command.CashShiftId, command.CashReceived, ct);
+        var balance = await payments.TakeAsync(order, due, command.Transfer, command.CashShiftId, command.CashReceived, ct, giftCards: command.GiftCards);
         if (!balance.IsSuccess)
         {
             return balance.Error;

@@ -9,7 +9,7 @@ namespace AnyShop.Modules.Orders.Application.Online.HandOverOrder;
 /// <param name="Transfer">What the customer sent to the bank account instead of paying cash.</param>
 [Requires(Permission.ManageOnlineOrders)]
 public sealed record HandOverOrderCommand(Guid OrderId, decimal? ExpectedAmount, Guid? CashShiftId = null, decimal? CashReceived = null,
-    TransferPart? Transfer = null)
+    TransferPart? Transfer = null, List<CardPart>? GiftCards = null)
     : ICommand<Guid>, ITransactionalCommand
 {
     string ITransactionalCommand.LockKey => $"online:{OrderId}";

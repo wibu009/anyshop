@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { renderSVG } from 'uqr'
 import { CashAmounts } from './cash-amounts'
+import { GiftCardsField } from './gift-cards'
 import { can, useUser } from '../account/user-context'
 import { api } from '../../shared/api/client'
 import { isAmount, isLess, subtract } from '../../shared/lib/amount'
-import { currencyDecimals, formatMoney } from '../../shared/lib/format'
+import { currencyDecimals, formatMoney, takesGiftCards } from '../../shared/lib/format'
 import { vietQr } from '../../shared/lib/viet-qr'
 import { ErrorBox } from '../../shared/ui/error-box'
 import { Field, fieldError } from '../../shared/ui/field'
@@ -23,6 +24,18 @@ export interface TransferAccount {
 export interface PaymentPart {
   transfer?: { amount: string; reference: string }
   cashReceived?: string
+  giftCards?: { code: string; amount: string }[]
+}
+
+/** The code of a card is worth its money, so a request with one waits in this tab only, and signing out forgets it. */
+export const hasCardCode = (body: PaymentPart) => Boolean(body.giftCards?.length)
+
+/** A card that the customer gave. The code stays in the memory of this page. */
+interface UsedCard {
+  code: string
+  id: string
+  lastFour: string
+  balance: string
 }
 
 type Way = 'cash' | 'transfer' | 'both'
@@ -41,10 +54,13 @@ function newReference() {
 }
 
 /**
- * How a customer at the counter pays: in cash, by bank transfer, or a part of each.
- * @param due What they have to pay. Undefined while nobody knows it.
+ * How a customer at the counter pays: in cash, by bank transfer, or a part of each. Gift cards pay first.
+ * @param total What they have to pay. Undefined while nobody knows it.
+ * @param takesCards Not for a debt, for another gift card, and at a till without a connection.
  */
-export function useCounterPayment(due: string | undefined) {
+export function useCounterPayment(total: string | undefined, takesCards = false) {
+  const [given, setGiven] = useState<UsedCard[]>([])
+  const clearCards = useCallback(() => setGiven((all) => (all.length > 0 ? [] : all)), [])
   const user = useUser()
   const mayTransfer = can(user, 'TakeTransfers', 'ConfirmPayments')
   const [chosen, setChosen] = useState<Way>('cash')
@@ -52,6 +68,13 @@ export function useCounterPayment(due: string | undefined) {
   const [cashReceived, setCashReceived] = useState('')
   const [reference, setReference] = useState(newReference)
   const decimals = currencyDecimals()
+  // Every card pays as much as it can, in the order in which the customer gave them.
+  let due = total
+  const cards = given.map((card) => {
+    const amount = due === undefined ? '0' : isLess(card.balance, due, decimals) ? card.balance : due
+    if (due !== undefined) due = subtract(due, amount, decimals)
+    return { ...card, amount }
+  })
   const way = mayTransfer && due !== undefined && Number(due) > 0 ? chosen : 'cash'
 
   const typed = part.trim()
@@ -70,17 +93,24 @@ export function useCounterPayment(due: string | undefined) {
     : undefined
 
   return {
+    cards, takesCards: takesCards && takesGiftCards(),
+    addCard: (card: UsedCard) => setGiven((all) => (all.some((c) => c.id === card.id) ? all : [...all, card])),
+    clearCards,
+    removeCard: (id: string) => setGiven((all) => all.filter((c) => c.id !== id)),
+    /** What the cards leave to pay. */
+    rest: due,
     way, mayTransfer, choose: setChosen, part, setPart, partProblem, cashReceived, setCashReceived, cashProblem, reference, transferred,
     /** What has to be there in cash. */
     cash,
     received,
     isReady: cash !== undefined && !cashProblem,
     /** What the server gets. */
-    body: { ...(transferred && { transfer: { amount: transferred, reference } }), ...(received && { cashReceived: received }) } satisfies PaymentPart,
+    body: { ...(transferred && { transfer: { amount: transferred, reference } }), ...(received && { cashReceived: received }), ...(cards.some((c) => Number(c.amount) > 0) && { giftCards: cards.filter((c) => Number(c.amount) > 0).map((c) => ({ code: c.code, amount: c.amount })) }) } satisfies PaymentPart,
     /** What the customer has chosen so far. It belongs to the sale, so it waits together with it. */
     draft: { way: chosen, part, cashReceived, reference } satisfies PaymentDraft,
     /** Without a draft, the next customer begins. */
     reset: (draft?: PaymentDraft) => {
+      setGiven([])
       setChosen(draft?.way ?? 'cash')
       setPart(draft?.part ?? '')
       setCashReceived(draft?.cashReceived ?? '')
@@ -92,7 +122,8 @@ export function useCounterPayment(due: string | undefined) {
 export type CounterPaymentState = ReturnType<typeof useCounterPayment>
 
 /** What the button says that takes the money. */
-export const takeText = ({ way }: CounterPaymentState, cash: string, transfer: string, both: string) => ({ cash, transfer, both })[way]
+export const takeText = ({ way, rest, cards }: CounterPaymentState, cash: string, transfer: string, both: string) =>
+  cards.length > 0 && rest !== undefined && Number(rest) === 0 ? t('Pay with the gift card') : { cash, transfer, both }[way]
 
 function TransferCode({ account, amount, reference, currency }: { account: TransferAccount; amount: string; reference: string; currency: string }) {
   const code = useMemo(() => {
@@ -140,7 +171,10 @@ export function CounterPayment({ payment, currency, error, account: remembered }
   const ways: [Way, string][] = [['cash', t('Cash')], ['transfer', t('Bank transfer')], ['both', t('Some of both')]]
   return (
     <div className="counter-payment">
-      {mayTransfer && (
+      {payment.takesCards && <GiftCardsField payment={payment} currency={currency} />}
+      {fieldError(error, 'giftCards') && <p className="error">{fieldError(error, 'giftCards')}</p>}
+      {payment.cards.length > 0 && payment.rest !== undefined && Number(payment.rest) > 0 && <p>{t('Left to pay: {rest}', { rest: formatMoney(payment.rest, currency) })}</p>}
+      {mayTransfer && (payment.rest === undefined || Number(payment.rest) > 0) && (
         <div className="tabs" role="group" aria-label={t('How the customer pays')}>
           {ways.map(([key, name]) => (
             <button key={key} type="button" className="secondary" aria-pressed={way === key} onClick={() => payment.choose(key)}>
