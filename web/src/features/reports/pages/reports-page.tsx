@@ -180,6 +180,7 @@ function Money({ query, name, locations }: { query: string; name: string; locati
           </button>
         </>
       )}
+      {data.giftCards && <p className="muted">{t('Gift cards: sold for {sold}, and {spent} of them spent. What they paid is not in the table, because the money came in when they were sold.', { sold: formatMoney(data.giftCards.sold), spent: formatMoney(data.giftCards.spent) })}</p>}
       <h2>{t('Closed cash shifts')}</h2>
       {data.shifts.length === 0 && <p>{t('No shift was closed in this time.')}</p>}
       {data.shifts.length > 0 && (

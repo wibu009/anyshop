@@ -2,12 +2,13 @@ using AnyShop.Common.Application.Data;
 using AnyShop.Modules.Accounting.Contracts;
 using AnyShop.Modules.Payments.Domain;
 using AnyShop.Modules.Payments.Domain.CashShifts;
+using AnyShop.Modules.Payments.Domain.GiftCards;
 using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Payments.Application.Reports;
 
 /// <summary>
-/// All money that moved, by account: the drawers, the bank, what carriers hold and what went through a gateway. The
+/// All money that moved, by account: the drawers, the bank, what carriers hold, what went through a gateway and what is on gift cards. The
 /// balance of the cash is always what the drawers hold.
 /// </summary>
 internal sealed class MoneyBook(IReadDb db) : IBookSource
@@ -18,8 +19,9 @@ internal sealed class MoneyBook(IReadDb db) : IBookSource
         var payments = await db.Query<Payment>().Where(p => p.CreatedAt >= from && p.CreatedAt < before && p.Method != PaymentMethod.Exchange).ToListAsync(ct);
         var refunds = await db.Query<Refund>().Where(r => r.CreatedAt >= from && r.CreatedAt < before && r.Method != PaymentMethod.Exchange).ToListAsync(ct);
         var moves = await db.Query<CashMovement>().Where(m => m.CreatedAt >= from && m.CreatedAt < before)
-            // The cash of a delivery is in the payout below.
-            .Where(m => !db.Query<DeliverySettlement>().Any(s => s.Id == m.Id)).ToListAsync(ct);
+            // The cash of a delivery is in the payout below, and the one of a gift card with the card.
+            .Where(m => !db.Query<DeliverySettlement>().Any(s => s.Id == m.Id) && !db.Query<GiftCardMove>().Any(g => g.Id == m.Id)).ToListAsync(ct);
+        var cards = await db.Query<GiftCardMove>().Where(m => m.CreatedAt >= from && m.CreatedAt < before && m.OrderId == null).ToListAsync(ct);
         var drawers = await LoadDrawersAsync(before, ct);
         var payouts = await db.Query<DeliverySettlement>().Where(s => s.CreatedAt >= from && s.CreatedAt < before).ToListAsync(ct);
         return
@@ -27,6 +29,11 @@ internal sealed class MoneyBook(IReadDb db) : IBookSource
             .. payments.Select(p => Money(p.CreatedAt, "Payment", "The customer paid", IsInNoShift(p) ? MoneyAccounts.NoShift : AccountOf(p.Method), p.Amount) with { SourceId = p.OrderId }),
             .. refunds.Select(r => Money(r.CreatedAt, "Refund", "Paid back to the customer", AccountOf(r.Method), -r.Amount) with { SourceId = r.OrderId }),
             .. moves.Select(m => Money(m.CreatedAt, m.Kind == CashMovementKind.Added ? BookKinds.CashAdded : BookKinds.CashRemoved, m.Reason, MoneyAccounts.Cash, m.Kind == CashMovementKind.Added ? m.Amount : -m.Amount)),
+            // The money is there, and the shop owes the same amount. When somebody spends it, the payment of the order takes it from there.
+            .. cards.SelectMany(m => new[]
+            {
+                Money(m.CreatedAt, "GiftCard", TextOf(m), MoneyAccounts.GiftCards, -m.Amount), Money(m.CreatedAt, "GiftCard", TextOf(m), MoneyAccounts.Cash, m.Cash), Money(m.CreatedAt, "GiftCard", TextOf(m), MoneyAccounts.Bank, m.Amount - m.Cash),
+            }).Where(l => l.In != 0 || l.Out != 0),
             .. drawers.Where(d => d.Between != 0 && d.OpenedAt >= from).Select(d => Money(d.OpenedAt, BookKinds.CashFloat,
                 d.Between > 0 ? $"Put into the drawer {d.Register} before the shift" : $"Taken out of the drawer {d.Register} between two shifts", MoneyAccounts.Cash, d.Between)),
             .. drawers.Where(d => d.Difference != 0 && d.ClosedAt >= from && d.ClosedAt < before).Select(d => Money(d.ClosedAt!.Value, BookKinds.CashDifference, $"Counted difference of the drawer {d.Register}", MoneyAccounts.Cash, d.Difference)),
@@ -57,6 +64,10 @@ internal sealed class MoneyBook(IReadDb db) : IBookSource
 
         Add(MoneyAccounts.Cash, await db.Query<CashMovement>().Where(m => m.CreatedAt < before).SumAsync(m => m.Kind == CashMovementKind.Added ? m.Amount : -m.Amount, ct)
             + (await LoadDrawersAsync(before, ct)).Sum(d => d.Between + (d.ClosedAt < before ? d.Difference : 0)));
+        // Their cash is in the drawers already.
+        var cards = db.Query<GiftCardMove>().Where(m => m.CreatedAt < before && m.OrderId == null);
+        Add(MoneyAccounts.GiftCards, -await cards.SumAsync(m => m.Amount, ct));
+        Add(MoneyAccounts.Bank, await cards.SumAsync(m => m.Amount - m.Cash, ct));
         var payouts = db.Query<DeliverySettlement>().Where(s => s.CreatedAt < before);
         Add(MoneyAccounts.Carrier, -await payouts.SumAsync(s => s.Expected, ct));
         Add(MoneyAccounts.Bank, await payouts.Where(s => s.CashShiftId == null).SumAsync(s => s.Received, ct));
@@ -81,6 +92,8 @@ internal sealed class MoneyBook(IReadDb db) : IBookSource
         });
     }
 
+    private static string TextOf(GiftCardMove move) => move.Kind == GiftCardMoveKind.Sold ? "Gift card sold" : "Gift card paid back";
+
     private static bool IsInNoShift(Payment p) => p is { Method: PaymentMethod.Cash, CashShiftId: null, CountedInShiftId: null };
 
     private static BookLine Money(DateTimeOffset at, string kind, string text, string account, decimal amount) =>
@@ -91,6 +104,7 @@ internal sealed class MoneyBook(IReadDb db) : IBookSource
         PaymentMethod.Cash => MoneyAccounts.Cash,
         PaymentMethod.CashOnDelivery => MoneyAccounts.Carrier,
         PaymentMethod.Gateway => MoneyAccounts.Gateway,
+        PaymentMethod.GiftCard => MoneyAccounts.GiftCards,
         _ => MoneyAccounts.Bank,
     };
 

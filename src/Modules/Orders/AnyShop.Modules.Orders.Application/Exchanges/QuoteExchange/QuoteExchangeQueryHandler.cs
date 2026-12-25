@@ -7,11 +7,12 @@ using AnyShop.Modules.Orders.Application.CounterSales;
 using AnyShop.Modules.Orders.Application.CounterSales.QuoteSale;
 using AnyShop.Modules.Orders.Application.Returns;
 using AnyShop.Modules.Orders.Domain.Orders;
+using AnyShop.Modules.Payments.Contracts;
 using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Orders.Application.Exchanges.QuoteExchange;
 
-internal sealed class QuoteExchangeQueryHandler(IReadDb db, ReturnDesk desk, ICurrentAccess access, CounterSeller seller, Currency currency)
+internal sealed class QuoteExchangeQueryHandler(IReadDb db, ReturnDesk desk, IPayments payments, ICurrentAccess access, CounterSeller seller, Currency currency)
     : IQueryHandler<QuoteExchangeQuery, ExchangeQuoteResponse>
 {
     public async Task<Result<ExchangeQuoteResponse>> HandleAsync(QuoteExchangeQuery query, CancellationToken ct)
@@ -34,6 +35,8 @@ internal sealed class QuoteExchangeQueryHandler(IReadDb db, ReturnDesk desk, ICu
         }
 
         var sale = QuoteResponse.From(lines.Value, currency);
-        return new ExchangeQuoteResponse(goodsReturn.Value.Amount, sale, sale.Total - goodsReturn.Value.Amount);
+        var credit = Math.Min(goodsReturn.Value.Amount, sale.Total);
+        return new ExchangeQuoteResponse(goodsReturn.Value.Amount, sale, sale.Total - goodsReturn.Value.Amount,
+            (await payments.SplitRefundAsync(order.Id, goodsReturn.Value.Amount - credit, ct, credit)).GiftCards);
     }
 }

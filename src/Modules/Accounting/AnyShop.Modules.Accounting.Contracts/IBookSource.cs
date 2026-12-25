@@ -55,7 +55,7 @@ public static class BookKinds
         [Book.Sales] = ["Sale", "Delivery", "Return"],
         [Book.Purchases] = ["Receipt", "Return"],
         [Book.Expenses] = ["Rent", "Wages", "Utilities", "Transport", "Marketing", "Supplies", "Repairs", "Fees", "Taxes", "Other", "PriceDifference"],
-        [Book.Money] = ["Payment", "Refund", CashAdded, CashRemoved, CashDifference, CashFloat, "Payout", "Expense", "Transfer", "Supplier", "Owner"],
+        [Book.Money] = ["Payment", "Refund", CashAdded, CashRemoved, CashDifference, CashFloat, "Payout", "GiftCard", "Expense", "Transfer", "Supplier", "Owner"],
         [Book.Goods] = ["Receipt", "Sale", "Return", "WriteOff", "Count", "SupplierReturn"],
     };
 }
@@ -76,7 +76,7 @@ public sealed record BookLine(Book Book, DateTimeOffset At, string Document, str
     /// <summary>The supplier or whoever got the money.</summary>
     public string? Partner { get; init; }
 
-    /// <summary>Only for money: Cash, Bank, Carrier or Gateway.</summary>
+    /// <summary>Only for money: one of <see cref="MoneyAccounts"/>.</summary>
     public string? Account { get; init; }
     public Guid? VariantId { get; init; }
     public string? Product { get; init; }
@@ -111,5 +111,8 @@ public static class MoneyAccounts
     /// <summary>Cash of a till without a connection that belongs to no cash shift. It is in "Cash" as soon as somebody puts it into a drawer.</summary>
     public const string NoShift = "NoShift";
 
-    public static IReadOnlyList<string> All { get; } = [Cash, Bank, Carrier, Gateway, NoShift];
+    /// <summary>What customers paid for gift cards and did not spend yet. It is below zero, because the shop owes it.</summary>
+    public const string GiftCards = "GiftCards";
+
+    public static IReadOnlyList<string> All { get; } = [Cash, Bank, Carrier, Gateway, NoShift, GiftCards];
 }

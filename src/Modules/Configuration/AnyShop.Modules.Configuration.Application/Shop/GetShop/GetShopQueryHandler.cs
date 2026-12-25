@@ -11,5 +11,5 @@ internal sealed class GetShopQueryHandler(ISettings settings, Currency currency)
         new ShopResponse(await settings.GetAsync(ShopFormat.Name, ct), currency.Code, currency.Decimals,
             await settings.GetAsync(ShopFormat.NumberFormat, ct), await settings.GetAsync(ShopFormat.CurrencyDisplay, ct),
             await settings.GetAsync(ShopFormat.TimeZone, ct), await settings.GetAsync(ShopFormat.UsesMakingList, ct),
-            await settings.GetAsync(ShopFormat.UsesTableCodes, ct));
+            await settings.GetAsync(ShopFormat.UsesTableCodes, ct), await settings.GetAsync(ShopFormat.UsesGiftCards, ct));
 }

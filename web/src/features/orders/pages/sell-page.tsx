@@ -73,7 +73,7 @@ export function SellPage() {
   const [buyer, setBuyer] = useState<Buyer>()
   const [code, setCode] = useState('')
   const due = payNow(quote?.total, buyer)
-  const payment = useCounterPayment(due)
+  const payment = useCounterPayment(due, true)
   const [confirmed, setConfirmed] = useConfirmations(quote?.rules, cart.lines.length === 0)
   // An empty cart is the next customer.
   useEffect(() => {

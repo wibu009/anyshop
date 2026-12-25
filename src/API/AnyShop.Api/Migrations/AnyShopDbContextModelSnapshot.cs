@@ -4728,6 +4728,150 @@ namespace AnyShop.Api.Migrations
                     b.ToTable("gateway_setups", (string)null);
                 });
 
+            modelBuilder.Entity("AnyShop.Modules.Payments.Domain.GiftCards.GiftCard", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CodeHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("code_hash");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("fingerprint");
+
+                    b.Property<string>("LastFour")
+                        .IsRequired()
+                        .HasMaxLength(4)
+                        .HasColumnType("character varying(4)")
+                        .HasColumnName("last_four");
+
+                    b.Property<Guid>("LocationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("location_id");
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Actor", "AnyShop.Modules.Payments.Domain.GiftCards.GiftCard.Actor#Actor", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<Guid>("Id")
+                                .HasColumnType("uuid")
+                                .HasColumnName("actor_id");
+
+                            b1.Property<Guid?>("OnBehalfOfId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("actor_on_behalf_of_id");
+
+                            b1.Property<string>("Type")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("actor_type");
+                        });
+
+                    b.HasKey("Id")
+                        .HasName("pk_gift_cards");
+
+                    b.HasIndex("CodeHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_gift_cards_code_hash");
+
+                    b.HasIndex("LastFour")
+                        .HasDatabaseName("ix_gift_cards_last_four");
+
+                    b.ToTable("gift_cards", (string)null);
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Payments.Domain.GiftCards.GiftCardMove", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(28, 4)
+                        .HasColumnType("numeric(28,4)")
+                        .HasColumnName("amount");
+
+                    b.Property<decimal>("Cash")
+                        .HasPrecision(28, 4)
+                        .HasColumnType("numeric(28,4)")
+                        .HasColumnName("cash");
+
+                    b.Property<Guid?>("CashShiftId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cash_shift_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("GiftCardId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gift_card_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid?>("OrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_id");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("reference");
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Actor", "AnyShop.Modules.Payments.Domain.GiftCards.GiftCardMove.Actor#Actor", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<Guid>("Id")
+                                .HasColumnType("uuid")
+                                .HasColumnName("actor_id");
+
+                            b1.Property<Guid?>("OnBehalfOfId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("actor_on_behalf_of_id");
+
+                            b1.Property<string>("Type")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("actor_type");
+                        });
+
+                    b.HasKey("Id")
+                        .HasName("pk_gift_card_moves");
+
+                    b.HasIndex("CashShiftId")
+                        .HasDatabaseName("ix_gift_card_moves_cash_shift_id");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("ix_gift_card_moves_created_at");
+
+                    b.HasIndex("GiftCardId")
+                        .HasDatabaseName("ix_gift_card_moves_gift_card_id");
+
+                    b.HasIndex("OrderId")
+                        .HasDatabaseName("ix_gift_card_moves_order_id");
+
+                    b.ToTable("gift_card_moves", (string)null);
+                });
+
             modelBuilder.Entity("AnyShop.Modules.Payments.Domain.Payment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5896,6 +6040,22 @@ namespace AnyShop.Api.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_gateway_refunds_gateway_payments_payment_id");
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Payments.Domain.GiftCards.GiftCardMove", b =>
+                {
+                    b.HasOne("AnyShop.Modules.Payments.Domain.CashShifts.CashShift", null)
+                        .WithMany()
+                        .HasForeignKey("CashShiftId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_gift_card_moves_cash_shifts_cash_shift_id");
+
+                    b.HasOne("AnyShop.Modules.Payments.Domain.GiftCards.GiftCard", null)
+                        .WithMany()
+                        .HasForeignKey("GiftCardId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_gift_card_moves_gift_cards_gift_card_id");
                 });
 
             modelBuilder.Entity("AnyShop.Modules.Payments.Domain.Payment", b =>

@@ -21,7 +21,7 @@ internal sealed class SellAtCounterCommandHandler(
         var fingerprint = RequestFingerprint.Of(new
         {
             command.LocationId, Lines = sale.SortedLines, command.ExpectedTotal, sale.Discount, sale.DiscountReason, command.CashShiftId,
-            command.CashReceived, command.Transfer, command.CustomerId, command.PaidLater, command.Code, command.TabId,
+            command.CashReceived, command.Transfer, command.CustomerId, command.PaidLater, command.Code, command.TabId, command.GiftCards,
         });
         if (await orders.FindAsync(command.Id, ct) is { } existing)
         {
@@ -82,7 +82,7 @@ internal sealed class SellAtCounterCommandHandler(
             return handedOver.Error;
         }
 
-        var balance = await payments.TakeAsync(order, order.Total - paidLater, command.Transfer, command.CashShiftId, command.CashReceived, ct);
+        var balance = await payments.TakeAsync(order, order.Total - paidLater, command.Transfer, command.CashShiftId, command.CashReceived, ct, giftCards: command.GiftCards);
         if (!balance.IsSuccess)
         {
             return balance.Error;

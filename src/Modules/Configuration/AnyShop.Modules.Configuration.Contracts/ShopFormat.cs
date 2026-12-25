@@ -35,6 +35,9 @@ public static class ShopFormat
     public static readonly YesNoSetting UsesTableCodes = new("uses-table-codes", "Selling", "Guests order with a code on the table",
         "They scan it with their phones and choose from the menu. Somebody at the counter accepts every order. Tables have to pay at the end for this.", false);
 
+    public static readonly YesNoSetting UsesGiftCards = new("uses-gift-cards", "Selling", "Gift cards",
+        "The counter sells cards with money on them, and customers pay with them. The shop owes the money until it is spent. Some countries have rules about gift cards, so ask your accountant.", false);
+
     /// <summary>A small server image can come without time zones. That has to be noticed at the start, and not in the first report.</summary>
     public static void CheckTimeZones()
     {
@@ -44,5 +47,5 @@ public static class ShopFormat
         }
     }
 
-    public static readonly IReadOnlyList<SettingDefinition> All = [Name, NumberFormat, CurrencyDisplay, TimeZone, DayStart, UsesMakingList, UsesTableCodes];
+    public static readonly IReadOnlyList<SettingDefinition> All = [Name, NumberFormat, CurrencyDisplay, TimeZone, DayStart, UsesMakingList, UsesTableCodes, UsesGiftCards];
 }

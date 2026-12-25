@@ -3,6 +3,7 @@ using AnyShop.Common.Application;
 using AnyShop.Modules.Accounting.Contracts;
 using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Payments.Application.Gateways;
+using AnyShop.Modules.Payments.Application.GiftCards;
 using AnyShop.Modules.Payments.Application.Reports;
 using AnyShop.Modules.Inventory.Contracts;
 using AnyShop.Modules.Payments.Application.CashShifts;
@@ -24,6 +25,9 @@ public static class DependencyInjection
             .AddScoped<IAccountFigures, PaidOut>()
             .AddScoped<ITransferRefunds, TransferRefunds>()
             .AddScoped<OriginalSource>()
+            .AddScoped<ShiftFinder>()
+            .AddScoped<GiftCardDesk>()
+            .AddScoped<IOpenDebts, GiftCardDebt>()
             .AddScoped<IDeliveryCash, DeliveryCash>()
             .AddScoped<GatewayAccounts>()
             .AddScoped<GatewayPayments>()

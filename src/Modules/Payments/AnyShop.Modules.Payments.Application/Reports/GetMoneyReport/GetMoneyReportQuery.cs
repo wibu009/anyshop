@@ -9,7 +9,11 @@ public sealed record GetMoneyReportQuery(DateOnly? From, DateOnly? To, Guid? Loc
 
 /// <param name="Methods">Money belongs to no location, so it is empty if the person or the report is limited to some of them.</param>
 /// <param name="Shifts">The shifts that were closed in this time.</param>
-public sealed record MoneyReport(DateOnly From, DateOnly To, DateOnly Today, IReadOnlyList<MoneyOfMethod>? Methods, IReadOnlyList<ClosedShift> Shifts);
+public sealed record MoneyReport(DateOnly From, DateOnly To, DateOnly Today, IReadOnlyList<MoneyOfMethod>? Methods, IReadOnlyList<ClosedShift> Shifts, GiftCardFigures? GiftCards);
+
+/// <summary>Money that the shop owes. What a card paid is no money that came in: that happened when it was sold.</summary>
+/// <param name="Spent">Without what went back to cards.</param>
+public sealed record GiftCardFigures(decimal Sold, decimal Spent, decimal PaidOut);
 
 public sealed record MoneyOfMethod(string Method, decimal Received, decimal PaidBack);
 

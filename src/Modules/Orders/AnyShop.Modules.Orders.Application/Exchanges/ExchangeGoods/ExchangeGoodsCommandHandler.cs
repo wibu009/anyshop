@@ -95,7 +95,7 @@ internal sealed class ExchangeGoodsCommandHandler(
         }
 
         await debt.UpdateAsync(oldOrder, ct);
-        var payment = await counter.TakeAsync(newOrder, newOrder.Total - credit, command.Transfer, command.CashShiftId, command.CashReceived, ct, credit);
+        var payment = await counter.TakeAsync(newOrder, newOrder.Total - credit, command.Transfer, command.CashShiftId, command.CashReceived, ct, credit, giftCards: command.GiftCards);
         if (!payment.IsSuccess)
         {
             return payment.Error;

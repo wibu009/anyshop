@@ -58,5 +58,5 @@ public interface IOpenDebts
     Task<OpenDebt> GetAsync(CancellationToken ct);
 }
 
-/// <param name="Kind">CustomersOwe or ShopOwesSuppliers.</param>
+/// <param name="Kind">CustomersOwe, ShopOwesSuppliers or ShopOwesGiftCards.</param>
 public sealed record OpenDebt(string Kind, decimal Amount);

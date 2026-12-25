@@ -26,6 +26,8 @@ export interface SalesReport {
 export interface MoneyReport {
   /** null if the report is limited to some locations. */
   methods: { method: string; received: Decimal; paidBack: Decimal }[] | null
+  /** Selling a card brings money, and spending it does not. */
+  giftCards: { sold: Decimal; spent: Decimal; paidOut: Decimal } | null
   shifts: { id: string; locationId: string; register: string; openedAt: string; closedAt: string; expected: Decimal; counted: Decimal; difference: Decimal }[]
 }
 

@@ -316,7 +316,7 @@ function HandOverForm({ order, online, onChanged }: Props) {
   const { busy, error, run } = useAction()
   const shift = useShift(order.locationId, error)
   const pays = online.due !== '0'
-  const payment = useCounterPayment(pays ? online.due : undefined)
+  const payment = useCounterPayment(pays ? online.due : undefined, true)
   return (
     <form
       className="card"

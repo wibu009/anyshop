@@ -15,6 +15,7 @@ internal sealed class ExchangeGoodsCommandValidator(Currency currency) : IValida
         SaleContent.Validate(command.Lines, command.Discount, command.DiscountReason, currency, checks);
         checks.That(command.ExpectedDifference is not null, "expectedDifference", "The amount shown to the customer is required.");
         TransferPart.Check(checks, command.Transfer, currency);
+        CardPart.Check(checks, command.GiftCards, currency);
         if (command.CashReceived is not null)
         {
             currency.CheckUnitAmount(checks, command.CashReceived, "cashReceived", "The cash received");

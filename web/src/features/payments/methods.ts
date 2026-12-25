@@ -7,4 +7,5 @@ export const methods: Record<string, string> = {
   BankTransfer: t('Bank transfer'),
   CashOnDelivery: t('Cash to the carrier'),
   Gateway: t('Online'),
+  GiftCard: t('Gift card'),
 }

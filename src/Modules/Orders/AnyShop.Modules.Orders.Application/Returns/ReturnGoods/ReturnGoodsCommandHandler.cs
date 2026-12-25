@@ -43,6 +43,13 @@ internal sealed class ReturnGoodsCommandHandler(IReturnRepository returns, IOrde
 
         if (command.RefundLater)
         {
+            // What a gift card paid goes back to it at once. Only the rest waits for another way (rule 6.6).
+            var back = await payments.RefundAsync(new ReturnRefund(order.Id, taken.Value.Id, taken.Value.LocationId, null, amount, OnlyGiftCards: true), ct);
+            if (!back.IsSuccess)
+            {
+                return back.Error;
+            }
+
             await debt.UpdateAsync(order, ct);
             return SaveOutcome.Created;
         }

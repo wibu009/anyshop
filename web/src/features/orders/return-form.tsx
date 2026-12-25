@@ -50,6 +50,12 @@ interface ExchangeBody extends PaymentPart {
   locationId?: string
 }
 
+/** What goes back to a gift card, because it paid (rule 6.6). */
+interface CardShare {
+  lastFour: string
+  amount: string
+}
+
 /** Takes goods back for cash, or for other goods. */
 export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message: string) => void }) {
   const user = useUser()
@@ -72,9 +78,10 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
   const [refundLater, setRefundLater] = useState(order.online !== null || isTransferred)
   const [refund, setRefund] = useState<string>()
   const [lessDue, setLessDue] = useState('0')
+  const [toCards, setToCards] = useState<CardShare[]>([])
   const [quote, setQuote] = useState<ExchangeQuote>()
   const pays = quote !== undefined && !quote.difference.startsWith('-') && quote.difference !== '0'
-  const payment = useCounterPayment(pays ? quote.difference : undefined)
+  const payment = useCounterPayment(pays ? quote.difference : undefined, true)
   const [confirmed, setConfirmed] = useConfirmations(quote?.sale.rules, !quote)
   const [quoteError, setQuoteError] = useState<unknown>()
   const content = useMemo(() => (isExchange ? readCart(cart) : undefined), [cart, isExchange])
@@ -91,14 +98,19 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
     if (chosen.length > 0 && chosen.every((l) => l.quantity.trim())) {
       if (content) {
         const body = { orderId: order.id, returnedLines: chosen, ...content, locationId }
-        api.post<ExchangeQuote>('/exchanges/quote', body).then((q) => current && setQuote(q), fail)
+        api.post<ExchangeQuote & { toGiftCards: CardShare[] }>('/exchanges/quote', body).then((q) => {
+          if (!current) return
+          setQuote(q)
+          setToCards(q.toGiftCards)
+        }, fail)
       } else if (!isExchange) {
         api
-          .post<{ amount: string; lessDue: string }>('/returns/quote', { orderId: order.id, lines: chosen })
+          .post<{ amount: string; lessDue: string; toGiftCards: CardShare[] }>('/returns/quote', { orderId: order.id, lines: chosen })
           .then((q) => {
             if (!current) return
             setRefund(q.amount)
             setLessDue(q.lessDue)
+            setToCards(q.toGiftCards)
           }, fail)
       }
     }
@@ -260,6 +272,11 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
           <ErrorBox error={quoteError ?? catalog.error ?? lastError} />
           {refund !== undefined && lessDue !== '0' && <p>{t('The customer has to pay {lessDue} less for this order.', { lessDue: formatMoney(lessDue, order.currency) })}</p>}
           {refund !== undefined && !isOnlyDebt && <p className="total">{t('Give back: {refund}', { refund: formatMoney(refund, order.currency) })}</p>}
+          {(refund !== undefined || paysBack) && toCards.map((c) => (
+            <p key={c.lastFour} className="warning">
+              {t('{amount} of it goes back to the gift card …{lastFour}, and not to the customer in cash.', { amount: formatMoney(c.amount, order.currency), lastFour: c.lastFour })}
+            </p>
+          ))}
           {quote && (
             <>
               <SaleRules rules={quote.sale.rules} currency={quote.sale.currency} confirmed={confirmed} onConfirm={setConfirmed} />

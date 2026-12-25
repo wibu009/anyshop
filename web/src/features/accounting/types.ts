@@ -44,7 +44,7 @@ export interface PackDefinition {
   figures: FigureDefinition[]
 }
 
-export const accountNames: Record<string, string> = { Cash: t('Cash in the drawers'), Bank: t('Bank'), Carrier: t('Held by carriers'), Gateway: t('Payment gateway'), NoShift: t('Cash without a cash shift'), Goods: t('Goods in stock') }
+export const accountNames: Record<string, string> = { Cash: t('Cash in the drawers'), Bank: t('Bank'), Carrier: t('Held by carriers'), Gateway: t('Payment gateway'), NoShift: t('Cash without a cash shift'), GiftCards: t('On gift cards'), Goods: t('Goods in stock') }
 
 export interface Pack {
   key: string
@@ -150,6 +150,6 @@ export interface Money {
   today: string
   balances: { account: string; amount: Decimal }[]
   /** Money that nobody has paid yet. */
-  debts: { kind: 'CustomersOwe' | 'ShopOwesSuppliers'; amount: Decimal }[]
+  debts: { kind: 'CustomersOwe' | 'ShopOwesSuppliers' | 'ShopOwesGiftCards'; amount: Decimal }[]
   moves: MoneyMove[]
 }

@@ -68,6 +68,17 @@ BEGIN
             WHERE o.due <> CASE WHEN o.customer_id IS NULL THEN 0 ELSE greatest(0, o.total - m.returned - m.paid + m.refunded) END
                 OR (o.channel = 'Counter' AND (o.status = 'Completed') <> (o.due = 0))
         UNION ALL
+        SELECT 'gift cards with less than nothing on them', count(*) FROM (SELECT gift_card_id FROM gift_card_moves GROUP BY gift_card_id HAVING sum(amount) < 0) c
+        UNION ALL
+        SELECT 'money of orders that a gift card does not have, or the other way round', count(*) FROM
+            (SELECT id, order_id, -amount AS amount FROM payments WHERE method = 'GiftCard' UNION ALL SELECT id, order_id, amount FROM refunds WHERE method = 'GiftCard') o
+            FULL JOIN (SELECT id, order_id, amount FROM gift_card_moves WHERE kind IN ('Spent', 'GivenBack')) c USING (id)
+            WHERE (o.order_id, o.amount) IS DISTINCT FROM (c.order_id, c.amount)
+        UNION ALL
+        SELECT 'cash of gift cards that a drawer does not have, or by another amount', count(*) FROM gift_card_moves c
+            LEFT JOIN cash_movements m ON m.id = c.id AND m.cash_shift_id = c.cash_shift_id
+            WHERE c.cash <> 0 AND c.cash IS DISTINCT FROM CASE WHEN m.kind = 'Added' THEN m.amount ELSE -m.amount END
+        UNION ALL
         SELECT 'approved refunds without the same amount paid back', count(*) FROM refund_requests q
             LEFT JOIN refunds r ON r.id = q.id WHERE q.status = 'Approved' AND r.amount IS DISTINCT FROM q.amount
         UNION ALL

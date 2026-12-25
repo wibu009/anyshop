@@ -5,8 +5,10 @@ using AnyShop.Modules.Payments.Domain;
 using AnyShop.Modules.Payments.Application.Gateways;
 using AnyShop.Modules.Payments.Domain.CashShifts;
 using AnyShop.Modules.Payments.Domain.Gateways;
+using AnyShop.Modules.Payments.Domain.GiftCards;
 using AnyShop.Modules.Payments.Infrastructure.CashShifts;
 using AnyShop.Modules.Payments.Infrastructure.Gateways;
+using AnyShop.Modules.Payments.Infrastructure.GiftCards;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace AnyShop.Modules.Payments.Infrastructure;
@@ -28,6 +30,7 @@ public static class PaymentsModule
             .AddScoped<ITransferRefundRepository, TransferRefundRepository>()
             .AddScoped<IDeliverySettlementRepository, DeliverySettlementRepository>()
             .AddScoped<IGatewayRepository, GatewayRepository>()
+            .AddScoped<IGiftCardRepository, GiftCardRepository>()
             .AddScoped<IPaymentRepository, PaymentRepository>();
     }
 }
