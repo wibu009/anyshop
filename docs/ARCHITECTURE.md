@@ -10,7 +10,7 @@ AnyShop is a modular monolith: one application and one PostgreSQL database, spli
 | Inventory | Locations, suppliers, receipts, write-offs, counts, movements, reservations, serial units |
 | Orders | Carts, prices, orders, handovers, returns, exchanges |
 | Payments | Payments, refunds, cash shifts, gateway connectors |
-| Accounting | Books for the accountant, expenses, closed periods |
+| Accounting | Books for the accountant, expenses, closed periods, electronic invoices |
 | Storefront | Theme, pages, pictures, and what the web shop shows |
 | Configuration | Drafts, versions, feature toggles, settings, presets |
 | Identity | Users, passkeys, AI agents, roles, permissions, security settings, messages to the owner, audit log |
@@ -33,7 +33,7 @@ tests/AnyShop.IntegrationTests/       Business rules against PostgreSQL, one fol
 web/src/shop/                         The web shop for customers, at /
 web/src/admin/                        The frame of the admin area and the counter, at /admin/
 web/src/features/<feature>/           React pages and types of one feature of the admin area
-tests/AnyShop.CarrierSimulator/       Plays the carriers GHN and GHTK, for development and tests
+tests/AnyShop.CarrierSimulator/       Plays the carriers GHN and GHTK and the invoices of Viettel, for development and tests
 tests/AnyShop.VnpaySimulator/         Plays the payment gateway VNPAY, for development and tests
 ops/                                  Backup, restore and other work on the server
 web/src/shared/                       API client, hooks and UI used by several features

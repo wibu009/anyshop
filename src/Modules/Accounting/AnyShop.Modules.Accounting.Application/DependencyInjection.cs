@@ -1,5 +1,7 @@
 using AnyShop.Common.Application;
+using AnyShop.Common.Application.Outbox;
 using AnyShop.Modules.Accounting.Application.Expenses;
+using AnyShop.Modules.Accounting.Application.Invoices;
 using AnyShop.Modules.Accounting.Application.Money;
 using AnyShop.Modules.Accounting.Application.Packs;
 using AnyShop.Modules.Accounting.Contracts;
@@ -18,5 +20,16 @@ public static class DependencyInjection
         .AddScoped<ISupplierPayments, SupplierPayments>()
         .AddScoped<MoneyDesk>()
         .AddScoped<PackLibrary>()
-        .AddScoped<BookKeeper>();
+        .AddScoped<BookKeeper>()
+        .AddSingleton<SettingDefinition>(InvoiceSettings.ForEverySale)
+        .AddSingleton<SettingDefinition>(InvoiceSettings.MinutesToWait)
+        .AddScoped<IInvoices, InvoiceSignals>()
+        .AddScoped<IOutboxHandler, SaleInvoiceWorker>()
+        .AddScoped<IOutboxHandler, ReturnInvoiceWorker>()
+        .AddScoped<IOutboxHandler, IssueInvoiceWorker>()
+        .AddScoped<InvoiceDesk>()
+        .AddScoped<InvoiceAccounts>()
+        .AddScoped<InvoiceAccess>()
+        .AddScoped<InvoiceReader>()
+        .AddScoped<ProviderDoor>();
 }

@@ -46,6 +46,7 @@ public static class OrdersModule
             .AddScoped<IReturnRepository, ReturnRepository>()
             .AddScoped<IOnlineOrderRepository, OnlineOrderRepository>()
             .AddScoped<ISaveStep, CustomerNews>()
+            .AddScoped<ISaveStep, SaleNews>()
             .AddScoped<IOfflineRepository, OfflineRepository>()
             .AddScoped<ITabRepository, TabRepository>()
             .AddScoped<ITableRepository, TableRepository>()

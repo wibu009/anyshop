@@ -337,7 +337,9 @@ A customer writes a message or calls, and somebody of the shop makes the order.
 
 ## Milestone 34: Electronic invoices
 
-- [ ] A connector for a provider, with a simulator. Corrections refer to the original (rule 10.3)
+- [x] A connector for a provider, with a simulator. Corrections refer to the original (rule 10.3)
+
+**Acceptance check:** a sale gets one invoice, also if the answer of the provider gets lost. A return takes goods off with an adjustment, and a wrong company is replaced. Both name the original, and nobody can change an invoice that is issued.
 
 ## Milestone 35: Sale by weight and length
 
