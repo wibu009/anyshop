@@ -1691,5 +1691,21 @@
   "Give either the cost of one piece or the cost of all of it.": "Chỉ nhập giá một cái hoặc tổng tiền, không nhập cả hai.",
   "Products of \"{0}\" have a recipe or are in one. Empty these recipes before you change the way they are counted.": "Sản phẩm thuộc \"{0}\" có công thức hoặc nằm trong một công thức. Hãy xóa các công thức đó trước khi đổi cách đếm.",
   "One of so many pieces costs too little to write it down exactly. Receive a smaller quantity at a time.": "Số lượng quá lớn nên giá một đơn vị quá nhỏ để ghi chính xác. Hãy nhập từng phần nhỏ hơn.",
-  "The key \"{0}\" had a recipe before, so \"{1}\" takes the same ingredients again. Look at the recipe after publishing.": "Mã \"{0}\" từng có công thức, nên \"{1}\" sẽ lại trừ đúng những nguyên liệu đó. Hãy xem lại công thức sau khi áp dụng."
+  "The key \"{0}\" had a recipe before, so \"{1}\" takes the same ingredients again. Look at the recipe after publishing.": "Mã \"{0}\" từng có công thức, nên \"{1}\" sẽ lại trừ đúng những nguyên liệu đó. Hãy xem lại công thức sau khi áp dụng.",
+  "This code does not work any more. Please order at the counter.": "Mã này không còn dùng được. Vui lòng gọi món tại quầy.",
+  "This table has no code any more.": "Bàn này không còn mã.",
+  "This order of a table does not exist any more.": "Yêu cầu gọi món này không còn nữa.",
+  "Guests cannot order with their phones in this shop. The owner can turn it on in the shop settings, together with tables that pay at the end.": "Cửa hàng chưa cho khách gọi món bằng điện thoại. Chủ có thể bật trong cài đặt cửa hàng, cùng với tính tiền theo bàn.",
+  "Your table waits for an answer already. Please wait a moment, or ask at the counter.": "Bàn của bạn đang có yêu cầu chờ trả lời. Vui lòng đợi một chút hoặc hỏi tại quầy.",
+  "Something of this is not on the menu any more. Load the page again and choose once more.": "Có món không còn trong thực đơn. Hãy tải lại trang và chọn lại.",
+  "A price has changed in the meantime. Look at the new total and send it again.": "Giá vừa thay đổi. Hãy xem lại tổng tiền rồi gửi lại.",
+  "Somebody else has answered \"{0}\" already.": "Người khác đã trả lời \"{0}\" rồi.",
+  "The shop does not sell \"{0}\" any more. Refuse the order and tell the guests.": "Cửa hàng không còn bán \"{0}\". Hãy từ chối và báo cho khách.",
+  "Name 1 to {0} tables.": "Hãy nhập từ 1 đến {0} bàn.",
+  "The name of a table has 1 to 40 letters.": "Tên bàn dài từ 1 đến 40 ký tự.",
+  "A location can have at most {0} tables with a code.": "Một địa điểm có tối đa {0} bàn có mã.",
+  "Choose 1 to {0} things.": "Hãy chọn từ 1 đến {0} món.",
+  "At most {0} of one thing. Please ask at the counter for more.": "Tối đa {0} phần mỗi món. Cần thêm xin hỏi tại quầy.",
+  "Guests order with a code on the table": "Khách gọi món bằng mã trên bàn",
+  "They scan it with their phones and choose from the menu. Somebody at the counter accepts every order. Tables have to pay at the end for this.": "Khách quét bằng điện thoại và chọn món từ thực đơn. Quầy phải nhận từng yêu cầu. Cần bật tính tiền theo bàn."
 }

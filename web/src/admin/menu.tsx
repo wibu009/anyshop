@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Sign } from './sign'
 import { can } from '../features/account/user-context'
 import type { User } from '../features/account/types'
-import { usesMakingList } from '../shared/lib/format'
+import { usesMakingList, usesTableCodes } from '../shared/lib/format'
 import { t } from '../shared/i18n/t'
 
 type Entry = [key: string, label: string, isShown: (user: User) => boolean]
@@ -30,6 +30,7 @@ const sections: Section[] = [
       ['cash', t('Cash shifts'), (u) => can(u, 'ManageCash')],
       ['till', t('Till without a connection'), (u) => can(u, 'Sell')],
       ['offline-sales', t('Offline sales'), (u) => isOwnerInPerson(u) || (u.type === 'Human' && can(u, 'ReviewOfflineSales'))],
+      ['table-codes', t('Codes on the tables'), (u) => usesTableCodes() && can(u, 'PrepareConfiguration')],
     ],
   },
   {

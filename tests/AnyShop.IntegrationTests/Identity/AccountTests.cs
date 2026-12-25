@@ -149,6 +149,8 @@ public sealed class AccountTests : IAsyncLifetime
             .Where(e => e.RoutePattern.RawText != "/api/health")
             .Where(e => !e.RoutePattern.RawText!.Contains("/auth/sign-") && !e.RoutePattern.RawText.EndsWith("/cancel-by-link")
                 && !e.RoutePattern.RawText.Contains("/web-shop/")
+                // Guests at a table have no account (rule 5.24).
+                && !e.RoutePattern.RawText.Contains("/tables/{code}")
                 // The signature decides, not an account.
                 && !e.RoutePattern.RawText.EndsWith("/gateways/{key}/notify") && !e.RoutePattern.RawText.EndsWith("/carriers/{id:guid}/notify")
                 // It believes nothing, and only makes the shop ask the carrier.

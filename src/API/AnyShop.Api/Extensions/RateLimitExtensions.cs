@@ -19,6 +19,8 @@ internal static class RateLimitExtensions
             Add(RateLimits.Picture, Limit("Picture", 1200));
             Add(RateLimits.Order, Limit("Order", 10));
             Add(RateLimits.Guess, Limit("Guess", 10));
+            Add(RateLimits.Table, Limit("Table", 120));
+            Add(RateLimits.TableAnswer, Limit("TableAnswer", 600));
             Add(RateLimits.SignIn, Limit("SignIn", 30));
             Add(RateLimits.Gateway, Limit("Gateway", 600));
             options.OnRejected = async (context, _) =>

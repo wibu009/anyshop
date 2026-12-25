@@ -117,7 +117,8 @@ public sealed class CarrierTests : IAsyncLifetime
         // The shop can take the same from everybody, and still knows the day.
         await _shop.SetAsync("web-carrier-fee", false);
         var fixedFee = await QuoteAsync(2);
-        Assert.Equal((15_000m, Today().AddDays(3)), (fixedFee.DeliveryFee, fixedFee.Arrives.Until));
+        // The simulator did not skip any time, so around midnight its day is not the one of the shop.
+        Assert.Equal((15_000m, light.Arrives.Until), (fixedFee.DeliveryFee, fixedFee.Arrives.Until));
     }
 
     [Fact]

@@ -23,6 +23,7 @@ using AnyShop.Modules.Orders.Application.Orders.GetOrder;
 using AnyShop.Modules.Orders.Application.Reports;
 using AnyShop.Modules.Orders.Application.Returns;
 using AnyShop.Modules.Orders.Application.Rules;
+using AnyShop.Modules.Orders.Application.Tables;
 using AnyShop.Modules.Orders.Application.Tabs;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -48,6 +49,7 @@ public static class DependencyInjection
             .AddScoped<CounterSeller>()
             .AddScoped<CounterPayments>()
             .AddScoped<TabDesk>()
+            .AddScoped<TableDesk>()
             .AddScoped<MakingList>()
             .AddScoped<ReturnDesk>()
             .AddScoped<OfflineBooks>()

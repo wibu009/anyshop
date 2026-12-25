@@ -112,6 +112,8 @@ The rules behind these tables are in [BUSINESS_RULES.md](BUSINESS_RULES.md). Tab
 
 | Table | Purpose | M1 |
 |---|---|---|
+| `table_codes` | What is printed on a table, and when it ended | M31 |
+| `guest_requests` | What guests ask for with their phones, deleted after six hours | M31 |
 | `recipe_items` | What a variant or an extra is made of: ingredient and amount | M31 |
 | `product_types` | Name, tracking mode, attribute definitions, extras with prices (JSONB) | Yes |
 | `products` | Type, name, attribute values (JSONB), status | Yes |

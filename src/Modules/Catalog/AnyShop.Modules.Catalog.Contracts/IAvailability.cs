@@ -9,5 +9,6 @@ namespace AnyShop.Modules.Catalog.Contracts;
 public interface IAvailability
 {
     /// <summary>Only variants that can be sold. Empty means all of them.</summary>
-    Task<IReadOnlyDictionary<Guid, decimal>> GetAsync(IReadOnlyCollection<Guid>? variantIds, CancellationToken ct);
+    /// <param name="locationId">Another location than the one of the web shop, for guests who sit there.</param>
+    Task<IReadOnlyDictionary<Guid, decimal>> GetAsync(IReadOnlyCollection<Guid>? variantIds, CancellationToken ct, Guid? locationId = null);
 }

@@ -10,6 +10,7 @@
     {"section": "productTypes", "key": "ingredient", "value": {"name": "Ingredient", "trackingMode": "Quantity", "isIngredient": true, "attributes": [{"key": "unit", "name": "Counted in", "kind": "Choice", "choices": ["Grams", "Milliliters", "Pieces"]}], "options": []}},
     {"section": "settings", "key": "uses-tabs", "value": {"value": true}},
     {"section": "settings", "key": "uses-making-list", "value": {"value": true}},
+    {"section": "settings", "key": "uses-table-codes", "value": {"value": true}},
     {"section": "settings", "key": "tables", "value": {"value": "Table 1, Table 2, Table 3, Table 4, Table 5, Table 6"}},
     {"section": "settings", "key": "return-days", "value": {"value": 1}},
     {"section": "settings", "key": "receipt-footer", "value": {"value": "Thank you, and see you soon!"}},
