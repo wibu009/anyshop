@@ -8,7 +8,10 @@ namespace AnyShop.IntegrationTests.Abstractions;
 public sealed class AuthenticatorApp(string key, TimeProvider clock)
 {
     /// <param name="later">In periods of 30 seconds.</param>
-    public string Code(int later = 0) => CodeAt(Decode(key), clock.GetUtcNow().ToUnixTimeSeconds() + (30 * later));
+    public string Code(int later = 0) => LastCode = CodeAt(Decode(key), clock.GetUtcNow().ToUnixTimeSeconds() + (30 * later));
+
+    /// <summary>The one that somebody typed last. The app may show a new one by now.</summary>
+    public string LastCode { get; private set; } = "";
 
     public static string CodeAt(byte[] key, long seconds)
     {

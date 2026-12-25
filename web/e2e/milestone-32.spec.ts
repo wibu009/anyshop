@@ -146,6 +146,8 @@ test('a customer earns points, uses them, and a return takes them back', async (
   await slip.getByRole('button', { name: 'Add a customer' }).click()
   await slip.getByLabel(/^Customer: a part of the name/).fill(name)
   await slip.getByRole('button', { name: 'New customer' }).click()
+  // What somebody searched for is the name already, unless it looks like a phone number.
+  await slip.getByLabel('Name').fill(name)
   await slip.getByLabel('Phone').fill(`09${String(Date.now()).slice(-8)}`)
   await slip.getByRole('button', { name: 'Add the customer' }).click()
   await expect(slip.getByText('Earns 35 points.')).toBeVisible()
