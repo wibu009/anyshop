@@ -12,7 +12,7 @@ internal sealed class SellAtCounterCommandValidator(Currency currency) : IValida
         RequestFingerprint.CheckId(checks, command.Id);
         SaleContent.Validate(command.Lines, command.Discount, command.DiscountReason, currency, checks);
         checks.That(command.ExpectedTotal is not null, "expectedTotal", "The total shown to the customer is required.");
-        checks.That((command.TabId is not null) == (command.Lines?.Exists(l => l?.TabLineId is not null) == true), "tabId", "A sale for a table needs something from its tab.");
+        checks.That(command.Lines?.TrueForAll(l => l is null || l.TabLineId is not null == command.TabId is not null) != false, "tabId", "A sale for a table takes what is on its tab, and nothing else.");
         CouponAsk.Check(checks, command.Code);
         TransferPart.Check(checks, command.Transfer, currency);
         if (command.PaidLater is not null)

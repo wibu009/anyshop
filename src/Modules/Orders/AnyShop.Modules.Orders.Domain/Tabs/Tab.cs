@@ -89,9 +89,15 @@ public sealed class Tab
         CloseIfDone(now);
     }
 
-    /// <summary>Some people write the name of a guest here (rule 10.7). While guests sit there, the counter needs it.</summary>
-    public void ForgetName()
+    /// <summary>A note can say something personal, and some people write the name of a guest here (rule 10.7).</summary>
+    public void Forget()
     {
+        foreach (var line in _lines)
+        {
+            line.ForgetNote();
+        }
+
+        // While guests sit there, the counter needs the name.
         if (ClosedAt is not null)
         {
             Rename("Removed");

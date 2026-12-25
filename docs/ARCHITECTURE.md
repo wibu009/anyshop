@@ -131,6 +131,7 @@ The rules behind these tables are in [BUSINESS_RULES.md](BUSINESS_RULES.md). Tab
 | `order_lines` | Copied name, options, extras, SKU, serial number, price, discounts, tax, cost and quantity | Yes |
 | `tabs` | What a table ordered and has not paid: location, name, when it opened and closed | M31 |
 | `tab_rounds` | One time that a table ordered: number, time, actor, fingerprint | M31 |
+| `made_tickets` | Which rounds and orders somebody made, when and who | M31 |
 | `tab_removals` | What came off a tab unpaid: line, quantity, amount, actor | M31 |
 | `tab_lines` | Copied name, extras, note and price, quantity, and how much came off or is paid | M31 |
 | `order_rules` | What the shop's own rules did to an order, copied | M15 |

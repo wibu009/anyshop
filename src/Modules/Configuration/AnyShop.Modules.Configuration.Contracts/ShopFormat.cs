@@ -1,6 +1,6 @@
 namespace AnyShop.Modules.Configuration.Contracts;
 
-/// <summary>The name of the shop and how it writes numbers.</summary>
+/// <summary>The name of the shop, how it writes numbers, and what every page has to know.</summary>
 public static class ShopFormat
 {
     private const string Group = "Shop";
@@ -29,6 +29,9 @@ public static class ShopFormat
     public static readonly NumberSetting DayStart = new("day-start-hour", Group, "Hour at which a new day begins",
         "A shop that is open after midnight can count those sales to the evening before. For example 4, if it closes at 3.", 0, 0, 12);
 
+    public static readonly YesNoSetting UsesMakingList = new("uses-making-list", "Selling", "A list of what to make",
+        "For whoever makes the drinks and dishes: a page shows every order until it is made.", false);
+
     /// <summary>A small server image can come without time zones. That has to be noticed at the start, and not in the first report.</summary>
     public static void CheckTimeZones()
     {
@@ -38,5 +41,5 @@ public static class ShopFormat
         }
     }
 
-    public static readonly IReadOnlyList<SettingDefinition> All = [Name, NumberFormat, CurrencyDisplay, TimeZone, DayStart];
+    public static readonly IReadOnlyList<SettingDefinition> All = [Name, NumberFormat, CurrencyDisplay, TimeZone, DayStart, UsesMakingList];
 }

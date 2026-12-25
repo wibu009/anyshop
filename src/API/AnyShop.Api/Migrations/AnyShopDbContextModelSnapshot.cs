@@ -2676,6 +2676,45 @@ namespace AnyShop.Api.Migrations
                     b.ToTable("customer_payments", (string)null);
                 });
 
+            modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Making.MadeTicket", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("LocationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("location_id");
+
+                    b.Property<DateTimeOffset>("MadeAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("made_at");
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Actor", "AnyShop.Modules.Orders.Domain.Making.MadeTicket.Actor#Actor", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<Guid>("Id")
+                                .HasColumnType("uuid")
+                                .HasColumnName("actor_id");
+
+                            b1.Property<Guid?>("OnBehalfOfId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("actor_on_behalf_of_id");
+
+                            b1.Property<string>("Type")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("actor_type");
+                        });
+
+                    b.HasKey("Id")
+                        .HasName("pk_made_tickets");
+
+                    b.ToTable("made_tickets", (string)null);
+                });
+
             modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Offline.OfflineSale", b =>
                 {
                     b.Property<Guid>("Id")

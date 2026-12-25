@@ -2214,5 +2214,13 @@
   "Move to another table": "Chuyển bàn",
   "The new table": "Bàn mới",
   "Move": "Chuyển",
-  "Taken off tabs": "Bớt món khỏi bàn"
+  "Taken off tabs": "Bớt món khỏi bàn",
+  "To make": "Cần pha",
+  "Table": "Bàn",
+  "Web order": "Đơn web",
+  "Bring {name} back": "Đưa {name} trở lại",
+  "Everything is made. New orders appear here by themselves.": "Đã làm xong hết. Đơn mới sẽ tự hiện ở đây.",
+  "{minutes} min": "{minutes} phút",
+  "Made": "Xong",
+  "See what has to be made, and mark it as made. For people who do not sell": "Xem món cần pha và đánh dấu đã xong. Dành cho người không bán hàng"
 }

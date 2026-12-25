@@ -50,15 +50,14 @@ public sealed class TabLine
     internal void Cancel(decimal quantity)
     {
         Cancelled += quantity;
-        ForgetNoteIfDone();
+        ForgetNote();
     }
 
     internal void Pay(decimal quantity)
     {
         Paid += quantity;
-        ForgetNoteIfDone();
     }
 
-    /// <summary>It can say something personal (rule 10.7), and an order that was paid has a copy.</summary>
-    private void ForgetNoteIfDone() => Note = Open == 0 ? null : Note;
+    /// <summary>It can say something personal (rule 10.7). What nobody has paid yet still needs it.</summary>
+    internal void ForgetNote() => Note = Open == 0 ? null : Note;
 }

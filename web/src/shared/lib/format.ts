@@ -8,6 +8,8 @@ export interface Shop {
   currencyDisplay: string
   /** Only for people who work here. Visitors of the web shop see their own time. */
   timeZone?: string
+  /** Missing in what a till saved before there was such a list. */
+  usesMakingList?: boolean
 }
 
 let shop: Shop = { name: '', currency: '', currencyDecimals: 2, numberFormat: '1,234.56', currencyDisplay: 'Code' }
@@ -20,6 +22,7 @@ const separators: Record<string, [string, string]> = {
 }
 
 export const setShopFormat = (next: Shop) => void (shop = next)
+export const usesMakingList = () => shop.usesMakingList === true
 export const shopName = () => shop.name || 'AnyShop'
 /** Undefined for the time zone of this device. */
 export const shopTimeZone = () => shop.timeZone

@@ -58,7 +58,7 @@ internal sealed class ContactRemover(OnlineDesk desk, IOnlineOrderRepository onl
         order.Value.ForgetReasons();
         if (order.Value.TabId is { } tabId)
         {
-            (await tabs.LockAsync(tabId, ct))?.ForgetName();
+            (await tabs.LockAsync(tabId, ct))?.Forget();
         }
 
         await refunds.ForgetCustomerAsync(orderId, ct);

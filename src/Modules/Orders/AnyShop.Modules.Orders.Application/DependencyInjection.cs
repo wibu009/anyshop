@@ -17,6 +17,7 @@ using AnyShop.Modules.Orders.Application.Online.Messages;
 using AnyShop.Modules.Orders.Application.Online.QuoteCart;
 using AnyShop.Modules.Orders.Application.Online.RemoveContact;
 using AnyShop.Modules.Orders.Application.Online.WhereIsIt;
+using AnyShop.Modules.Orders.Application.Making;
 using AnyShop.Modules.Orders.Application.Orders;
 using AnyShop.Modules.Orders.Application.Orders.GetOrder;
 using AnyShop.Modules.Orders.Application.Reports;
@@ -47,6 +48,7 @@ public static class DependencyInjection
             .AddScoped<CounterSeller>()
             .AddScoped<CounterPayments>()
             .AddScoped<TabDesk>()
+            .AddScoped<MakingList>()
             .AddScoped<ReturnDesk>()
             .AddScoped<OfflineBooks>()
             .AddScoped<OnlineSeller>()
