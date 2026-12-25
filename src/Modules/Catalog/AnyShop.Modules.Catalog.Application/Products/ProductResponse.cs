@@ -9,6 +9,6 @@ public sealed record ProductResponse(
     bool IsOnline, IReadOnlyList<Guid> ImageIds, string? Slug, Guid? CategoryId)
 {
     internal static ProductResponse From(Product product, Access access) =>
-        new(product.Id, product.ProductTypeId, product.Name, product.Attributes, [.. product.Variants.Select(v => VariantResponse.From(v, access))],
+        new(product.Id, product.ProductTypeId, product.Name, product.Attributes, [.. product.Variants.OrderBy(v => v.Position).Select(v => VariantResponse.From(v, access))],
             product.Description, product.IsOnline, product.ImageIds, product.Slug, product.CategoryId);
 }

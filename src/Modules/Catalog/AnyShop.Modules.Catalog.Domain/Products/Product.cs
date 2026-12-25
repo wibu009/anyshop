@@ -172,7 +172,7 @@ public sealed class Product
         {
             var sku = OptionValues.Sku(Sku, values, taken);
             taken.Add(sku);
-            _variants.Add(new Variant(this, sku, values, price));
+            _variants.Add(new Variant(this, sku, values, price, _variants.Count));
         }
 
         UpdateSearch();

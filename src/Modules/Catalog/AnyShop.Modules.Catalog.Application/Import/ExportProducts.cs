@@ -47,7 +47,7 @@ internal sealed class ExportProductsQueryHandler(IReadDb db) : IQueryHandler<Exp
         var rows = new List<Workbook.Row> { new([.. fields.Select(f => Text(ImportFields.All.First(a => a.Field == f).Heading)), .. own.Select(Text)], 1) };
         foreach (var product in products)
         {
-            foreach (var variant in product.Variants.Where(v => !v.IsArchived).OrderBy(v => v.Id))
+            foreach (var variant in product.Variants.Where(v => !v.IsArchived).OrderBy(v => v.Position))
             {
                 rows.Add(new Workbook.Row([.. fields.Select(f => Show(f, product, variant, categories)), .. own.Select(name => ShowOwn(name, product, variant))]));
             }

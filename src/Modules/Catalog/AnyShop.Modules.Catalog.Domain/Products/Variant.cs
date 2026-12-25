@@ -11,7 +11,7 @@ public sealed class Variant
     {
     }
 
-    internal Variant(Product product, string sku, IReadOnlyDictionary<string, string> optionValues, decimal price)
+    internal Variant(Product product, string sku, IReadOnlyDictionary<string, string> optionValues, decimal price, int position)
     {
         Id = Guid.CreateVersion7();
         ProductId = product.Id;
@@ -19,6 +19,7 @@ public sealed class Variant
         Sku = sku;
         OptionValues = optionValues;
         Price = price;
+        Position = position;
     }
 
     public Guid Id { get; private set; }
@@ -32,6 +33,9 @@ public sealed class Variant
     /// <summary>The value of each option by its key, such as size M.</summary>
     public IReadOnlyDictionary<string, string> OptionValues { get; private set; } = ReadOnlyDictionary<string, string>.Empty;
     public decimal Price { get; private set; }
+
+    /// <summary>The order in which people entered them, such as S, M, L.</summary>
+    public int Position { get; private set; }
 
     /// <summary>
     /// Moving average cost of one piece across the shop (rule 4.2). Inventory keeps it up to date. Pieces with a

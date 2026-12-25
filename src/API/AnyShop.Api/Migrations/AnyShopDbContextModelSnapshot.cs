@@ -658,6 +658,10 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("jsonb")
                         .HasColumnName("option_values");
 
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
                     b.Property<decimal>("Price")
                         .HasPrecision(28, 4)
                         .HasColumnType("numeric(28,4)")
