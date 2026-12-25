@@ -7,10 +7,15 @@ These controls protect against stolen accounts. They do not protect a shop whose
 ## How people sign in
 
 - A **passkey** is the normal way in. It proves the person and the device, and does not work on a fake page. Once an account has one, its password alone is not enough.
+- For a device without passkeys there is an **authenticator app**: a code of 6 digits after the password. A fake page can ask for such a code, so a passkey stays the better way. If an account has both, the app opens it, but only the passkey confirms a sensitive change. Each code counts once. Wrong codes count like wrong passwords, but the password then stops working for twice as long every time, up to a day, until the right person signs in. The owner hears that somebody knows the password.
+- Setting up the app also makes 10 **recovery codes** for a lost phone. Each works once, and the person gets a message about it. The key of the app and these codes are shown once, to the person who sets it up. The server keeps the key encrypted, because it needs it for every code, and only hashes of the recovery codes.
+- The owner can demand a second step for a **role**. Whoever has the role and no second step can do nothing else until they add one, except for what everybody with an account can read, such as the names of products. There are no codes by SMS or email: a phone number can be taken over, and whoever has the mailbox has both.
+- A new password must not be one of the 30,000 most common words and passwords, also not with numbers around it, and must not contain the name or the address of the account. This also holds for the owner's password in the settings of the server.
+- Everybody sees where their account is **signed in** and can end each session. The account gets a message about a sign-in on a new device. A session ends after at most 12 hours without a click, also if the page stays open, and after 30 days in any case. The server keeps the network address of a session for 180 days after its last use. The kind of browser also stays in messages and in the audit log.
 - After 10 wrong passwords in a row, the password of that account stops working for 15 minutes, and the owner gets a message. Passkeys and open sessions go on working. An owner with only a password can be kept from signing in this way, which is one more reason to add a passkey.
 - The keys that protect the session cookies are in the database, encrypted with `Secrets:Key`. With another `Secrets:Key`, everybody signs in again.
 - Access is loaded again for every request. Closing an account, changing a role or ending the sessions counts from the next click.
-- A **confirmation** is a new passkey check, or the password while an account has no passkey. It lasts 5 minutes. Without it, an open session cannot change staff, roles, sign-in, keys of AI assistants and AI workers, or security settings. Closing an account is the one exception, because it has to be quick.
+- A **confirmation** is a new passkey check, or while an account has no passkey, the password with a code if there is an authenticator app. Signing in with a passkey or a code counts as one. It lasts 5 minutes. Without it, an open session cannot change staff, roles, sign-in, keys of AI assistants and AI workers, or security settings. Closing an account is the one exception, because it has to be quick.
 
 ## Stolen admin account
 
@@ -18,12 +23,12 @@ The most valuable target is where the money goes.
 
 - Changing a payout account, gateway key or refund limit requires a fresh passkey check, waits 24 hours, and notifies the owner through a separate channel with a cancel link.
 - Adding another payout account or gateway counts as a change. During first setup, before the shop opens, there is no delay. Turning a gateway off is always immediate.
-- Changing the owner's sign-in or notification channel has the same delay, and the old channel is notified. Removing a lost device works at once, except for the last passkey.
+- Changing the owner's sign-in or notification channel has the same delay, and the old channel is notified. So has a new authenticator app, because it would lock out the real owner. Removing a lost device works at once, except for the last passkey, and for the app if there is no passkey.
 - The 24 hours count from the moment the message left the server. If no message can be sent, the change waits for up to 7 days.
 - The shop counts as open after its first sale. A stricter limit never waits.
 - Cancelling a waiting change also signs out the account that asked for it. The link in the message works without signing in.
 - All cash refunds together have an optional limit in 24 hours, which also holds for the owner.
-- Saved secrets can be replaced or removed but never viewed. The one exception is a new access key for an AI assistant or an AI worker: AnyShop makes it, shows it once, and keeps only a hash.
+- Saved secrets can be replaced or removed but never viewed. The one exception is a new access key for an AI assistant or an AI worker: AnyShop makes it, shows it once, and keeps only a hash. The authenticator app of a person is another, as described above.
 - Admins cannot permanently delete orders, payments or audit records through the application.
 - Bulk customer exports require a fresh passkey check and notify the owner.
 

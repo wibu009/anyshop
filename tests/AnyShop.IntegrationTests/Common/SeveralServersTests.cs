@@ -164,7 +164,7 @@ public sealed class SeveralServersTests : IAsyncLifetime
         using var client = server.CreateBrowser();
         var answer = await client.PostAsJsonAsync("/api/auth/sign-in", new { email = ShopFactory.OwnerEmail, password = ShopFactory.OwnerPassword });
         answer.EnsureSuccessStatusCode();
-        return answer.Headers.GetValues("Set-Cookie").Single().Split(';')[0];
+        return answer.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith("anyshop=", StringComparison.Ordinal)).Split(';')[0];
     }
 
     private static HttpClient Browser(ShopFactory server, string cookie)

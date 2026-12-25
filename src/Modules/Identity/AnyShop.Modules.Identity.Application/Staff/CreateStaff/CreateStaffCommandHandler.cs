@@ -19,7 +19,7 @@ internal sealed class CreateStaffCommandHandler(
     public async Task<Result<StaffResponse>> HandleAsync(CreateStaffCommand command, CancellationToken ct)
     {
         var checks = new InputChecks();
-        Password.Check(checks, command.Password, "password");
+        Password.Check(checks, command.Password, "password", command.Email, command.Name);
         if (checks.Error is { } error)
         {
             return error;
@@ -42,7 +42,7 @@ internal sealed class CreateStaffCommandHandler(
             return created.Error;
         }
 
-        var response = StaffResponse.From(created.Value, hasPasskey: false);
+        var response = StaffResponse.From(created.Value, hasPasskey: false, hasAuthenticator: false);
         users.Add(created.Value);
         audit.Record(AccountEvents.For(created.Value, "created", $"Created the account {response.Email}") with { After = response });
         await messages.TellOwnerAsync("A new account", $"The account {response.Email} was created in your shop. If you did not do this, close it "

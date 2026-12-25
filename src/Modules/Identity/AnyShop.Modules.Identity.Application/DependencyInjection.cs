@@ -3,7 +3,9 @@ using AnyShop.Common.Application;
 using AnyShop.Common.Application.Access;
 using AnyShop.Modules.Identity.Application.Accounts;
 using AnyShop.Modules.Identity.Application.Auditing;
+using AnyShop.Modules.Identity.Application.Authenticators;
 using AnyShop.Modules.Identity.Application.Security;
+using AnyShop.Modules.Identity.Application.Sessions;
 using AnyShop.Modules.Identity.Application.Staff;
 using AnyShop.Modules.Identity.Application.Users;
 using AnyShop.Modules.Identity.Application.Workers;
@@ -23,6 +25,8 @@ public static class DependencyInjection
             .AddScoped<IPayoutAccount, PayoutAccountReader>()
             .AddScoped<IColleagues, Colleagues>()
             .AddScoped<PasswordCheck>()
+            .AddScoped<SecondStep>()
+            .AddScoped<SessionDesk>()
             .AddScoped<OwnAccount>()
             .AddScoped<IOwnerRecovery, OwnerRecovery>()
             .AddScoped<SecurityMessages>()

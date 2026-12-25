@@ -11,6 +11,9 @@ public sealed class User
 
     public static readonly TimeSpan LockTime = TimeSpan.FromMinutes(15);
 
+    /// <summary>One in 300,000 codes is right by chance, so there must not be many tries in a month.</summary>
+    public static readonly TimeSpan LongestLockTime = TimeSpan.FromDays(1);
+
     private User()
     {
     }
@@ -40,6 +43,9 @@ public sealed class User
     public int SessionVersion { get; private set; }
     public int FailedSignIns { get; private set; }
     public DateTimeOffset? LockedUntil { get; private set; }
+
+    /// <summary>How often wrong codes have locked the password since the last sign-in. Whoever types them knows the password.</summary>
+    public int LocksByCodes { get; private set; }
 
     /// <summary>Wrong passwords in a row in an open session.</summary>
     public int FailedConfirmations { get; private set; }
@@ -118,7 +124,7 @@ public sealed class User
 
     public void ChangePassword(string passwordHash)
     {
-        (PasswordHash, MustChangePassword, FailedSignIns, FailedConfirmations, LockedUntil) = (passwordHash, false, 0, 0, null);
+        (PasswordHash, MustChangePassword, FailedSignIns, FailedConfirmations, LocksByCodes, LockedUntil) = (passwordHash, false, 0, 0, 0, null);
         EndSessions();
     }
 
@@ -160,9 +166,24 @@ public sealed class User
         return true;
     }
 
+    /// <summary>Like a wrong password, but the time doubles with every lock until the right person signs in.</summary>
+    /// <returns>For how long the password stops working, if this was one wrong code too many.</returns>
+    public TimeSpan? FailCode(DateTimeOffset now)
+    {
+        if (!FailSignIn(now))
+        {
+            return null;
+        }
+
+        var time = LockTime * Math.Pow(2, Math.Min(LocksByCodes++, 10));
+        time = time < LongestLockTime ? time : LongestLockTime;
+        LockedUntil = now + time;
+        return time;
+    }
+
     public void PassConfirmation() => FailedConfirmations = 0;
 
-    public void PassSignIn() => (FailedSignIns, LockedUntil) = (0, null);
+    public void PassSignIn() => (FailedSignIns, LocksByCodes, LockedUntil) = (0, 0, null);
 
     private void Assign(StaffWork work) =>
         (RoleId, AllLocations, LocationIds) = (work.RoleId, work.AllLocations, work.AllLocations ? [] : work.LocationIds);

@@ -8,6 +8,8 @@ public enum ChangeKind
     OwnerPassword,
     OwnerPasskeyAdded,
     LastOwnerPasskeyRemoved,
+    OwnerAuthenticatorAdded,
+    OwnerAuthenticatorRemoved,
     PayoutAccount,
 
     /// <summary>The keys of a payment gateway. The payments module applies it.</summary>

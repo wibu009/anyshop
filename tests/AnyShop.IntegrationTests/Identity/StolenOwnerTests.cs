@@ -340,6 +340,9 @@ public sealed class StolenOwnerTests : IAsyncLifetime
     {
         var thief = await SignInAsync();
         await thief.AddPasskeyAsync(new SoftwareAuthenticator(), "Thief");
+        // An app that a thief has could be in place already.
+        await _shop.Database.ExecuteAsync(
+            $"INSERT INTO authenticators (user_id, sealed_key, last_step, recovery_code_hashes, added_at) SELECT id, 'x', 0, '{{}}', now() FROM users WHERE email = '{ShopFactory.OwnerEmail}'");
         await using (var scope = _shop.Factory.Services.CreateAsyncScope())
         {
             await scope.ServiceProvider.GetRequiredService<IOwnerRecovery>().RecoverAsync(CancellationToken.None);

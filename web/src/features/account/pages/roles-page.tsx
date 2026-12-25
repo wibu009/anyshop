@@ -15,6 +15,7 @@ function RoleForm({ initial, permissions, onSaved }: { initial?: Role; permissio
   const [chosen, setChosen] = useState(initial?.permissions ?? [])
   const [maxDiscountPercent, setMaxDiscountPercent] = useState(initial?.maxDiscountPercent ?? '0')
   const [maxRefund, setMaxRefund] = useState(initial?.maxRefund ?? '')
+  const [needsSecondStep, setNeedsSecondStep] = useState(initial?.needsSecondStep ?? false)
   const { busy, error, run, dialog } = useSensitiveAction()
   return (
     <>
@@ -23,7 +24,7 @@ function RoleForm({ initial, permissions, onSaved }: { initial?: Role; permissio
         onSubmit={(e) => {
           e.preventDefault()
           void run(async () => {
-            const role = { name, permissions: chosen, maxDiscountPercent, maxRefund: maxRefund || null }
+            const role = { name, permissions: chosen, maxDiscountPercent, maxRefund: maxRefund || null, needsSecondStep }
             if (initial) await api.put<Role>(`/roles/${initial.id}`, role)
             else await api.post<Role>('/roles', role)
             await onSaved()
@@ -56,6 +57,13 @@ function RoleForm({ initial, permissions, onSaved }: { initial?: Role; permissio
         <Field label={t('Most cash to pay back for one order (empty for no limit)')} error={fieldError(error, 'maxRefund')}>
           <MoneyInput value={maxRefund} onChange={setMaxRefund} />
         </Field>
+        <p>
+          <label>
+            <input type="checkbox" checked={needsSecondStep} onChange={(e) => setNeedsSecondStep(e.target.checked)} />{' '}
+            {t('Needs a passkey or an authenticator app')}
+          </label>
+          <small className="muted">{t('Good for everybody who pays money back or changes prices. Whoever has none can do nothing else until they add one, also in the middle of a day.')}</small>
+        </p>
         <button disabled={busy}>{initial ? t('Save role') : t('Create role')}</button>
         <ErrorBox error={error} />
       </form>
@@ -80,6 +88,7 @@ export function RolesPage() {
               <th>{t('May do')}</th>
               <th className="number">{t('Largest discount')}</th>
               <th className="number">{t('Largest refund')}</th>
+              <th>{t('Second step')}</th>
               <th />
             </tr>
           </thead>
@@ -90,6 +99,7 @@ export function RolesPage() {
                 <td>{r.permissions.map((p) => permissionNames[p] ?? p).join('; ') || t('Nothing')}</td>
                 <td className="number">{formatNumber(r.maxDiscountPercent)}%</td>
                 <td className="number">{r.maxRefund ? formatMoney(r.maxRefund, shopCurrency()) : t('No limit')}</td>
+                <td>{r.needsSecondStep ? t('Needed') : t('Optional')}</td>
                 <td>
                   <button type="button" className="secondary" aria-label={t('Edit {name}', { name: r.name })} onClick={() => setEditing(r)}>
                     {t('Edit')}

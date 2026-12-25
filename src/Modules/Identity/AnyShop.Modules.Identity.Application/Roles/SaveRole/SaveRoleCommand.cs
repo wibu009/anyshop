@@ -7,4 +7,4 @@ namespace AnyShop.Modules.Identity.Application.Roles.SaveRole;
 [OwnerOnly]
 [Confirmed]
 public sealed record SaveRoleCommand(
-    Guid? Id, string? Name, List<string>? Permissions, decimal? MaxDiscountPercent, decimal? MaxRefund) : ICommand<RoleResponse>;
+    Guid? Id, string? Name, List<string>? Permissions, decimal? MaxDiscountPercent, decimal? MaxRefund, bool NeedsSecondStep = false) : ICommand<RoleResponse>;

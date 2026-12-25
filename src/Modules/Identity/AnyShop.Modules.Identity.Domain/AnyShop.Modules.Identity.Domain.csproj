@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="../../../Common/AnyShop.Common.Domain/AnyShop.Common.Domain.csproj" />
+    <EmbeddedResource Include="Users/common-passwords.bin" LogicalName="common-passwords.bin" />
   </ItemGroup>
 </Project>

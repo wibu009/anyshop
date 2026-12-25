@@ -60,9 +60,9 @@ internal sealed class AccountSeeder(
             throw new InvalidOperationException("Owner:Email uses an address that is reserved for AI agents.");
         }
 
-        if (settings.OwnerPassword.Length < Password.MinLength)
+        if (Password.FindProblem(settings.OwnerPassword, email, name: null) is { } problem)
         {
-            throw new InvalidOperationException($"Owner:Password needs at least {Password.MinLength} characters.");
+            throw new InvalidOperationException($"Owner:Password cannot be used. {problem}");
         }
 
         users.Add(User.CreateOwner(email, passwords.Hash(settings.OwnerPassword)));
@@ -77,7 +77,7 @@ internal sealed class AccountSeeder(
         Add("Stock keeper", 0, [Permission.ReceiveGoods, Permission.AdjustStock, Permission.ViewLedger, Permission.ManageProducts]);
 
         void Add(string name, decimal maxDiscountPercent, Permission[] permissions) =>
-            roles.Add(Role.Create(name, [.. permissions.Select(p => p.ToString())], maxDiscountPercent, maxRefund: null, currency).Value);
+            roles.Add(Role.Create(name, [.. permissions.Select(p => p.ToString())], maxDiscountPercent, maxRefund: null, needsSecondStep: false, currency).Value);
     }
 
     private async Task CreateAiAccountsAsync(CancellationToken ct)

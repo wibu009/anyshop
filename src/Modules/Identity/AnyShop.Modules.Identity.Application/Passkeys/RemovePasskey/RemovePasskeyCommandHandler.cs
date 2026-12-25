@@ -3,6 +3,7 @@ using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Identity.Application.Abstractions;
+using AnyShop.Modules.Identity.Application.Sessions;
 using AnyShop.Modules.Identity.Application.Security;
 using AnyShop.Modules.Identity.Application.Users;
 using AnyShop.Modules.Identity.Contracts;
@@ -18,7 +19,7 @@ namespace AnyShop.Modules.Identity.Application.Passkeys.RemovePasskey;
 /// </summary>
 internal sealed class RemovePasskeyCommandHandler(
     IPasskeyRepository stored, OwnAccount account, SensitiveChanges changes, SecurityMessages messages, IAuditLog audit,
-    ICurrentAccess access, IUserSession session)
+    ICurrentAccess access, SessionDesk sessions)
     : ICommandHandler<RemovePasskeyCommand, ChangeOutcome>
 {
     public async Task<Result<ChangeOutcome>> HandleAsync(RemovePasskeyCommand command, CancellationToken ct)
@@ -55,7 +56,7 @@ internal sealed class RemovePasskeyCommandHandler(
         }
 
         user.EndSessions();
-        await session.StartAsync(user, access.Get().Confirmation);
+        await sessions.ContinueAsync(user, access.Get().Confirmation, ct);
         return ChangeOutcome.Applied;
     }
 }

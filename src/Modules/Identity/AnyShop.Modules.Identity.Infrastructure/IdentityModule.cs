@@ -9,17 +9,21 @@ using AnyShop.Modules.Identity.Application.Security;
 using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Identity.Domain.Assistants;
 using AnyShop.Modules.Identity.Domain.Auditing;
+using AnyShop.Modules.Identity.Domain.Authenticators;
 using AnyShop.Modules.Identity.Domain.Passkeys;
 using AnyShop.Modules.Identity.Domain.Roles;
 using AnyShop.Modules.Identity.Domain.Security;
+using AnyShop.Modules.Identity.Domain.Sessions;
 using AnyShop.Modules.Identity.Domain.Users;
 using AnyShop.Modules.Identity.Domain.Workers;
 using AnyShop.Modules.Identity.Infrastructure.Assistants;
 using AnyShop.Modules.Identity.Infrastructure.Auditing;
 using AnyShop.Modules.Identity.Infrastructure.Authentication;
+using AnyShop.Modules.Identity.Infrastructure.Authenticators;
 using AnyShop.Modules.Identity.Infrastructure.Passkeys;
 using AnyShop.Modules.Identity.Infrastructure.Roles;
 using AnyShop.Modules.Identity.Infrastructure.Security;
+using AnyShop.Modules.Identity.Infrastructure.Sessions;
 using AnyShop.Modules.Identity.Infrastructure.Users;
 using AnyShop.Modules.Identity.Infrastructure.Workers;
 using Microsoft.AspNetCore.Authentication;
@@ -68,6 +72,8 @@ public static class IdentityModule
             .AddScoped<IUserRepository, UserRepository>()
             .AddScoped<IRoleRepository, RoleRepository>()
             .AddScoped<IPasskeyRepository, PasskeyRepository>()
+            .AddScoped<IAuthenticatorRepository, AuthenticatorRepository>()
+            .AddScoped<ISessionRepository, SessionRepository>()
             .AddScoped<ISecurityRepository, SecurityRepository>()
             .AddScoped<INotificationQueue, SecurityRepository>()
             .AddScoped<IAiAssistantRepository, AiAssistantRepository>()

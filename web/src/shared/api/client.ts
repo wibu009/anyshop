@@ -32,13 +32,18 @@ export const noAnswerEvent = 'anyshop:no-answer'
 /** When a line is dead but the network looks fine, a browser would wait for minutes. */
 const patience = 30_000
 
+/** Pages look for news by themselves. After some minutes without a click, that must not keep somebody signed in. */
+let lastInput = Date.now()
+for (const sign of ['pointerdown', 'keydown']) window.addEventListener(sign, () => (lastInput = Date.now()), { capture: true, passive: true })
+const isIdle = () => Date.now() - lastInput > 5 * 60_000
+
 async function request<T>(method: string, path: string, body?: unknown, timeout = patience, asFile = false): Promise<T> {
   let response: Response
   let data: unknown
   try {
     response = await fetch(`/api${path}`, {
       method,
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+      headers: { ...(body !== undefined && { 'Content-Type': 'application/json' }), ...(isIdle() && { 'X-Idle': '1' }) },
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(timeout),
     })

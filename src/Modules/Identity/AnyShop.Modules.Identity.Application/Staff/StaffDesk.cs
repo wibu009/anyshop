@@ -1,4 +1,5 @@
 using AnyShop.Common.Application.Data;
+using AnyShop.Modules.Identity.Domain.Authenticators;
 using AnyShop.Modules.Identity.Domain.Passkeys;
 using AnyShop.Modules.Identity.Domain.Users;
 using Microsoft.EntityFrameworkCore;
@@ -13,5 +14,6 @@ internal sealed class StaffDesk(IUserRepository users, IReadDb db)
         await users.LockAsync(id, ct) is { IsOwner: false, IsSample: false } user ? user : null;
 
     public async Task<StaffResponse> ShowAsync(User user, CancellationToken ct) =>
-        StaffResponse.From(user, await db.Query<Passkey>().AnyAsync(p => p.UserId == user.Id, ct));
+        StaffResponse.From(user, await db.Query<Passkey>().AnyAsync(p => p.UserId == user.Id, ct),
+            await db.Query<Authenticator>().AnyAsync(a => a.UserId == user.Id, ct));
 }

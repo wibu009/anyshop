@@ -29,7 +29,7 @@ internal sealed class SaveRoleCommandHandler(IRoleRepository roles, IAuditLog au
             }
 
             (before, role) = (RoleResponse.From(existing), existing);
-            var changed = role.Change(command.Name, command.Permissions, command.MaxDiscountPercent, command.MaxRefund, currency);
+            var changed = role.Change(command.Name, command.Permissions, command.MaxDiscountPercent, command.MaxRefund, command.NeedsSecondStep, currency);
             if (!changed.IsSuccess)
             {
                 return changed.Error;
@@ -37,7 +37,7 @@ internal sealed class SaveRoleCommandHandler(IRoleRepository roles, IAuditLog au
         }
         else
         {
-            var created = Role.Create(command.Name, command.Permissions, command.MaxDiscountPercent, command.MaxRefund, currency);
+            var created = Role.Create(command.Name, command.Permissions, command.MaxDiscountPercent, command.MaxRefund, command.NeedsSecondStep, currency);
             if (!created.IsSuccess)
             {
                 return created.Error;

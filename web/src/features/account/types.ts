@@ -32,6 +32,19 @@ export interface User {
   locationIds: string[] | null
   hasPasskey: boolean
   mustChangePassword: boolean
+  /** null without an authenticator app. With one, its code belongs to the password. */
+  authenticator: { addedAt: string; recoveryCodesLeft: number } | null
+  /** The role asks for a passkey or an authenticator app, and there is none yet. */
+  mustAddSecondStep: boolean
+}
+
+export interface Session {
+  id: string
+  device: string
+  address: string | null
+  createdAt: string
+  lastUsedAt: string
+  isCurrent: boolean
 }
 
 export interface Passkey {
@@ -52,6 +65,7 @@ export interface Role {
   permissions: string[]
   maxDiscountPercent: Decimal
   maxRefund: Decimal | null
+  needsSecondStep: boolean
 }
 
 export interface Roles {
@@ -69,6 +83,7 @@ export interface Staff {
   isDisabled: boolean
   mustChangePassword: boolean
   hasPasskey: boolean
+  hasAuthenticator: boolean
 }
 
 export interface PendingChange {

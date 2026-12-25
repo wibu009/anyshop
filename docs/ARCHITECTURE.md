@@ -160,6 +160,7 @@ The rules behind these tables are in [BUSINESS_RULES.md](BUSINESS_RULES.md). Tab
 | `media_files`, `media_contents` | Pictures and their description. In the database, so one backup holds everything | M5 |
 | `cash_shifts`, `cash_movements` | Opening float, expected and counted cash, and cash added or removed | M3 |
 | `users`, `roles`, `passkeys` | Accounts, what they may do and where, and the public half of their passkeys | M4 |
+| `authenticators`, `sessions` | Encrypted keys of authenticator apps with the hashes of recovery codes, and the browsers in which people are signed in | M30 |
 | `shop_security`, `pending_changes`, `notifications` | Security settings, changes that wait, and messages to the owner | M4 |
 | `configuration_versions` | Every published configuration, complete, append-only | M2 |
 | `configuration_drafts` | Changes, revision, approval | M2 |

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using AnyShop.Modules.Identity.Application.Security;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,6 +12,9 @@ internal sealed partial class SecurityWorkerService(IServiceScopeFactory scopes,
 {
     private static readonly TimeSpan Pause = TimeSpan.FromSeconds(5);
 
+    private static readonly TimeSpan BetweenCleanings = TimeSpan.FromHours(1);
+    private readonly Stopwatch _sinceCleaning = new();
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         while (!stoppingToken.IsCancellationRequested)
@@ -18,6 +22,11 @@ internal sealed partial class SecurityWorkerService(IServiceScopeFactory scopes,
             // Apart from each other, so a change that fails never keeps a warning from being sent.
             await TryAsync(SendMessagesAsync, stoppingToken);
             await TryAsync(ApplyChangesAsync, stoppingToken);
+            if (!_sinceCleaning.IsRunning || _sinceCleaning.Elapsed > BetweenCleanings)
+            {
+                _sinceCleaning.Restart();
+                await TryAsync(ForgetOldSessionsAsync, stoppingToken);
+            }
 
             try
             {
@@ -51,6 +60,12 @@ internal sealed partial class SecurityWorkerService(IServiceScopeFactory scopes,
     {
         await using var scope = scopes.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<ISecurityWorker>().ApplyDueChangesAsync(ct);
+    }
+
+    private async Task ForgetOldSessionsAsync(CancellationToken ct)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<ISecurityWorker>().ForgetOldSessionsAsync(ct);
     }
 
     private async Task SendMessagesAsync(CancellationToken ct)

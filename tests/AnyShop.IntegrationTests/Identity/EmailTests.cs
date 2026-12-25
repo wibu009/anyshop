@@ -24,6 +24,7 @@ public sealed class EmailTests
             },
         };
         var owner = await factory.SignInAsync();
+        Assert.Contains("new device", await ReceiveAsync(server));
         await owner.ConfirmAsync();
         await owner.AddPasskeyAsync(new SoftwareAuthenticator());
         Assert.Contains("A security setting changed", await ReceiveAsync(server));

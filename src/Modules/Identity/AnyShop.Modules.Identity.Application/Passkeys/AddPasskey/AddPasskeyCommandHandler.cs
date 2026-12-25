@@ -3,6 +3,7 @@ using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Identity.Application.Abstractions;
+using AnyShop.Modules.Identity.Application.Sessions;
 using AnyShop.Modules.Identity.Application.Security;
 using AnyShop.Modules.Identity.Application.Users;
 using AnyShop.Modules.Identity.Contracts;
@@ -14,7 +15,7 @@ namespace AnyShop.Modules.Identity.Application.Passkeys.AddPasskey;
 
 internal sealed class AddPasskeyCommandHandler(
     IPasskeys passkeys, IPasskeyRepository stored, OwnAccount account, SensitiveChanges changes, IAuditLog audit,
-    IUserSession session, TimeProvider clock) : ICommandHandler<AddPasskeyCommand, ChangeOutcome>
+    SessionDesk sessions, TimeProvider clock) : ICommandHandler<AddPasskeyCommand, ChangeOutcome>
 {
     private const int MaxPasskeys = 10;
 
@@ -66,7 +67,7 @@ internal sealed class AddPasskeyCommandHandler(
         }
 
         // Making the passkey also proved who the person is, so the next change does not ask again.
-        await session.StartAsync(user, new Confirmation(clock.GetUtcNow(), WithPasskey: true));
+        await sessions.ContinueAsync(user, new Confirmation(clock.GetUtcNow(), WithPasskey: true), ct);
         return ChangeOutcome.Applied;
     }
 }
