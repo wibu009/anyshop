@@ -122,6 +122,9 @@ export function MomentInput({ id, value, onChange }: { id: string; value: string
   return <input id={id} type="datetime-local" value={value && toWall(new Date(value))} onChange={(e) => onChange(e.target.value ? toMoment(fromWall(e.target.value)) : '')} />
 }
 
+/** Up to three short words are all in sight at once. */
+const isShort = (field: Field) => (field.choices?.length ?? 9) <= 3 && field.choices!.reduce((sum, c) => sum + say(c.name).length + 4, 0) <= 38
+
 /** The input follows from the kind of field, so something new on the server needs no change here. */
 function FieldInput(props: Props) {
   const { field, value, types, onChange } = props
@@ -159,6 +162,17 @@ function FieldInput(props: Props) {
       case 'YesNo':
         return <input id={id} type="checkbox" checked={value === true} onChange={(e) => onChange(e.target.checked)} />
       case 'Choice':
+        if (isShort(field))
+          return (
+            <span className="segments" role="radiogroup" aria-label={say(field.name)}>
+              {field.choices!.map((choice) => (
+                <label key={choice.value}>
+                  <input type="radio" name={id} value={choice.value} checked={text === choice.value} onChange={() => onChange(choice.value)} />
+                  <span>{say(choice.name)}</span>
+                </label>
+              ))}
+            </span>
+          )
         return (
           <select id={id} value={text} onChange={(e) => onChange(e.target.value)}>
             {field.choices?.map((choice) => (
@@ -201,7 +215,7 @@ function FieldInput(props: Props) {
   }
   return (
     <div className="design-field" data-kind={field.kind}>
-      <label htmlFor={id}>{say(field.name)}</label>
+      <label htmlFor={field.kind === 'Choice' && isShort(field) ? undefined : id}>{say(field.name)}</label>
       {input()}
       {field.description && <small className="muted">{say(field.description)}</small>}
     </div>

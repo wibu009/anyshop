@@ -77,7 +77,7 @@ test('work that is not saved survives a change of the AI', async ({ page }) => {
   await page.goto(`/admin/#/design/${draft.id}`)
   await page.getByRole('button', { name: 'Pages', exact: true }).click()
   await page.getByLabel('Page', { exact: true }).selectOption(`ai-${id}`)
-  await page.getByText('About this page').click()
+  await page.getByRole('button', { name: 'About this page' }).click()
   await page.getByLabel('Title', { exact: true }).fill('My own title')
   const other = await page.request.put(`/api/configuration/drafts/${draft.id}`, { data: { title: 'x', revision: 1, changes: [{ section: 'pages', key: `ai-${id}`, value: { title: 'From somebody else', blocks: [] } }] } })
   expect(other.status()).toBe(200)

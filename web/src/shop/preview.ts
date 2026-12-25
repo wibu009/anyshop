@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { startOverlay } from './edit-overlay'
 import { navigate } from './router'
 import type { Front, FrontPage } from './types'
 
@@ -10,28 +11,29 @@ export interface DraftFront {
 
 export const isPreview = new URLSearchParams(window.location.search).has('preview') && window.parent !== window
 
+/** Marks a text that can be changed right on the page. Visitors get nothing of it. */
+export const editable = (field: string) => (isPreview ? { 'data-text': field } : {})
+
 /** In the designer, the shop shows the draft that is on the screen, before anything is saved. */
 export function usePreview() {
   const [draft, setDraft] = useState<DraftFront>()
   useEffect(() => {
     if (!isPreview) return
-    const receive = (e: MessageEvent<{ type?: string; draft?: DraftFront; path?: string; block?: number }>) => {
+    const send = (message: object) => window.parent.postMessage({ ...message, path: window.location.pathname }, window.location.origin)
+    const overlay = startOverlay(send)
+    const receive = (e: MessageEvent<{ type?: string; draft?: DraftFront; path?: string; block?: number | null; names?: Record<string, string>; isFull?: boolean }>) => {
       // Only the designer of the same shop may show something here.
       if (e.origin !== window.location.origin || e.source !== window.parent) return
       if (e.data.type === 'draft' && e.data.draft) setDraft(e.data.draft)
       if (e.data.type === 'go' && e.data.path) navigate(e.data.path, true)
-      if (e.data.type === 'show-block') {
-        document.querySelector(`.block[data-index="${e.data.block}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-      }
-    }
-    // A click on a block selects it in the designer.
-    const select = (e: MouseEvent) => {
-      const block = (e.target as Element).closest<HTMLElement>('.block')
-      if (block) window.parent.postMessage({ type: 'select-block', block: Number(block.dataset.index), path: window.location.pathname }, window.location.origin)
+      if (e.data.type === 'names' && e.data.names) overlay.names(e.data.names, e.data.isFull ?? false)
+      // A block that was just added is on the page a moment later.
+      if (e.data.type === 'show-block') setTimeout(() => overlay.choose(e.data.block ?? undefined), 30)
     }
     // Pieces of a canvas can be dragged. Only the designer decides what that means for the draft.
     const grab = (e: PointerEvent) => {
-      const target = e.target as Element
+      const target = e.target as HTMLElement
+      if (target.isContentEditable) return
       const piece = target.closest<HTMLElement>('[data-item]')
       const canvas = piece?.closest<HTMLElement>('[data-canvas]')
       const block = canvas?.closest<HTMLElement>('.block')
@@ -61,7 +63,7 @@ export function usePreview() {
         const stop = (c: MouseEvent) => (c.preventDefault(), c.stopPropagation())
         window.addEventListener('click', stop, { capture: true, once: true })
         setTimeout(() => window.removeEventListener('click', stop, true))
-        window.parent.postMessage({ type: 'move-item', block: Number(block.dataset.index), item: Number(piece.dataset.item), change: moved, path: window.location.pathname }, window.location.origin)
+        send({ type: 'move-item', block: Number(block.dataset.index), item: Number(piece.dataset.item), change: moved })
       }
       window.addEventListener('pointermove', move)
       window.addEventListener('pointerup', drop)
@@ -69,11 +71,10 @@ export function usePreview() {
     }
     window.addEventListener('message', receive)
     document.addEventListener('pointerdown', grab)
-    document.addEventListener('click', select, true)
     window.parent.postMessage({ type: 'ready' }, window.location.origin)
     return () => {
       window.removeEventListener('message', receive)
-      document.removeEventListener('click', select, true)
+      overlay.stop()
       document.removeEventListener('pointerdown', grab)
     }
   }, [])

@@ -42,7 +42,7 @@ public sealed record BlockDefinition(string Type, string Name, string Descriptio
 
     public static readonly IReadOnlyList<BlockDefinition> All =
     [
-        Block("hero", "Opening", "The first thing visitors see.",
+        Block("hero", "Welcome", "The first thing visitors see.",
             Line("eyebrow", "Small line above", 60), Line("title", "Title"), new TextField("text", "Text", "Content", "", 400, IsLong: true),
             Line("button", "Button", 40), Link(), Line("button2", "Second button", 40), Link("link2", "Second button leads to"), Image(),
             Pick("layout", "Layout", ("right", "Picture right"), ("left", "Picture left"), ("cover", "Text on the picture"), ("center", "Centered, picture below"), ("window", "In a colored window"), ("poster", "A huge title, the picture below"), ("type", "Only very large text")),

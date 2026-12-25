@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { loadLanguage } from '../shared/i18n/language'
 import './admin.css'
+import './studio.css'
 
 await loadLanguage()
 const { App } = await import('./app')

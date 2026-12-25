@@ -9,8 +9,9 @@ namespace AnyShop.Modules.Storefront.Application.Design.GetDesignFields;
 [Requires(Permission.PrepareConfiguration)]
 public sealed record GetDesignFieldsQuery : IQuery<DesignFieldsResponse>;
 
+/// <param name="MostBlocks">So many fit on one page.</param>
 public sealed record DesignFieldsResponse(IReadOnlyList<FieldResponse> Theme, IReadOnlyList<FieldResponse> Page, IReadOnlyList<FieldResponse> Event,
-    IReadOnlyList<BlockResponse> Blocks);
+    IReadOnlyList<BlockResponse> Blocks, int MostBlocks);
 
 public sealed record BlockResponse(string Type, string Name, string Description, IReadOnlyList<FieldResponse> Fields);
 

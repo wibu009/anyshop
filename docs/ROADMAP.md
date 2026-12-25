@@ -251,6 +251,28 @@ The goal is one thin, working path. It may look plain.
 
 **Acceptance check:** a shop brings 500 products with variants from a file with some mistakes, sees every mistake with its line, corrects them, imports the file twice without a duplicate, and prints labels that the counter can scan.
 
+## Milestone 25: A studio for the web shop
+
+- [x] The designer has the whole screen: tools on the left, the real shop on the right, on a phone, a tablet or a computer
+- [x] Changes right on the page: click a text and write, move, copy and remove a block, add one exactly there
+- [x] Blocks and ready pages are chosen by a picture, looks by a small shop, and the list is sorted by dragging
+- [x] Ready shops and pages begin in the language of the person who chooses them
+
+**Fits with:** drafts, approvals and versions, events and their start pages, the AI that designs, undo, and work that is not saved.
+
+**Acceptance check:** somebody who has never seen the designer takes a ready page, changes a title on the page itself, puts a block between two others and changes their order, without reading a manual and also on a phone.
+
+## Milestone 26: Real carriers
+
+- [ ] Connect GHN and GHTK with the keys of the shop's own account
+- [ ] The fee and the expected day of arrival come from the carrier while the customer orders
+- [ ] One click orders the pick-up, saves the tracking code and prints the label of the carrier
+- [ ] The carrier reports every step by itself, and its cash on delivery is owed as before
+
+**Fits with:** delivery methods and fees, shipments, the journey of an order, cash on delivery and payouts, failed deliveries, secrets, the test and real environments of payment gateways, and own deliveries.
+
+**Acceptance check:** against a simulator that answers like the carrier's documentation, a customer sees the carrier's own fee and day, the shop sends the order with one click, and every report of the carrier shows up for both, also if a message arrives twice or an answer gets lost.
+
 ## Later
 
 - Messages by email in the language of the shop. They are English now.

@@ -52,10 +52,8 @@ test('an event dresses the shop, and removing it brings the normal look back', a
 
   // Its own start page, with a countdown that knows when the event ends.
   await page.getByRole('button', { name: 'Make another start page for this event' }).click()
-  await expect(async () => {
-    if (!(await page.getByRole('button', { name: /^Launch/ }).isVisible())) await page.getByText('Start from a ready page').click()
-    await page.getByRole('button', { name: /^Launch/ }).click({ timeout: 1000 })
-  }).toPass()
+  await page.getByRole('button', { name: 'Start from a ready page' }).click()
+  await page.getByRole('button', { name: 'Launch', exact: true }).click()
   await expect(shop.getByRole('timer')).toHaveAttribute('aria-label', /^[12] days/)
 
   await page.getByRole('button', { name: 'Save as draft' }).click()
