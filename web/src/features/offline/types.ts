@@ -1,3 +1,4 @@
+import type { ExtraGroup } from '../../shared/lib/extras'
 import type { KeyedRule } from './rules'
 import type { PaymentPart, TransferAccount } from '../payments/counter-payment'
 import type { AppliedRule } from '../orders/types'
@@ -16,6 +17,9 @@ export interface PriceListItem {
   isArchived: boolean
   productId: string
   kind: string
+  /** Missing in price lists that were saved before there were extras. */
+  extras?: ExtraGroup[]
+  hasStock?: boolean
 }
 
 export interface PriceListPiece {
@@ -56,6 +60,8 @@ export interface OfflineLine {
   unitPrice: Decimal
   taxRate: Decimal
   ruleDiscount?: Decimal
+  extras?: string[]
+  note?: string
 }
 
 /** Exactly what the server gets once there is a connection. */

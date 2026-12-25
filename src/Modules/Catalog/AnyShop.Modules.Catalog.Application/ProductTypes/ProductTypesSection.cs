@@ -12,7 +12,7 @@ using AnyShop.Modules.Configuration.Contracts;
 namespace AnyShop.Modules.Catalog.Application.ProductTypes;
 
 /// <summary>Product types as a part of the configuration.</summary>
-internal sealed class ProductTypesSection(IProductTypeRepository types, IProductRepository products, IStockHistory stockHistory, ISaleHistory saleHistory)
+internal sealed class ProductTypesSection(IProductTypeRepository types, IProductRepository products, IStockHistory stockHistory, ISaleHistory saleHistory, Currency currency)
     : IConfigurationSection
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
@@ -21,10 +21,12 @@ internal sealed class ProductTypesSection(IProductTypeRepository types, IProduct
         PropertyNameCaseInsensitive = false,
         Converters = { new ExactEnumConverter<AttributeKind>(), new ExactEnumConverter<TrackingMode>() },
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
 
     private sealed record Item(
-        string? Name, TrackingMode? TrackingMode, decimal? TaxRate, List<NewAttribute>? Attributes, List<NewOption>? Options);
+        string? Name, TrackingMode? TrackingMode, decimal? TaxRate, List<NewAttribute>? Attributes, List<NewOption>? Options,
+        List<NewExtraGroup>? Extras = null);
 
     public string Name => "productTypes";
 
@@ -52,6 +54,37 @@ internal sealed class ProductTypesSection(IProductTypeRepository types, IProduct
                   "values": { "type": "array", "items": { "type": "string" }, "description": "Suggestions. A product may use other values." }
                 },
                 "required": ["key", "name"],
+                "additionalProperties": false
+              }
+            },
+            "extras": {
+              "type": "array",
+              "maxItems": 10,
+              "description": "What a customer chooses for one piece while buying, such as a topping with its price, or less ice. It makes no variants. For what needs its own stock or SKU, use options.",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "key": { "type": "string", "pattern": "^[a-z0-9-]{1,50}$" },
+                  "name": { "type": "string", "maxLength": 100 },
+                  "required": { "type": "boolean", "description": "The customer has to choose something." },
+                  "most": { "type": "integer", "minimum": 1, "maximum": 50, "description": "How many things of this group one piece can have. 1 if missing." },
+                  "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "key": { "type": "string", "pattern": "^[a-z0-9-]{1,50}$" },
+                        "name": { "type": "string", "maxLength": 100 },
+                        "price": { "type": "number", "minimum": 0, "description": "Added to the price of one piece. 0 if missing." }
+                      },
+                      "required": ["key", "name"],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": ["key", "name", "items"],
                 "additionalProperties": false
               }
             },
@@ -186,8 +219,16 @@ internal sealed class ProductTypesSection(IProductTypeRepository types, IProduct
             }
         }
 
+        foreach (var groupKey in (old?.Extras ?? []).Concat(current?.Extras ?? []).Select(g => g.Key).Distinct())
+        {
+            lines.Add(new DescriptionLine($"Extra {groupKey}", DescribeExtras(old?.Extras.FirstOrDefault(g => g.Key == groupKey)),
+                DescribeExtras(current?.Extras.FirstOrDefault(g => g.Key == groupKey))));
+        }
+
         AddOrder("Order of attributes", old?.Attributes.Select(a => (a.Key, a.Name)), current?.Attributes.Select(a => (a.Key, a.Name)));
         AddOrder("Order of options", old?.Options.Select(o => (o.Key, o.Name)), current?.Options.Select(o => (o.Key, o.Name)));
+
+        AddOrder("Order of extras", old?.Extras.Select(g => (g.Key, g.Name)), current?.Extras.Select(g => (g.Key, g.Name)));
 
         return new ItemDescription($"Product type \"{(current ?? old)!.Name}\"", lines, warnings);
 
@@ -205,6 +246,9 @@ internal sealed class ProductTypesSection(IProductTypeRepository types, IProduct
 
         static string? DescribeOption(OptionDefinition? o) =>
             o is null ? null : o.Values.Count > 0 ? $"{o.Name}, suggested: {string.Join(" / ", o.Values)}" : o.Name;
+
+        static string? DescribeExtras(ExtraGroup? g) => g is null ? null
+            : $"{g.Name}, {(g.Required ? "required" : "optional")}, at most {g.Most}: {string.Join(" / ", g.Items.Select(i => i.Price == 0 ? i.Name : $"{i.Name} +{DecimalText.Format(i.Price)}"))}";
 
         static AttributeDefinition? Find(ProductTypeDefinition? definition, string attributeKey) =>
             definition?.Attributes.FirstOrDefault(a => a.Key == attributeKey);
@@ -301,15 +345,15 @@ internal sealed class ProductTypesSection(IProductTypeRepository types, IProduct
         }
     }
 
-    private static ProductTypeDefinition? ReadOrNull(string key, JsonObject? value) =>
+    private ProductTypeDefinition? ReadOrNull(string key, JsonObject? value) =>
         value is not null && Read(key, value) is { IsSuccess: true } definition ? definition.Value : null;
 
-    private static Result<ProductTypeDefinition> Read(string key, JsonObject value)
+    private Result<ProductTypeDefinition> Read(string key, JsonObject value)
     {
         try
         {
             var item = value.Deserialize<Item>(Json)!;
-            return ProductTypeDefinition.Create(item.Name, item.TrackingMode, item.TaxRate, item.Attributes, item.Options);
+            return ProductTypeDefinition.Create(item.Name, item.TrackingMode, item.TaxRate, item.Attributes, item.Options, item.Extras, currency);
         }
         catch (JsonException e)
         {
@@ -320,5 +364,7 @@ internal sealed class ProductTypesSection(IProductTypeRepository types, IProduct
     private static JsonObject ToJson(ProductTypeDefinition definition) => JsonSerializer.SerializeToNode(
         new Item(definition.Name, definition.TrackingMode, definition.TaxRate,
             [.. definition.Attributes.Select(a => new NewAttribute(a.Key, a.Name, a.Kind, a.Required, a.Choices))],
-            [.. definition.Options.Select(o => new NewOption(o.Key, o.Name, o.Values))]), Json)!.AsObject();
+            [.. definition.Options.Select(o => new NewOption(o.Key, o.Name, o.Values))],
+            // Nothing if there are none, so a type from before there were extras has not changed.
+            definition.Extras.Count == 0 ? null : [.. definition.Extras.Select(g => new NewExtraGroup(g.Key, g.Name, g.Required, g.Most, [.. g.Items.Select(i => new NewExtra(i.Key, i.Name, i.Price))]))]), Json)!.AsObject();
 }

@@ -1,6 +1,7 @@
 import { useCallback } from 'react'
 import type { Product, ProductType, Variant } from './types'
 import { useLoad } from '../../shared/hooks/use-load'
+import type { ExtraGroup } from '../../shared/lib/extras'
 
 export interface CatalogItem extends Variant {
   product: Product
@@ -9,9 +10,11 @@ export interface CatalogItem extends Variant {
   hasSerials: boolean
   /** False for what is made when somebody orders it. */
   hasStock: boolean
+  /** What a customer can choose for one piece. */
+  extras: ExtraGroup[]
 }
 
-const modeOf = (types: ProductType[], product: Product) => types.find((t) => t.id === product.productTypeId)?.trackingMode
+const typeOf = (types: ProductType[], product: Product) => types.find((t) => t.id === product.productTypeId)
 
 /** Every variant with what other pages need to show and choose it. */
 export function useCatalog() {
@@ -26,8 +29,9 @@ export function useCatalog() {
             ...variant,
             product,
             name: [product.name, ...Object.values(variant.options)].join(', '),
-            hasSerials: modeOf(types.data!, product) === 'Serial',
-            hasStock: modeOf(types.data!, product) !== 'None',
+            hasSerials: typeOf(types.data!, product)?.trackingMode === 'Serial',
+            hasStock: typeOf(types.data!, product)?.trackingMode !== 'None',
+            extras: typeOf(types.data!, product)?.extras ?? [],
           })),
         )
       : []

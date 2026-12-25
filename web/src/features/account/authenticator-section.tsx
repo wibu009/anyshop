@@ -75,7 +75,7 @@ export function AuthenticatorSection({ onChanged, onShowingCodes }: { onChanged:
           }}
         >
           <p>{t('Scan this with the app. If the camera does not work, type the key into the app instead.')}</p>
-          <img className="scan" src={`data:image/svg+xml,${encodeURIComponent(picture!)}`} alt={t('Code to scan with the authenticator app')} />
+          <img className="setup-code" src={`data:image/svg+xml,${encodeURIComponent(picture!)}`} alt={t('Code to scan with the authenticator app')} />
           <p>
             <code className="setup-key">{setup.key.match(/.{4}/g)!.join(' ')}</code>
           </p>

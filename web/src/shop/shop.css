@@ -403,6 +403,8 @@ main > .inner { padding-block: clamp(1.5rem, 4vw, 3rem); }
 .big-price { font: 700 var(--h3) / 1.2 var(--body-font); font-variant-numeric: tabular-nums; }
 .buy > * + * { margin-top: 1rem; }
 .choices { display: flex; flex-wrap: wrap; gap: .5rem; }
+.choices input:disabled + span { opacity: .5; }
+.line-note { width: 100%; }
 .choices legend { font-weight: 600; margin-bottom: .4rem; }
 .choices .muted { font-weight: 400; }
 .choices label { position: relative; }

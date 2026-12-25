@@ -8,7 +8,7 @@ This is the full picture, not a to-do list for one release. The [roadmap](ROADMA
 
 | Area | Core | Toggle | Plugin |
 |---|---|---|---|
-| Products | Types, attributes, variants, images, categories, barcodes | Bundles, pre-orders, digital goods, services, sale by weight | |
+| Products | Types, attributes, variants, images, categories, barcodes, things made to order, extras such as toppings | Bundles, pre-orders, digital goods, sale by weight | |
 | Pricing | Sale price, cost, tax | Wholesale, group and location prices, scheduled prices | |
 | Stock | Receive, issue, count, reserve, damaged goods, several locations, transfers | Serials, batches, low-stock alerts | |
 | Purchasing | Suppliers, goods receipts, supplier debt, supplier returns | | |

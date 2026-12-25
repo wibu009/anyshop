@@ -16,9 +16,15 @@ public sealed class OrderLine
     public Guid VariantId { get; private set; }
     public string ProductName { get; private set; } = null!;
 
-    /// <summary>For people, for example <c>Size: M, Color: Red</c>.</summary>
+    /// <summary>For people, with the extras, for example <c>Size: M, Topping: Pearls</c>.</summary>
     public string Options { get; private set; } = null!;
     public string Sku { get; private set; } = null!;
+
+    /// <summary>What the customer chose for it. The unit price contains it already.</summary>
+    public IReadOnlyList<LineExtra> Extras { get; private set; } = [];
+
+    /// <summary>Only while the order is made. Afterwards, the order has it: see <see cref="Order.NoteOf"/>.</summary>
+    public string? NewNote { get; private set; }
 
     /// <summary>The piece with a serial number, if the product has them.</summary>
     public Guid? UnitId { get; private set; }
@@ -53,6 +59,7 @@ public sealed class OrderLine
             Options = item.Options, Sku = item.Sku, UnitId = item.UnitId, Serial = item.Serial, Quantity = item.Quantity,
             UnitPrice = item.UnitPrice, Discount = discount, OrderDiscount = orderDiscount, TaxRate = item.TaxRate, TaxAmount = tax,
             LineTotal = priceIncludesTax ? price : price + tax, UnitCost = item.UnitCost,
+            Extras = item.Extras, NewNote = item.Note,
         };
     }
 }

@@ -18,6 +18,7 @@ import { keepEnter } from '../orders/scanner'
 import { Receipt } from '../orders/receipt'
 import { useAction } from '../../shared/hooks/use-action'
 import { subtract } from '../../shared/lib/amount'
+import { describeExtras, isOutdated, missingExtras, priceWith } from '../../shared/lib/extras'
 import { formatMoney, formatTime } from '../../shared/lib/format'
 import { Field } from '../../shared/ui/field'
 import { t } from '../../shared/i18n/t'
@@ -50,8 +51,7 @@ function usePriceList({ list, shop }: Remembered, sales: WaitingSale[]) {
   return useMemo(() => {
     const items: SellItem[] = list.items.map((item) => ({
       id: item.id, name: [item.productName, item.options].filter(Boolean).join(', '), sku: item.sku, price: item.price, hasSerials: item.hasSerials,
-      // Without a connection, nobody knows how much is left anyway.
-      hasStock: true,
+      hasStock: item.hasStock ?? true, extras: item.extras ?? [],
       isArchived: item.isArchived, product: { name: item.productName, imageIds: [] },
     }))
     const byId = new Map(items.map((item) => [item.id, item]))
@@ -69,10 +69,13 @@ function usePriceList({ list, shop }: Remembered, sales: WaitingSale[]) {
       const lines = readCart(cart)?.lines.map((line): OfflineLine => {
         const item = details.get(line.variantId)
         if (!item) throw new PricingError(t('The saved price list does not have this product.'))
+        if (isOutdated(item.extras ?? [], line.extras)) throw new PricingError(t('What a customer can choose for “{name}” has changed. Choose again.', { name: item.productName }))
+        const missing = missingExtras(item.extras ?? [], line.extras)[0]
+        if (missing) throw new PricingError(t('Choose “{group}” for “{name}”.', { group: missing.name, name: item.productName }))
         const serial = line.serial && clean(line.serial)
         if (serial && sold.has(`${line.variantId} ${serial}`)) throw new PricingError(t('The serial number {serial} was sold here already.', { serial }))
         const own = serial && list.pieces.find((p) => p.variantId === line.variantId && p.serial === serial)?.price
-        return { ...line, ...(serial ? { serial } : { quantity: line.quantity?.trim() }), unitPrice: own || item.price, taxRate: item.taxRate }
+        return { ...line, ...(serial ? { serial } : { quantity: line.quantity?.trim() }), unitPrice: priceWith(own || item.price, item.extras ?? [], line.extras), taxRate: item.taxRate }
       })
       if (lines) check(lines)
       if (!isPercent(readCart(cart)?.discount?.percent)) throw new PricingError(t('A discount can have at most 2 decimal places.'))
@@ -163,7 +166,7 @@ export function OfflineSell({ remembered, onLeave }: { remembered: Remembered; o
           returnableUntil: list.returnEnds.find((end) => soldAt < new Date(end.soldBefore))?.until ?? null,
           lines: quote.lines.map((l, i) => {
             const item = prices.details.get(l.variantId)!
-            return { ...l, id: String(i), productName: item.productName, options: item.options, orderDiscount: '0' }
+            return { ...l, id: String(i), productName: item.productName, options: [item.options, describeExtras(item.extras ?? [], sale.lines[i]!.extras)].filter(Boolean).join(', '), note: sale.lines[i]!.note, orderDiscount: '0' }
           }),
           rules: quote.rules,
           payments: [

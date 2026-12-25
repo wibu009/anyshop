@@ -52,6 +52,7 @@ internal sealed class OnlineSeller(IInventory inventory, ShopRules rules, ISetti
     {
         var most = await GetMostPiecesAsync(staff, ct);
         var items = new List<PricedItem>();
+        var pieces = new Dictionary<Guid, Queue<UnitInfo>>();
         foreach (var line in cart)
         {
             var (variant, quantity) = (variants[line.VariantId], line.Quantity!.Value);
@@ -60,27 +61,42 @@ internal sealed class OnlineSeller(IInventory inventory, ShopRules rules, ISetti
                 return WebShopErrors.NotForSale(variant.Label);
             }
 
-            if (quantity > most)
+            // The same product can be in several lines, with and without a topping.
+            if (cart.Where(l => l.VariantId == variant.Id).Sum(l => l.Quantity!.Value) is var all && all > most)
             {
                 return WebShopErrors.TooManyPieces(variant.Label, most);
             }
 
+            var (item, unclear) = line.Choice.AddTo(new PricedItem(variant.Id, variant.ProductName, variant.Options, variant.Sku, null, null, quantity, variant.WebPrice,
+                variant.AverageCost, variant.TaxRate, null), variant);
+            if (unclear is not null)
+            {
+                return unclear;
+            }
+
             if (!variant.HasSerials)
             {
-                items.Add(new PricedItem(variant.Id, variant.ProductName, variant.Options, variant.Sku, null, null, quantity, variant.WebPrice,
-                    variant.AverageCost, variant.TaxRate, null));
+                items.Add(item);
                 continue;
             }
 
             // Every piece is a line of its own, with its own cost (rule 4.2).
-            var units = await inventory.FindFreeUnitsAsync(locationId, variant.Id, (int)quantity, ct);
-            if (units.Count < quantity)
+            if (!pieces.TryGetValue(variant.Id, out var units))
             {
-                return OrderErrors.NotEnough(variant.Label, units.Count);
+                var free = await inventory.FindFreeUnitsAsync(locationId, variant.Id, (int)all, ct);
+                if (free.Count < all)
+                {
+                    return OrderErrors.NotEnough(variant.Label, free.Count);
+                }
+
+                pieces[variant.Id] = units = new(free);
             }
 
-            items.AddRange(units.Select(unit => new PricedItem(variant.Id, variant.ProductName, variant.Options, variant.Sku, unit.Id, unit.Serial,
-                1, variant.WebPrice, unit.UnitCost, variant.TaxRate, null)));
+            for (var i = 0; i < quantity; i++)
+            {
+                var unit = units.Dequeue();
+                items.Add(item with { UnitId = unit.Id, Serial = unit.Serial, Quantity = 1, UnitCost = unit.UnitCost });
+            }
         }
 
         return await PriceAsync(items, variants, staff, coupon, ct);

@@ -1,4 +1,5 @@
 import type { Decimal } from '../../shared/api/types'
+import type { ExtraGroup } from '../../shared/lib/extras'
 
 export type AttributeKind = 'Text' | 'Number' | 'YesNo' | 'Choice'
 
@@ -27,6 +28,7 @@ export interface ProductType {
   taxRate: Decimal
   attributes: AttributeDefinition[]
   options: OptionDefinition[]
+  extras: ExtraGroup[]
   isArchived: boolean
 }
 
@@ -37,6 +39,7 @@ export interface ProductTypeItem {
   taxRate?: number
   attributes: { key: string; name: string; kind: AttributeKind; required?: boolean; choices?: string[] | null }[]
   options?: { key: string; name: string; values?: string[] }[]
+  extras?: { key: string; name: string; required?: boolean; most?: number; items: { key: string; name: string; price?: number }[] }[]
 }
 
 export interface Variant {

@@ -31,4 +31,4 @@ public sealed record PickupPlace(string Name, string? Address);
 
 /// <param name="Available">How many the customer can order at most.</param>
 public sealed record CartLineResponse(
-    Guid VariantId, string ProductName, string Options, decimal Quantity, decimal Available, decimal UnitPrice, decimal LineTotal);
+    Guid VariantId, string ProductName, string Options, decimal Quantity, decimal Available, decimal UnitPrice, decimal LineTotal, string? Note = null);

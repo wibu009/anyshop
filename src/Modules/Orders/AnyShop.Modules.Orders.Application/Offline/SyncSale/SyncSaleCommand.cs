@@ -25,7 +25,9 @@ public sealed record SyncSaleCommand(
     string ITransactionalCommand.LockKey => $"order:{Id}";
 }
 
-public sealed record OfflineLine(Guid VariantId, decimal? Quantity, string? Serial, Discount? Discount, decimal? UnitPrice, decimal? TaxRate, decimal? RuleDiscount = null);
+/// <param name="UnitPrice">With the prices of the extras.</param>
+public sealed record OfflineLine(Guid VariantId, decimal? Quantity, string? Serial, Discount? Discount, decimal? UnitPrice, decimal? TaxRate, decimal? RuleDiscount = null,
+    IReadOnlyList<string>? Extras = null, string? Note = null);
 
 /// <summary>What a rule of the shop did to the sale, as the till says.</summary>
 public sealed record OfflineRule(string? Key, string? Name, RuleAction Do, decimal Amount, string? Text);

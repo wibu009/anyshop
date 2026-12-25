@@ -100,6 +100,21 @@ public sealed class Order
     public string Fingerprint { get; private set; } = null!;
     public IReadOnlyCollection<OrderLine> Lines => _lines;
 
+    /// <summary>
+    /// What the customer asked for, by the ID of the line. A line never changes, but a note can say something personal, so it
+    /// goes with the contact details (rule 10.7).
+    /// </summary>
+    public IReadOnlyDictionary<Guid, string>? LineNotes { get; private set; }
+
+    private void Take(IEnumerable<OrderLine> lines)
+    {
+        _lines.AddRange(lines);
+        var notes = _lines.Where(l => l.NewNote is not null).ToDictionary(l => l.Id, l => l.NewNote!);
+        LineNotes = notes.Count > 0 ? notes : null;
+    }
+
+    public string? NoteOf(OrderLine line) => LineNotes?.GetValueOrDefault(line.Id);
+
     /// <summary>What the rules of the shop did to this order.</summary>
     public IReadOnlyCollection<OrderRule> Rules => _rules;
 
@@ -124,7 +139,7 @@ public sealed class Order
             Currency = currency.Code, PricesIncludeTax = terms.PricesIncludeTax, ReturnableUntil = terms.ReturnableUntil,
             DiscountReason = discountReason, ExchangeReturnId = exchangeReturnId, HandedOverAt = now, CreatedAt = now, Actor = actor, Fingerprint = fingerprint,
         };
-        order._lines.AddRange(lines);
+        order.Take(lines);
         order.Total = order._lines.Sum(l => l.LineTotal);
         return order;
     }
@@ -145,7 +160,7 @@ public sealed class Order
             PayBefore = terms.PayBefore, ConfirmBefore = terms.ConfirmBefore, ReturnDays = terms.ReturnDays, ArriveFrom = terms.ArriveFrom, ArriveUntil = terms.ArriveUntil, CarrierId = terms.CarrierId, TrackingHash = terms.TrackingHash,
             Source = terms.Source, TellsCustomer = terms.TellsCustomer, SealedToken = terms.SealedToken, DiscountReason = terms.DiscountReason, CreatedAt = now, Actor = actor, Fingerprint = fingerprint,
         };
-        order._lines.AddRange(lines);
+        order.Take(lines);
         order.Total = order._lines.Sum(l => l.LineTotal) + terms.DeliveryFee;
         order.Tell(OrderNews.Placed);
         return order;
@@ -280,7 +295,7 @@ public sealed class Order
     public void AllowFinding(string hash) => FoundTrackingHash = hash;
 
     /// <summary>Free text may name the customer (rule 10.2).</summary>
-    public void ForgetReasons() => (CancelReason, DiscountReason) = (null, null);
+    public void ForgetReasons() => (CancelReason, DiscountReason, LineNotes) = (null, null, null);
 
     /// <summary>A counter sale to somebody whom the shop knows, before it is saved.</summary>
     /// <param name="paidLater">The part of the total that the customer pays another time. Until then, the order is not completed.</param>

@@ -16,7 +16,12 @@ test('a till sells without a connection, also after a restart, and everything ar
   test.slow()
   const id = Date.now().toString(36)
   const name = `AI - Ink ${id}`
-  await publishType(browser, `AI - Ink ${id}`)
+  await publishType(browser, `AI - Ink ${id}`, undefined, async (form) => {
+    await form.getByRole('button', { name: 'Add extras' }).click()
+    await form.getByLabel('What it is about').fill('Bottle')
+    await form.getByRole('textbox', { name: 'To choose' }).fill('Glass')
+    await form.getByLabel('Adds to the price').fill('3000')
+  })
   const context = await browser.newContext()
   const page = await context.newPage()
   await signIn(page)
@@ -73,6 +78,9 @@ test('a till sells without a connection, also after a restart, and everything ar
   await page.getByLabel(`Discount on ${name}`).fill('10%')
   await expect(page.getByText('Total: 10,800 VND')).toBeVisible()
   await page.getByLabel(`Discount on ${name}`).fill('')
+  // The till adds the extras by itself, exactly like the server.
+  await page.getByRole('checkbox', { name: 'Glass +3,000' }).check()
+  await expect(page.getByText('Total: 15,000 VND')).toBeVisible()
 
   // It comes back in the middle of a sale. Nothing is lost, and what waited is sent.
   await context.setOffline(false)
@@ -81,7 +89,7 @@ test('a till sells without a connection, also after a restart, and everything ar
   // This customer pays by bank transfer, which whoever sells sees on their own phone.
   await page.getByRole('button', { name: 'Bank transfer', exact: true }).click()
   await page.getByRole('button', { name: 'The money arrived, complete sale' }).click()
-  await expect(page.getByText(/Sold\. Order T\d+-000002/)).toContainText('12,000 VND by bank transfer')
+  await expect(page.getByText(/Sold\. Order T\d+-000002/)).toContainText('15,000 VND by bank transfer')
   await page.getByRole('link', { name: 'Go on on the normal page' }).click()
   await expect(page.getByRole('heading', { name: 'Sell at the counter' })).toBeVisible()
   await open(page, 'Orders')
@@ -107,6 +115,8 @@ test('a till sells without a connection, also after a restart, and everything ar
   await expect(page.getByText('Not sent yet')).toHaveCount(0, { timeout: 20_000 })
   await boss.reload()
   const card = boss.getByRole('region', { name: /Sale T\d+-000003/ })
+  await expect(card).toBeVisible()
+  await expect(boss.getByRole('region', { name: /Sale T\d+-000002/ })).toHaveCount(0)
   await expect(card).toContainText('sold for 12000, but the price is 15000')
   await card.getByRole('button', { name: 'Done' }).click()
   await expect(card).toHaveCount(0)

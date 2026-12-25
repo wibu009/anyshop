@@ -117,11 +117,12 @@ export async function openShift(page: Page) {
 }
 
 /** Creates a product type the way the owner does: a form, a preview, an approval and publishing. */
-export async function publishType(browser: Browser, type: string, countedBy?: 'None') {
+export async function publishType(browser: Browser, type: string, countedBy?: 'None', more?: (page: Page) => Promise<void>) {
   const page = await openAsOwner(browser)
   await open(page, 'Product types')
   await page.getByLabel('Type name').fill(type)
   if (countedBy) await page.getByLabel('Stock is counted by').selectOption(countedBy)
+  await more?.(page)
   await page.getByRole('button', { name: 'Add attribute' }).click()
   await page.getByLabel('Attribute name').fill('Author')
   await page.getByLabel('Required').check()

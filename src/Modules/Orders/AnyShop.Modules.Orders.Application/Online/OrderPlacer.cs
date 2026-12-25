@@ -72,7 +72,7 @@ internal sealed class OrderPlacer(
             return RuleErrors.TooManyCodes;
         }
 
-        var variants = await catalog.LockVariantsAsync([.. request.Lines.Select(l => l.VariantId)], ct);
+        var variants = await catalog.LockVariantsAsync([.. request.Lines.Select(l => l.VariantId).Distinct()], ct);
         if (!variants.IsSuccess)
         {
             return variants.Error;

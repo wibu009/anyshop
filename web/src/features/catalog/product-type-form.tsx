@@ -30,6 +30,16 @@ interface OptionRow {
   values: string
 }
 
+interface ExtraRow {
+  id: number
+  /** Empty for a new group. */
+  key: string
+  name: string
+  required: boolean
+  most: string
+  items: { id: number; key: string; name: string; price: string }[]
+}
+
 const nextId = (rows: { id: number }[]) => Math.max(-1, ...rows.map((row) => row.id)) + 1
 
 /** Fills in the missing keys. A key that was used before would bring the old values back. */
@@ -71,6 +81,14 @@ export function ProductTypeForm(props: {
       })) ?? [],
   )
 
+  const [extras, setExtras] = useState<ExtraRow[]>(
+    () => initial?.extras?.map((g, id) => ({
+      id, key: g.key, name: g.name, required: g.required ?? false, most: String(g.most ?? 1),
+      items: g.items.map((item, n) => ({ id: n, key: item.key, name: item.name, price: String(item.price ?? 0) })),
+    })) ?? [],
+  )
+  const changeExtra = (id: number, patch: Partial<ExtraRow>) => setExtras((all) => all.map((row) => (row.id === id ? { ...row, ...patch } : row)))
+
   const change = (id: number, patch: Partial<Row>) =>
     setRows((all) => all.map((row) => (row.id === id ? { ...row, ...patch } : row)))
 
@@ -91,6 +109,12 @@ export function ProductTypeForm(props: {
         name: row.name,
         values: splitValues(row.values),
       })),
+      ...(extras.length > 0 && {
+        extras: withKeys(extras, [], 'extra').map((group) => ({
+          key: group.key, name: group.name, required: group.required, most: Number(group.most),
+          items: withKeys(group.items, [], 'choice').map((item) => ({ key: item.key, name: item.name, price: Number(item.price) })),
+        })),
+      }),
     })
 
   return (
@@ -182,6 +206,58 @@ export function ProductTypeForm(props: {
             onClick={() => setOptions((all) => [...all, { id: nextId(all), key: '', name: '', values: '' }])}
           >
             {t('Add option')}
+          </button>
+        </p>
+      )}
+      <h3>{t('Extras: what a customer chooses while buying, such as a topping or less ice')}</h3>
+      {extras.map((group) => (
+        <fieldset key={group.id}>
+          <legend>{group.name || t('Extras')}</legend>
+          <div className="row">
+            <Field label={t('What it is about, such as Topping')}>
+              <input value={group.name} onChange={(e) => changeExtra(group.id, { name: e.target.value })} required maxLength={100} />
+            </Field>
+            <Field label={t('At most, for one piece')}>
+              <input type="number" value={group.most} min={1} max={50} required onChange={(e) => changeExtra(group.id, { most: e.target.value })} />
+            </Field>
+            <label>
+              <input type="checkbox" checked={group.required} onChange={(e) => changeExtra(group.id, { required: e.target.checked })} />{' '}{t('The customer has to choose')}
+            </label>
+          </div>
+          {group.items.map((item) => {
+            const set = (patch: Partial<typeof item>) => changeExtra(group.id, { items: group.items.map((i) => (i === item ? { ...i, ...patch } : i)) })
+            return (
+              <div className="row" key={item.id}>
+                <Field label={t('To choose')}>
+                  <input value={item.name} onChange={(e) => set({ name: e.target.value })} required maxLength={100} />
+                </Field>
+                <Field label={t('Adds to the price')}>
+                  <input type="number" value={item.price} min={0} step="any" required onChange={(e) => set({ price: e.target.value })} />
+                </Field>
+                <button type="button" className="secondary" onClick={() => changeExtra(group.id, { items: group.items.filter((i) => i !== item) })}>
+                  {t('Remove')}
+                </button>
+              </div>
+            )
+          })}
+          <p>
+            <button type="button" className="secondary" onClick={() => changeExtra(group.id, { items: [...group.items, { id: nextId(group.items), key: '', name: '', price: '0' }] })}>
+              {t('Add something to choose')}
+            </button>{' '}
+            <button type="button" className="plain" onClick={() => setExtras((all) => all.filter((x) => x.id !== group.id))}>
+              {t('Remove this group')}
+            </button>
+          </p>
+        </fieldset>
+      ))}
+      {extras.length < 10 && (
+        <p>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => setExtras((all) => [...all, { id: nextId(all), key: '', name: '', required: false, most: '1', items: [{ id: 0, key: '', name: '', price: '0' }] }])}
+          >
+            {t('Add extras')}
           </button>
         </p>
       )}

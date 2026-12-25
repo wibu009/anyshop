@@ -1,3 +1,4 @@
+using AnyShop.Common.Infrastructure.Data;
 using AnyShop.Modules.Catalog.Domain.ProductTypes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -17,5 +18,6 @@ internal sealed class ProductTypeConfiguration : IEntityTypeConfiguration<Produc
         builder.Property(t => t.TaxRate).HasPrecision(5, 2);
         builder.Property(t => t.Attributes).HasJsonColumn();
         builder.Property(t => t.Options).HasJsonColumn();
+        builder.Property(t => t.Extras).HasJsonColumn();
     }
 }

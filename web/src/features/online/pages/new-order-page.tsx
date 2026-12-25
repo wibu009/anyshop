@@ -4,6 +4,7 @@ import type { PaymentChoice } from '../types'
 import { Sign } from '../../../admin/sign'
 import { useUser } from '../../account/user-context'
 import { useCatalog } from '../../catalog/use-catalog'
+import { takesNote } from '../../orders/cart-editor'
 import { ProductTiles } from '../../orders/product-tiles'
 import { keepEnter } from '../../orders/scanner'
 import type { AppliedRule, Order } from '../../orders/types'
@@ -17,6 +18,7 @@ import { describeDays } from '../../../shared/lib/journey'
 import { newToken } from '../../../shared/lib/token'
 import { CodeField } from '../../../shared/ui/code-field'
 import { ErrorBox } from '../../../shared/ui/error-box'
+import { ExtrasFields } from '../../../shared/ui/extras-fields'
 import { Field, fieldError } from '../../../shared/ui/field'
 import { PlaceFields, type Place } from '../../../shared/ui/place-fields'
 import { UnansweredNotice } from '../../../shared/ui/unanswered-notice'
@@ -25,6 +27,8 @@ import { t } from '../../../shared/i18n/t'
 interface Line {
   variantId: string
   quantity: string
+  extras?: string[]
+  note?: string
 }
 
 interface Quote {
@@ -149,11 +153,12 @@ export function NewOrderPage() {
 
   const choosePlace = useCallback((place: Place) => setContact((all) => ({ ...all, ...place })), [])
   const set = (field: keyof typeof noContact) => (e: { target: { value: string } }) => setContact((all) => ({ ...all, [field]: e.target.value }))
-  const change = (variantId: string, quantity: string) => setLines((all) => all.map((l) => (l.variantId === variantId ? { ...l, quantity } : l)))
+  const change = (line: Line, patch: Partial<Line>) => setLines((all) => all.map((l) => (l === line ? { ...l, ...patch } : l)))
+  const isPlain = (l: Line, variantId: string) => l.variantId === variantId && !l.extras?.length && !l.note?.trim()
   const add = (variantId: string) => {
     setLines((all) =>
-      all.some((l) => l.variantId === variantId)
-        ? all.map((l) => (l.variantId === variantId ? { ...l, quantity: /^\d+$/.test(l.quantity) ? String(Number(l.quantity) + 1) : '1' } : l))
+      all.some((l) => isPlain(l, variantId))
+        ? all.map((l) => (isPlain(l, variantId) ? { ...l, quantity: /^\d+$/.test(l.quantity) ? String(Number(l.quantity) + 1) : '1' } : l))
         : [...all, { variantId, quantity: '1' }],
     )
   }
@@ -249,11 +254,11 @@ export function NewOrderPage() {
             {lines.length === 0 && !taken && <p className="muted">{t('Tap a product to begin.')}</p>}
             {lines.length > 0 && (
               <ul className="cart-lines" aria-label={t('Products of the order')}>
-                {lines.map((line) => {
+                {lines.map((line, index) => {
                   const item = catalog.find(line.variantId)
-                  const priced = quote?.lines.find((l) => l.variantId === line.variantId)
+                  const priced = quote?.lines[index]
                   return (
-                    <li key={line.variantId}>
+                    <li key={index}>
                       <span className="letters" aria-hidden="true">{item?.product.name.slice(0, 2)}</span>
                       <div className="cart-name">
                         <strong>{item?.name}</strong>
@@ -265,15 +270,20 @@ export function NewOrderPage() {
                       </button>
                       <div className="cart-tools">
                         <span className="stepper">
-                          <button type="button" className="plain" aria-label={t('One less of {name}', { name: item?.name })} disabled={!isWhole(line) || Number(line.quantity) <= 1} onClick={() => change(line.variantId, String(Number(line.quantity) - 1))}>
+                          <button type="button" className="plain" aria-label={t('One less of {name}', { name: item?.name })} disabled={!isWhole(line) || Number(line.quantity) <= 1} onClick={() => change(line, { quantity: String(Number(line.quantity) - 1) })}>
                             <Sign name="minus" />
                           </button>
-                          <input aria-label={t('Quantity of {name}', { name: item?.name })} value={line.quantity} inputMode="decimal" onChange={(e) => change(line.variantId, e.target.value)} />
-                          <button type="button" className="plain" aria-label={t('One more of {name}', { name: item?.name })} disabled={!isWhole(line)} onClick={() => change(line.variantId, String(Number(line.quantity) + 1))}>
+                          <input aria-label={t('Quantity of {name}', { name: item?.name })} value={line.quantity} inputMode="decimal" onChange={(e) => change(line, { quantity: e.target.value })} />
+                          <button type="button" className="plain" aria-label={t('One more of {name}', { name: item?.name })} disabled={!isWhole(line)} onClick={() => change(line, { quantity: String(Number(line.quantity) + 1) })}>
                             <Sign name="plus" />
                           </button>
                         </span>
                       </div>
+                      {item && takesNote(item) && (
+                        <div className="cart-extras">
+                          <ExtrasFields groups={item.extras} chosen={line.extras} onChange={(extras) => change(line, { extras })} note={{ value: line.note ?? '', onChange: (note) => change(line, { note }) }} name={item.name} />
+                        </div>
+                      )}
                     </li>
                   )
                 })}

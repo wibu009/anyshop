@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Totals } from './cart-page'
-import { removeOrdered, useCart } from '../cart'
+import { removeOrdered, toLines, useCart } from '../cart'
 import { setCode, useCode } from '../code'
 import { forgetPending, newToken, pendingOrder, sendOrder, startPayment } from '../orders'
 import { Link, navigate } from '../router'
@@ -131,7 +131,7 @@ export function CheckoutPage() {
           const body = {
             id: crypto.randomUUID(),
             trackingToken: newToken(),
-            lines: items.map((i) => ({ variantId: i.variantId, quantity: i.quantity })),
+            lines: toLines(items),
             delivery,
             payment,
             contact: Object.fromEntries(Object.entries(contact).filter(([key, value]) => value.trim() && (!['address', 'ward', 'province'].includes(key) || (delivery === 'Delivery' && (key === 'address' || quote.asksForPlace))))),
@@ -182,10 +182,11 @@ export function CheckoutPage() {
         </div>
         <aside className="panel">
           <ul className="short-list">
-            {quote?.lines.map((line) => (
-              <li key={line.variantId}>
+            {quote?.lines.map((line, index) => (
+              <li key={index}>
                 {line.quantity} × {line.productName}
                 {line.options && <span className="muted"> ({line.options})</span>}
+                {line.note && <span className="muted"> “{line.note}”</span>}
               </li>
             ))}
           </ul>

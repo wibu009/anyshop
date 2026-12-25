@@ -1,13 +1,17 @@
 import { useSyncExternalStore } from 'react'
+import { lineKey } from '../shared/lib/extras'
 import { local, readStored, store } from '../shared/lib/storage'
 
 export interface CartItem {
   variantId: string
   slug: string
   name: string
+  /** With the names of the extras. */
   options: string
   imageId: string | null
   quantity: number
+  extras?: string[]
+  note?: string
 }
 
 const cartKey = 'anyshop.cart'
@@ -43,7 +47,7 @@ export const useCart = () =>
   )
 
 export function addToCart(item: CartItem) {
-  const existing = items.find((i) => i.variantId === item.variantId)
+  const existing = items.find((i) => lineKey(i) === lineKey(item))
   save(
     existing
       ? items.map((i) => (i === existing ? { ...item, quantity: i.quantity + item.quantity } : i))
@@ -51,13 +55,17 @@ export function addToCart(item: CartItem) {
   )
 }
 
-export const setQuantity = (variantId: string, quantity: number) =>
-  save(quantity > 0 ? items.map((i) => (i.variantId === variantId ? { ...i, quantity } : i)) : items.filter((i) => i.variantId !== variantId))
+export const setQuantity = (item: CartItem, quantity: number) =>
+  save(quantity > 0 ? items.map((i) => (lineKey(i) === lineKey(item) ? { ...i, quantity } : i)) : items.filter((i) => lineKey(i) !== lineKey(item)))
+
+/** What the server needs to know about the cart. */
+export const toLines = (cart: CartItem[]) =>
+  cart.map((i) => ({ variantId: i.variantId, quantity: i.quantity, ...(i.extras?.length && { extras: i.extras }), ...(i.note && { note: i.note }) }))
 
 /** What was ordered leaves the cart. Something that was added since then stays. */
-export const removeOrdered = (lines: { variantId: string; quantity: number }[]) =>
+export const removeOrdered = (lines: { variantId: string; quantity: number; extras?: string[]; note?: string }[]) =>
   save(
     items
-      .map((i) => ({ ...i, quantity: i.quantity - (lines.find((l) => l.variantId === i.variantId)?.quantity ?? 0) }))
+      .map((i) => ({ ...i, quantity: i.quantity - (lines.find((l) => lineKey(l) === lineKey(i))?.quantity ?? 0) }))
       .filter((i) => i.quantity > 0),
   )

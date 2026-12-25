@@ -4,7 +4,9 @@ using AnyShop.Common.Application.Data;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
+using AnyShop.Modules.Catalog.Application.ProductTypes;
 using AnyShop.Modules.Catalog.Contracts;
+using AnyShop.Modules.Catalog.Domain.ProductTypes;
 using AnyShop.Modules.Catalog.Domain.Products;
 using AnyShop.Modules.Storefront.Contracts;
 using Microsoft.EntityFrameworkCore;
@@ -44,7 +46,7 @@ internal sealed class GetShopProductQueryHandler(IReadDb db, IWebShop shop, IAva
             {
                 var (price, left) = (sale.InWebShop(v.Price, type.Key, product.Id), available.GetValueOrDefault(v.Id));
                 return new ShopVariant(v.Id, v.OptionValues, price, price < v.Price ? v.Price : null, Math.Min(most, left), left < most);
-            }));
+            }), type.DescribeExtras(), type.TrackingMode == TrackingMode.None || type.Extras.Count > 0);
     }
 
     private static string Show(JsonNode value) => value.GetValueKind() switch

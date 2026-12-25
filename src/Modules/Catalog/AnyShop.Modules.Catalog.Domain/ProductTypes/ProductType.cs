@@ -28,6 +28,9 @@ public sealed class ProductType
     /// <summary>Includes archived options, so existing variants can still show their values.</summary>
     public IReadOnlyList<OptionDefinition> Options { get; private set; } = [];
 
+    /// <summary>What customers choose while buying. Orders copy it, so nothing here has to be kept for them.</summary>
+    public IReadOnlyList<ExtraGroup> Extras { get; private set; } = [];
+
     /// <summary>No new products of this type. Existing products can still be received, sold and returned.</summary>
     public bool IsArchived { get; private set; }
 
@@ -45,12 +48,13 @@ public sealed class ProductType
         (Name, TrackingMode, TaxRate, IsArchived) = (definition.Name, definition.TrackingMode, definition.TaxRate, false);
         Attributes = [.. definition.Attributes, .. attributes];
         Options = [.. definition.Options, .. options];
+        Extras = definition.Extras;
     }
 
     public void Archive() => IsArchived = true;
 
     public ProductTypeDefinition ToDefinition() =>
-        new(Name, TrackingMode, TaxRate, [.. Attributes.Where(a => !a.IsArchived)], [.. Options.Where(o => !o.IsArchived)]);
+        new(Name, TrackingMode, TaxRate, [.. Attributes.Where(a => !a.IsArchived)], [.. Options.Where(o => !o.IsArchived)], Extras);
 
     /// <summary>For people, in the order of the type: <c>Size: M, Color: Red</c>.</summary>
     public string DescribeOptions(IReadOnlyDictionary<string, string> values) =>

@@ -7,15 +7,18 @@ namespace AnyShop.Modules.Catalog.Domain.ProductTypes;
 /// <param name="TaxRate">A percentage. A setting of the shop says whether prices contain it (rule 1.4).</param>
 public sealed record ProductTypeDefinition(
     string Name, TrackingMode TrackingMode, decimal TaxRate, IReadOnlyList<AttributeDefinition> Attributes,
-    IReadOnlyList<OptionDefinition> Options)
+    IReadOnlyList<OptionDefinition> Options, IReadOnlyList<ExtraGroup> Extras)
 {
     private const int MaxAttributes = 50;
     private const int MaxOptions = 3;
     private const int MaxChoices = 100;
+    private const int MaxExtraGroups = 10;
+    private const int MaxExtras = 50;
     private const int MaxKeyLength = 50;
 
     public static Result<ProductTypeDefinition> Create(
-        string? name, TrackingMode? trackingMode, decimal? taxRate, IReadOnlyList<NewAttribute>? attributes, IReadOnlyList<NewOption>? options)
+        string? name, TrackingMode? trackingMode, decimal? taxRate, IReadOnlyList<NewAttribute>? attributes, IReadOnlyList<NewOption>? options,
+        IReadOnlyList<NewExtraGroup>? extras, Currency currency)
     {
         var checks = new InputChecks();
         var typeName = checks.Text(name, "name", "Name", 100);
@@ -38,10 +41,18 @@ public sealed record ProductTypeDefinition(
             optionDefinitions.Add(DefineOption(checks, $"options.{index}", input, optionDefinitions));
         }
 
+        var newExtras = checks.Items(extras, "extras");
+        checks.That(newExtras.Count <= MaxExtraGroups, "extras", $"A product type can have at most {MaxExtraGroups} groups of extras.");
+        var extraGroups = new List<ExtraGroup>();
+        foreach (var (index, input) in newExtras.Take(MaxExtraGroups).Index())
+        {
+            extraGroups.Add(DefineExtras(checks, $"extras.{index}", input, extraGroups, currency));
+        }
+
         return checks.Error is { } error
             ? error
             : new ProductTypeDefinition(
-                typeName, trackingMode ?? TrackingMode.Quantity, taxRate ?? 0, attributeDefinitions, optionDefinitions);
+                typeName, trackingMode ?? TrackingMode.Quantity, taxRate ?? 0, attributeDefinitions, optionDefinitions, extraGroups);
     }
 
     private static AttributeDefinition DefineAttribute(
@@ -62,6 +73,25 @@ public sealed record ProductTypeDefinition(
     {
         var (key, name) = Identify(checks, field, "option", input.Key, input.Name, [.. earlier.Select(o => (o.Key, o.Name))]);
         return new OptionDefinition(key, name, Values(checks, field, input.Values));
+    }
+
+    private static ExtraGroup DefineExtras(
+        InputChecks checks, string field, NewExtraGroup input, IReadOnlyCollection<ExtraGroup> earlier, Currency currency)
+    {
+        var (key, name) = Identify(checks, field, "group", input.Key, input.Name, [.. earlier.Select(g => (g.Key, g.Name))]);
+        var items = new List<Extra>();
+        var newItems = checks.Items(input.Items, field);
+        checks.That(newItems.Count is > 0 and <= MaxExtras, field, $"The group \"{name}\" needs 1 to {MaxExtras} things to choose from.");
+        foreach (var item in newItems.Take(MaxExtras))
+        {
+            var (itemKey, itemName) = Identify(checks, field, "extra", item.Key, item.Name, [.. items.Select(i => (i.Key, i.Name))]);
+            currency.CheckUnitAmount(checks, item.Price ?? 0, field, $"The price of \"{itemName}\"");
+            items.Add(new Extra(itemKey, itemName, item.Price ?? 0));
+        }
+
+        var most = input.Most ?? 1;
+        checks.That(most is >= 1 and <= MaxExtras, field, $"One piece can have 1 to {MaxExtras} things of \"{name}\".");
+        return new ExtraGroup(key, name, input.Required, most, items);
     }
 
     private static (string Key, string Name) Identify(

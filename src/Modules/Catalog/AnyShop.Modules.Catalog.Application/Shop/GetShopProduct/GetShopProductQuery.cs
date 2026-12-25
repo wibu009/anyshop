@@ -1,16 +1,19 @@
 using System.Collections.ObjectModel;
 using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Messaging;
+using AnyShop.Modules.Catalog.Contracts;
 
 namespace AnyShop.Modules.Catalog.Application.Shop.GetShopProduct;
 
 [Public]
 public sealed record GetShopProductQuery(string Slug) : IQuery<ShopProductResponse>;
 
+/// <param name="TakesNote">It is made for the customer, who can say how.</param>
 /// <param name="Options">What the customer has to choose, in the order of the product type.</param>
 public sealed record ShopProductResponse(
     string Slug, string Name, string Description, string KindKey, string Kind, IReadOnlyList<Guid> ImageIds, IReadOnlyList<ShopFact> Facts,
-    IReadOnlyList<ShopOption> Options, IReadOnlyList<ShopVariant> Variants);
+    IReadOnlyList<ShopOption> Options, IReadOnlyList<ShopVariant> Variants,
+    IReadOnlyList<ExtraGroupInfo> Extras, bool TakesNote);
 
 public sealed record ShopFact(string Name, string Value);
 

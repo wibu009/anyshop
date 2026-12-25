@@ -10,7 +10,7 @@ The admin UI, industry presets and MCP tools use the same application commands a
 
 The shop has one chain of numbered versions. Each version holds the complete configuration; a draft holds only its changes: items to add, replace or remove. An item belongs to a section, such as `productTypes` or `features`, and has a key that never changes. The module that uses a section checks and applies it.
 
-Configuration covers product types, attributes, options, feature toggles, settings, themes and pages. Orders, payments and stock are business records, so rolling back configuration never changes them. Validation rejects a rollback that would break existing records.
+Configuration covers product types, attributes, options, extras such as toppings, feature toggles, settings, themes and pages. Orders, payments and stock are business records, so rolling back configuration never changes them. Validation rejects a rollback that would break existing records.
 
 The preview is written by the module that applies the item, from the same reading of it. So a person never approves something that means something else to the server. An item that is almost right, such as a field with a wrong capital letter, is a problem and not a guess. The preview also warns about consequences that are easy to miss: using the key of an archived type or attribute brings it back together with its products.
 
