@@ -230,7 +230,11 @@ internal sealed class ProductTypesSection(IProductTypeRepository types, IProduct
             var definition = Read(key, value).Value;
             if (existing.TryGetValue(key, out var type))
             {
-                type.Apply(definition);
+                // Only what changes is locked, so nothing else may be written, not even with the same content.
+                if (type.IsArchived || !JsonNode.DeepEquals(ToJson(type.ToDefinition()), ToJson(definition)))
+                {
+                    type.Apply(definition);
+                }
             }
             else
             {
@@ -238,7 +242,7 @@ internal sealed class ProductTypesSection(IProductTypeRepository types, IProduct
             }
         }
 
-        foreach (var type in existing.Values.Where(t => !items.ContainsKey(t.Key)))
+        foreach (var type in existing.Values.Where(t => !t.IsArchived && !items.ContainsKey(t.Key)))
         {
             type.Archive();
         }

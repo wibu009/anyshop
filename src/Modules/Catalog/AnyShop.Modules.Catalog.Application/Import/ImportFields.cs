@@ -9,6 +9,9 @@ public static class ImportFields
     public const string Type = "type";
     public const string Name = "name";
     public const string Sku = "sku";
+
+    /// <summary>One size or color of a product. Without it, the options say which one is meant.</summary>
+    public const string Variant = "variant";
     public const string Barcode = "barcode";
     public const string Price = "price";
     public const string Category = "category";
@@ -25,7 +28,7 @@ public static class ImportFields
     /// <summary>The headings that an export writes. Somebody else's file can say it in another way.</summary>
     internal static readonly IReadOnlyList<(string Field, string Heading, string[] Others)> All =
     [
-        (Type, "Type", ["PRODUCTTYPE", "KIND"]), (Name, "Name", ["PRODUCT", "PRODUCTNAME", "TITLE"]), (Sku, "SKU", ["CODE", "PRODUCTCODE", "HANDLE", "VARIANTSKU"]),
+        (Type, "Type", ["PRODUCTTYPE", "KIND"]), (Name, "Name", ["PRODUCT", "PRODUCTNAME", "TITLE"]), (Sku, "SKU", ["CODE", "PRODUCTCODE", "HANDLE"]), (Variant, "Variant SKU", []),
         (Barcode, "Barcode", ["EAN", "GTIN", "UPC", "VARIANTBARCODE"]), (Price, "Price", ["SELLINGPRICE", "VARIANTPRICE", "RETAILPRICE"]), (Category, "Category", ["PRODUCTCATEGORY", "GROUP"]),
         (Description, "Description", ["BODY", "DETAILS"]), (Online, "In the web shop", ["ONLINE", "PUBLISHED"]), (Stock, "Stock", ["QUANTITY", "QTY", "ONHAND", "VARIANTINVENTORYQTY"]),
         (Cost, "Cost", ["UNITCOST", "COSTPERITEM", "PURCHASEPRICE"]), (Serials, "Serial numbers", ["SERIALS", "SERIAL", "IMEI"]),
@@ -35,12 +38,14 @@ public static class ImportFields
     /// <param name="own">The names and keys of all options and attributes, as <see cref="PlainLetters.ToCode"/>.</param>
     internal static List<string> Guess(IReadOnlyList<string> headings, IReadOnlySet<string> own)
     {
+        var codes = headings.Select(PlainLetters.ToCode).ToList();
+        // "Title" is the name of the product, unless there is a column "Name" already. Then it is something of the shop itself.
+        var exact = All.Where(f => codes.Contains(PlainLetters.ToCode(f.Heading))).Select(f => f.Field).ToHashSet();
         var used = new HashSet<string>();
-        return headings.Select(heading =>
+        return codes.Select(code =>
         {
-            var code = PlainLetters.ToCode(heading);
-            var field = All.FirstOrDefault(f => PlainLetters.ToCode(f.Heading) == code || f.Others.Contains(code)).Field ?? (code.Length > 0 && own.Contains(code) ? Own : Nothing);
-            return field is Own or Nothing || used.Add(field) ? field : Nothing;
+            var field = All.FirstOrDefault(f => PlainLetters.ToCode(f.Heading) == code || (f.Others.Contains(code) && !exact.Contains(f.Field))).Field;
+            return field is not null && used.Add(field) ? field : code.Length > 0 && own.Contains(code) ? Own : Nothing;
         }).ToList();
     }
 

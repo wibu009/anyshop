@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace AnyShop.Api.Migrations
 {
     [DbContext(typeof(AnyShopDbContext))]
-    [Migration("20261225022136_VariantOrder")]
+    [Migration("20261225024118_VariantOrder")]
     partial class VariantOrder
     {
         /// <inheritdoc />
@@ -602,6 +602,12 @@ namespace AnyShop.Api.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
                         .HasColumnName("file_name");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("fingerprint");
 
                     b.Property<int>("NewProducts")
                         .HasColumnType("integer")

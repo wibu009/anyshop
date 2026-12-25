@@ -19,6 +19,7 @@ internal sealed class ProductImportConfiguration : IEntityTypeConfiguration<Prod
         builder.ToTable("product_imports");
         builder.Property(i => i.Id).ValueGeneratedNever();
         builder.Property(i => i.FileName).HasMaxLength(200);
+        builder.Property(i => i.Fingerprint).HasMaxLength(64);
         builder.HasActor(i => i.Actor);
     }
 }

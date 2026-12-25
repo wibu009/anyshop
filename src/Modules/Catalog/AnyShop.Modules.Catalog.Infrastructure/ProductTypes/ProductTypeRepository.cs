@@ -20,5 +20,7 @@ internal sealed class ProductTypeRepository(AnyShopDbContext db) : IProductTypeR
         await db.LockRowsAsync<ProductType>(ids, ct);
     }
 
+    public async Task LockAllAsync(CancellationToken ct) => await db.LockRowsAsync<ProductType>(await db.Set<ProductType>().Select(t => t.Id).ToListAsync(ct), ct);
+
     public void Add(ProductType type) => db.Add(type);
 }

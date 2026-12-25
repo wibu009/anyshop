@@ -17,6 +17,12 @@ internal sealed class CreateProductCommandHandler(
 {
     public async Task<Result<ProductResponse>> HandleAsync(CreateProductCommand command, CancellationToken ct)
     {
+        if (command.CategoryId is not null)
+        {
+            // Nobody removes the category in the meantime.
+            await unitOfWork.LockAsync(CategoryLock.Key, ct);
+        }
+
         // Locked, so a configuration published at the same moment cannot change the attributes under this product.
         if (await types.LockAsync(command.ProductTypeId, ct) is not { } type)
         {

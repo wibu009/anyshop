@@ -115,3 +115,39 @@ test('a file with Vietnamese headings is understood by somebody who works in Vie
   for (const [heading, field] of Object.entries({ 'Tên hàng': 'name', 'MÃ HÀNG': 'sku', 'Giá bán': 'price', 'Nhom hang': 'category', 'Ghi chú': '' }))
     await expect(page.getByLabel(`Ý nghĩa của ${heading}`)).toHaveValue(field)
 })
+
+test('a preview always answers what was chosen last', async ({ page }) => {
+  await signIn(page)
+  await page.goto('/admin/#/import')
+  let asked = 0
+  await page.route('**/api/products/import/preview', async (route) => {
+    asked++
+    const answer = await route.fetch()
+    // The first answer comes last.
+    if (asked === 1) await new Promise((resolve) => setTimeout(resolve, 1500))
+    await route.fulfill({ response: answer })
+  })
+  const file = { name: 'a.csv', mimeType: 'text/csv', buffer: Buffer.from('Name,SKU,Price\nAI - Never saved,NEVER-1,5000') }
+  const input = page.getByLabel('File with products')
+  const type = page.getByLabel('Product type of lines that name none')
+  await input.setInputFiles(file)
+  await type.selectOption({ index: 1 })
+  await expect(page.getByLabel('Meaning of Price')).toHaveValue('price')
+  await expect(page.getByRole('heading', { name: 'What happens' })).toBeVisible()
+  await expect(page.getByText('There is no such product type.')).toHaveCount(0)
+  await page.waitForTimeout(1500)
+  await expect(page.getByText('There is no such product type.')).toHaveCount(0)
+
+  // The same file again is a new look at the shop.
+  const before = asked
+  await input.setInputFiles(file)
+  await expect.poll(() => asked).toBeGreaterThan(before)
+  await expect(page.getByRole('heading', { name: 'What happens' })).toBeVisible()
+
+  // Two columns one after the other keep both choices.
+  await page.getByText('What the columns mean').click()
+  await page.getByLabel('Meaning of Price').selectOption('')
+  await page.getByLabel('Meaning of SKU').selectOption('barcode')
+  await expect(page.getByLabel('Meaning of Price')).toHaveValue('')
+  await expect(page.getByLabel('Meaning of SKU')).toHaveValue('barcode')
+})

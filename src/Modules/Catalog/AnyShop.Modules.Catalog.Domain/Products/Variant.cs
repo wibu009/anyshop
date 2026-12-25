@@ -58,6 +58,9 @@ public sealed class Variant
     /// <summary>Later sales use the new price. Past order lines keep their copy.</summary>
     public void ChangePrice(decimal price) => Price = price;
 
+    /// <summary>Only before the variant is saved for the first time. Later, orders and labels know the old one.</summary>
+    public void ChooseSku(string sku) => Sku = sku;
+
     public void ChangeAverageCost(decimal averageCost) => AverageCost = averageCost;
 
     public void ChangeBarcode(string? barcode) => Barcode = barcode;

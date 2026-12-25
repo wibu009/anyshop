@@ -1468,5 +1468,11 @@
   "Write what one piece cost you, so the profit is right later. It can be 0.": "Hãy ghi giá vốn một chiếc để sau này tính lãi đúng. Có thể là 0.",
   "There are other categories in this one. Remove or move them first.": "Trong danh mục này còn danh mục khác. Hãy xóa hoặc chuyển chúng trước.",
   "Categories of the shop": "Danh mục của cửa hàng",
-  "What": "Nội dung"
+  "What": "Nội dung",
+  "This cell has more than 32767 characters.": "Ô này có hơn 32767 ký tự.",
+  "This SKU belongs to another variant than the options in this line.": "SKU này là của biến thể khác, không khớp tùy chọn trong dòng.",
+  "Another line of the same product says something else.": "Dòng khác của cùng sản phẩm lại ghi khác.",
+  "Several variants fit. Write into the column \"Variant SKU\" which one is meant, as an export does.": "Có nhiều biến thể khớp. Hãy ghi vào cột \"Variant SKU\" biến thể nào, như trong tệp xuất ra.",
+  "A serial number can have at most 64 characters.": "Số serial dài tối đa 64 ký tự.",
+  "The serial number {0} is there twice.": "Số serial {0} bị ghi hai lần."
 }

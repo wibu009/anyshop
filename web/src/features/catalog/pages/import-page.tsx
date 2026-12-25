@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { ProductType } from '../types'
 import { can, useUser } from '../../account/user-context'
 import type { Location } from '../../inventory/types'
-import { api } from '../../../shared/api/client'
+import { api, ApiError } from '../../../shared/api/client'
 import { useAction } from '../../../shared/hooks/use-action'
 import { useLoad } from '../../../shared/hooks/use-load'
 import { formatNumber } from '../../../shared/lib/format'
@@ -29,7 +29,7 @@ interface Preview {
 }
 
 const fields: Record<string, string> = {
-  '': t('Does not matter'), type: t('Product type'), name: t('Name'), sku: t('SKU'), barcode: t('Barcode'), price: t('Price'), category: t('Category'), description: t('Description'), online: t('In the web shop'),
+  '': t('Does not matter'), type: t('Product type'), name: t('Name'), sku: t('SKU'), variant: t('SKU of the variant'), barcode: t('Barcode'), price: t('Price'), category: t('Category'), description: t('Description'), online: t('In the web shop'),
   stock: t('Stock'), cost: t('Cost per piece'), serials: t('Serial numbers'), own: t('Its own option or attribute'),
 }
 const effects: Record<string, string> = {
@@ -40,7 +40,7 @@ const effects: Record<string, string> = {
  * a list of words for guessing, so another language may have other ones: only the field goes to the server.
  */
 const headings: Record<string, string> = {
-  type: t('type, product type#headings'), name: t('name, product name#headings'), sku: t('sku, product code#headings'), barcode: t('barcode#headings'), price: t('price, selling price#headings'), category: t('category, group#headings'),
+  type: t('type, product type#headings'), name: t('name, product name#headings'), sku: t('sku, product code#headings'), variant: t('variant sku#headings'), barcode: t('barcode#headings'), price: t('price, selling price#headings'), category: t('category, group#headings'),
   description: t('description#headings'), online: t('in the web shop, online#headings'), stock: t('stock, quantity#headings'), cost: t('cost, purchase price#headings'), serials: t('serial numbers#headings'),
 }
 const plain = (text: string) => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replaceAll('đ', 'd').replace(/[^\p{L}\p{N}]/gu, '')
@@ -79,47 +79,70 @@ export function ImportPage() {
   const [locationId, setLocationId] = useState('')
   const [preview, setPreview] = useState<Preview>()
   const [done, setDone] = useState<{ newProducts: number; newVariants: number; changes: number }>()
-  // Kept until the import has arrived, so sending it again after a lost answer does nothing twice.
+  const [version, setVersion] = useState(0)
+  const [isLooking, setIsLooking] = useState(false)
+  const [problem, setProblem] = useState<unknown>()
   const [id, setId] = useState(() => crypto.randomUUID())
-  const { busy, error, run, setError } = useAction()
+  const { busy: isSaving, error, run, setError } = useAction()
+  const busy = isSaving || isLooking
   const usualType = typeId || (types?.length === 1 ? types[0]!.id : '')
   const body = file && { file: file.content, ...(columns && { columns }), ...(usualType && { productTypeId: usualType }), ...(locationId && { locationId }) }
 
-  // Every change of what a column means changes the result.
+  // Every change of what a column means changes the result. The version asks again although nothing changed here.
   const question = JSON.stringify(body && { ...body, file: file.name })
-  const turn = useRef(0)
   useEffect(() => {
     if (!body) return
-    const now = ++turn.current
-    void run(async () => {
-      const result = await api.post<Preview>('/products/import/preview', body, minutes)
-      if (now !== turn.current) return
-      const guess = columns ? undefined : guessMore(result.columns)
-      if (guess) setColumns(guess)
-      else setPreview(result)
-    })
+    let current = true
+    setIsLooking(true)
+    setProblem(undefined)
+    api
+      .post<Preview>('/products/import/preview', body, minutes)
+      .then(
+        (result) => {
+          if (!current) return
+          const guess = columns ? undefined : guessMore(result.columns)
+          if (guess) setColumns(guess)
+          else setPreview(result)
+        },
+        (e: unknown) => current && setProblem(e),
+      )
+      .finally(() => current && setIsLooking(false))
+    // Whoever chooses something else while this is on its way wants the answer to the new question.
+    return () => {
+      current = false
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- The question says everything about the body.
-  }, [question, file?.content])
+  }, [question, version])
+  // Kept while the question stays the same, so sending it again after a lost answer does nothing twice.
+  useEffect(() => setId(crypto.randomUUID()), [question])
 
   const choose = (chosen?: File) => {
     if (!chosen) return
     setDone(undefined)
     setPreview(undefined)
     setColumns(undefined)
-    setId(crypto.randomUUID())
+    setProblem(undefined)
     if (chosen.size > mostBytes) {
       setFile(undefined)
       setError(new Error(t('The file is larger than 4 MB. Split it into several files.')))
       return
     }
-    void run(async () => setFile({ name: chosen.name, content: await readFile(chosen) }))
+    void run(async () => {
+      setFile({ name: chosen.name, content: await readFile(chosen) })
+      setVersion((n) => n + 1)
+    })
   }
   const save = () =>
     void run(async () => {
-      setDone(await api.post('/products/import', { ...body, id, fileName: file?.name.slice(0, 200), expected: preview?.fingerprint }, minutes))
+      try {
+        setDone(await api.post('/products/import', { ...body, id, fileName: file?.name.slice(0, 200), expected: preview?.fingerprint }, minutes))
+      } catch (e) {
+        // The person has to look at the new preview before trying again.
+        if (e instanceof ApiError && e.code === 'import_changed') setVersion((n) => n + 1)
+        throw e
+      }
       setFile(undefined)
       setPreview(undefined)
-      setId(crypto.randomUUID())
     })
   const hasStock = preview?.columns.some((c) => c.field === 'stock' || c.field === 'serials')
   return (
@@ -127,7 +150,7 @@ export function ImportPage() {
       <h1>{t('Import and export')}</h1>
       <p className="muted">{t('Bring your products along from Excel, Google Sheets or another shop system, or change many prices at once. Nothing is saved before you have seen what happens.')}</p>
       <div className="tools">
-        <button type="button" disabled={busy} onClick={() => input.current?.click()}>
+        <button type="button" disabled={isSaving} onClick={() => input.current?.click()}>
           {t('Choose a file')}
         </button>
         <a className="button secondary" href="/api/products/export?template=true" download>
@@ -205,8 +228,8 @@ export function ImportPage() {
                           <td>
                             <select
                               aria-label={t('Meaning of {column}', { column: c.heading || String(c.index + 1) })}
-                              value={c.field}
-                              onChange={(e) => setColumns({ ...Object.fromEntries(preview.columns.map((x) => [x.index, x.field])), [c.index]: e.target.value })}
+                              value={columns?.[c.index] ?? c.field}
+                              onChange={(e) => setColumns((all) => ({ ...Object.fromEntries(preview.columns.map((x) => [x.index, x.field])), ...all, [c.index]: e.target.value }))}
                             >
                               {Object.entries(fields).map(([key, name]) => (
                                 <option key={key} value={key}>
@@ -231,7 +254,7 @@ export function ImportPage() {
           )}
         </div>
       )}
-      <ErrorBox error={error} />
+      <ErrorBox error={error ?? problem} />
     </>
   )
 }

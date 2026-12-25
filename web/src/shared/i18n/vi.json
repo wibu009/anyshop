@@ -1965,5 +1965,8 @@
   "in the web shop, online#headings": "trên web, hiện web, bán online, hiển thị",
   "stock, quantity#headings": "tồn, tồn kho, số lượng, tồn đầu kỳ",
   "cost, purchase price#headings": "giá vốn, giá nhập",
-  "serial numbers#headings": "serial, số serial, IMEI"
+  "serial numbers#headings": "serial, số serial, IMEI",
+  "SKU of the variant": "SKU của biến thể",
+  "variant sku#headings": "mã biến thể, SKU biến thể",
+  "The bars of {names} are very thin on this paper, so a scanner may not read them. Choose a larger label, or give the product a short barcode.": "Vạch của {names} rất mảnh trên cỡ giấy này nên máy quét có thể không đọc được. Hãy chọn tem to hơn hoặc đặt mã vạch ngắn cho sản phẩm."
 }

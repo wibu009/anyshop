@@ -14,7 +14,7 @@ using AnyShop.Modules.Inventory.Application.Reports.GetStockReport;
 namespace AnyShop.IntegrationTests.Catalog;
 
 /// <summary>The milestone 24 acceptance check: a shop brings its products from a file, sees every mistake, and imports nothing twice.</summary>
-public sealed class ImportTests : IAsyncLifetime
+public sealed partial class ImportTests : IAsyncLifetime
 {
     private Shop _shop = null!;
 
@@ -50,8 +50,9 @@ public sealed class ImportTests : IAsyncLifetime
         var wrong = file.ToString().Replace("Tee;Áo thun 2;TEE2;893000002;120.000;Clothes > Winter;cotton", "Tee;Áo thun 2;TEE2;893000002;cheap;Clothes > Winter;paper", StringComparison.Ordinal)
             .Replace("Áo thun 9;TEE9;893000009", "Áo thun 9;TEE9;893000008", StringComparison.Ordinal);
         var bad = await PreviewAsync(wrong);
-        Assert.Equal([(4, "Price"), (4, "Fabric"), (18, "Barcode")], bad.Problems.Select(p => (p.Line, p.Heading!)).Distinct());
-        Assert.Contains("Cotton, Linen", bad.Problems.Single(p => p.Heading == "Fabric").Message);
+        // The two sizes of one shirt cannot have different fabrics.
+        Assert.Equal([(4, "Price"), (4, "Fabric"), (5, "Fabric"), (18, "Barcode")], bad.Problems.Select(p => (p.Line, p.Heading!)).Distinct());
+        Assert.Contains("Cotton, Linen", bad.Problems.Single(p => p is { Line: 4, Heading: "Fabric" }).Message);
         Assert.Equal("import_problems", (await ImportAsync(wrong, bad.Fingerprint)).ErrorCode);
         Assert.Equal(0, await _shop.CountAsync("products"));
 

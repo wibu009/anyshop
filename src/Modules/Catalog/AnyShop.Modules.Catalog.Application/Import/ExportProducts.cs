@@ -26,6 +26,7 @@ internal sealed class ExportProductsQueryHandler(IReadDb db) : IQueryHandler<Exp
     private static readonly string[] Help =
     [
         "One line is one thing that can be sold. A shirt in three sizes has three lines with the same SKU, and the size in its own column.",
+        "Variant SKU: which size or color of the product is meant, however its options change later. For a new line, it can be empty.",
         "Lines with a SKU that the shop has change that product. All other lines add a new one. Nothing is ever deleted.",
         "An empty cell changes nothing.",
         "Category: a new name makes a new category. Write \"Drinks > Tea\" for one inside of another one.",
@@ -43,7 +44,7 @@ internal sealed class ExportProductsQueryHandler(IReadDb db) : IQueryHandler<Exp
         // Two product types can both have a size. That is one column.
         var own = types.Where(t => !t.IsArchived || products.Exists(p => p.ProductTypeId == t.Id))
             .SelectMany(t => t.Options.Where(o => !o.IsArchived).Select(o => o.Name).Concat(t.Attributes.Where(a => !a.IsArchived).Select(a => a.Name))).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        var fields = query.IsTemplate ? [.. Always, .. Opening] : Always;
+        string[] fields = query.IsTemplate ? [.. Always, .. Opening] : [.. Always, ImportFields.Variant];
         var rows = new List<Workbook.Row> { new([.. fields.Select(f => Text(ImportFields.All.First(a => a.Field == f).Heading)), .. own.Select(Text)], 1) };
         foreach (var product in products)
         {
@@ -63,6 +64,7 @@ internal sealed class ExportProductsQueryHandler(IReadDb db) : IQueryHandler<Exp
         ImportFields.Type => Text(product.Type.Name),
         ImportFields.Name => Text(product.Name),
         ImportFields.Sku => Text(product.Sku),
+        ImportFields.Variant => Text(variant.Sku),
         // As a text, because a spreadsheet would cut the zeros at its beginning.
         ImportFields.Barcode => Text(variant.Barcode),
         ImportFields.Price => new Cell(null, variant.Price),

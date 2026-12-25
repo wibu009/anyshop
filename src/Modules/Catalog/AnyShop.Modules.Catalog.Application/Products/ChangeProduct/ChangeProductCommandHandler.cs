@@ -3,6 +3,7 @@ using AnyShop.Common.Application.Data;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
+using AnyShop.Modules.Catalog.Application.Categories;
 using AnyShop.Modules.Catalog.Domain.Categories;
 using AnyShop.Modules.Catalog.Domain.Products;
 using AnyShop.Modules.Storefront.Contracts;
@@ -10,13 +11,19 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Catalog.Application.Products.ChangeProduct;
 
-internal sealed class ChangeProductCommandHandler(IProductRepository products, IMediaLibrary media, IReadDb db, ICurrentAccess access)
+internal sealed class ChangeProductCommandHandler(IProductRepository products, IMediaLibrary media, IReadDb db, IUnitOfWork unitOfWork, ICurrentAccess access)
     : ICommandHandler<ChangeProductCommand, ProductResponse>
 {
     private const int MaxImages = 12;
 
     public async Task<Result<ProductResponse>> HandleAsync(ChangeProductCommand command, CancellationToken ct)
     {
+        if (command.CategoryId is not null)
+        {
+            // Nobody removes the category in the meantime.
+            await unitOfWork.LockAsync(CategoryLock.Key, ct);
+        }
+
         var checks = new InputChecks();
         var images = (command.ImageIds ?? []).Distinct().ToList();
         checks.That(images.Count <= MaxImages, "imageIds", $"A product can have at most {MaxImages} pictures.");

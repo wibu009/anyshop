@@ -19,11 +19,16 @@ public static partial class SheetReader
     /// <summary>A small zip file can unpack into terabytes.</summary>
     private const int MostBytes = 60_000_000;
     private const int MostColumns = 200;
-    private const int MostCharacters = 10_000;
+
+    /// <summary>So many lines show which sign separates the cells.</summary>
+    private const int Sample = 20;
+
+    /// <summary>As many as Excel allows in one cell. A longer one arrives with one more, so nobody mistakes a part for the whole.</summary>
+    public const int MostCharacters = 32_767;
 
     /// <returns>The texts of all rows, also of empty ones, so the numbers of the lines are right. Null if this is no such file.</returns>
     /// <param name="mostRows">Reading stops one row later, so the caller can tell that there are more.</param>
-    public static IReadOnlyList<IReadOnlyList<string>>? Read(byte[] file, int mostRows)
+    public static IReadOnlyList<SheetRow>? Read(byte[] file, int mostRows)
     {
         try
         {
@@ -35,7 +40,7 @@ public static partial class SheetReader
         }
     }
 
-    private static List<IReadOnlyList<string>>? ReadWorkbook(byte[] file, int mostRows)
+    private static List<SheetRow>? ReadWorkbook(byte[] file, int mostRows)
     {
         using var zip = new ZipArchive(new MemoryStream(file), ZipArchiveMode.Read);
         if (FindFirstSheet(zip) is not { } sheet)
@@ -44,9 +49,10 @@ public static partial class SheetReader
         }
 
         var shared = ReadSharedTexts(zip);
-        var rows = new List<IReadOnlyList<string>>();
+        var rows = new List<SheetRow>();
         using var xml = Open(sheet);
-        List<string>? row = null;
+        SheetRow? row = null;
+        long characters = 0;
         while (xml.Read())
         {
             if (xml.NodeType == XmlNodeType.Element && xml.LocalName == "row")
@@ -55,7 +61,7 @@ public static partial class SheetReader
                 var number = int.TryParse(xml.GetAttribute("r"), NumberStyles.None, CultureInfo.InvariantCulture, out var r) ? r : rows.Count + 1;
                 while (rows.Count < number - 1 && rows.Count < mostRows)
                 {
-                    rows.Add([]);
+                    rows.Add(new SheetRow());
                 }
 
                 if (rows.Count >= mostRows)
@@ -63,23 +69,25 @@ public static partial class SheetReader
                     break;
                 }
 
-                rows.Add(row = []);
+                rows.Add(row = new SheetRow());
             }
             else if (xml.NodeType == XmlNodeType.Element && xml.LocalName == "c" && row is not null)
             {
                 var column = ColumnOf(xml.GetAttribute("r")) ?? row.Count;
-                var text = ReadCell(xml, shared);
+                var (text, isNumber) = ReadCell(xml, shared);
                 if (column >= MostColumns || text.Length == 0)
                 {
                     continue;
                 }
 
-                while (row.Count <= column)
+                // Every cell can point to the same long text, so a small file could still become a huge table.
+                characters += text.Length;
+                if (characters > MostBytes)
                 {
-                    row.Add("");
+                    throw new InvalidDataException("The file is too large.");
                 }
 
-                row[column] = text;
+                row.Set(column, text, isNumber);
             }
         }
 
@@ -154,21 +162,21 @@ public static partial class SheetReader
             {
                 isSound = xml.NodeType == XmlNodeType.Element && !xml.IsEmptyElement;
             }
-            else if (!isSound && xml.NodeType is XmlNodeType.Text or XmlNodeType.SignificantWhitespace or XmlNodeType.Whitespace or XmlNodeType.CDATA && text.Length < MostCharacters)
+            else if (!isSound && xml.NodeType is XmlNodeType.Text or XmlNodeType.SignificantWhitespace or XmlNodeType.Whitespace or XmlNodeType.CDATA)
             {
-                text.Append(xml.Value);
+                text.Append(xml.Value.AsSpan(0, Math.Min(xml.Value.Length, MostCharacters + 1 - text.Length)));
             }
         }
 
         return Clean(Sign().Replace(text.ToString(), m => ((char)int.Parse(m.Groups[1].Value, NumberStyles.HexNumber, CultureInfo.InvariantCulture)).ToString()));
     }
 
-    private static string ReadCell(XmlReader xml, List<string> shared)
+    private static (string Text, bool IsNumber) ReadCell(XmlReader xml, List<string> shared)
     {
         var kind = xml.GetAttribute("t");
         if (xml.IsEmptyElement)
         {
-            return "";
+            return ("", false);
         }
 
         var (depth, value) = (xml.Depth, "");
@@ -182,13 +190,13 @@ public static partial class SheetReader
 
         return kind switch
         {
-            "s" => int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var index) && index < shared.Count ? shared[index] : "",
-            "b" => value == "1" ? "yes" : "no",
-            "e" => "",
-            "inlineStr" or "str" or "d" => value,
+            "s" => (int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var index) && index < shared.Count ? shared[index] : "", false),
+            "b" => (value == "1" ? "yes" : "no", false),
+            "e" => ("", false),
+            "inlineStr" or "str" or "d" => (value, false),
             // Excel saves 0.1 + 0.2 as 0.30000000000000004, and a long barcode as 8.935E+12.
             _ => double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) && Math.Abs(number) < 1e15
-                ? DecimalText.Format(Math.Round((decimal)number, 10)) : value,
+                ? (DecimalText.Format(Math.Round((decimal)number, 10)), true) : (value, false),
         };
     }
 
@@ -207,14 +215,19 @@ public static partial class SheetReader
         // Nothing in the file can make the server open another file or address.
         XmlReader.Create(new LimitedStream(entry.Open(), MostBytes), new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null, CloseInput = true });
 
-    private static List<IReadOnlyList<string>> ReadText(byte[] file, int mostRows)
+    private static List<SheetRow> ReadText(byte[] file, int mostRows)
     {
         var text = Decode(file);
-        // Excel uses a semicolon where a comma separates decimals. The first line can be a title without any of them.
-        var beginning = string.Concat(text.Split('\n', 11).Take(10));
-        var separator = new[] { '\t', ';', ',' }.MaxBy(s => beginning.Count(c => c == s));
-        var rows = new List<IReadOnlyList<string>>();
-        var (row, cell, isQuoted) = (new List<string>(), new StringBuilder(), false);
+        // Excel uses a semicolon where a comma separates decimals. The right sign gives most lines the same number of cells,
+        // while one inside of prices or lists does not.
+        var separator = new[] { '\t', ';', ',' }.MaxBy(s => ReadRows(text, s, Sample).Where(r => r.Count > 1).CountBy(r => r.Count).Select(c => (Lines: c.Value, Cells: c.Key)).DefaultIfEmpty().Max());
+        return ReadRows(text, separator, mostRows);
+    }
+
+    private static List<SheetRow> ReadRows(string text, char separator, int mostRows)
+    {
+        var rows = new List<SheetRow>();
+        var (row, cell, isQuoted) = (new SheetRow(), new StringBuilder(), false);
         for (var i = 0; i < text.Length && rows.Count < mostRows; i++)
         {
             var c = text[i];
@@ -245,7 +258,7 @@ public static partial class SheetReader
             {
                 EndCell();
                 rows.Add(row);
-                row = [];
+                row = new SheetRow();
             }
             else if (c != '\r')
             {
@@ -265,7 +278,7 @@ public static partial class SheetReader
         {
             if (row.Count < MostColumns)
             {
-                row.Add(Clean(cell.ToString(0, Math.Min(cell.Length, MostCharacters))));
+                row.Set(row.Count, Clean(cell.ToString(0, Math.Min(cell.Length, MostCharacters + 1))), isNumber: false);
             }
 
             cell.Clear();
@@ -281,8 +294,12 @@ public static partial class SheetReader
         _ => new UTF8Encoding(false, throwOnInvalidBytes: true).GetString(file),
     };
 
-    /// <summary>No database can save these signs, and nobody typed them.</summary>
-    private static string Clean(string text) => text.Replace("\0", "", StringComparison.Ordinal).Replace('\u00A0', ' ').Trim();
+    /// <summary>No database can save a zero or half of a Unicode pair, and nobody typed them.</summary>
+    private static string Clean(string text)
+    {
+        var clean = text.Replace("\0", "", StringComparison.Ordinal).Replace('\u00A0', ' ').Trim();
+        return clean.Any(char.IsSurrogate) ? Encoding.UTF8.GetString(Encoding.UTF8.GetBytes(clean)) : clean;
+    }
 
     [GeneratedRegex("_x([0-9A-Fa-f]{4})_")]
     private static partial Regex Sign();

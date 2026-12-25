@@ -600,6 +600,12 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("file_name");
 
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("fingerprint");
+
                     b.Property<int>("NewProducts")
                         .HasColumnType("integer")
                         .HasColumnName("new_products");

@@ -5,6 +5,7 @@ import type { StockLevel } from '../../inventory/types'
 import { useLoad } from '../../../shared/hooks/use-load'
 import { formatMoney, shopCurrency, shopName } from '../../../shared/lib/format'
 import { local, readStored, store } from '../../../shared/lib/storage'
+import { code128 } from '../../../shared/lib/code-128'
 import { Barcode } from '../../../shared/ui/barcode'
 import { ErrorBox } from '../../../shared/ui/error-box'
 import { Field } from '../../../shared/ui/field'
@@ -31,7 +32,20 @@ const most = 2000
 const key = 'anyshop.labels'
 
 /** Counts from the address, such as those of the goods that just arrived. */
-const readCounts = (text?: string) => Object.fromEntries((text ?? '').split(',').map((part) => part.split('~')).filter(([id, n]) => id && /^\d{1,4}$/.test(n ?? '')).map(([id, n]) => [id, n!]))
+function readCounts(text?: string) {
+  const counts: Record<string, string> = {}
+  for (const [id, n] of (text ?? '').split(',').map((part) => part.split('~')))
+    // One product can have several lines, for example with other costs.
+    if (id && /^\d{1,4}$/.test(n ?? '')) counts[id] = String(Number(counts[id] ?? 0) + Number(n))
+  return counts
+}
+
+/** In millimeters. Cheap printers have dots of 0.125, and scanners need the thinnest bar to be a bit wider than one of them. */
+const thinnest = 0.19
+const isTooThin = (item: CatalogItem, paper: Paper) => {
+  const bars = code128(item.barcode ?? item.sku)
+  return bars !== undefined && (paper.width - 4) / (bars.reduce((sum, part) => sum + part, 0) + 20) < thinnest
+}
 
 /** The printer needs the size of the paper, not of the page on the screen. */
 const pageStyle = ({ sheet, width, height }: Paper) => `@media print { @page { size: ${sheet ? 'A4' : `${width}mm ${height}mm`}; margin: 0; } }`
@@ -70,6 +84,7 @@ export function LabelsPage({ chosen }: { chosen?: string }) {
   const found = items.filter((i) => (counts[i.id] ?? '0') !== '0' || (isIn(categories.data ?? [], i.product.categoryId, categoryId) && words.every((word) => `${i.name} ${i.sku} ${i.barcode ?? ''}`.toLowerCase().includes(word))))
   const labels = items.flatMap((item) => Array.from({ length: Math.min(most, Number(counts[item.id]) || 0) }, (_, i) => ({ item, i }))).slice(0, most)
   const inStock = (id: string) => Math.max(0, Math.floor(levels.data?.filter((l) => l.variantId === id).reduce((sum, l) => sum + Number(l.onHand), 0) ?? 0))
+  const thin = items.filter((i) => Number(counts[i.id]) > 0 && isTooThin(i, paper))
   const empty = paper.sheet ? Math.min(paper.sheet[0] * paper.sheet[1] - 1, Math.max(0, Number(used) || 0)) : 0
   const perPage = paper.sheet ? paper.sheet[0] * paper.sheet[1] : 1
   const cells = [...Array.from({ length: empty }, () => undefined), ...labels]
@@ -119,6 +134,7 @@ export function LabelsPage({ chosen }: { chosen?: string }) {
               </button>
             )}
           </p>
+          {thin.length > 0 && <p className="warning">{t('The bars of {names} are very thin on this paper, so a scanner may not read them. Choose a larger label, or give the product a short barcode.', { names: thin.slice(0, 5).map((i) => i.name).join('; ') })}</p>}
           {labels.length >= most && <p className="warning">{t('At most {most} labels at once.', { most })}</p>}
         </div>
         <div className="row">

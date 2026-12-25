@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using AnyShop.Common.Application.Data;
 using AnyShop.Common.Application.Idempotency;
@@ -30,6 +33,9 @@ internal sealed class ImportPlan(IReadOnlyList<ImportColumn> columns)
     public List<OpeningStockLine> Stock { get; } = [];
     public List<(string Sku, Guid Id, decimal Before, decimal After)> Prices { get; } = [];
 
+    /// <summary>Barcodes that another variant has until this import is saved. No two can have the same one, not even for a moment.</summary>
+    public List<(Variant Variant, string Barcode)> MovedBarcodes { get; } = [];
+
     public ImportPreview ToPreview() => new(
         columns, Lines, NewProducts.Count, NewVariants, Changed.Count, Unchanged, Stock.Count, SkippedStock, NewCategories, Problems.Count, [.. Problems.OrderBy(p => p.Line).Take(MostShown)],
         Effects.Count, [.. Effects.Take(MostShown)], RequestFingerprint.Of(new { Effects, NewCategories, Problems = Problems.Count }));
@@ -42,10 +48,15 @@ internal sealed class ImportPlan(IReadOnlyList<ImportColumn> columns)
 internal sealed class ProductImporter(IProductRepository products, IProductTypeRepository types, ICategoryRepository categories, IUnitOfWork unitOfWork, IReadDb db, Currency currency)
 {
     private const int MostLines = 5_000;
+    private const int MostOfSerial = 64;
 
     private static readonly Error NoFile = Error.InvalidField("file", "Choose a file.");
     private static readonly Error Unreadable = Error.InvalidField("file", "This is not an xlsx file, and not a text with commas either. If the letters are wrong, save it as \"CSV UTF-8\" or as xlsx.");
     private static readonly Error TooLong = Error.InvalidField("file", "The file has more than 5000 lines. Split it into several files.");
+    private static readonly Error CellTooLong = Error.InvalidField("file", "This cell has more than 32767 characters.");
+    private static readonly Error Disagrees = Error.InvalidField("sku", "This SKU belongs to another variant than the options in this line.");
+    private static readonly Error SameAgain = Error.InvalidField("sku", "Another line has the same product with the same options.");
+    private static readonly Error Contradicts = Error.InvalidField("own", "Another line of the same product says something else.");
     private static readonly Error Empty = Error.InvalidField("file", "The file needs one line with headings and at least one product below it.");
 
     /// <param name="takesStock">The file also says what the shop has of new products.</param>
@@ -76,16 +87,19 @@ internal sealed class ProductImporter(IProductRepository products, IProductTypeR
 
         if (isLocked)
         {
+            // In the same order as everywhere else: the categories, the types, the addresses, and then the products.
             await unitOfWork.LockAsync(CategoryLock.Key, ct);
+            await types.LockAllAsync(ct);
             await unitOfWork.LockAsync("product-slug", ct);
         }
 
         var allTypes = await types.GetAllAsync(ct);
         var own = allTypes.SelectMany(t => t.Options.Select(o => o.Name).Concat(t.Options.Select(o => o.Key)).Concat(t.Attributes.Select(a => a.Name)).Concat(t.Attributes.Select(a => a.Key))).Select(PlainLetters.ToCode).ToHashSet();
-        var guess = ImportFields.Guess(top.Item, own);
-        var fields = top.Item.Select((_, i) => chosen is null ? guess[i] : chosen.GetValueOrDefault(i, ImportFields.Nothing)).ToList();
-        var lines = rows.Skip(top.Index + 1).Select((cells, i) => new Line(top.Index + i + 2, cells, fields, top.Item)).Where(l => !l.IsEmpty).ToList();
-        var plan = new ImportPlan([.. top.Item.Select((heading, i) => new ImportColumn(i, heading, fields[i], lines.Select(l => l.At(i)).FirstOrDefault(v => v.Length > 0)))]) { Lines = lines.Count };
+        var headings = top.Item.Select(Short).ToList();
+        var guess = ImportFields.Guess(headings, own);
+        var fields = headings.Select((_, i) => chosen is null ? guess[i] : chosen.GetValueOrDefault(i, ImportFields.Nothing)).ToList();
+        var lines = rows.Skip(top.Index + 1).Select((cells, i) => new Line(top.Index + i + 2, cells, fields, headings)).Where(l => !l.IsEmpty).ToList();
+        var plan = new ImportPlan([.. headings.Select((heading, i) => new ImportColumn(i, heading, fields[i], lines.Select(l => l.At(i)).FirstOrDefault(v => v.Length > 0) is { } example ? Short(example) : null))]) { Lines = lines.Count };
         if (lines.Count == 0)
         {
             return Empty;
@@ -94,56 +108,92 @@ internal sealed class ProductImporter(IProductRepository products, IProductTypeR
         var known = await db.Query<Product>().Select(p => new KnownProduct(p.Id, p.Sku, p.Name)).ToListAsync(ct);
         var variants = await db.Query<Variant>().Select(v => new KnownVariant(v.Id, v.ProductId, v.Sku, v.Barcode, v.IsArchived)).ToListAsync(ct);
         var work = new Work(plan, allTypes, allTypes.FirstOrDefault(t => t.Id == typeId), [.. await categories.GetAllAsync(ct)], variants, [.. await products.GetSlugsAsync(ct)], takesStock);
-        var groups = new List<(string Sku, List<Line> Lines, Guid? ProductId)>();
-        foreach (var group in lines.Select(l => (Line: l, Sku: SkuOf(l))).GroupBy(l => l.Sku))
+        var found = new List<(Line Line, string Sku, Guid? ProductId)>();
+        var (byProductSku, byVariantSku) = (known.ToLookup(p => p.Sku), variants.ToDictionary(v => v.Sku, v => v.ProductId));
+        foreach (var line in lines)
         {
-            if (group.Key.Length == 0)
+            if (line.TooLong() is { } column)
             {
-                foreach (var (line, _) in group)
-                {
-                    work.Fail(line, ImportFields.Name, Error.InvalidField("name", "Every line needs a name or a SKU."));
-                }
-
-                continue;
+                plan.Problems.Add(new ImportProblem(line.Number, headings[column], CellTooLong.Message));
             }
-
-            var sameLines = group.Select(g => g.Line).ToList();
-            var same = known.Where(p => p.Sku == group.Key).ToList();
-            if (same.Count > 1 && sameLines[0][ImportFields.Name] is { Length: > 0 } name)
+            else if (SkuOf(line) is not { Length: > 0 } sku)
             {
-                same = [.. same.Where(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase))];
+                work.Fail(line, ImportFields.Name, Error.InvalidField("name", "Every line needs a name or a SKU."));
+            }
+            else if (Find(line, sku) is { IsSuccess: true } product)
+            {
+                found.Add((line, sku, product.Value.Id));
+            }
+            else
+            {
+                work.Fail(line, ImportFields.Sku, Error.InvalidField("sku", "Several products have this SKU, so nobody knows which one is meant."));
+            }
+        }
+
+        var loaded = (await products.LoadAsync([.. found.Select(f => f.ProductId).OfType<Guid>().Distinct()], isLocked, ct)).ToDictionary(p => p.Id);
+        // A product can have lines with its own SKU and others with those of its variants.
+        foreach (var group in found.GroupBy(f => (f.ProductId, Sku: f.ProductId is null ? f.Sku : "")))
+        {
+            // Some systems add lines for more pictures, which only repeat the SKU.
+            var same = group.Select(f => (f.Line, f.Sku)).Where((f, n) => n == 0 || !f.Line.OnlyHasSku).ToList();
+            if (group.Key.ProductId is { } id)
+            {
+                Change(work, loaded[id], same);
+            }
+            else
+            {
+                Create(work, group.Key.Sku, [.. same.Select(f => f.Line)]);
+            }
+        }
+
+        work.SettleBarcodes();
+        return plan;
+
+        // The product that a line means, or none if it is new.
+        Result<(Guid? Id, bool)> Find(Line line, string sku)
+        {
+            var same = byProductSku[sku].ToList();
+            if (line[ImportFields.Variant].ToUpperInvariant() is { Length: > 0 } wanted && byVariantSku.TryGetValue(wanted, out var owner) && (line[ImportFields.Sku].Length == 0 || same.Exists(p => p.Id == owner)))
+            {
+                return (owner, true);
             }
 
             if (same.Count > 1)
             {
-                work.Fail(sameLines[0], ImportFields.Sku, Error.InvalidField("sku", "Several products have this SKU, so nobody knows which one is meant."));
-                continue;
+                same = [.. same.Where(p => string.Equals(p.Name, line[ImportFields.Name], StringComparison.OrdinalIgnoreCase))];
+                if (same.Count != 1)
+                {
+                    return ProductErrors.ProductNotFound;
+                }
             }
 
-            groups.Add((group.Key, sameLines, same.FirstOrDefault()?.Id ?? variants.Find(v => v.Sku == group.Key)?.ProductId));
+            return (same is [var one] ? one.Id : byVariantSku.TryGetValue(sku, out var product) ? product : null, true);
         }
-
-        var loaded = (await products.LoadAsync([.. groups.Select(g => g.ProductId).OfType<Guid>().Distinct()], isLocked, ct)).ToDictionary(p => p.Id);
-        foreach (var (sku, same, productId) in groups)
-        {
-            if (productId is { } id)
-            {
-                Change(work, loaded[id], sku, same);
-            }
-            else
-            {
-                Create(work, sku, same);
-            }
-        }
-
-        return plan;
     }
+
+    private static string Short(string text) => text.Length <= 200 ? text : $"{text[..199]}…";
 
     /// <summary>A shop without SKUs still gets the same product when it imports the file again.</summary>
     private static string SkuOf(Line line)
     {
-        var sku = line[ImportFields.Sku] is { Length: > 0 } own ? own : line[ImportFields.Barcode] is { Length: > 0 } barcode ? barcode : PlainLetters.ToCode(line[ImportFields.Name]);
-        return sku.ToUpperInvariant();
+        foreach (var field in new[] { ImportFields.Sku, ImportFields.Barcode })
+        {
+            if (line[field].Length > 0)
+            {
+                return line[field].ToUpperInvariant();
+            }
+        }
+
+        var name = line[ImportFields.Name];
+        if (name.Length == 0)
+        {
+            return line[ImportFields.Variant].ToUpperInvariant();
+        }
+
+        // Names in other letters, and very long ones, would get the same code or none.
+        var code = PlainLetters.ToCode(name);
+        return code.Length <= 40 && code.Length == name.Count(char.IsLetterOrDigit)
+            ? code : $"{code[..Math.Min(code.Length, 30)]}-{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(name.ToUpperInvariant())))[..8]}".TrimStart('-');
     }
 
     private void Create(Work work, string sku, List<Line> lines)
@@ -159,7 +209,8 @@ internal sealed class ProductImporter(IProductRepository products, IProductTypeR
             return;
         }
 
-        var (attributes, options) = ReadOwn(work, first, type);
+        var attributes = MergeAttributes(work, lines, type).ToDictionary(a => a.Key, a => a.Value.Value);
+        var (_, options) = ReadOwn(work, first, type);
         var price = ReadPrice(work, first);
         var created = Product.Create(type, first[ImportFields.Name], attributes, options.ToDictionary(o => o.Key, o => new List<string> { o.Value }), sku, barcode: null, price ?? 0, currency);
         if (price is null && first[ImportFields.Price].Length == 0)
@@ -189,11 +240,7 @@ internal sealed class ProductImporter(IProductRepository products, IProductTypeR
             }
 
             var variant = product.FindVariant(values)!;
-            if (!work.TakeSku(variant.Sku))
-            {
-                work.Fail(line, ImportFields.Sku, Error.InvalidField("sku", "Another product has this SKU already."));
-            }
-
+            TakeSku(work, line, variant);
             SetBarcode(work, line, variant, isNew: true);
             TakeStock(work, line, type, variant, isNew: true);
         }
@@ -209,22 +256,30 @@ internal sealed class ProductImporter(IProductRepository products, IProductTypeR
         work.Plan.Effects.Insert(effects, new ImportEffect(first.Number, sku, product.Name, "NewProduct", null, DecimalText.Format(product.Variants.First().Price)));
     }
 
-    private void Change(Work work, Product product, string sku, List<Line> lines)
+    private void Change(Work work, Product product, List<(Line Line, string Sku)> all)
     {
-        var (effects, type) = (work.Plan.Effects.Count, product.Type);
+        var (effects, type, seen) = (work.Plan.Effects.Count, product.Type, new HashSet<Guid>());
+        List<Line> lines = [.. all.Select(l => l.Line)];
         Describe(work, product, lines, isNew: false);
-        foreach (var line in lines)
+        foreach (var (line, sku) in all)
         {
             var (_, options) = ReadOwn(work, line, type);
-            var bySku = product.Sku == sku ? null : product.Variants.FirstOrDefault(v => v.Sku == sku);
-            var variant = options.Count == 0 && bySku is not null ? bySku : product.FindVariant(options);
-            if (variant is null && options.Count == 0)
+            var own = line[ImportFields.Variant].ToUpperInvariant();
+            var fit = FindVariants(product, sku, own, options);
+            if (!fit.IsSuccess)
             {
-                work.Fail(line, ImportFields.Sku, Error.InvalidField("sku", "This product has several variants. Say which one, for example with its size."));
+                work.Fail(line, ImportFields.Sku, fit.Error);
                 continue;
             }
 
+            var variant = fit.Value.FirstOrDefault();
             var isNew = variant is null;
+            if (variant is not null && !seen.Add(variant.Id))
+            {
+                work.Fail(line, ImportFields.Sku, SameAgain);
+                continue;
+            }
+
             if (variant is null)
             {
                 if (!AddVariant(work, product, line, options))
@@ -233,7 +288,8 @@ internal sealed class ProductImporter(IProductRepository products, IProductTypeR
                 }
 
                 variant = product.FindVariant(options)!;
-                work.TakeSku(variant.Sku);
+                seen.Add(variant.Id);
+                TakeSku(work, line, variant);
                 work.Plan.NewVariants++;
                 work.Plan.Effects.Add(new ImportEffect(line.Number, variant.Sku, Label(product, variant), "NewVariant", null, DecimalText.Format(variant.Price)));
             }
@@ -266,19 +322,49 @@ internal sealed class ProductImporter(IProductRepository products, IProductTypeR
         }
     }
 
+    /// <summary>The variant that a line means, or none if it is new. A SKU is certain, and options can fit several variants.</summary>
+    private static Result<IReadOnlyList<Variant>> FindVariants(Product product, string sku, string variantSku, Dictionary<string, string> options)
+    {
+        var named = product.Variants.FirstOrDefault(v => v.Sku == variantSku) ?? (product.Sku == sku ? null : product.Variants.FirstOrDefault(v => v.Sku == sku));
+        if (named is not null)
+        {
+            return options.All(o => string.Equals(named.OptionValues.GetValueOrDefault(o.Key), o.Value, StringComparison.OrdinalIgnoreCase)) ? Result.From<IReadOnlyList<Variant>>([named]) : Disagrees;
+        }
+
+        var fit = product.FindVariants(options);
+        return fit.Count switch
+        {
+            > 1 => Error.InvalidField("sku", "Several variants fit. Write into the column \"Variant SKU\" which one is meant, as an export does."),
+            // The options are those of a variant with another SKU.
+            1 when variantSku.Length > 0 => Disagrees,
+            0 when options.Count == 0 => Error.InvalidField("sku", "This product has several variants. Say which one, for example with its size."),
+            _ => Result.From(fit),
+        };
+    }
+
     /// <summary>What all variants of a product have in common. An empty cell changes nothing.</summary>
     private void Describe(Work work, Product product, List<Line> lines, bool isNew)
     {
         // The first line that says something about it. Most systems repeat it on every line, and some only write it once.
-        Line? With(string field) => lines.Find(l => l[field].Length > 0);
-        if (lines.Find(l => l[ImportFields.Name].Length > 0 && !string.Equals(l[ImportFields.Name], With(ImportFields.Name)![ImportFields.Name], StringComparison.Ordinal)) is { } other)
+        Line? With(string field, StringComparison comparison = StringComparison.OrdinalIgnoreCase)
         {
-            work.Fail(other, ImportFields.Name, Error.InvalidField("name", "Another line has the same SKU and another name."));
+            var first = lines.Find(l => l[field].Length > 0);
+            if (first is not null && lines.Find(l => l[field].Length > 0 && !string.Equals(l[field], first[field], comparison)) is { } other)
+            {
+                work.Fail(other, field, field == ImportFields.Name ? Error.InvalidField("name", "Another line has the same SKU and another name.") : Contradicts);
+            }
+
+            return first;
+        }
+
+        if (isNew)
+        {
+            With(ImportFields.Type);
         }
 
         var checks = new InputChecks();
-        var name = With(ImportFields.Name) is { } named ? checks.Text(named[ImportFields.Name], "name", "Name", 200) : product.Name;
-        var description = With(ImportFields.Description) is { } described ? checks.Text(described[ImportFields.Description], "description", "The description", 5000) : product.Description;
+        var name = With(ImportFields.Name, StringComparison.Ordinal) is { } named ? checks.Text(named[ImportFields.Name], "name", "Name", 200) : product.Name;
+        var description = With(ImportFields.Description, StringComparison.Ordinal) is { } described ? checks.Text(described[ImportFields.Description], "description", "The description", 5000) : product.Description;
         var isOnline = product.IsOnline;
         if (With(ImportFields.Online) is { } shown)
         {
@@ -304,10 +390,7 @@ internal sealed class ProductImporter(IProductRepository products, IProductTypeR
             Compare("Description", product.Description, description);
             Compare("Online", product.IsOnline ? "yes" : "no", isOnline ? "yes" : "no");
             Compare("Category", work.PathOf(product.CategoryId), work.PathOf(category));
-            foreach (var line in lines)
-            {
-                ChangeAttributes(work, product, line);
-            }
+            ChangeAttributes(work, product, lines);
         }
 
         product.Change(name, description, isOnline, product.ImageIds);
@@ -322,23 +405,63 @@ internal sealed class ProductImporter(IProductRepository products, IProductTypeR
         }
     }
 
-    private static void ChangeAttributes(Work work, Product product, Line line)
+    private static void ChangeAttributes(Work work, Product product, List<Line> lines)
     {
-        // Mistakes in options are found where the variant is.
-        var (attributes, _) = ReadOwn(work, line, product.Type, isSilent: true);
-        foreach (var (key, value) in attributes)
+        var wanted = MergeAttributes(work, lines, product.Type);
+        var before = wanted.Keys.ToDictionary(key => key, key => product.Attributes[key]?.ToString() ?? "");
+        var changed = product.ChangeAttributes(wanted.ToDictionary(a => a.Key, a => a.Value.Value));
+        foreach (var (field, message) in changed.IsSuccess ? new Dictionary<string, string>() : changed.Error.Fields)
         {
-            var before = product.Attributes[key]?.ToString() ?? "";
-            var changed = product.ChangeAttributes(new Dictionary<string, JsonElement> { [key] = value });
-            var name = product.Type.Attributes.First(a => a.Key == key).Name;
-            if (!changed.IsSuccess)
+            var key = field["attributes.".Length..];
+            work.Plan.Problems.Add(new ImportProblem(wanted[key].Line.Number, NameOf(key), message));
+        }
+
+        foreach (var (key, (line, _)) in wanted.Where(a => changed.IsSuccess && product.Attributes[a.Key]?.ToString() is { } after && after != before[a.Key]))
+        {
+            work.Plan.Effects.Add(new ImportEffect(line.Number, product.Sku, product.Name, NameOf(key), before[key], product.Attributes[key]!.ToString(), IsOwn: true));
+        }
+
+        string NameOf(string key) => product.Type.Attributes.First(a => a.Key == key).Name;
+    }
+
+    /// <summary>The attributes belong to the whole product, so its lines cannot say different things.</summary>
+    private static Dictionary<string, (Line Line, JsonElement Value)> MergeAttributes(Work work, List<Line> lines, ProductType type)
+    {
+        var all = new Dictionary<string, (Line Line, JsonElement Value)>();
+        foreach (var line in lines)
+        {
+            // Mistakes in options are found where the variant is.
+            foreach (var (key, value) in ReadOwn(work, line, type, isSilent: true).Attributes)
             {
-                work.Plan.Problems.Add(new ImportProblem(line.Number, name, changed.Error.Message));
+                if (!all.TryAdd(key, (line, value)) && all[key].Value.GetRawText() != value.GetRawText())
+                {
+                    work.Plan.Problems.Add(new ImportProblem(line.Number, type.Attributes.First(a => a.Key == key).Name, Contradicts.Message));
+                }
             }
-            else if (product.Attributes[key]?.ToString() is { } after && after != before)
+        }
+
+        return all;
+    }
+
+    /// <summary>A new variant gets the SKU from the file, or one that is made of its options.</summary>
+    private static void TakeSku(Work work, Line line, Variant variant)
+    {
+        if (line[ImportFields.Variant] is { Length: > 0 } wanted)
+        {
+            var checks = new InputChecks();
+            var sku = checks.Text(wanted, "variant", "SKU", Variant.MaxSkuLength).ToUpperInvariant();
+            if (checks.Error is { } error)
             {
-                work.Plan.Effects.Add(new ImportEffect(line.Number, product.Sku, product.Name, name, before, after, IsOwn: true));
+                work.Fail(line, ImportFields.Variant, error);
+                return;
             }
+
+            variant.ChooseSku(sku);
+        }
+
+        if (!work.TakeSku(variant.Sku))
+        {
+            work.Fail(line, line[ImportFields.Variant].Length > 0 ? ImportFields.Variant : ImportFields.Sku, Error.InvalidField("sku", "Another product has this SKU already."));
         }
     }
 
@@ -346,7 +469,7 @@ internal sealed class ProductImporter(IProductRepository products, IProductTypeR
     {
         if (product.FindVariant(options) is not null)
         {
-            work.Fail(line, ImportFields.Sku, Error.InvalidField("sku", "Another line has the same product with the same options."));
+            work.Fail(line, ImportFields.Sku, SameAgain);
             return false;
         }
 
@@ -407,7 +530,7 @@ internal sealed class ProductImporter(IProductRepository products, IProductTypeR
             return null;
         }
 
-        if (ImportFields.ReadNumber(text, currency) is { } price)
+        if (line.NumberOf(ImportFields.Price, currency) is { } price)
         {
             return price;
         }
@@ -431,18 +554,12 @@ internal sealed class ProductImporter(IProductRepository products, IProductTypeR
         }
         else if (barcode != variant.Barcode)
         {
-            if (!work.TakeBarcode(barcode!, variant))
-            {
-                work.Fail(line, ImportFields.Barcode, Error.InvalidField("barcode", "Another product has this barcode already."));
-                return;
-            }
-
             if (!isNew)
             {
                 Note(work, line, variant.Product, variant, "Barcode", variant.Barcode, barcode);
             }
 
-            variant.ChangeBarcode(barcode);
+            work.Barcodes.Add((line, variant, barcode!));
         }
     }
 
@@ -462,10 +579,22 @@ internal sealed class ProductImporter(IProductRepository products, IProductTypeR
         }
 
         var pieces = type.TrackingMode == TrackingMode.Serial ? serials.Split([';', ',', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) : null;
-        var quantity = pieces?.Length ?? ImportFields.ReadNumber(amount, currency);
+        var quantity = pieces?.Length ?? line.NumberOf(ImportFields.Stock, currency);
         if (pieces is { Length: 0 })
         {
             work.Fail(line, ImportFields.Serials, Error.InvalidField("serials", "Every piece of this product has its own serial number. Write all of them, with semicolons."));
+            return;
+        }
+
+        if (pieces?.FirstOrDefault(p => p.Length > MostOfSerial) is not null)
+        {
+            work.Fail(line, ImportFields.Serials, Error.InvalidField("serials", "A serial number can have at most 64 characters."));
+            return;
+        }
+
+        if (pieces?.CountBy(p => p, StringComparer.OrdinalIgnoreCase).FirstOrDefault(p => p.Value > 1) is { Key: { } twice })
+        {
+            work.Fail(line, ImportFields.Serials, Error.InvalidField("serials", $"The serial number {twice} is there twice."));
             return;
         }
 
@@ -482,7 +611,7 @@ internal sealed class ProductImporter(IProductRepository products, IProductTypeR
             return;
         }
 
-        if (line[ImportFields.Cost].Length == 0 || ImportFields.ReadNumber(line[ImportFields.Cost], currency) is not { } cost)
+        if (line[ImportFields.Cost].Length == 0 || line.NumberOf(ImportFields.Cost, currency) is not { } cost)
         {
             work.Fail(line, ImportFields.Cost, Error.InvalidField("cost", "Write what one piece cost you, so the profit is right later. It can be 0."));
             return;
@@ -514,11 +643,23 @@ internal sealed class ProductImporter(IProductRepository products, IProductTypeR
     private sealed record KnownVariant(Guid Id, Guid ProductId, string Sku, string? Barcode, bool IsArchived);
 
     /// <param name="Number">As the spreadsheet counts them.</param>
-    private sealed record Line(int Number, IReadOnlyList<string> Cells, IReadOnlyList<string> Fields, IReadOnlyList<string> Headings)
+    private sealed record Line(int Number, SheetRow Cells, IReadOnlyList<string> Fields, IReadOnlyList<string> Headings)
     {
         public bool IsEmpty => Cells.All(c => c.Length == 0);
 
         public string this[string field] => Fields.Index().Where(f => f.Item == field).Select(f => At(f.Index)).FirstOrDefault() ?? "";
+
+        /// <summary>A real number of a spreadsheet says exactly what it is. A text needs some guessing.</summary>
+        public decimal? NumberOf(string field, Currency currency)
+        {
+            var column = Fields.Index().Where(f => f.Item == field).Select(f => f.Index).FirstOrDefault(-1);
+            return column >= 0 && Cells.IsNumber(column) ? decimal.Parse(At(column), CultureInfo.InvariantCulture) : ImportFields.ReadNumber(this[field], currency);
+        }
+
+        /// <summary>A column that counts and has more text than one cell can have.</summary>
+        public int? TooLong() => Fields.Index().Where(f => f.Item != ImportFields.Nothing && At(f.Index).Length > SheetReader.MostCharacters).Select(f => (int?)f.Index).FirstOrDefault();
+
+        public bool OnlyHasSku => Fields.Index().All(f => f.Item is ImportFields.Nothing or ImportFields.Sku || At(f.Index).Length == 0);
 
         public string At(int column) => column < Cells.Count ? Cells[column] : "";
 
@@ -546,20 +687,29 @@ internal sealed class ProductImporter(IProductRepository products, IProductTypeR
 
         public bool TakeSku(string sku) => _skus.Add(sku);
 
-        public bool TakeBarcode(string barcode, Variant variant)
+        /// <summary>What the file wants. Two products can swap their barcodes, so this is only clear at the end.</summary>
+        public List<(Line Line, Variant Variant, string Barcode)> Barcodes { get; } = [];
+
+        public void SettleBarcodes()
         {
-            if (_barcodes.TryGetValue(barcode, out var owner))
+            var changing = Barcodes.Select(b => b.Variant.Id).ToHashSet();
+            var taken = _barcodes.Where(b => !changing.Contains(b.Value)).Select(b => b.Key).ToHashSet();
+            foreach (var (line, variant, barcode) in Barcodes)
             {
-                return owner == variant.Id;
+                if (!taken.Add(barcode))
+                {
+                    Fail(line, ImportFields.Barcode, Error.InvalidField("barcode", "Another product has this barcode already."));
+                }
+                else if (_barcodes.ContainsKey(barcode))
+                {
+                    variant.ChangeBarcode(null);
+                    plan.MovedBarcodes.Add((variant, barcode));
+                }
+                else
+                {
+                    variant.ChangeBarcode(barcode);
+                }
             }
-
-            if (variant.Barcode is not null)
-            {
-                _barcodes.Remove(variant.Barcode);
-            }
-
-            _barcodes[barcode] = variant.Id;
-            return true;
         }
 
         public string FreeSlug(string name)

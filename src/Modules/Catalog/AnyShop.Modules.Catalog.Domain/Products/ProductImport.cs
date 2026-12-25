@@ -16,11 +16,14 @@ public sealed class ProductImport
 
     /// <summary>Products and variants that were there already and got something new.</summary>
     public int Changes { get; private set; }
+
+    /// <summary>Stands for the file and what the person chose for it.</summary>
+    public string Fingerprint { get; private set; } = null!;
     public DateTimeOffset CreatedAt { get; private set; }
     public Actor Actor { get; private set; } = null!;
 
-    public static ProductImport Create(Guid id, string fileName, int newProducts, int newVariants, int changes, Actor actor, DateTimeOffset now) =>
-        new() { Id = id, FileName = fileName, NewProducts = newProducts, NewVariants = newVariants, Changes = changes, Actor = actor, CreatedAt = now };
+    public static ProductImport Create(Guid id, string fileName, int newProducts, int newVariants, int changes, string fingerprint, Actor actor, DateTimeOffset now) =>
+        new() { Id = id, FileName = fileName, NewProducts = newProducts, NewVariants = newVariants, Changes = changes, Fingerprint = fingerprint, Actor = actor, CreatedAt = now };
 }
 
 public interface IProductImportRepository

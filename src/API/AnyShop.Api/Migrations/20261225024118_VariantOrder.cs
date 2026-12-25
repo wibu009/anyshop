@@ -16,6 +16,14 @@ namespace AnyShop.Api.Migrations
                 type: "integer",
                 nullable: false,
                 defaultValue: 0);
+
+            migrationBuilder.AddColumn<string>(
+                name: "fingerprint",
+                table: "product_imports",
+                type: "character varying(64)",
+                maxLength: 64,
+                nullable: false,
+                defaultValue: "");
             migrationBuilder.Sql("""
                 UPDATE variants v SET position = o.position
                 FROM (SELECT id, row_number() OVER (PARTITION BY product_id ORDER BY id) - 1 AS position FROM variants) o
@@ -29,6 +37,10 @@ namespace AnyShop.Api.Migrations
             migrationBuilder.DropColumn(
                 name: "position",
                 table: "variants");
+
+            migrationBuilder.DropColumn(
+                name: "fingerprint",
+                table: "product_imports");
         }
     }
 }

@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Data;
 using AnyShop.Common.Application.Idempotency;
@@ -77,10 +78,14 @@ internal sealed class ImportProductsCommandHandler(
             return error;
         }
 
+        var fingerprint = RequestFingerprint.Of(new
+        {
+            File = Convert.ToHexStringLower(SHA256.HashData(command.File ?? [])), Columns = command.Columns?.OrderBy(c => c.Key).Select(c => $"{c.Key}={c.Value}"), command.ProductTypeId, command.LocationId,
+        });
         // The answer to the first try got lost. By now, the file changes nothing any more.
         if (await imports.FindAsync(command.Id, ct) is { } done)
         {
-            return new ImportResponse(done.NewProducts, done.NewVariants, done.Changes);
+            return done.Fingerprint == fingerprint ? new ImportResponse(done.NewProducts, done.NewVariants, done.Changes) : RequestFingerprint.Reused;
         }
 
         var planned = await importer.PlanAsync(command.File, command.Columns, command.ProductTypeId, command.LocationId is not null, isLocked: true, ct);
@@ -118,7 +123,7 @@ internal sealed class ImportProductsCommandHandler(
             });
         }
 
-        imports.Add(ProductImport.Create(command.Id, fileName, preview.NewProducts, preview.NewVariants, preview.Changes, access.Get().Actor, clock.GetUtcNow()));
+        imports.Add(ProductImport.Create(command.Id, fileName, preview.NewProducts, preview.NewVariants, preview.Changes, fingerprint, access.Get().Actor, clock.GetUtcNow()));
         audit.Record(new AuditEvent("products.imported", "Products", command.Id.ToString(), $"Imported products from the file \"{fileName}\"")
         {
             After = new { preview.NewProducts, preview.NewVariants, preview.Changes },
@@ -126,6 +131,16 @@ internal sealed class ImportProductsCommandHandler(
         try
         {
             await unitOfWork.SaveChangesAsync(ct);
+            if (plan.MovedBarcodes.Count > 0)
+            {
+                // Whoever had them has another one or none by now.
+                foreach (var (variant, barcode) in plan.MovedBarcodes)
+                {
+                    variant.ChangeBarcode(barcode);
+                }
+
+                await unitOfWork.SaveChangesAsync(ct);
+            }
         }
         catch (UniqueConstraintException e) when (e.Constraint is UniqueConstraints.Sku or UniqueConstraints.Barcode)
         {

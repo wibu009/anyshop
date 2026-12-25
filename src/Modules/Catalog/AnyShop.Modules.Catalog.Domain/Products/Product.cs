@@ -117,24 +117,34 @@ public sealed class Product
     /// <summary>The variant with exactly these options.</summary>
     public Variant? FindVariant(IReadOnlyDictionary<string, string> options) => _variants.FirstOrDefault(v => v.HasOptions(options));
 
-    /// <summary>Changes some attributes. The other ones stay, also those that the type does not offer any more.</summary>
-    public Result ChangeAttributes(IReadOnlyDictionary<string, JsonElement> changed)
+    /// <summary>
+    /// The variants that these options can mean. Usually it is one or none. If the type does not offer an option any more,
+    /// there can be several that only differ in it.
+    /// </summary>
+    public IReadOnlyList<Variant> FindVariants(IReadOnlyDictionary<string, string> options)
     {
-        var offered = Type.Attributes.Where(a => !a.IsArchived).ToList();
-        var all = offered.Where(a => Attributes[a.Key] is not null).ToDictionary(a => a.Key, a => JsonSerializer.SerializeToElement(Attributes[a.Key]));
-        foreach (var (key, value) in changed)
+        if (FindVariant(options) is { } exact)
         {
-            all[key] = value;
+            return [exact];
         }
 
+        var offered = Type.Options.Where(o => !o.IsArchived).Select(o => o.Key).ToList();
+        var all = _variants.Where(v => offered.All(key => string.Equals(v.OptionValues.GetValueOrDefault(key), options.GetValueOrDefault(key), StringComparison.OrdinalIgnoreCase))).ToList();
+        return all.Where(v => !v.IsArchived).ToList() is [var active] ? [active] : all;
+    }
+
+    /// <summary>Changes some attributes. All other ones stay as they are, whatever the type asks for by now.</summary>
+    public Result ChangeAttributes(IReadOnlyDictionary<string, JsonElement> changed)
+    {
+        var asked = Type.Attributes.Where(a => !a.IsArchived && changed.ContainsKey(a.Key)).ToList();
         var checks = new InputChecks();
-        var values = AttributeValues.Validate(offered, all, checks);
+        var values = AttributeValues.Validate(asked, changed, checks);
         if (checks.Error is { } error)
         {
             return error;
         }
 
-        foreach (var (key, value) in Attributes.Where(a => offered.All(o => o.Key != a.Key)))
+        foreach (var (key, value) in Attributes.Where(a => asked.All(o => o.Key != a.Key)))
         {
             values[key] = value?.DeepClone();
         }
