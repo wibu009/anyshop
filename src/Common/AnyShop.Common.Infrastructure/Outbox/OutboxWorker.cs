@@ -10,7 +10,7 @@ public sealed partial class OutboxWorker(IServiceScopeFactory scopes, OutboxOpti
 {
     private static readonly TimeSpan BetweenCleanings = TimeSpan.FromHours(1);
 
-    /// <summary>One slow answer from outside must not hold up everything else.</summary>
+    /// <summary>Several lanes, because one slow answer from outside must not hold up everything else.</summary>
     protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
         Task.WhenAll([
             .. Enumerable.Range(0, options.Lanes).Select(_ => RepeatAsync(processor => processor.ProcessNextAsync(stoppingToken), signal.WaitAsync, stoppingToken)),

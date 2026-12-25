@@ -23,18 +23,20 @@ public sealed class OutboxTests : IAsyncLifetime
     public async Task New_work_begins_at_once_and_only_if_it_was_saved()
     {
         await using var app = Start(new OutboxOptions(Lanes: 4, Pause: TimeSpan.FromHours(1)), runs: true);
-        // The lanes have looked once by now, and would not look again for an hour.
-        await Task.Delay(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
+        // The lanes have looked by the time that this is done, and would not look again for an hour.
+        await AddAsync(app, isSaved: true, Guid.NewGuid());
+        await _recorder.WaitForAsync(1);
+        await Task.Delay(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
         var (saved, undone) = (Guid.NewGuid(), Guid.NewGuid());
         await AddAsync(app, isSaved: false, undone);
         await AddAsync(app, isSaved: true, saved);
-        await _recorder.WaitForAsync(1);
+        await _recorder.WaitForAsync(2);
         // Many at once keep all lanes busy until nothing is left.
         await AddAsync(app, isSaved: true, [.. Enumerable.Range(0, 200).Select(_ => Guid.NewGuid())]);
-        await _recorder.WaitForAsync(201);
+        await _recorder.WaitForAsync(202);
         Assert.Contains(saved, _recorder.Done);
         Assert.DoesNotContain(undone, _recorder.Done);
-        Assert.Equal(201, _recorder.Done.Distinct().Count());
+        Assert.Equal(202, _recorder.Done.Distinct().Count());
         Assert.True(_recorder.MostAtOnce > 1);
     }
 

@@ -20,7 +20,6 @@ internal sealed class CustomerMessenger(
 {
     public const string Purpose = "tracking-link";
 
-    private static readonly TimeSpan UntilOlderIsGone = TimeSpan.FromSeconds(30);
 
     /// <summary>Old news only confuse.</summary>
     private static readonly TimeSpan Patience = TimeSpan.FromDays(1);
@@ -40,7 +39,7 @@ internal sealed class CustomerMessenger(
         var isAway = false;
         try
         {
-            (var next, isAway) = await SendAsync(subjectId, ct);
+            (var next, isAway) = await SendAsync(subjectId, attempt, ct);
             return next;
         }
         finally
@@ -49,7 +48,7 @@ internal sealed class CustomerMessenger(
         }
     }
 
-    private async Task<(TimeSpan? Next, bool IsAway)> SendAsync(Guid subjectId, CancellationToken ct)
+    private async Task<(TimeSpan? Next, bool IsAway)> SendAsync(Guid subjectId, int attempt, CancellationToken ct)
     {
         Letter? letter = null;
         var hasOlder = false;
@@ -82,7 +81,8 @@ internal sealed class CustomerMessenger(
         }, ct);
         if (letter is null)
         {
-            return (hasOlder ? UntilOlderIsGone : null, false);
+            // Usually the older one is being sent right now. If the mail server is away, it can take longer.
+            return (hasOlder ? TimeSpan.FromSeconds(Math.Min(60, 3 * attempt)) : null, false);
         }
 
         // The question to the mail server is outside the transaction, and nobody hangs up in the middle of the answer.
@@ -143,7 +143,9 @@ internal sealed class CustomerMessenger(
         }
 
         var (today, key) = (now.AddDays(-1), address.ToLowerInvariant());
-        var recent = await db.Query<CustomerMessage>().CountAsync(m => m.Status == CustomerMessageStatus.Sent && m.ClosedAt > today
+        // Several messages go out at the same time, so each waits until the one before is counted.
+        await unitOfWork.LockAsync($"mail-address:{key}", ct);
+        var recent = await db.Query<CustomerMessage>().CountAsync(m => (m.Status == CustomerMessageStatus.Sending || (m.Status == CustomerMessageStatus.Sent && m.ClosedAt > today))
             && db.Query<OrderContact>().Any(c => c.OrderId == m.OrderId && c.Email!.ToLower() == key), ct);
         if (recent >= MostPerAddressAndDay)
         {

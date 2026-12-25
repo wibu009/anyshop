@@ -32,7 +32,7 @@ internal static class DatabaseExtensions
 
     public static IServiceCollection AddAnyShopDatabase(this IServiceCollection services, string connectionString, string? secretKey, int? outboxLanes) =>
         services.AddCommonInfrastructure(options => Configure(options, connectionString), options => Configure(options, SideOf(connectionString)), secretKey,
-            OutboxOptions.Default with { Lanes = Math.Clamp(outboxLanes ?? OutboxOptions.Default.Lanes, 1, 64) }, Mappings);
+            OutboxOptions.Default with { Lanes = Math.Clamp(outboxLanes ?? OutboxOptions.Default.Lanes, OutboxOptions.FewestLanes, 64) }, Mappings);
 
     /// <summary>Another name makes another pool.</summary>
     private static string SideOf(string connectionString) =>

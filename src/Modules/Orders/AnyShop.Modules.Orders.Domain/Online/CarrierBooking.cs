@@ -99,6 +99,9 @@ public sealed class CarrierBooking
     /// <summary>When the carrier was asked to come for the last time, whatever it answered.</summary>
     public DateTimeOffset? TriedAt { get; private set; }
 
+    /// <summary>When the carrier was asked for what the shop knows now.</summary>
+    public DateTimeOffset? NewsFrom { get; private set; }
+
     /// <summary>So many questions in a row had no usable answer.</summary>
     public int Failures { get; private set; }
 
@@ -153,6 +156,20 @@ public sealed class CarrierBooking
     public void Leave(Guid shipmentId) => (Status, ShipmentId, Problem, NeedsLook) = (CarrierBookingStatus.Gone, shipmentId, null, false);
 
     public void Reach(CarrierStage stage) => Stage = stage;
+
+    /// <summary>Two questions can be on their way at the same time, and the answer to the older one can arrive last.</summary>
+    /// <param name="askedAt">When the carrier was asked.</param>
+    /// <returns>False if the shop knows something newer already.</returns>
+    public bool IsNews(DateTimeOffset askedAt)
+    {
+        if (askedAt < NewsFrom)
+        {
+            return false;
+        }
+
+        NewsFrom = askedAt;
+        return true;
+    }
 
     public void Notice(string? problem) => Problem = Cut(problem);
 

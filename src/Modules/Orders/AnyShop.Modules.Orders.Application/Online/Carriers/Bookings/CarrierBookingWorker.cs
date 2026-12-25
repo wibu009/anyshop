@@ -157,6 +157,7 @@ internal sealed partial class CarrierBookingWorker(IReadDb db, CarrierAccounts a
 
     private async Task<TimeSpan?> AskAsync(CarrierBooking booking, CarrierLink link, ICarrier carrier, CarrierAccount account, CancellationToken ct)
     {
+        var askedAt = clock.GetUtcNow();
         var answer = await carrier.AskAsync(account, booking.TrackingCode, booking.Reference, ct);
         if (answer.Value is not { } news)
         {
@@ -169,7 +170,7 @@ internal sealed partial class CarrierBookingWorker(IReadDb db, CarrierAccounts a
             await desk.NoticeLinkAsync(link.Id, null, ct);
         }
 
-        var written = await desk.WriteAsync(booking.Id, link, news, ct);
+        var written = await desk.WriteAsync(booking.Id, link, news, askedAt, ct);
         if (!written.IsSuccess)
         {
             await desk.AlarmAsync(booking.Id, written.Error.Message, ct);

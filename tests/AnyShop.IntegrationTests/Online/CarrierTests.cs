@@ -584,6 +584,32 @@ public sealed class CarrierTests : IAsyncLifetime
 
     private async Task<BookingResponse> BookingAsync(WebOrder order) => (await _shop.GetOrderAsync(order.Id)).Online!.Bookings[^1];
 
+    [Fact]
+    public async Task An_old_answer_that_arrives_late_changes_nothing()
+    {
+        var link = await ConnectAsync("ghn");
+        var order = await PlaceAsync(1);
+        var id = await BookAsync(order, link);
+        await _shop.RunOutboxAsync();
+        await MoveAsync("ghn", link, "picked");
+        Simulator.Find("ghn").Status = "transporting";
+        var hold = new TaskCompletionSource();
+        Simulator.HoldNextAnswer = hold.Task;
+        var slow = Task.Run(() => HandleAsync(id), TestContext.Current.CancellationToken);
+        while (Simulator.HoldNextAnswer is not null)
+        {
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        }
+
+        _shop.Factory.Clock.Skip(TimeSpan.FromSeconds(2));
+        Simulator.Find("ghn").Status = "delivering";
+        await HandleAsync(id);
+        hold.SetResult();
+        await slow;
+        Assert.Equal("OutForDelivery", (await BookingAsync(order)).Stage);
+        Assert.DoesNotContain((await _shop.TrackAsync(order)).Journey, s => s.Kind == "Moving");
+    }
+
     private async Task MoveAsync(string provider, Guid link, string status)
     {
         Simulator.Find(provider).Status = status;

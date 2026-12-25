@@ -149,12 +149,18 @@ internal sealed class BookingDesk(
     }, ct);
 
     /// <returns>True if there is nothing more to ask.</returns>
-    public Task<Result<bool>> WriteAsync(Guid bookingId, CarrierLink link, CarrierNews news, CancellationToken ct) =>
+    public Task<Result<bool>> WriteAsync(Guid bookingId, CarrierLink link, CarrierNews news, DateTimeOffset askedAt, CancellationToken ct) =>
         unitOfWork.InTransactionAsync<bool>($"booking:{bookingId}", async () =>
         {
             if (await LoadAsync(bookingId, ct) is not var (order, booking) || booking.ClosedAt is not null)
             {
                 return true;
+            }
+
+            if (!booking.IsNews(askedAt))
+            {
+                // Another question was asked later and answered first.
+                return false;
             }
 
             var now = clock.GetUtcNow();
