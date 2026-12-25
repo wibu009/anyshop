@@ -1541,7 +1541,7 @@
   "Order received": "Đã nhận đơn",
   "With what was ordered and the link to follow the order.": "Kèm những gì đã đặt và link theo dõi đơn.",
   "Money received": "Đã nhận tiền",
-  "When a customer who pays in advance has paid everything.": "Khi khách trả trước đã trả đủ tiền.",
+  "When everything has arrived that the customer pays in advance, also if it is only a deposit.": "Khi đã nhận đủ số tiền khách phải trả trước, kể cả khi đó chỉ là tiền cọc.",
   "Ready to be picked up": "Sẵn sàng để nhận",
   "When somebody of the shop has packed an order that the customer collects.": "Khi shop đã gói xong đơn mà khách tự đến lấy.",
   "On its way": "Đang giao",
@@ -1838,5 +1838,14 @@
   "Choose how you want to pay the deposit.": "Hãy chọn cách trả tiền cọc.",
   "The deposit": "Tiền cọc",
   "Enter the amount that the customer pays now.": "Hãy nhập số tiền khách trả bây giờ.",
-  "The customer only has to pay {0}.": "Khách chỉ còn phải trả {0}."
+  "The customer only has to pay {0}.": "Khách chỉ còn phải trả {0}.",
+  "Some of the goods are not there yet, or belong to orders that came earlier.": "Một phần hàng chưa về, hoặc đã dành cho đơn đặt trước.",
+  "Some of the goods are not there any more, and come later. Look at the days, and order again if that is fine.": "Một phần hàng vừa hết và sẽ về sau. Hãy xem lại ngày nhận, nếu đồng ý thì đặt lại.",
+  "Somebody asked already to pay this back in another way. Reject that first.": "Đã có người yêu cầu trả lại số tiền này theo cách khác. Hãy từ chối yêu cầu đó trước.",
+  "The shop only owes {0}.": "Cửa hàng chỉ còn nợ khách {0}.",
+  "The \"{0}\" that is there belongs to orders that came earlier. This order gets the next ones.": "\"{0}\" đang có trong kho dành cho các đơn đặt trước. Đơn này nhận hàng của đợt sau.",
+  "This day is over. Choose one that is still to come.": "Ngày này đã qua. Hãy chọn một ngày sắp tới.",
+  "There is not enough of \"{0}\" for everything in the cart.": "Không đủ \"{0}\" cho mọi thứ trong giỏ hàng.",
+  "Products of \"{0}\" were sold already, so the way they are counted cannot change. Make a new product type.": "Sản phẩm thuộc loại \"{0}\" đã được bán, nên không đổi được cách đếm. Hãy tạo loại sản phẩm mới.",
+  "Customers can order products of \"{0}\" before they are there, and that needs a quantity. Turn it off for these products first.": "Khách đang đặt trước được sản phẩm thuộc loại \"{0}\", và việc đó cần đếm theo số lượng. Hãy tắt đặt trước cho các sản phẩm này trước."
 }

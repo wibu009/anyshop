@@ -24,6 +24,9 @@ public sealed class TabLine
     public IReadOnlyList<LineExtra> Extras { get; private set; } = [];
     public string? Note { get; private set; }
 
+    /// <summary>What was in a bundle when the guest got it (rule 2.17).</summary>
+    public IReadOnlyList<LineIngredient> Parts { get; private set; } = [];
+
     /// <summary>With the prices of the extras, without tax if the shop adds it.</summary>
     public decimal UnitPrice { get; private set; }
     public decimal Quantity { get; private set; }
@@ -39,7 +42,7 @@ public sealed class TabLine
     public static TabLine Create(PricedItem item) => new()
     {
         Id = Guid.CreateVersion7(), VariantId = item.VariantId, ProductName = item.ProductName, Options = item.Options, Sku = item.Sku, Extras = item.Extras, Note = item.Note,
-        UnitPrice = item.UnitPrice, Quantity = item.Quantity, Unit = item.Unit,
+        UnitPrice = item.UnitPrice, Quantity = item.Quantity, Unit = item.Unit, Parts = [.. item.Ingredients.Where(i => i.Part is not null)],
     };
 
     /// <summary>For the sale that pays it. The cost and the tax are the ones of the sale, as for every order.</summary>

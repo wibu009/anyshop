@@ -60,6 +60,8 @@ interface OrderBody {
   discount?: Discount
   discountReason?: string
   deposit?: string
+  /** The last day that the page shows for goods that are not there yet. */
+  waitsFor?: string
   confirmedRules?: ConfirmedRule[]
   code?: string
 }
@@ -181,6 +183,7 @@ export function NewOrderPage() {
     setConfirmed([])
   }
 
+  const waitsFor = quote?.lines.map((line) => line.expectedOn).filter((day) => day !== null).sort().at(-1)
   const isReady = quote && !quote.needsPlace && quote.problems.length === 0 && !quote.codeProblem && isAllowed(quote.rules, confirmed) && quote.paymentChoices.includes(payment)
   const error = order.error
   return (
@@ -206,6 +209,7 @@ export function NewOrderPage() {
               expectedTotal: quote.total,
               ...(discount.trim() && { discount: readDiscount(discount), ...(reason.trim() && { discountReason: reason.trim() }) }),
               ...(deposit.trim() && { deposit }),
+              ...(waitsFor && { waitsFor }),
               ...(code && { code }),
               ...(confirmed.length > 0 && { confirmedRules: confirmed }),
             },

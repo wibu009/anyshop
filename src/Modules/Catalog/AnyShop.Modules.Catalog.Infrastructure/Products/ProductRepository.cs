@@ -59,6 +59,8 @@ internal sealed class ProductRepository(AnyShopDbContext db) : IProductRepositor
 
     public Task<bool> AnyOnlineAsync(Guid productTypeId, CancellationToken ct) => db.Set<Product>().AnyAsync(p => p.ProductTypeId == productTypeId && p.IsOnline, ct);
 
+    public Task<bool> AnyPreorderAsync(Guid productTypeId, CancellationToken ct) => db.Set<Product>().AnyAsync(p => p.ProductTypeId == productTypeId && p.PreorderMost != null, ct);
+
     public Task<int> CountByTypeAsync(Guid productTypeId, CancellationToken ct) =>
         db.Set<Product>().CountAsync(p => p.ProductTypeId == productTypeId, ct);
 

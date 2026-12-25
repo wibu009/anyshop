@@ -6,7 +6,7 @@ namespace AnyShop.Modules.Catalog.Contracts;
 /// <summary>What other modules may use from the catalog.</summary>
 public interface ICatalog
 {
-    /// <summary>The current values of all given variants. Refused if one of them does not exist.</summary>
+    /// <summary>The current values of all given variants, and of the parts of bundles (rule 2.17). Refused if one of them does not exist.</summary>
     Task<Result<IReadOnlyDictionary<Guid, VariantInfo>>> GetVariantsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct);
 
     /// <summary>

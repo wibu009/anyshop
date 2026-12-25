@@ -95,12 +95,15 @@ internal sealed class DeliveryQuotes(IReadDb db, CarrierAccounts accounts, ITemp
     private static decimal Rounded(decimal value) => Math.Ceiling(value / 10_000) * 10_000;
 
     /// <summary>The box for these goods, from what they weigh and what the shop usually takes.</summary>
-    public async Task<ParcelBox> PackAsync(IEnumerable<(VariantInfo Variant, decimal Quantity)> goods, CancellationToken ct)
+    public async Task<ParcelBox> PackAsync(IEnumerable<(Guid VariantId, decimal Quantity)> goods, IReadOnlyDictionary<Guid, VariantInfo> variants, CancellationToken ct)
     {
         var usual = await settings.GetAsync(WebShop.PieceWeight, ct);
-        var weight = goods.Sum(g => (g.Variant.Weight ?? usual) * g.Quantity);
+        var weight = goods.Sum(g => WeightOf(variants[g.VariantId]) * g.Quantity);
         return new ParcelBox((int)Math.Clamp(Math.Ceiling(weight), 1, Variants.MaxWeight), (int)await settings.GetAsync(WebShop.ParcelLength, ct),
             (int)await settings.GetAsync(WebShop.ParcelWidth, ct), (int)await settings.GetAsync(WebShop.ParcelHeight, ct));
+
+        // A box that nobody has weighed weighs what is in it.
+        decimal WeightOf(VariantInfo variant) => variant.Weight ?? (variant is { IsBundle: true, Recipe.Count: > 0 } ? variant.Recipe.Sum(p => p.Amount * (variants.GetValueOrDefault(p.VariantId)?.Weight ?? usual)) : usual);
     }
 
     private static string KeyOf(IReadOnlyList<CarrierLink> carriers, Destination to, ParcelBox box, decimal value) =>

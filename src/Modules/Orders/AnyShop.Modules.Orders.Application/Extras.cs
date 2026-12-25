@@ -26,9 +26,10 @@ internal sealed record Extras(IReadOnlyList<string>? Ids, string? Note)
     }
 
     /// <summary>Adds the ingredients and what they cost now, and what it is sold by.</summary>
-    public static PricedItem MadeOf(PricedItem item, VariantInfo variant, IEnumerable<string> extraIds)
+    /// <param name="parts">What a guest got already, if the bundle has something else in it by now.</param>
+    public static PricedItem MadeOf(PricedItem item, VariantInfo variant, IEnumerable<string> extraIds, IReadOnlyList<LineIngredient>? parts = null)
     {
-        var used = variant.UsedFor(extraIds).GroupBy(i => i.VariantId).Select(g => new LineIngredient(g.Key, g.Sum(i => i.Amount), g.First().UnitCost, variant.IsBundle ? g.First().Name : null)).ToList();
+        var used = parts is { Count: > 0 } ? parts : variant.UsedFor(extraIds).GroupBy(i => i.VariantId).Select(g => new LineIngredient(g.Key, g.Sum(i => i.Amount), g.First().UnitCost, variant.IsBundle ? g.First().Name : null)).ToList();
         return item with { UnitCost = item.UnitCost + UnitCost.Round(used.Sum(i => i.Amount * i.UnitCost)), Ingredients = used, Unit = variant.Unit };
     }
 

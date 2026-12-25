@@ -67,7 +67,7 @@ function useOrderRequest<TBody extends object>(name: keyof typeof requestNames, 
 
 function TransferForm(props: Props) {
   const { order, online } = props
-  const [amount, setAmount] = useState(online.due === '0' ? '' : online.deposit !== '0' && !online.isDepositPaid ? online.deposit : online.due)
+  const [amount, setAmount] = useState(online.due === '0' ? '' : online.dueNow !== '0' ? online.dueNow : online.due)
   const [reference, setReference] = useState('')
   const { busy, error, unanswered, notice, send } = useOrderRequest('transfer', '/bank-transfers', props)
   return (
@@ -353,7 +353,7 @@ function HandOverForm({ order, online, onChanged }: Props) {
 
 /** A deposit, or everything, while the goods are still here. */
 function MoneyForm({ order, online, onChanged }: Props) {
-  const [amount, setAmount] = useState(online.deposit !== '0' && !online.isDepositPaid ? online.deposit : online.due)
+  const [amount, setAmount] = useState(online.dueNow !== '0' ? online.dueNow : online.due)
   const { busy, error, run } = useAction()
   const shift = useShift(order.locationId, error)
   const payment = useCounterPayment(isAmount(amount, currencyDecimals()) && amount !== '0' ? amount : undefined, true)
@@ -590,6 +590,7 @@ export function OnlineWork(given: Props) {
   const isOpen = order.status === 'Confirmed'
   const waitsForMoney = online.deposit !== '0' ? !online.isDepositPaid : online.payment !== 'OnReceipt' && online.due !== '0'
   const manages = can(user, 'ManageOnlineOrders')
+  const [paysNow, setPaysNow] = useState(waitsForMoney && online.payment === 'OnReceipt')
   // Money goes back the way it came. After a refusal, it can go to a bank account.
   const canUseBank = !online.gatewayPayments.some((p) => p.refundable !== '0' && !online.gatewayRefunds.some((r) => r.paymentId === p.id && r.status === 'Refused'))
   return (
@@ -672,11 +673,14 @@ export function OnlineWork(given: Props) {
         {online.bookings.map((booking) => (
           <BookingCard key={booking.id} order={order} booking={booking} onChanged={onChanged} onRefresh={refresh} />
         ))}
-        {isOpen && !isPacked && !online.isBooked && !waitsForMoney && manages && (online.delivery === 'Delivery' ? <SendForm {...props} /> : <HandOverForm {...props} />)}
+        {isOpen && !isPacked && !online.isBooked && !waitsForMoney && online.missesGoods && manages && (
+          <p className="notice">{t('Some of the goods are not there yet, or belong to orders that came earlier. This order can go out when more arrive.')}</p>
+        )}
+        {isOpen && !isPacked && !online.isBooked && !waitsForMoney && !online.missesGoods && manages && (online.delivery === 'Delivery' ? <SendForm {...props} /> : <HandOverForm {...props} />)}
         {isOpen && !isPacked && !online.isBooked && online.due !== '0' && manages && (
-          <details open={waitsForMoney && online.payment === 'OnReceipt'}>
+          <details open={paysNow} onToggle={(e) => setPaysNow(e.currentTarget.open)}>
             <summary>{t('The customer pays something now')}</summary>
-            <MoneyForm key={online.due} {...props} />
+            {paysNow && <MoneyForm key={online.due} {...props} />}
           </details>
         )}
         {online.shipments.map((shipment) => (

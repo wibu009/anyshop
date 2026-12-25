@@ -112,6 +112,23 @@ internal sealed class InventoryService(
             .Select(r => r.OrderId).Distinct().ToListAsync(ct);
     }
 
+    /// <summary>Goods that are there, but only enough for the orders that came before this one (rule 5.26).</summary>
+    private async Task<Guid?> FindPromisedAsync(Guid orderId, CancellationToken ct)
+    {
+        var today = await batches.GetTodayAsync(ct);
+        return await db.Query<StockReservation>().Where(r => r.OrderId == orderId && r.ClosedAt == null && r.UnitId == null)
+            .Select(r => new
+            {
+                r.VariantId,
+                Left = db.Query<StockLevel>().Where(l => l.VariantId == r.VariantId && l.LocationId == r.LocationId).Sum(l => l.OnHand)
+                    - db.Query<StockBatch>().Where(b => b.VariantId == r.VariantId && b.LocationId == r.LocationId && b.ExpiresOn < today).Sum(b => b.OnHand),
+                Own = db.Query<StockReservation>().Where(o => o.ClosedAt == null && o.OrderId == orderId && o.VariantId == r.VariantId).Sum(o => o.Quantity),
+                Earlier = db.Query<StockReservation>().Where(o => o.ClosedAt == null && o.OrderId != orderId && o.VariantId == r.VariantId && o.LocationId == r.LocationId && o.Id.CompareTo(r.Id) < 0).Sum(o => o.Quantity),
+            })
+            // If there is not even enough for this one alone, the stock says how much is missing.
+            .Where(r => r.Left >= r.Own && r.Left < r.Own + r.Earlier).Select(r => (Guid?)r.VariantId).FirstOrDefaultAsync(ct);
+    }
+
     public Task<Guid?> FindOnlineLocationAsync(CancellationToken ct) =>
         db.Query<Location>().Where(l => l.SellsOnline).Select(l => (Guid?)l.Id).SingleOrDefaultAsync(ct);
 
@@ -142,6 +159,12 @@ internal sealed class InventoryService(
     public async Task<Result> IssueReservedAsync(
         Guid orderId, Guid locationId, IReadOnlyCollection<StockLine> lines, CancellationToken ct, Actor? actor = null)
     {
+        // What has left already is gone, whoever waited longer.
+        if (lines.All(l => l.GoneSince is null) && await FindPromisedAsync(orderId, ct) is { } promised)
+        {
+            return StockErrors.PromisedToOthers(lines.First(l => l.Variant.Id == promised).Variant.Label);
+        }
+
         await reservations.ReleaseAsync(orderId, ct);
         var taken = await keeper.TakeOutAsync(MovementReason.Sale, orderId, locationId, lines, UnitStatus.Sold, leaveReserved: false, ct, actor);
         if (taken.IsSuccess)

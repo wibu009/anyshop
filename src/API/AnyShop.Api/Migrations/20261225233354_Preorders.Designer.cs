@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace AnyShop.Api.Migrations
 {
     [DbContext(typeof(AnyShopDbContext))]
-    [Migration("20261225230102_Preorders")]
+    [Migration("20261225233354_Preorders")]
     partial class Preorders
     {
         /// <inheritdoc />
@@ -4544,6 +4544,11 @@ namespace AnyShop.Api.Migrations
                         .HasPrecision(28, 4)
                         .HasColumnType("numeric(28,4)")
                         .HasColumnName("paid");
+
+                    b.Property<string>("Parts")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("parts");
 
                     b.Property<int>("Position")
                         .HasColumnType("integer")

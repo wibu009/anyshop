@@ -4542,6 +4542,11 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("numeric(28,4)")
                         .HasColumnName("paid");
 
+                    b.Property<string>("Parts")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("parts");
+
                     b.Property<int>("Position")
                         .HasColumnType("integer")
                         .HasColumnName("position");

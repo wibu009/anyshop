@@ -414,19 +414,19 @@ public sealed class Order
     /// <remarks>An order that is paid and handed over is completed, and stays so (rule 5.2).</remarks>
     public void UpdatePaymentStatus(decimal paid, decimal refunded)
     {
-        var wasPaid = PaymentStatus == PaymentStatus.Paid;
+        var (wasPaid, wasDepositPaid) = (PaymentStatus == PaymentStatus.Paid, IsDepositPaid);
         PaymentStatus =
             refunded > 0 ? (refunded >= paid ? PaymentStatus.Refunded : PaymentStatus.PartiallyRefunded)
             : paid >= Total ? PaymentStatus.Paid
             : paid > 0 ? PaymentStatus.PartiallyPaid
             : PaymentStatus.Unpaid;
         // Whoever pays when the goods arrive is standing next to them, and money for a cancelled order goes back.
-        if (PaymentStatus == PaymentStatus.Paid && !wasPaid && Total > 0 && Status == OrderStatus.Confirmed && FulfillmentStatus == FulfillmentStatus.Unfulfilled)
+        IsDepositPaid = Deposit > 0 && paid - refunded >= Deposit;
+        if (((PaymentStatus == PaymentStatus.Paid && !wasPaid) || (IsDepositPaid && !wasDepositPaid)) && Total > 0 && Status == OrderStatus.Confirmed && FulfillmentStatus == FulfillmentStatus.Unfulfilled)
         {
             Tell(OrderNews.Paid);
         }
 
-        IsDepositPaid = Deposit > 0 && paid - refunded >= Deposit;
         if (paid > 0)
         {
             // Even too little money keeps the order. A person decides what happens.

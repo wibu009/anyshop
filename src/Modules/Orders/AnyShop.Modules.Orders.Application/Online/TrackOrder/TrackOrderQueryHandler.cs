@@ -42,7 +42,8 @@ internal sealed class TrackOrderQueryHandler(IReadDb db, IPayments payments, IGa
             [.. order.Lines.OrderBy(l => l.Position).Select(l => new TrackedLine(l.ProductName, l.Options, hasGoods ? l.Serial : null, l.Quantity, l.UnitPrice, l.LineTotal, IsOwn(order, query.Token) ? order.NoteOf(l) : null, l.Unit))],
             dueNow > 0 && order.PaymentChoice == PaymentChoice.Online ? await GetOnlineStateAsync(order.Id, ct) : null,
             expected.Days, expected.IsLate, Journey.Of(order, shipments, steps, (await payments.GetMoneyAsync(order.Id, ct)).Payments),
-            order.Delivery == DeliveryMethod.Pickup && await inventory.GetPlaceAsync(order.LocationId, ct) is var place ? new PickupPlace(place.Name, place.Address) : null, order.Deposit, dueNow, order.WaitsFor);
+            order.Delivery == DeliveryMethod.Pickup && await inventory.GetPlaceAsync(order.LocationId, ct) is var place ? new PickupPlace(place.Name, place.Address) : null, order.Deposit, dueNow,
+            order.WaitsFor is not null && (await inventory.GetOrdersWithMissingGoodsAsync([order.Id], ct)).Count > 0 ? order.WaitsFor : null);
     }
 
     /// <summary>The order of a customer's link, or of the link that finding it again made.</summary>

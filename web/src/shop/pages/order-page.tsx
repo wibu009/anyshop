@@ -91,6 +91,9 @@ function PayOnline({ order, token, onChecked }: { order: TrackedOrder; token: st
   )
 }
 
+/** A day of the shop, such as 2026-12-31. */
+const isOver = (day: string) => day < new Date().toLocaleDateString('sv')
+
 export function OrderPage({ token }: { token: string }) {
   const [order, setOrder] = useState<TrackedOrder>()
   const [error, setError] = useState<unknown>()
@@ -128,9 +131,9 @@ export function OrderPage({ token }: { token: string }) {
     <div className="inner order-page">
       <p className="eyebrow">{t('Order {number}', { number: order.number })}</p>
       <h1>{title}</h1>
-      <p className="lead">{order.stage === 'Cancelled' ? order.cancelReason : text}</p>
-      {order.waitsFor && ['WaitingForPayment', 'Preparing'].includes(order.stage) && <p className="notice">{t('Some of the goods are not in the shop yet. They should come on {day}.', { day: formatDate(order.waitsFor) })}</p>}
-      {order.stage === 'WaitingForPayment' && order.payment === 'OnReceipt' && <p>{t('Please bring the deposit of {deposit} to the shop.', { deposit: formatMoney(order.deposit, order.currency) })}</p>}
+      <p className="lead">{order.stage === 'Cancelled' ? order.cancelReason : order.stage === 'WaitingForPayment' && order.waitsFor ? t('We keep your place in the line until the money arrives.') : text}</p>
+      {order.waitsFor && ['WaitingForPayment', 'Preparing'].includes(order.stage) && <p className="notice">{isOver(order.waitsFor) ? t('Some of the goods are not in the shop yet. They take longer than planned.') : t('Some of the goods are not in the shop yet. They should come on {day}.', { day: formatDate(order.waitsFor) })}</p>}
+      {order.stage === 'WaitingForPayment' && order.payment === 'OnReceipt' && <p>{t('Please bring the deposit of {deposit} to the shop.', { deposit: formatMoney(order.dueNow, order.currency) })}</p>}
       {order.stage !== 'Cancelled' && (
         <ol className="steps">
           {steps(order).map((step) => (

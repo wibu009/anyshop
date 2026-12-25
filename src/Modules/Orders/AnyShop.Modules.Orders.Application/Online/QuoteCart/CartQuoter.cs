@@ -38,8 +38,11 @@ internal sealed class CartQuoter(
         var most = await seller.GetMostPiecesAsync(staff, ct);
         var inStock = await availability.GetAsync(ids, ct);
         var preorders = await availability.GetPreordersAsync(ids, ct);
+        // What the bundles of the cart need of each part, and how many different ones do.
+        var inBundles = query.Lines!.Where(l => variants.Value[l.VariantId].IsBundle).SelectMany(l => variants.Value[l.VariantId].Recipe.Select(p => (Part: p, l.VariantId, Amount: p.Amount * l.Quantity!.Value)))
+            .GroupBy(p => p.Part.VariantId).ToDictionary(g => g.Key, g => (g.First().Part.Name, Amount: g.Sum(p => p.Amount), Bundles: g.Select(p => p.VariantId).Distinct().Count()));
         var available = ids.ToDictionary(id => id, id => OnlineSeller.IsForSale(variants.Value[id], staff)
-            ? Math.Clamp(inStock.GetValueOrDefault(id) + (preorders.GetValueOrDefault(id)?.Most ?? 0), 0, most) : 0);
+            ? Math.Clamp(inStock.GetValueOrDefault(id) + (preorders.GetValueOrDefault(id)?.Most ?? 0) - NeededInBundles(id), 0, most) : 0);
 
         var hasTriedTooMuch = staff is null && !await guesses.MayTryAsync(query.Visitor, query.Code, ct);
         var coupon = hasTriedTooMuch ? null : CouponAsk.Of(query.Code, string.IsNullOrWhiteSpace(staffPhone) ? null : OrderContact.KeyOf(staffPhone), isNamedLater: true);
@@ -77,7 +80,7 @@ internal sealed class CartQuoter(
         QuoteNote? note = null;
         if (carriers.Count > 0 && to is not null)
         {
-            var box = await quotes.PackAsync(query.Lines!.Select(l => (variants.Value[l.VariantId], l.Quantity!.Value)), ct);
+            var box = await quotes.PackAsync(query.Lines!.Select(l => (l.VariantId, l.Quantity!.Value)), variants.Value, ct);
             note = await quotes.AskAsync(carriers, to, box, goods, query.Visitor, ct);
             if (note is null)
             {
@@ -98,13 +101,15 @@ internal sealed class CartQuoter(
             // Neither does it say what it is called now.
             .Select(l => !OnlineSeller.IsForSale(l.Variant, staff) ? "Something in the cart is not sold here any more. Remove it to go on."
                 : l.Left == 0 ? $"\"{l.Variant.Label}\" is sold out." : $"You can order at most {DecimalText.Format(l.Left)} of \"{l.Variant.Label}\".").Distinct()
+            // One kind of box alone says it itself.
+            .Concat(inBundles.Where(p => p.Value.Bundles > 1 && p.Value.Amount > inStock.GetValueOrDefault(p.Key)).Select(p => $"There is not enough of \"{p.Value.Name}\" for everything in the cart."))
             .Concat(unclear.Distinct())
             .Concat(sale.Rules.Refusal is { } refusal ? [refusal.Then.Text!] : []);
-        var awaited = query.Lines!.GroupBy(l => l.VariantId).Where(g => g.Sum(l => l.Quantity) > inStock.GetValueOrDefault(g.Key) && preorders.ContainsKey(g.Key)).ToDictionary(g => g.Key, g => preorders[g.Key].ExpectedOn);
+        var awaited = query.Lines!.GroupBy(l => l.VariantId).Where(g => g.Sum(l => l.Quantity) + NeededInBundles(g.Key) > inStock.GetValueOrDefault(g.Key) && preorders.ContainsKey(g.Key)).ToDictionary(g => g.Key, g => preorders[g.Key].ExpectedOn);
         DateOnly? goodsCome = awaited.Count > 0 ? awaited.Values.Max() : null;
         var deposit = staff is null && !needsPlace ? await seller.GetDepositAsync(goods + fee, ct) : 0;
         var choices = await seller.GetPaymentChoicesAsync(staff, ct);
-        if (goodsCome is not null && deposit > 0)
+        if (goodsCome is not null && deposit > 0 && choices.Any(c => c != PaymentChoice.OnReceipt))
         {
             choices = [.. choices.Where(c => c != PaymentChoice.OnReceipt)];
         }
@@ -125,6 +130,8 @@ internal sealed class CartQuoter(
         CartLineResponse Show(CartLine line, int position, IReadOnlyList<OrderLine> lines) => new(line.VariantId, IsSold(line.VariantId) ? lines[0].ProductName : "", IsSold(line.VariantId) ? lines[0].Options : "",
             line.Quantity!.Value, Math.Max(0, available[line.VariantId] - query.Lines!.Where((l, i) => i != position && l.VariantId == line.VariantId).Sum(l => l.Quantity!.Value)),
             lines[0].UnitPrice, lines.Sum(l => l.LineTotal), lines[0].NewNote, IsSold(line.VariantId) ? variants.Value[line.VariantId].Unit : UnitOfMeasure.Piece, awaited.TryGetValue(line.VariantId, out var day) ? day : null);
+
+        decimal NeededInBundles(Guid id) => inBundles.TryGetValue(id, out var need) ? need.Amount : 0;
 
         bool IsSold(Guid id) => OnlineSeller.IsForSale(variants.Value[id], staff);
     }

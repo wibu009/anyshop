@@ -21,6 +21,8 @@ export interface PriceListItem {
   /** Missing in price lists that were saved before there were extras. */
   extras?: ExtraGroup[]
   hasStock?: boolean
+  /** Missing in a list that was saved before there were bundles. */
+  isBundle?: boolean
   unit?: Unit
 }
 

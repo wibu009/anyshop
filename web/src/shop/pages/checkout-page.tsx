@@ -122,7 +122,9 @@ export function CheckoutPage() {
 
   const set = (field: keyof typeof contact) => (e: { target: { value: string } }) => setContact((all) => ({ ...all, [field]: e.target.value }))
   const toConfirm = quote?.rules.filter((rule) => rule.do === 'Confirm') ?? []
-  const isEarly = quote?.lines.some((line) => line.expectedOn) ?? false
+  // The last day on which the goods should come. The server refuses the order if it is a later one by now.
+  const waitsFor = quote?.lines.map((line) => line.expectedOn).filter((day) => day !== null).sort().at(-1)
+  const isEarly = waitsFor !== undefined
   // Whoever pays on receipt pays nothing in advance.
   const deposit = quote && quote.deposit !== '0' && payment !== 'OnReceipt' && paysPart ? quote.deposit : undefined
   const canOrder = quote && isCurrent && !quote.needsPlace && toConfirm.every((rule) => confirmed.includes(rule.key + rule.text)) && quote.problems.length === 0 && !quote.codeProblem && quote.deliveryMethods.length > 0 && quote.paymentChoices.length > 0
@@ -143,6 +145,7 @@ export function CheckoutPage() {
             contact: Object.fromEntries(Object.entries(contact).filter(([key, value]) => value.trim() && (!['address', 'ward', 'province'].includes(key) || (delivery === 'Delivery' && (key === 'address' || quote.asksForPlace))))),
             expectedTotal: quote.total,
             ...(deposit && { deposit }),
+            ...(waitsFor && { waitsFor }),
             ...(code && { code }),
             ...(toConfirm.length > 0 && { confirmedRules: toConfirm.map(({ key, text }) => ({ key, text })) }),
           }

@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { useSensitiveAction } from '../account/use-sensitive-action'
 import { can, useUser } from '../account/user-context'
+import { ShiftSelect, useShift } from './shift-select'
 import type { RefundRequest } from '../online/types'
 import type { Order } from '../orders/types'
 import { api } from '../../shared/api/client'
+import { useAction } from '../../shared/hooks/use-action'
 import { useSafeSubmit } from '../../shared/hooks/use-safe-submit'
 import { formatMoney, formatTime } from '../../shared/lib/format'
 import { ActorName } from '../../shared/ui/actor-name'
@@ -41,6 +43,50 @@ function RefundForm({ order, onChanged }: Props) {
         <input value={destination} onChange={(e) => setDestination(e.target.value)} required maxLength={300} />
       </Field>
       <button disabled={busy || unanswered}>{t('Ask for the refund')}</button>
+      <ErrorBox error={error} />
+    </form>
+  )
+}
+
+/**
+ * The customer is at the counter and gets back what the shop owes for an online order, such as the deposit of a cancelled one.
+ * What a gift card paid goes back to the card. The return of goods from a counter sale does the same by itself.
+ */
+function CounterRefund({ order, onChanged }: Props) {
+  const [isCash, setIsCash] = useState(true)
+  const [amount, setAmount] = useState(order.owed)
+  const { busy, error, run } = useAction()
+  const shift = useShift(order.locationId, error)
+  const pay = () =>
+    void run(async () => onChanged(await api.post<Order>(`/online-orders/${order.id}/pay-back`, {
+      expectedOwed: order.owed, ...(isCash ? { amount, ...(shift.id && { cashShiftId: shift.id }) } : { onlyGiftCards: true }),
+    })))
+  return (
+    <form
+      className="card"
+      onSubmit={(e) => {
+        e.preventDefault()
+        pay()
+      }}
+    >
+      <h3>{t('Pay {owed} back at the counter', { owed: formatMoney(order.owed, order.currency) })}</h3>
+      {order.payments.some((p) => p.method === 'GiftCard') && (
+        <>
+          <p className="muted">{t('What a gift card paid goes back to the card first. Only the rest is cash.')}</p>
+          <label className="check">
+            <input type="checkbox" checked={!isCash} onChange={(e) => setIsCash(!e.target.checked)} />{' '}{t('Only to the gift card. The customer is not here')}
+          </label>
+        </>
+      )}
+      {isCash && (
+        <>
+          <Field label={t('Amount to pay back')} error={fieldError(error, 'amount')}>
+            <MoneyInput value={amount} onChange={setAmount} required />
+          </Field>
+          <ShiftSelect shift={shift} />
+        </>
+      )}
+      <button disabled={busy}>{isCash ? t('Pay back now') : t('Put it back on the card')}</button>
       <ErrorBox error={error} />
     </form>
   )
@@ -87,10 +133,11 @@ export function BankRefunds({ order, onChanged, canAsk = true }: Props & { canAs
   const mayAsk = can(user, 'ConfirmPayments') || (!order.online && can(user, 'TakeReturns'))
   return (
     <>
-      {order.owed !== '0' && canAsk && !mayAsk && order.refundRequests.every((r) => r.status !== 'Waiting') && (
+      {order.owed !== '0' && canAsk && !mayAsk && !can(user, 'TakeReturns') && order.refundRequests.every((r) => r.status !== 'Waiting') && (
         <p className="warning">{t('The shop owes the customer {owed}. Somebody who may ask for refunds has to go on here.', { owed: formatMoney(order.owed, order.currency) })}</p>
       )}
       {order.owed !== '0' && canAsk && mayAsk && <RefundForm key={`${order.owed} ${order.refundRequests.length}`} order={order} onChanged={onChanged} />}
+      {order.online && order.owed !== '0' && canAsk && can(user, 'TakeReturns') && order.refundRequests.every((r) => r.status !== 'Waiting') && <CounterRefund key={order.owed} order={order} onChanged={onChanged} />}
       {order.refundRequests.map((request) => (
         <RefundCard key={request.id} order={order} request={request} onChanged={onChanged} />
       ))}

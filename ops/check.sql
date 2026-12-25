@@ -42,7 +42,9 @@ BEGIN
         UNION ALL
         SELECT 'online orders that hold other goods than they wait for', count(*) FROM orders o
             WHERE (CASE WHEN o.channel = 'Online' AND o.status = 'Confirmed' AND o.fulfillment_status = 'Unfulfilled'
-                    THEN (SELECT coalesce(sum(l.quantity), 0) FROM order_lines l JOIN variants v ON v.id = l.variant_id JOIN products p ON p.id = v.product_id
+                    -- A bundle holds its parts (rule 2.17).
+                    THEN (SELECT coalesce(sum(l.quantity * CASE t.tracking_mode WHEN 'Bundle' THEN (SELECT coalesce(sum((i->>'amount')::numeric), 0) FROM jsonb_array_elements(l.ingredients) i WHERE i->>'part' IS NOT NULL) ELSE 1 END), 0)
+                        FROM order_lines l JOIN variants v ON v.id = l.variant_id JOIN products p ON p.id = v.product_id
                         JOIN product_types t ON t.id = p.product_type_id WHERE l.order_id = o.id AND t.tracking_mode <> 'None') ELSE 0 END)
                 <> (SELECT coalesce(sum(quantity), 0) FROM stock_reservations WHERE order_id = o.id AND closed_at IS NULL)
         UNION ALL
@@ -134,8 +136,8 @@ BEGIN
                 'orders', 'stock_reservations', 'refund_requests', 'shipments', 'order_contacts',
                 'gateway_setups', 'gateway_payments', 'gateway_refunds', 'offline_tills', 'offline_sales', 'stock_transfers', 'delivery_steps', 'carrier_bookings', 'tabs', 'tab_lines', 'invoices', 'invoice_accounts')
         UNION ALL
-        SELECT 'missing locks on finished records', 18 - count(*) FROM pg_trigger
-            WHERE tgname IN ('append_only', 'only_before_issue') AND tgenabled = 'O' AND tgrelid::regclass::text IN ('invoices',
+        SELECT 'missing locks on finished records', 19 - count(*) FROM pg_trigger
+            WHERE tgname IN ('append_only', 'only_before_issue', 'only_late_cost') AND tgenabled = 'O' AND tgrelid::regclass::text IN ('invoices',
                 'stock_movements', 'payments', 'refunds', 'order_lines', 'returns', 'return_lines', 'audit_entries', 'configuration_versions',
                 'delivery_settlements', 'delivery_settlement_payments', 'money_moves', 'supplier_returns', 'supplier_return_lines', 'customer_payments', 'product_imports', 'tab_rounds', 'tab_removals')
     ) checks WHERE wrong <> 0;

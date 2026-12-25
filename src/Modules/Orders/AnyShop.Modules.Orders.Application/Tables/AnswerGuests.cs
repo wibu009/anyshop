@@ -106,12 +106,18 @@ internal sealed class AcceptGuestsCommandHandler(ITableRepository tables, TableD
             return variants.Error;
         }
 
-        if (variants.Value.Values.FirstOrDefault(v => v.IsArchived || v.IsIngredient || v.HasSerials) is { } gone)
+        if (request.Lines.Select(l => variants.Value[l.VariantId]).FirstOrDefault(v => v.IsArchived || v.IsIngredient || v.HasSerials) is { } gone)
         {
             return TableErrors.NotSold(gone.Label);
         }
 
-        IReadOnlyList<PricedItem> items = [.. request.Lines.Select(l => l.ToItem())];
+        if (request.Lines.Select(l => variants.Value[l.VariantId]).FirstOrDefault(v => v is { IsBundle: true, Recipe.Count: 0 }) is { } empty)
+        {
+            return ExtraErrors.NoParts(empty.Label);
+        }
+
+        // The tab remembers what is in a bundle now, because the guests get exactly that.
+        IReadOnlyList<PricedItem> items = [.. request.Lines.Select(l => variants.Value[l.VariantId] is { IsBundle: true } box ? Extras.MadeOf(l.ToItem(), box, []) : l.ToItem())];
         if (await TabDates.CheckAsync(availability, items, variants.Value, request.LocationId, ct) is { } expired)
         {
             return expired;

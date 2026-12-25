@@ -54,7 +54,7 @@ internal sealed class CounterSeller(
         {
             var variant = variants[line.VariantId];
             var unit = line.Serial is null ? null : units.Value[new SerialNumber(line.VariantId, line.Serial)];
-            return line.Ordered is { } ordered ? (Item: Extras.MadeOf(ordered.ToItem(line.Quantity!.Value, variant.AverageCost, variant.TaxRate, line.Discount), variant, ordered.Extras.Select(e => e.Id)), Problem: variant.CheckQuantity(line.Quantity))
+            return line.Ordered is { } ordered ? (Item: Extras.MadeOf(ordered.ToItem(line.Quantity!.Value, variant.AverageCost, variant.TaxRate, line.Discount), variant, ordered.Extras.Select(e => e.Id), [.. ordered.Parts.Select(p => p with { UnitCost = variants[p.VariantId].AverageCost })]), Problem: variant.CheckQuantity(line.Quantity))
                 : line.Choice.AddTo(new PricedItem(variant.Id, variant.ProductName, variant.Options, variant.Sku, unit?.Id, unit?.Serial, line.Quantity!.Value,
                 unit?.Price ?? variant.CounterPrice, unit?.UnitCost ?? variant.AverageCost, variant.TaxRate, line.Discount), variant);
         }).ToList();

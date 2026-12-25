@@ -13,9 +13,9 @@ internal sealed class PlaceOrderCommandHandler(OrderPlacer placer) : ICommandHan
         var tracking = TrackingToken.Hash(command.TrackingToken!);
         var fingerprint = RequestFingerprint.Of(new
         {
-            Lines = CartLine.Sort(command.Lines!), command.Delivery, command.Payment, contact, tracking, command.ExpectedTotal, command.Code, command.Deposit,
+            Lines = CartLine.Sort(command.Lines!), command.Delivery, command.Payment, contact, tracking, command.ExpectedTotal, command.Code, command.Deposit, command.WaitsFor,
         });
         return placer.PlaceAsync(new OrderRequest(command.Id, command.Lines!, command.Delivery!.Value, command.Payment!.Value, contact, command.TrackingToken!,
-            command.ExpectedTotal!.Value, command.ConfirmedRules, fingerprint, Actor.Customer, Code: command.Code, Visitor: command.Visitor, Deposit: command.Deposit), ct);
+            command.ExpectedTotal!.Value, command.ConfirmedRules, fingerprint, Actor.Customer, Code: command.Code, Visitor: command.Visitor, Deposit: command.Deposit, WaitsFor: command.WaitsFor), ct);
     }
 }

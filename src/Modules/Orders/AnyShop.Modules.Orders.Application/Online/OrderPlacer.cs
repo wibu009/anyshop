@@ -50,7 +50,8 @@ internal sealed class OrderPlacer(
             return WebShopErrors.DeliveryNotOffered;
         }
 
-        if (!(await seller.GetPaymentChoicesAsync(request.Staff, ct)).Contains(payment))
+        var choices = await seller.GetPaymentChoicesAsync(request.Staff, ct);
+        if (!choices.Contains(payment))
         {
             return WebShopErrors.PaymentNotOffered;
         }
@@ -99,7 +100,7 @@ internal sealed class OrderPlacer(
         if (carriers.Count > 0)
         {
             // Written down when the customer looked at the total. Nobody asks a carrier while the products are locked.
-            var box = await quotes.PackAsync(request.Lines.Select(l => (variants.Value[l.VariantId], l.Quantity!.Value)), ct);
+            var box = await quotes.PackAsync(request.Lines.Select(l => (l.VariantId, l.Quantity!.Value)), variants.Value, ct);
             if (await quotes.FindAsync(carriers, new Destination(contact.Ward!, contact.Province!), box, goods, ct) is not { } note)
             {
                 return WebShopErrors.QuoteOver;
@@ -145,8 +146,8 @@ internal sealed class OrderPlacer(
         online.Add(OrderContact.Create(order.Id, contact));
         await unitOfWork.SaveChangesAsync(ct);
         var reserved = await inventory.ReserveAsync(order.Id, order.LocationId,
-            // The parts of a bundle have to be there (rule 2.17).
-            [.. Ingredients.GoodsOf(order, variants.Value).Select(l => order.Lines.Any(o => o.VariantId == l.Variant.Id) ? l with { Beyond = l.Variant.PreorderMost } : l)], ct);
+            // The parts of a bundle have to be there (rule 2.17), so they come first, and only what is sold alone can wait.
+            [.. order.Lines.OrderByDescending(l => l.GetParts().Any()).SelectMany(l => Ingredients.GoodsOf(l, l.Quantity, variants.Value).Select(g => l.GetParts().Any() ? g : g with { Beyond = g.Variant.PreorderMost }))], ct);
         if (!reserved.IsSuccess)
         {
             return reserved.Error;
@@ -154,7 +155,13 @@ internal sealed class OrderPlacer(
 
         if (reserved.Value.Max(id => variants.Value[id].ExpectedOn) is { } goodsCome)
         {
-            if (request.Staff is null && order.InAdvance == 0 && await settings.GetAsync(WebShop.Deposit, ct) > 0)
+            // Somebody else took the last ones since the customer looked.
+            if (!(request.WaitsFor >= goodsCome))
+            {
+                return WebShopErrors.GoodsNotThere;
+            }
+
+            if (request.Staff is null && order.InAdvance == 0 && await seller.GetDepositAsync(order.Total, ct) > 0 && choices.Any(c => c != PaymentChoice.OnReceipt))
             {
                 return WebShopErrors.NeedsDeposit;
             }
@@ -169,8 +176,9 @@ internal sealed class OrderPlacer(
 }
 
 /// <param name="Deposit">What the customer pays in advance, if it is not everything.</param>
+/// <param name="WaitsFor">The last day that the customer saw for goods that are not there yet. Empty if everything was there.</param>
 /// <param name="Visitor">The network of a customer, who can only try some codes.</param>
 /// <param name="Staff">Empty if the customer orders without help.</param>
 internal sealed record OrderRequest(
     Guid Id, IReadOnlyList<CartLine> Lines, DeliveryMethod Delivery, PaymentChoice Payment, ContactDetails Contact, string TrackingToken, decimal ExpectedTotal,
-    IReadOnlyCollection<ConfirmedRule>? ConfirmedRules, string Fingerprint, Actor Actor, OrderSource Source = OrderSource.Web, StaffSale? Staff = null, string? DiscountReason = null, string? Code = null, string? Visitor = null, decimal? Deposit = null);
+    IReadOnlyCollection<ConfirmedRule>? ConfirmedRules, string Fingerprint, Actor Actor, OrderSource Source = OrderSource.Web, StaffSale? Staff = null, string? DiscountReason = null, string? Code = null, string? Visitor = null, decimal? Deposit = null, DateOnly? WaitsFor = null);

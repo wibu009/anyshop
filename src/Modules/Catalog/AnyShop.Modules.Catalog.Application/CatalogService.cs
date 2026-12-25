@@ -1,3 +1,4 @@
+using AnyShop.Modules.Configuration.Contracts;
 using System.Collections.ObjectModel;
 using AnyShop.Common.Application.Data;
 using AnyShop.Common.Domain.Results;
@@ -13,14 +14,23 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Catalog.Application;
 
-internal sealed class CatalogService(IProductRepository products, IReadDb db, SalePrices sales, RecipeBook recipes) : ICatalog
+internal sealed class CatalogService(IProductRepository products, IReadDb db, SalePrices sales, RecipeBook recipes, ISettings settings, TimeProvider clock) : ICatalog
 {
     /// <summary>Nobody reads a longer menu on a phone.</summary>
     private const int MostOnMenu = 1000;
 
     public async Task<Result<IReadOnlyDictionary<Guid, VariantInfo>>> GetVariantsAsync(
-        IReadOnlyCollection<Guid> ids, CancellationToken ct) =>
-        await CompleteAsync(ids, await Variants.Where(v => ids.Contains(v.Id)).ToListAsync(ct), await sales.LoadAsync(ct), isLocked: false, ct);
+        IReadOnlyCollection<Guid> ids, CancellationToken ct)
+    {
+        var found = await Variants.Where(v => ids.Contains(v.Id)).ToListAsync(ct);
+        if (found.Exists(v => v.Product.Type.TrackingMode == TrackingMode.Bundle))
+        {
+            var parts = (await recipes.GetIngredientIdsAsync(ids, ct)).Except(ids).ToList();
+            found.AddRange(await Variants.Where(v => parts.Contains(v.Id)).ToListAsync(ct));
+        }
+
+        return await CompleteAsync(ids, found, await sales.LoadAsync(ct), isLocked: false, ct);
+    }
 
     public async Task<Result<IReadOnlyDictionary<Guid, VariantInfo>>> LockVariantsAsync(
         IReadOnlyCollection<Guid> ids, CancellationToken ct, DateTimeOffset? pricesFrom = null)
@@ -57,9 +67,13 @@ internal sealed class CatalogService(IProductRepository products, IReadDb db, Sa
     public async Task<IReadOnlyList<Guid>> GetWithoutStockAsync(IReadOnlyCollection<Guid>? ids, CancellationToken ct) =>
         await db.Query<Variant>().Where(v => v.Product.Type.TrackingMode == TrackingMode.None && (ids == null || ids.Contains(v.Id))).Select(v => v.Id).ToListAsync(ct);
 
-    public async Task<IReadOnlyDictionary<Guid, Preorder>> GetPreordersAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct) =>
-        await db.Query<Variant>().Where(v => ids.Contains(v.Id) && v.Product.PreorderMost != null).Select(v => new { v.Id, v.Product.PreorderMost, v.Product.ExpectedOn })
+    public async Task<IReadOnlyDictionary<Guid, Preorder>> GetPreordersAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct)
+    {
+        // Nobody can promise a day that is over.
+        var today = await GetTodayAsync(ct);
+        return await db.Query<Variant>().Where(v => ids.Contains(v.Id) && v.Product.PreorderMost != null && v.Product.ExpectedOn >= today).Select(v => new { v.Id, v.Product.PreorderMost, v.Product.ExpectedOn })
             .ToDictionaryAsync(v => v.Id, v => new Preorder(v.PreorderMost!.Value, v.ExpectedOn!.Value), ct);
+    }
 
     public async Task<ILookup<Guid, (Guid PartId, decimal Amount)>> GetBundlesAsync(IReadOnlyCollection<Guid>? ids, CancellationToken ct) =>
         (await db.Query<RecipeItem>().Where(r => r.VariantId != null && (ids == null || ids.Contains(r.VariantId.Value)) && db.Query<Variant>().Any(v => v.Id == r.VariantId && v.Product.Type.TrackingMode == TrackingMode.Bundle))
@@ -100,6 +114,8 @@ internal sealed class CatalogService(IProductRepository products, IReadDb db, Sa
         variant!.ChangeAverageCost(averageCost);
     }
 
+    private async Task<DateOnly> GetTodayAsync(CancellationToken ct) => (await BusinessCalendar.LoadAsync(settings, ct)).DayOf(clock.GetUtcNow());
+
     private IQueryable<Variant> Variants => db.Query<Variant>().Include(v => v.Product).ThenInclude(p => p.Type);
 
     private async Task<Result<IReadOnlyDictionary<Guid, VariantInfo>>> CompleteAsync(
@@ -107,6 +123,11 @@ internal sealed class CatalogService(IProductRepository products, IReadDb db, Sa
     {
         var madeOf = await recipes.LoadAsync([.. found.Where(v => ids.Contains(v.Id))], found, ct);
         var variants = found.ToDictionary(v => v.Id, v => ToInfo(v, sale, madeOf));
+        if (variants.Values.Any(v => v.PreorderMost > 0) && await GetTodayAsync(ct) is var today)
+        {
+            variants = variants.ToDictionary(v => v.Key, v => v.Value.ExpectedOn < today ? v.Value with { PreorderMost = 0 } : v.Value);
+        }
+
         if (isLocked && !madeOf.IngredientIds.All(variants.ContainsKey))
         {
             return RecipeErrors.Changed;

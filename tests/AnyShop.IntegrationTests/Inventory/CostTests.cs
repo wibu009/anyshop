@@ -18,7 +18,8 @@ public sealed class CostTests(Shop shop) : IClassFixture<Shop>
         await shop.ReceiveAsync(book, 10, 60_000);
 
         var later = await shop.GetOrderAsync(sold.Id);
-        Assert.Equal(sold.Lines[0], later.Lines[0]);
+        Assert.Empty(later.Lines[0].Parts);
+        Assert.Equal(sold.Lines[0] with { Parts = later.Lines[0].Parts }, later.Lines[0]);
         Assert.Equal(sold.Total, later.Total);
         Assert.Equal((90_000m, 55_263.157895m), await PriceAndCostAsync(book));
 

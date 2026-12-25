@@ -17,7 +17,7 @@ public static class CustomerMail
     public static readonly IReadOnlyDictionary<OrderNews, YesNoSetting> Kinds = new Dictionary<OrderNews, YesNoSetting>
     {
         [OrderNews.Placed] = new("mail-placed", Group, "Order received", "With what was ordered and the link to follow the order.", true),
-        [OrderNews.Paid] = new("mail-paid", Group, "Money received", "When a customer who pays in advance has paid everything.", true),
+        [OrderNews.Paid] = new("mail-paid", Group, "Money received", "When everything has arrived that the customer pays in advance, also if it is only a deposit.", true),
         [OrderNews.ReadyForPickup] = new("mail-ready", Group, "Ready to be picked up", "When somebody of the shop has packed an order that the customer collects.", true),
         [OrderNews.Sent] = new("mail-sent", Group, "On its way", "When the goods leave the shop.", true),
         [OrderNews.Delivered] = new("mail-delivered", Group, "Delivered", "When the goods are with the customer.", true),

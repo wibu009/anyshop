@@ -26,7 +26,8 @@ internal sealed record SaleContent(IReadOnlyList<SaleLine> Lines, Discount? Disc
     public static SaleContent Create(IEnumerable<SaleLine> lines, Discount? discount, string? discountReason) =>
         new([.. lines.Select(l => l.Clean())], discount, string.IsNullOrWhiteSpace(discountReason) ? null : discountReason.Trim());
 
-    public IReadOnlyCollection<Guid> VariantIds => [.. Lines.Select(l => l.VariantId).Distinct()];
+    /// <summary>Also the parts that a table got, because the bundle can have others by now.</summary>
+    public IReadOnlyCollection<Guid> VariantIds => [.. Lines.Select(l => l.VariantId).Concat(Lines.SelectMany(l => l.Ordered?.Parts ?? []).Select(p => p.VariantId)).Distinct()];
 
     public bool HasDiscount => Discount is not null || Lines.Any(l => l.Discount is not null);
 

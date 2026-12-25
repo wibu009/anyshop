@@ -17,6 +17,8 @@ public static class OnlineOrderErrors
     public static readonly Error NotPaid = Error.Conflict(
         "not_paid", "The customer chose to pay in advance, and the money is not complete yet. Record the payment first.");
 
+    public static readonly Error MissesGoods = Error.Conflict("misses_goods", "Some of the goods are not there yet, or belong to orders that came earlier.");
+
     public static readonly Error NotOnTheWay = Error.Conflict("not_on_the_way", "These goods are not on the way any more.");
 
     public static readonly Error OnTheWay = Error.Conflict(

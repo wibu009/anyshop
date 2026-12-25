@@ -25,7 +25,7 @@ public sealed record GetPageHeadQuery(string? Address) : IQuery<PageHead>;
 public sealed record PageHead(string ShopName, string Title, string Name, string? Description, string? Path, Guid? ImageId, ProductHead? Product);
 
 /// <summary>What search engines show next to a product.</summary>
-public sealed record ProductHead(decimal Price, decimal HighestPrice, string Currency, bool IsAvailable);
+public sealed record ProductHead(decimal Price, decimal HighestPrice, string Currency, bool IsAvailable, bool IsPreorder);
 
 internal sealed class GetPageHeadQueryHandler(IWebShop shop, IShownGoods goods, IConfigurationReader configuration, FrontReader reader, ISettings settings, Currency currency)
     : IQueryHandler<GetPageHeadQuery, PageHead>
@@ -54,7 +54,7 @@ internal sealed class GetPageHeadQueryHandler(IWebShop shop, IShownGoods goods, 
                 ? nothing with
                 {
                     Title = $"{product.Name} – {name}", Name = product.Name, Description = Shorten(product.Description), Path = $"/product/{Uri.EscapeDataString(product.Slug)}",
-                    ImageId = product.ImageId ?? await FindLogoAsync(ct), Product = new ProductHead(product.Price, product.HighestPrice, currency.Code, product.IsAvailable),
+                    ImageId = product.ImageId ?? await FindLogoAsync(ct), Product = new ProductHead(product.Price, product.HighestPrice, currency.Code, product.IsAvailable, product.IsPreorder),
                 }
                 : nothing,
             [var key] when !PageDefinition.ReservedKeys.Contains(key) => await ReadPageAsync(key, nothing, ct) ?? nothing,

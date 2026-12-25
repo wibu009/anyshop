@@ -27,7 +27,8 @@ internal sealed class ShownGoods(IReadDb db, SalePrices sales, IAvailability ava
         var sale = await sales.LoadAsync(ct);
         var prices = product.Variants.ConvertAll(v => sale.InWebShop(v.Price, product.Key, product.Id));
         var left = await availability.GetAsync(product.Variants.ConvertAll(v => v.Id), ct);
-        return new ShownProduct(slug, product.Name, product.Description, product.ImageIds.Count > 0 ? product.ImageIds[0] : null, prices.Min(), prices.Max(), left.Values.Any(q => q > 0));
+        return new ShownProduct(slug, product.Name, product.Description, product.ImageIds.Count > 0 ? product.ImageIds[0] : null, prices.Min(), prices.Max(), left.Values.Any(q => q > 0),
+            !left.Values.Any(q => q > 0) && (await availability.GetPreordersAsync(product.Variants.ConvertAll(v => v.Id), ct)).Count > 0);
     }
 
     public Task<string?> FindCategoryAsync(string slug, CancellationToken ct) => ShownCategories.Where(c => c.Slug == slug).Select(c => (string?)c.Name).SingleOrDefaultAsync(ct);

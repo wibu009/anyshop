@@ -79,7 +79,7 @@ internal sealed class HeadEndpoints : IEndpoint
                 ? new JsonObject { ["@type"] = "Offer", ["price"] = DecimalText.Format(product.Price) }
                 : new JsonObject { ["@type"] = "AggregateOffer", ["lowPrice"] = DecimalText.Format(product.Price), ["highPrice"] = DecimalText.Format(product.HighestPrice) };
             offer["priceCurrency"] = product.Currency;
-            offer["availability"] = product.IsAvailable ? "https://schema.org/InStock" : "https://schema.org/OutOfStock";
+            offer["availability"] = product.IsAvailable ? "https://schema.org/InStock" : product.IsPreorder ? "https://schema.org/PreOrder" : "https://schema.org/OutOfStock";
             offer["url"] = address;
             var data = new JsonObject { ["@context"] = "https://schema.org", ["@type"] = "Product", ["name"] = head.Name, ["offers"] = offer };
             if (head.Description is not null)

@@ -24,6 +24,8 @@ internal static class WebShopErrors
 
     public static readonly Error NeedsDeposit = Error.InvalidField("payment", "Some of the goods are not there yet, so the shop needs a deposit. Choose a way to pay in advance.");
 
+    public static readonly Error GoodsNotThere = Error.Conflict("goods_not_there", "Some of the goods are not there any more, and come later. Look at the days, and order again if that is fine.");
+
     public static readonly Error DepositChanged = Error.Conflict("deposit_changed", "The deposit has changed. Look at it, and order again.");
 
     public static readonly Error TooManyGuesses = Error.Conflict("too_many_guesses",

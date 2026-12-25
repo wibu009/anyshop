@@ -1,3 +1,4 @@
+using AnyShop.Modules.Configuration.Contracts;
 using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Data;
 using AnyShop.Common.Application.Messaging;
@@ -11,7 +12,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Catalog.Application.Products.ChangeProduct;
 
-internal sealed class ChangeProductCommandHandler(IProductRepository products, IMediaLibrary media, IReadDb db, IUnitOfWork unitOfWork, ICurrentAccess access)
+internal sealed class ChangeProductCommandHandler(IProductRepository products, IMediaLibrary media, IReadDb db, IUnitOfWork unitOfWork, ICurrentAccess access, ISettings settings, TimeProvider clock)
     : ICommandHandler<ChangeProductCommand, ProductResponse>
 {
     private const int MaxImages = 12;
@@ -44,6 +45,11 @@ internal sealed class ChangeProductCommandHandler(IProductRepository products, I
         if (command.IsOnline && product.Type.IsIngredient)
         {
             return ProductErrors.IngredientOnline;
+        }
+
+        if (command.ExpectedOn != product.ExpectedOn && command.ExpectedOn < (await BusinessCalendar.LoadAsync(settings, ct)).DayOf(clock.GetUtcNow()))
+        {
+            return Error.InvalidField("expectedOn", "This day is over. Choose one that is still to come.");
         }
 
         var offered = product.OfferBefore(command.PreorderMost, command.ExpectedOn);

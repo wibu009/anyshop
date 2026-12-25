@@ -17,5 +17,6 @@ public interface IShownGoods
 }
 
 /// <param name="Price">The lowest one of its variants in the web shop.</param>
+/// <param name="IsPreorder">Nothing is left, but customers can order it before it is there.</param>
 /// <param name="HighestPrice">The same if all variants cost the same.</param>
-public sealed record ShownProduct(string Slug, string Name, string Description, Guid? ImageId, decimal Price, decimal HighestPrice, bool IsAvailable);
+public sealed record ShownProduct(string Slug, string Name, string Description, Guid? ImageId, decimal Price, decimal HighestPrice, bool IsAvailable, bool IsPreorder);

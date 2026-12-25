@@ -123,6 +123,10 @@ export interface OnlineOrder {
   /** What the customer pays in advance. 0 without a deposit. */
   deposit: Decimal
   isDepositPaid: boolean
+  /** The part of what is due that comes before the goods. */
+  dueNow: Decimal
+  /** They are not there yet, or belong to orders that came earlier. */
+  missesGoods: boolean
   /** Some of the goods should come into the shop on this day. */
   waitsFor: string | null
 }

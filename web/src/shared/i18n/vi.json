@@ -2486,5 +2486,14 @@
   "Nothing yet, so nobody can buy it.": "Chưa có gì nên chưa ai mua được.",
   "How many": "Số lượng",
   "The parts cost about {cost} now.": "Giá vốn các món hiện khoảng {cost}.",
-  "Save what is in it": "Lưu các món trong bộ"
+  "Save what is in it": "Lưu các món trong bộ",
+  "We keep your place in the line until the money arrives.": "Cửa hàng giữ chỗ cho bạn đến khi nhận được tiền.",
+  "Some of the goods are not in the shop yet. They take longer than planned.": "Một phần hàng chưa về. Hàng về trễ hơn dự kiến.",
+  "Deposit paid": "Đã đặt cọc",
+  "Pay {owed} back at the counter": "Trả lại {owed} tại quầy",
+  "What a gift card paid goes back to the card first. Only the rest is cash.": "Phần trả bằng thẻ quà tặng quay về thẻ trước. Chỉ phần còn lại trả tiền mặt.",
+  "Only to the gift card. The customer is not here": "Chỉ trả về thẻ quà tặng. Khách không có ở đây",
+  "Pay back now": "Trả lại ngay",
+  "Put it back on the card": "Trả về thẻ",
+  "Some of the goods are not there yet, or belong to orders that came earlier. This order can go out when more arrive.": "Một phần hàng chưa về, hoặc đã dành cho đơn đặt trước. Đơn này đi được khi có thêm hàng."
 }

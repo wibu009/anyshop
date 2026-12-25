@@ -1,3 +1,4 @@
+using AnyShop.Modules.Inventory.Contracts;
 using AnyShop.Common.Application;
 using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Data;
@@ -85,15 +86,15 @@ internal sealed class GetParcelQueryHandler(IReadDb db, DeliveryQuotes quotes, I
             return variants.Error;
         }
 
-        var box = await quotes.PackAsync(order.Lines.Select(l => (variants.Value[l.VariantId], l.Quantity)), ct);
+        var box = await quotes.PackAsync(order.Lines.Select(l => (l.VariantId, l.Quantity)), variants.Value, ct);
         var seesContacts = access.Has(Permission.ViewContacts);
         return new ParcelResponse([.. links.OrderBy(c => c.Id != order.CarrierId).Select(c => new ParcelCarrier(c.Id, c.Name, c.Environment != nameof(CarrierEnvironment.Live)))],
             seesContacts ? contact.Street : null, seesContacts ? contact.Ward : null, seesContacts ? contact.Province : null,
-            box.Weight, variants.Value.Values.Any(v => v.Weight is null), box.Length, box.Width, box.Height);
+            box.Weight, variants.Value.Values.Any(v => v is { Weight: null, IsBundle: false }), box.Length, box.Width, box.Height);
     }
 }
 
-internal sealed class BookCarrierCommandHandler(OnlineDesk desk, IOnlineOrderRepository online, IOutbox outbox, IUnitOfWork unitOfWork, ICurrentAccess access, IAuditLog audit, TimeProvider clock)
+internal sealed class BookCarrierCommandHandler(OnlineDesk desk, IOnlineOrderRepository online, IInventory inventory, IOutbox outbox, IUnitOfWork unitOfWork, ICurrentAccess access, IAuditLog audit, TimeProvider clock)
     : ICommandHandler<BookCarrierCommand, Guid>
 {
     private const int MostGrams = 1_000_000;
@@ -163,6 +164,12 @@ internal sealed class BookCarrierCommandHandler(OnlineDesk desk, IOnlineOrderRep
         else if (contact.Ward is null)
         {
             return Error.InvalidField("ward", "This address has no ward yet, so the carrier cannot find it. Somebody who may see addresses has to complete it.");
+        }
+
+        // Nobody can put it into a parcel yet.
+        if ((await inventory.GetOrdersWithMissingGoodsAsync([order.Id], ct)).Count > 0)
+        {
+            return OnlineOrderErrors.MissesGoods;
         }
 
         var due = await desk.GetDueAsync(order, ct);
