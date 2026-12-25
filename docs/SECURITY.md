@@ -30,7 +30,7 @@ The most valuable target is where the money goes.
 - All cash refunds together have an optional limit in 24 hours, which also holds for the owner.
 - Saved secrets can be replaced or removed but never viewed. The one exception is a new access key for an AI assistant or an AI worker: AnyShop makes it, shows it once, and keeps only a hash. The authenticator app of a person is another, as described above.
 - Admins cannot permanently delete orders, payments or audit records through the application.
-- Bulk customer exports require a fresh passkey check and notify the owner.
+- There is no export of all customers. Whoever may see contacts reads them one page at a time.
 
 ## Stolen staff account
 
@@ -109,6 +109,13 @@ Looking up an order needs its number and phone number, at most 10 times an hour 
 
 Outside bots that prove their identity may read public products within limits. Unknown clients get stricter limits. Public prices can still be copied slowly; customer data, orders and costs are never public.
 
+## What browsers allow
+
+- `ops/Caddyfile` is a ready web server with HTTPS. Its headers let a page load programs only from the shop itself, frames only from YouTube and Vimeo, and nobody else can put the shop into a frame. So a text that somebody smuggled into a page cannot run, and a fake page cannot hide the real one under its buttons. The browser checks run with the same headers.
+- Pictures may come from any address with HTTPS, because the shop can choose the server for its maps. Styles inside of pages are allowed, because labels and the designer need them.
+- Answers of the API are never stored by browsers, except pictures and the list of wards.
+- Dependabot looks for packages with known problems, the build fails if one is in use, and code scanning looks at every change. GitHub refuses commits with secrets that it knows.
+
 ## Pages and plugins
 
 - The page builder uses registered blocks. It does not accept raw scripts, and links only to `https`, `mailto`, `tel` and pages of the shop.
@@ -121,7 +128,7 @@ Outside bots that prove their identity may read public products within limits. U
 - Deleting a customer's personal data keeps the anonymized transaction records.
 - Sensitive actions record who, what, when, and the values before and after, without secrets.
 - An entry is saved in the same transaction as the change it describes.
-- The audit log is append-only and can be sent to storage the shop admin cannot change.
+- The audit log is append-only. The server can send a copy to storage outside, which nobody with an account in the shop can change or turn off. The owner gets a message if nothing arrives there for an hour.
 - Backups are stored outside the shop's own account, and can be encrypted so that the server cannot read them. Restoring one is tested on every change; see [OPERATIONS.md](OPERATIONS.md).
 
 ## Reporting a problem

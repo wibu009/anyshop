@@ -5,6 +5,7 @@ using AnyShop.Common.Presentation.Endpoints;
 using AnyShop.Modules.Identity.Application;
 using AnyShop.Modules.Identity.Application.Abstractions;
 using AnyShop.Modules.Identity.Application.Accounts;
+using AnyShop.Modules.Identity.Application.Auditing;
 using AnyShop.Modules.Identity.Application.Security;
 using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Identity.Domain.Assistants;
@@ -38,7 +39,7 @@ public static class IdentityModule
 {
     /// <param name="webUrl">Where the web app runs. Passkeys only work for this address, and links in messages lead to it.</param>
     public static IServiceCollection AddIdentityModule(
-        this IServiceCollection services, IdentitySettings settings, MailSettings mail, Uri webUrl, bool allowHttpCookies)
+        this IServiceCollection services, IdentitySettings settings, MailSettings mail, Uri webUrl, AuditCopySettings auditCopy, bool allowHttpCookies)
     {
 
         services.AddCookieSessions(allowHttpCookies);
@@ -55,11 +56,15 @@ public static class IdentityModule
             var origin = webUrl.GetLeftPart(UriPartial.Authority);
             options.ValidateOrigin = context => ValueTask.FromResult(!context.CrossOrigin && context.Origin == origin);
         });
+        // A redirect could lead the key somewhere else.
+        services.AddHttpClient<IAuditStorage, HttpAuditStorage>(http => http.Timeout = TimeSpan.FromSeconds(20))
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });
         return services
             .AddIdentityApplication()
             .AddEndpoints(Presentation.AssemblyReference.Assembly)
             .AddSingleton(settings)
             .AddSingleton(mail)
+            .AddSingleton(auditCopy)
             .AddSingleton(new SecurityLinks(webUrl))
             .AddHttpContextAccessor()
             .AddSingleton<IPasswordHasher, PasswordHasher>()
@@ -80,6 +85,7 @@ public static class IdentityModule
             .AddScoped<IAiWorkerRepository, AiWorkerRepository>()
             .AddScoped<IBuiltInWorkers, BuiltInWorkers>()
             .AddScoped<IAuditRepository, AuditRepository>()
+            .AddScoped<IAuditCopyRepository, AuditCopyRepository>()
             .AddScoped<AccessLoader>()
             .AddScoped<ICurrentAccess, CurrentAccess>()
             .AddScoped<ICurrentActor, CurrentActor>()

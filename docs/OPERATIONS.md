@@ -78,6 +78,29 @@ The AIs of the shop can use a model on a computer of your own, for example with 
 - Take a model that can use tools. Give it a long context, because Ollama starts with a short one: `OLLAMA_CONTEXT_LENGTH=64000 ollama serve`.
 - A wish may take an hour, because such a model can be slow.
 
+## The web server
+
+`ops/Caddyfile` serves the web app and `/api` from one address, gets the certificate for HTTPS, and sets the headers that protect the pages (see [SECURITY.md](SECURITY.md#what-browsers-allow)). Install [Caddy](https://caddyserver.com/docs/install), copy `web/dist` to the server, and start it:
+
+```bash
+SHOP_ADDRESS=shop.example.com WEB_FILES=/srv/anyshop caddy run --config ops/Caddyfile
+```
+
+Give the application `Shop__WebUrl=https://shop.example.com` and `Shop__TrustedProxies__0=127.0.0.1`, and let it listen only on this computer: `--urls http://127.0.0.1:5080`. Caddy adds the real address of a visitor to each request.
+
+With another web server, copy the headers from that file. After a year without problems, you can add `includeSubDomains` to `Strict-Transport-Security`, if every part of your domain has HTTPS.
+
+## A copy of the audit log
+
+Somebody who breaks into the server or the database could also change the audit log. So send a copy to another place:
+
+- `Audit__SendTo`: an address that begins with `https://`.
+- `Audit__Key`: sent as `Authorization: Bearer <key>`. It should allow adding and nothing else.
+
+Every minute, the shop sends what is new with `POST`: one entry as JSON in each line (`application/x-ndjson`), at most 500 at once, and the name of the shop in the header `X-Shop`. Most services that collect logs take this directly or with a small adapter. Every answer from 200 to 299 means that the entries arrived. Everything else means that they come again, so an entry can arrive twice: its `id` and `createdAt` are the same then. The first time, the whole log goes there. After restoring a backup, numbers can repeat with another time.
+
+The entries contain names and email addresses of staff. Use a separate account there, whose password is not on the server of the shop.
+
 ## Restore
 
 1. Stop the application, so nobody sells into the old database.

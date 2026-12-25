@@ -131,6 +131,19 @@ export function SecurityPage() {
         onSave={(account) => change('/security/payout-account', account)}
       />
 
+      <h2>{t('Copy of the audit log')}</h2>
+      {security.auditCopy ? (
+        <p className={security.auditCopy.failingSince ? 'warning' : undefined}>
+          {security.auditCopy.failingSince
+            ? t('{host} has not taken new entries since {failingSince}. They go out when it works again.', { host: security.auditCopy.host, failingSince: formatTime(security.auditCopy.failingSince) })
+            : security.auditCopy.sentAt
+              ? t('{host} keeps a copy. The last entries went there {sentAt}.', { host: security.auditCopy.host, sentAt: formatTime(security.auditCopy.sentAt) })
+              : t('{host} gets a copy from now on.', { host: security.auditCopy.host })}
+        </p>
+      ) : (
+        <p className="muted">{t('The audit log is only in this shop. Whoever breaks into the server could change it. The person who runs the server can send a copy somewhere else: see “A copy of the audit log” in docs/OPERATIONS.md.')}</p>
+      )}
+
       <h2>{t('Messages')}</h2>
       {security.messages.length === 0 && <p>{t('There are none.')}</p>}
       <ul>

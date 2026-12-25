@@ -1626,5 +1626,7 @@
   "Unknown browser": "Trình duyệt không rõ",
   "The server has a new key and cannot check these codes any more. Use a recovery code or a passkey, and then set up the app again.": "Máy chủ đã đổi khóa nên không kiểm tra được các mã này nữa. Hãy dùng mã dự phòng hoặc khóa truy cập, rồi cài lại ứng dụng.",
   "An authenticator app was added": "Một ứng dụng tạo mã đã được thêm",
-  "From now on, the account {0} needs a code from the authenticator app that was just added. If this was not you, ask the owner of the shop at once to reset your sign-in.": "Từ giờ, tài khoản {0} cần mã từ ứng dụng vừa được thêm. Nếu không phải bạn, hãy nhờ chủ cửa hàng đặt lại đăng nhập cho bạn ngay."
+  "From now on, the account {0} needs a code from the authenticator app that was just added. If this was not you, ask the owner of the shop at once to reset your sign-in.": "Từ giờ, tài khoản {0} cần mã từ ứng dụng vừa được thêm. Nếu không phải bạn, hãy nhờ chủ cửa hàng đặt lại đăng nhập cho bạn ngay.",
+  "The audit log does not reach its storage": "Nhật ký không đến được nơi lưu bên ngoài",
+  "For more than an hour, {0} has not taken new entries of the audit log. They are safe in the shop and go out when it works again. Somebody who broke in could also have stopped it, so please look at it.": "Hơn một giờ nay, {0} không nhận mục nhật ký mới. Các mục vẫn an toàn trong cửa hàng và sẽ được gửi khi nơi đó hoạt động lại. Cũng có thể kẻ đột nhập đã chặn nó, nên bạn hãy kiểm tra."
 }

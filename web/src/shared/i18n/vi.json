@@ -2134,5 +2134,10 @@
   "Your role needs more than a password. Add a passkey, or an authenticator app if this device has no passkeys. After that, you can go on working.": "Vai trò của bạn cần nhiều hơn một mật khẩu. Hãy thêm khóa truy cập, hoặc ứng dụng tạo mã nếu thiết bị này không dùng được khóa truy cập. Sau đó bạn làm việc tiếp được ngay.",
   "{browser} on {system}": "{browser} trên {system}",
   "Unknown browser": "Trình duyệt không rõ",
-  "Open the app on this device": "Mở ứng dụng trên thiết bị này"
+  "Open the app on this device": "Mở ứng dụng trên thiết bị này",
+  "Copy of the audit log": "Bản sao nhật ký",
+  "{host} has not taken new entries since {failingSince}. They go out when it works again.": "{host} không nhận mục mới từ {failingSince}. Các mục này sẽ được gửi khi nơi đó hoạt động lại.",
+  "{host} keeps a copy. The last entries went there {sentAt}.": "{host} giữ một bản sao. Các mục gần nhất được gửi lúc {sentAt}.",
+  "{host} gets a copy from now on.": "{host} sẽ nhận bản sao từ bây giờ.",
+  "The audit log is only in this shop. Whoever breaks into the server could change it. The person who runs the server can send a copy somewhere else: see “A copy of the audit log” in docs/OPERATIONS.md.": "Nhật ký chỉ nằm trong cửa hàng này. Ai đột nhập được máy chủ có thể sửa nó. Người quản lý máy chủ có thể gửi một bản sao đi nơi khác: xem “A copy of the audit log” trong docs/OPERATIONS.md."
 }

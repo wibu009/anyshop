@@ -70,7 +70,7 @@ Coming from an earlier version: roles that exist already do not get the new perm
 
 ### On a server
 
-`npm run build` in `web/` creates static files. Serve them and `/api` from one address, with `admin/index.html` for `/admin/`, and `index.html` for every unknown path except below `/assets/`. When you update, copy `assets/` first and the pages last, so no page names a file that is not there yet. Set `Shop__WebUrl` to that address and `Shop__TrustedProxies__0` to the address of the reverse proxy, or all visitors share one limit. `RateLimits__Read`, `RateLimits__Picture`, `RateLimits__Order`, `RateLimits__Guess` and `RateLimits__SignIn` change how many requests one address may send in a minute.
+`npm run build` in `web/` creates static files. `ops/Caddyfile` is a ready web server for them, with HTTPS and the headers that protect the pages: see [docs/OPERATIONS.md](docs/OPERATIONS.md#the-web-server). With another one, serve them and `/api` from one address, with `admin/index.html` for `/admin/`, and `index.html` for every unknown path except below `/assets/`. When you update, copy `assets/` first and the pages last, so no page names a file that is not there yet. Set `Shop__WebUrl` to that address and `Shop__TrustedProxies__0` to the address of the reverse proxy, or all visitors share one limit. `RateLimits__Read`, `RateLimits__Picture`, `RateLimits__Order`, `RateLimits__Guess` and `RateLimits__SignIn` change how many requests one address may send in a minute.
 
 ### Try paying online without an account
 

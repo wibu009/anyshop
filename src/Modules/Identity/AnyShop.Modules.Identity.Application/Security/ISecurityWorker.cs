@@ -9,6 +9,10 @@ public interface ISecurityWorker
     /// <summary>Nobody needs to know for longer which devices signed in.</summary>
     Task ForgetOldSessionsAsync(CancellationToken ct);
 
+    /// <summary>Sends new entries of the audit log to the storage outside, if the server has one.</summary>
+    /// <returns>False if there is nothing more to send now.</returns>
+    Task<bool> CopyAuditLogAsync(CancellationToken ct);
+
     /// <returns>False if there was nothing to send.</returns>
     Task<bool> SendNextMessageAsync(CancellationToken ct);
 }

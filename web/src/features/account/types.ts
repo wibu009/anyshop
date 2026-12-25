@@ -143,4 +143,6 @@ export interface Security {
   hasStarted: boolean
   changes: PendingChange[]
   messages: { id: string; subject: string; body: string; createdAt: string; sentAt: string | null }[]
+  /** null if the audit log is only in the shop. */
+  auditCopy: { host: string; sentAt: string | null; failingSince: string | null } | null
 }
