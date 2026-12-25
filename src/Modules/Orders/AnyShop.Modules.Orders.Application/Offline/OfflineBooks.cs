@@ -30,7 +30,7 @@ internal sealed class OfflineBooks(
     public async Task<Result> RecordAsync(OfflineSale sale, OfflineTill till, SyncSaleCommand content, CancellationToken ct)
     {
         var checks = new InputChecks();
-        SaleContent.Validate(content.Lines!.ConvertAll(l => new SaleLine(l.VariantId, l.Quantity, l.Serial, l.Discount)), content.Discount, content.DiscountReason,
+        SaleContent.Validate(content.Lines!.ConvertAll(l => new SaleLine(l.VariantId, l.Quantity, l.Serial, l.Discount, l.Extras, l.Note)), content.Discount, content.DiscountReason,
             currency, checks);
         currency.CheckUnitAmount(checks, content.Total, "total", "The total");
         foreach (var (index, line) in content.Lines!.Index())
@@ -222,7 +222,14 @@ internal sealed class OfflineBooks(
             problems.Add($"{variant.Label}{(serial is null ? "" : $", serial number {serial}")}: the shop never received this piece. The stock stays as it is.");
         }
 
-        var price = unit?.Price ?? variant.CounterPrice;
+        var (item, unclear) = new Extras(line.Extras, line.Note).AddTo(new PricedItem(variant.Id, variant.ProductName, variant.Options, variant.Sku, isHere ? unit!.Id : null, serial,
+            serial is null ? line.Quantity!.Value : 1, unit?.Price ?? variant.CounterPrice, unit?.UnitCost ?? variant.AverageCost, line.TaxRate!.Value, line.Discount), variant);
+        if (unclear is not null)
+        {
+            problems.Add($"{variant.Label}: what the customer chose does not fit what the shop offers now. Look at the receipt.");
+        }
+
+        var price = item.UnitPrice;
         if (price != line.UnitPrice)
         {
             problems.Add($"{variant.Label}: sold for {DecimalText.Format(line.UnitPrice!.Value)}, but the price is {DecimalText.Format(price)}.");
@@ -233,8 +240,7 @@ internal sealed class OfflineBooks(
             problems.Add($"{variant.Label}: sold with {DecimalText.Format(line.TaxRate!.Value)}% tax, but it is {DecimalText.Format(variant.TaxRate)}%.");
         }
 
-        return new PricedItem(variant.Id, variant.ProductName, variant.Options, variant.Sku, isHere ? unit!.Id : null, serial, serial is null ? line.Quantity!.Value : 1,
-            line.UnitPrice!.Value, unit?.UnitCost ?? variant.AverageCost, line.TaxRate!.Value, line.Discount) { RuleDiscount = line.RuleDiscount ?? 0 };
+        return item with { UnitPrice = line.UnitPrice!.Value, RuleDiscount = line.RuleDiscount ?? 0 };
     }
 
     private async Task<string> TakeNumberAsync(OfflineSale sale, OfflineTill till, string printed, List<string> problems, CancellationToken ct)

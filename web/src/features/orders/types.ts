@@ -7,6 +7,8 @@ export interface SaleLine {
   quantity?: string
   serial?: string
   discount?: Discount
+  extras?: string[]
+  note?: string
 }
 
 /** What a rule of the shop did to a sale. */
@@ -82,6 +84,8 @@ export interface OrderLine {
   profit: Decimal | null
   returnedQuantity: Decimal
   returnableQuantity: Decimal
+  /** What the customer asked for. */
+  note?: string | null
 }
 
 export interface MoneyRecord {

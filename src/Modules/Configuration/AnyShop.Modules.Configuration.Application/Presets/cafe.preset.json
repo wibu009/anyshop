@@ -2,9 +2,9 @@
   "key": "cafe",
   "kind": "Shop",
   "name": "Café",
-  "description": "Coffee, tea and small dishes that are made when somebody orders them, so nobody counts them, plus packed goods with stock. Prices include tax; set your tax rate on each product type.",
+  "description": "Coffee, tea and small dishes that are made when somebody orders them, so nobody counts them, plus packed goods with stock. Prices include tax; set your tax rate and the prices of the toppings on the product types.",
   "changes": [
-    {"section": "productTypes", "key": "drink", "value": {"name": "Drink", "trackingMode": "None", "attributes": [{"key": "contains", "name": "Contains", "kind": "Text"}], "options": [{"key": "size", "name": "Size", "values": ["S", "M", "L"]}]}},
+    {"section": "productTypes", "key": "drink", "value": {"name": "Drink", "trackingMode": "None", "attributes": [{"key": "contains", "name": "Contains", "kind": "Text"}], "options": [{"key": "size", "name": "Size", "values": ["S", "M", "L"]}], "extras": [{"key": "ice", "name": "Ice", "items": [{"key": "less", "name": "Less ice"}, {"key": "none", "name": "No ice"}]}, {"key": "sugar", "name": "Sugar", "items": [{"key": "less", "name": "Less sugar"}, {"key": "none", "name": "No sugar"}]}, {"key": "topping", "name": "Topping", "most": 3, "items": [{"key": "pearls", "name": "Pearls", "price": 5000}, {"key": "jelly", "name": "Jelly", "price": 5000}, {"key": "cream", "name": "Cream", "price": 10000}]}]}},
     {"section": "productTypes", "key": "food", "value": {"name": "Food", "trackingMode": "None", "attributes": [{"key": "contains", "name": "Contains", "kind": "Text"}], "options": []}},
     {"section": "productTypes", "key": "packed", "value": {"name": "Packed goods", "trackingMode": "Quantity", "attributes": [{"key": "brand", "name": "Brand", "kind": "Text"}, {"key": "content", "name": "Content", "kind": "Text"}], "options": []}},
     {"section": "settings", "key": "return-days", "value": {"value": 1}},

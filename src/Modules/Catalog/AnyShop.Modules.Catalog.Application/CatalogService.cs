@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using AnyShop.Common.Application.Data;
 using AnyShop.Common.Domain.Results;
+using AnyShop.Modules.Catalog.Application.ProductTypes;
 using AnyShop.Modules.Catalog.Contracts;
 using AnyShop.Modules.Catalog.Domain.ProductTypes;
 using AnyShop.Modules.Catalog.Domain.Products;
@@ -60,7 +61,7 @@ internal sealed class CatalogService(IProductRepository products, IReadDb db, Sa
         return new VariantInfo(v.Id, v.Product.Name, v.Sku, v.Price, v.AverageCost, type.DescribeOptions(v.OptionValues), type.TaxRate,
             type.TrackingMode == TrackingMode.Serial, v.IsArchived, v.Product.IsOnline)
         {
-            HasStock = type.TrackingMode != TrackingMode.None, ProductId = v.Product.Id, Kind = type.Key, Weight = v.Weight, CounterPrice = sale.AtCounter(v.Price, type.Key, v.Product.Id), WebPrice = sale.InWebShop(v.Price, type.Key, v.Product.Id),
+            HasStock = type.TrackingMode != TrackingMode.None, Extras = type.DescribeExtras(), ProductId = v.Product.Id, Kind = type.Key, Weight = v.Weight, CounterPrice = sale.AtCounter(v.Price, type.Key, v.Product.Id), WebPrice = sale.InWebShop(v.Price, type.Key, v.Product.Id),
         };
     }
 }

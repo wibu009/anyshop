@@ -7,6 +7,7 @@ using AnyShop.Modules.Inventory.Contracts;
 using AnyShop.Modules.Orders.Application.Online.Carriers;
 using AnyShop.Modules.Orders.Application.Online.Places;
 using AnyShop.Modules.Orders.Domain.Online;
+using AnyShop.Modules.Orders.Domain.Orders;
 using AnyShop.Modules.Orders.Domain.Pricing;
 using AnyShop.Modules.Orders.Domain.Rules;
 using AnyShop.Modules.Payments.Contracts;
@@ -27,7 +28,7 @@ internal sealed class CartQuoter(
             return location.Error;
         }
 
-        var ids = query.Lines!.ConvertAll(l => l.VariantId);
+        var ids = query.Lines!.Select(l => l.VariantId).Distinct().ToList();
         var variants = await catalog.GetVariantsAsync(ids, ct);
         if (!variants.IsSuccess)
         {
@@ -44,15 +45,24 @@ internal sealed class CartQuoter(
 
         // Priced without looking at single pieces, so a cart with a problem still shows its prices.
         var includeTax = await settings.GetAsync(OrderSettings.PricesIncludeTax, ct);
-        var priced = await seller.PriceAsync([.. query.Lines!.SelectMany(l =>
+        var unclear = new List<string>();
+        var parts = query.Lines!.ConvertAll(l =>
         {
             var v = variants.Value[l.VariantId];
             // A product that left the web shop keeps its new price to itself.
             var price = OnlineSeller.IsForSale(v, staff) ? v.WebPrice : 0;
             // The order has a line for every piece with a serial number, and tax is rounded for every line.
             var (lines, each) = v.HasSerials && l.Quantity <= 1000 ? ((int)l.Quantity.Value, 1) : (1, l.Quantity!.Value);
-            return Enumerable.Repeat(new PricedItem(v.Id, v.ProductName, v.Options, v.Sku, null, null, each, price, 0, v.TaxRate, null), lines);
-        })], variants.Value, staff, coupon, ct);
+            var item = new PricedItem(v.Id, v.ProductName, v.Options, v.Sku, null, null, each, price, 0, v.TaxRate, null);
+            if (OnlineSeller.IsForSale(v, staff))
+            {
+                (item, var problem) = l.Choice.AddTo(item, v);
+                unclear.AddRange(problem is null ? [] : [problem.Message]);
+            }
+
+            return Enumerable.Repeat(item, lines).ToList();
+        });
+        var priced = await seller.PriceAsync([.. parts.SelectMany(p => p)], variants.Value, staff, coupon, ct);
         if (!priced.IsSuccess)
         {
             return priced.Error;
@@ -82,15 +92,15 @@ internal sealed class CartQuoter(
         // A total with a fee that nobody knows yet would only be wrong.
         var fee = needsPlace ? 0 : await seller.GetDeliveryFeeAsync(query.Delivery, sale, quote, ct);
         var freeFrom = await settings.GetAsync(WebShop.FreeDeliveryFrom, ct);
-        var problems = query.Lines!.Where(l => l.Quantity > available[l.VariantId])
-            .Select(l => (Variant: variants.Value[l.VariantId], Left: available[l.VariantId]))
+        var problems = query.Lines!.GroupBy(l => l.VariantId).Where(g => g.Sum(l => l.Quantity) > available[g.Key])
+            .Select(g => (Variant: variants.Value[g.Key], Left: available[g.Key]))
             // Neither does it say what it is called now.
             .Select(l => !OnlineSeller.IsForSale(l.Variant, staff) ? "Something in the cart is not sold here any more. Remove it to go on."
                 : l.Left == 0 ? $"\"{l.Variant.Label}\" is sold out." : $"You can order at most {DecimalText.Format(l.Left)} of \"{l.Variant.Label}\".").Distinct()
+            .Concat(unclear.Distinct())
             .Concat(sale.Rules.Refusal is { } refusal ? [refusal.Then.Text!] : []);
         return new CartResponse(currency.Code,
-            [.. sale.Lines.GroupBy(l => l.VariantId).Select(g => new CartLineResponse(g.Key, IsSold(g.Key) ? g.First().ProductName : "", IsSold(g.Key) ? g.First().Options : "", g.Sum(l => l.Quantity),
-                available[g.Key], g.First().UnitPrice, g.Sum(l => l.LineTotal)))],
+            [.. query.Lines!.Select((line, i) => Show(line, [.. sale.Lines.Skip(parts.Take(i).Sum(p => p.Count)).Take(parts[i].Count)]))],
             goods, sale.Lines.Sum(l => l.TaxAmount), includeTax, fee, goods + fee,
             // Without a fee, there is nothing to save.
             freeFrom > 0 && !sale.Rules.HasFreeDelivery && (carriers.Count > 0 || await settings.GetAsync(WebShop.DeliveryFee, ct) > 0) ? freeFrom : null,
@@ -100,6 +110,11 @@ internal sealed class CartQuoter(
             (staff is not null || await settings.GetAsync(WebShop.Pickup, ct)) && await inventory.GetPlaceAsync(location.Value, ct) is var place ? new PickupPlace(place.Name, place.Address) : null,
             carriers.Count > 0, needsPlace, quote?.Carrier, isFree,
             hasTriedTooMuch ? RuleErrors.TooManyCodes.Message : sale.Rules.CouponProblem?.Message);
+
+        // In the order of the cart. What the other lines take of the same product is not left for this one.
+        CartLineResponse Show(CartLine line, IReadOnlyList<OrderLine> lines) => new(line.VariantId, IsSold(line.VariantId) ? lines[0].ProductName : "", IsSold(line.VariantId) ? lines[0].Options : "",
+            line.Quantity!.Value, Math.Max(0, available[line.VariantId] - query.Lines!.Where(l => l != line && l.VariantId == line.VariantId).Sum(l => l.Quantity!.Value)),
+            lines[0].UnitPrice, lines.Sum(l => l.LineTotal), lines[0].Note);
 
         bool IsSold(Guid id) => OnlineSeller.IsForSale(variants.Value[id], staff);
     }

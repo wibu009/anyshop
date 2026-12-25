@@ -12,7 +12,7 @@ export type ReceiptOrder = Pick<Order, 'number' | 'currency' | 'total' | 'create
   /** A sale without a connection has neither. */
   customer?: Order['customer']
   due?: Order['due']
-  lines: Pick<OrderLine, 'id' | 'productName' | 'options' | 'serial' | 'quantity' | 'unitPrice' | 'discount' | 'orderDiscount' | 'lineTotal'>[]
+  lines: Pick<OrderLine, 'id' | 'productName' | 'options' | 'serial' | 'quantity' | 'unitPrice' | 'discount' | 'orderDiscount' | 'lineTotal' | 'note'>[]
   payments: Pick<Payment, 'id' | 'method' | 'amount' | 'cashReceived' | 'change'>[]
 }
 
@@ -41,6 +41,7 @@ export function Receipt({ order, texts }: { order: ReceiptOrder; texts: ReceiptT
               <td>
                 {line.productName}
                 {line.options && <div>{line.options}</div>}
+                {line.note && <div>{line.note}</div>}
                 {line.serial && <div>S/N {line.serial}</div>}
                 <div>
                   {formatNumber(line.quantity)} × {formatMoney(line.unitPrice)}

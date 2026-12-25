@@ -41,11 +41,16 @@ internal sealed class CounterSeller(
         {
             var variant = variants[line.VariantId];
             var unit = line.Serial is null ? null : units.Value[new SerialNumber(line.VariantId, line.Serial)];
-            return new PricedItem(variant.Id, variant.ProductName, variant.Options, variant.Sku, unit?.Id, unit?.Serial, line.Quantity!.Value,
-                unit?.Price ?? variant.CounterPrice, unit?.UnitCost ?? variant.AverageCost, variant.TaxRate, line.Discount);
-        });
+            return line.Choice.AddTo(new PricedItem(variant.Id, variant.ProductName, variant.Options, variant.Sku, unit?.Id, unit?.Serial, line.Quantity!.Value,
+                unit?.Price ?? variant.CounterPrice, unit?.UnitCost ?? variant.AverageCost, variant.TaxRate, line.Discount), variant);
+        }).ToList();
+        if (items.Select(i => i.Problem).FirstOrDefault(p => p is not null) is { } unclear)
+        {
+            return unclear;
+        }
+
         var phone = sale is { Code: not null, CustomerId: { } buyer } ? await db.Query<Customer>().Where(c => c.Id == buyer && c.RemovedAt == null).Select(c => c.PhoneKey).SingleOrDefaultAsync(ct) : null;
-        var (ruled, outcome) = await rules.ApplyAsync([.. items], variants, RulePlace.Counter, CouponAsk.Of(sale.Code, phone, isForReal), ct);
+        var (ruled, outcome) = await rules.ApplyAsync(items.ConvertAll(i => i.Item), variants, RulePlace.Counter, CouponAsk.Of(sale.Code, phone, isForReal), ct);
         var lines = SalePricing.Price(ruled, sale.Discount, new PricingRules(
             await settings.GetAsync(OrderSettings.PricesIncludeTax, ct),
             Math.Min(await settings.GetAsync(OrderSettings.MaxDiscountPercent, ct), access.Get().MaxDiscountPercent)), currency);

@@ -2177,5 +2177,21 @@
   "Made to order": "Làm khi khách gọi",
   "Nothing: it is made when somebody orders it, such as a coffee": "Không đếm: làm khi khách gọi, như ly cà phê",
   "Created “{name}”{variants}. {link}": "Đã tạo “{name}”{variants}. {link}",
-  "or": "hoặc"
+  "or": "hoặc",
+  "(please choose)": "(bắt buộc chọn)",
+  "(up to {most})": "(tối đa {most})",
+  "Note for {name}": "Ghi chú cho {name}",
+  "Note, such as “not too hot”": "Ghi chú, ví dụ “ít ngọt”",
+  "Choose “{group}” for “{name}”.": "Hãy chọn “{group}” cho “{name}”.",
+  "Extras: what a customer chooses while buying, such as a topping or less ice": "Món thêm: thứ khách chọn khi mua, như topping hay ít đá",
+  "Extras": "Món thêm",
+  "What it is about, such as Topping": "Tên nhóm, ví dụ Topping",
+  "At most, for one piece": "Tối đa cho một phần",
+  "The customer has to choose": "Khách bắt buộc phải chọn",
+  "To choose": "Lựa chọn",
+  "Adds to the price": "Cộng thêm vào giá",
+  "Add something to choose": "Thêm lựa chọn",
+  "Remove this group": "Bỏ nhóm này",
+  "Add extras": "Thêm nhóm món thêm",
+  "Change what was chosen for {name}": "Đổi lựa chọn của {name}"
 }

@@ -69,6 +69,24 @@ public sealed class OfflineSaleTests : IAsyncLifetime
         await _shop.CheckBooksAsync();
     }
 
+    /// <summary>Rule 2.14: the till adds the toppings, and the server checks them like a price.</summary>
+    [Fact]
+    public async Task Toppings_that_were_sold_without_a_connection_are_checked()
+    {
+        var tea = await _shop.AddTeaAsync();
+        object Tea(decimal unitPrice, params string[] extras) => new { variantId = tea, quantity = 1, unitPrice, taxRate = 0, extras, note = "Hot" };
+        var list = (await _shop.GetAsync<JsonElement>($"/api/offline-tills/{_till}/price-list")).GetProperty("priceList").GetProperty("items").EnumerateArray().Single(i => i.GetProperty("id").GetGuid() == tea);
+        Assert.Equal((2, false), (list.GetProperty("extras").GetArrayLength(), list.GetProperty("hasStock").GetBoolean()));
+
+        var right = Sale([Tea(35_000, "sugar/less", "topping/pearls")], 35_000);
+        Assert.Equal(HttpStatusCode.NoContent, (await SyncAsync(right)).Status);
+        Assert.Empty(await SalesAsync(open: true));
+        Assert.Equal(("Sugar: Less, Topping: Pearls", "Hot"), ((await _shop.GetOrderAsync(right.Id)).Lines[0].Options, (await _shop.GetOrderAsync(right.Id)).Lines[0].Note));
+
+        Assert.Contains("the price is 35000", Problem(await SyncOkAsync(Sale([Tea(30_000, "sugar/less", "topping/pearls")], 30_000))));
+        Assert.Contains("does not fit", Problem(await SyncOkAsync(Sale([Tea(30_000, "sugar/less", "topping/gone")], 30_000))));
+    }
+
     /// <summary>Rule 8.1: the customer has paid, so the server writes down what happened and says what does not fit.</summary>
     [Fact]
     public async Task What_the_customer_paid_counts_and_every_difference_is_shown()

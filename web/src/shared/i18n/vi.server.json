@@ -1643,5 +1643,13 @@
   "\"{0}\" is made when somebody orders it, so it has no stock.": "\"{0}\" làm khi khách gọi nên không có tồn kho.",
   "Products of \"{0}\" were sold without stock already, so they cannot get one now. Make a new product type for goods with stock.": "Sản phẩm thuộc \"{0}\" đã được bán không qua kho, nên giờ không thể có tồn kho. Hãy tạo loại sản phẩm mới cho hàng có tồn kho.",
   "Café": "Quán cà phê",
-  "Coffee, tea and small dishes that are made when somebody orders them, so nobody counts them, plus packed goods with stock. Prices include tax; set your tax rate on each product type.": "Cà phê, trà và món nhỏ làm khi khách gọi nên không cần đếm, thêm hàng đóng gói có tồn kho. Giá đã gồm thuế; hãy đặt thuế suất cho từng loại sản phẩm."
+  "This is not a choice of extras.": "Lựa chọn món thêm không hợp lệ.",
+  "What a customer can choose for \"{0}\" has changed. Choose again.": "Các lựa chọn của \"{0}\" đã thay đổi. Hãy chọn lại.",
+  "Choose \"{0}\" for \"{1}\".": "Hãy chọn \"{0}\" cho \"{1}\".",
+  "\"{0}\" can have at most {1} of \"{2}\".": "\"{0}\" chỉ được chọn tối đa {1} \"{2}\".",
+  "A product type can have at most {0} groups of extras.": "Một loại sản phẩm có tối đa {0} nhóm món thêm.",
+  "The group \"{0}\" needs 1 to {1} things to choose from.": "Nhóm \"{0}\" cần từ 1 đến {1} lựa chọn.",
+  "One piece can have 1 to {0} things of \"{1}\".": "Một phần có thể chọn từ 1 đến {0} thứ trong \"{1}\".",
+  "Extra {0}": "Món thêm {0}",
+  "Coffee, tea and small dishes that are made when somebody orders them, so nobody counts them, plus packed goods with stock. Prices include tax; set your tax rate and the prices of the toppings on the product types.": "Cà phê, trà và món nhỏ làm khi khách gọi nên không cần đếm, thêm hàng đóng gói có tồn kho. Giá đã gồm thuế; hãy đặt thuế suất và giá topping ở loại sản phẩm."
 }

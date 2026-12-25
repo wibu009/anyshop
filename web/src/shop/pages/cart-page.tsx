@@ -6,6 +6,7 @@ import { Link } from '../router'
 import type { CartQuote } from '../types'
 import { useQuote } from '../use-quote'
 import { useTitle } from '../use-title'
+import { lineKey } from '../../shared/lib/extras'
 import { subtractAmount } from '../../shared/lib/amounts'
 import { formatMoney } from '../../shared/lib/format'
 import { CodeField } from '../../shared/ui/code-field'
@@ -73,8 +74,7 @@ export function Totals({ quote, showDelivery, isPickup }: { quote: CartQuote; sh
   )
 }
 
-function Line({ item, quote }: { item: CartItem; quote?: CartQuote }) {
-  const line = quote?.lines.find((l) => l.variantId === item.variantId)
+function Line({ item, line, quote }: { item: CartItem; line?: CartQuote['lines'][number]; quote?: CartQuote }) {
   const most = Math.max(Number(line?.available ?? item.quantity), item.quantity)
   return (
     <li className="cart-line">
@@ -84,12 +84,13 @@ function Line({ item, quote }: { item: CartItem; quote?: CartQuote }) {
       <div>
         <Link href={`/product/${item.slug}`}>{item.name}</Link>
         {item.options && <p className="muted">{item.options}</p>}
+        {item.note && <p className="muted">“{item.note}”</p>}
         {line && (line.productName ? <p>{formatMoney(line.unitPrice, quote!.currency)}</p> : <p className="error">{t('Not sold here any more')}</p>)}
       </div>
       <div className="cart-amount">
         <label>
           <span className="hidden">{t('Quantity of {name}', { name: item.name })}</span>
-          <select value={item.quantity} onChange={(e) => setQuantity(item.variantId, Number(e.target.value))}>
+          <select value={item.quantity} onChange={(e) => setQuantity(item, Number(e.target.value))}>
             {Array.from({ length: most }, (_, i) => (
               <option key={i} value={i + 1}>
                 {i + 1}
@@ -97,7 +98,7 @@ function Line({ item, quote }: { item: CartItem; quote?: CartQuote }) {
             ))}
           </select>
         </label>
-        <button type="button" className="plain" onClick={() => setQuantity(item.variantId, 0)} aria-label={t('Remove {name}', { name: item.name })}>
+        <button type="button" className="plain" onClick={() => setQuantity(item, 0)} aria-label={t('Remove {name}', { name: item.name })}>
           {t('Remove')}
         </button>
       </div>
@@ -126,9 +127,11 @@ export function CartPage() {
       <h1>{t('Cart')}</h1>
       <div className="two-columns">
         <ul className="cart-lines">
-          {items.map((item) => (
-            <Line key={item.variantId} item={item} quote={quote} />
-          ))}
+          {items.map((item, index) => {
+            // In the same order. Right after a line was removed, the old quote still has it.
+            const line = quote?.lines[index]
+            return <Line key={lineKey(item)} item={item} line={line?.variantId === item.variantId ? line : undefined} quote={quote} />
+          })}
         </ul>
         <aside className="panel">
           <ErrorBox error={error} />

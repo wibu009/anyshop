@@ -118,6 +118,23 @@ public sealed class Shop : IAsyncLifetime
         return reply.Read<ProductResponse>().Variants.Single().Id;
     }
 
+    /// <summary>A drink with sugar that has to be chosen, and toppings. Returns the ID of its variant.</summary>
+    public async Task<Guid> AddTeaAsync(decimal price = 30_000, string mode = "None")
+    {
+        var type = await AddTypeAsync($"tea-{mode.ToLowerInvariant()}", new
+        {
+            name = $"Tea {mode}", trackingMode = mode, attributes = Array.Empty<object>(),
+            extras = new object[]
+            {
+                new { key = "sugar", name = "Sugar", required = true, items = new[] { new { key = "less", name = "Less", price = 0 }, new { key = "full", name = "Full", price = 0 } } },
+                new { key = "topping", name = "Topping", most = 2, items = new[] { new { key = "pearls", name = "Pearls", price = 5_000 }, new { key = "jelly", name = "Jelly", price = 7_000 }, new { key = "cream", name = "Cream", price = 9_000 } } },
+            },
+        });
+        var reply = await PostAsync("/api/products", new { productTypeId = type.Id, name = "Milk tea", sku = $"T-{Guid.NewGuid():N}", price });
+        Assert.True(reply.Status == HttpStatusCode.Created, reply.Body);
+        return reply.Read<ProductResponse>().Variants.Single().Id;
+    }
+
     public Task<Reply> ReceiveAsync(Guid variantId, decimal quantity, decimal unitCost, Guid? id = null, Guid? locationId = null) =>
         PostAsync("/api/goods-receipts", new
         {

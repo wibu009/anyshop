@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Messaging;
+using AnyShop.Modules.Catalog.Contracts;
 using AnyShop.Modules.Identity.Contracts;
 
 namespace AnyShop.Modules.Orders.Application.Offline.GetPriceList;
@@ -28,7 +29,8 @@ public sealed record PriceListRule(string Key, JsonObject Value);
 public sealed record ReturnEnd(DateTimeOffset SoldBefore, DateTimeOffset Until);
 
 public sealed record PriceListItem(
-    Guid Id, string ProductName, string Options, string Sku, string? Barcode, decimal Price, decimal TaxRate, bool HasSerials, bool IsArchived, Guid ProductId, string Kind);
+    Guid Id, string ProductName, string Options, string Sku, string? Barcode, decimal Price, decimal TaxRate, bool HasSerials, bool IsArchived, Guid ProductId, string Kind,
+    IReadOnlyList<ExtraGroupInfo> Extras, bool HasStock);
 
 /// <param name="Price">Only if the piece has a price of its own.</param>
 public sealed record PriceListPiece(Guid VariantId, string Serial, decimal? Price);

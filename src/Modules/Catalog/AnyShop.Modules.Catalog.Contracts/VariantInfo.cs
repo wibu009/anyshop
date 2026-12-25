@@ -13,6 +13,12 @@ public sealed record VariantInfo(
     /// <summary>False for what is made when somebody orders it. Then it never moves in the stock and is never sold out.</summary>
     public bool HasStock { get; init; } = true;
 
+    /// <summary>What a customer can choose for one piece.</summary>
+    public IReadOnlyList<ExtraGroupInfo> Extras { get; init; } = [];
+
+    /// <summary>It is made for the customer, who can say how.</summary>
+    public bool TakesNote => !HasStock || Extras.Count > 0;
+
     public Guid ProductId { get; init; }
 
     /// <summary>The key of the product type.</summary>

@@ -153,6 +153,7 @@ export function OrderPage({ token }: { token: string }) {
                 <span>
                   {formatNumber(line.quantity)} × {line.productName}
                   {(line.options || line.serial) && <small className="muted"> {[line.options, line.serial].filter(Boolean).join(', ')}</small>}
+                  {line.note && <small className="muted"> “{line.note}”</small>}
                 </span>
                 <strong>{money(line.lineTotal)}</strong>
               </li>

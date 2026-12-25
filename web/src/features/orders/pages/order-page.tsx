@@ -179,6 +179,7 @@ export function OrderPage({ id }: { id: string }) {
                 <td>
                   {line.productName}
                   <div className="muted">{[line.options, line.serial && t('Serial number: {serial}', { serial: line.serial })].filter(Boolean).join(', ')}</div>
+                  {line.note && <div>“{line.note}”</div>}
                 </td>
                 <td>{line.sku}</td>
                 <td className="number">{formatNumber(line.quantity)}</td>

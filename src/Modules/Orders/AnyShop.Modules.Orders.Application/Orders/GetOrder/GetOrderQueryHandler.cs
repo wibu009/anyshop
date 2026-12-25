@@ -54,7 +54,7 @@ internal sealed class GetOrderQueryHandler(IReadDb db, OnlineOrderReader online,
                 l.Id, l.VariantId, l.ProductName, l.Options, l.Sku, l.Serial, l.Quantity, l.UnitPrice, l.Discount, l.OrderDiscount,
                 l.TaxRate, l.TaxAmount, l.LineTotal, seesCosts ? l.UnitCost : null,
                 seesCosts ? l.LineTotal - l.TaxAmount - currency.Round(l.UnitCost * l.Quantity) : null,
-                returned[l.Id].Sum(), l.Quantity - returned[l.Id].Sum()))],
+                returned[l.Id].Sum(), l.Quantity - returned[l.Id].Sum(), l.Note))],
             [.. money.Payments.Select(p => new PaymentResponse(
                 p.Id, p.Method, p.Amount, p.CashReceived, p.CashReceived - p.Amount, seesReferences ? p.Reference : null, p.CreatedAt, names[p.Actor]))],
             [.. money.Refunds.Select(r => new RefundResponse(r.Id, r.ReturnId, r.Method, r.Amount, r.CreatedAt, names[r.Actor]))],

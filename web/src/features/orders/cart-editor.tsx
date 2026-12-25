@@ -7,7 +7,9 @@ import { pictureUrl } from '../design/pictures'
 import type { Piece, StockLevel } from '../inventory/types'
 import { api } from '../../shared/api/client'
 import { useLoad } from '../../shared/hooks/use-load'
+import { describeExtras } from '../../shared/lib/extras'
 import { formatMoney, formatNumber } from '../../shared/lib/format'
+import { ExtrasFields } from '../../shared/ui/extras-fields'
 import { Field } from '../../shared/ui/field'
 import { t } from '../../shared/i18n/t'
 
@@ -143,7 +145,7 @@ export function CartPicker({ cart, onChange, onScanning, catalog, levels, locati
           >
             <option value="">{t('Choose…')}</option>
             {catalog.items
-              .filter((v) => v.hasSerials || !cart.lines.some((l) => l.variantId === v.id))
+              .filter((v) => v.hasSerials || v.extras.length > 0 || !cart.lines.some((l) => l.variantId === v.id))
               .map((v) => (
                 <option key={v.id} value={v.id}>
                   {v.name} ({v.sku}){levels && v.hasStock && t(', {id} in stock', { id: formatNumber(onHand(v.id)) })}
@@ -169,16 +171,29 @@ export function CartPicker({ cart, onChange, onScanning, catalog, levels, locati
   )
 }
 
+/** What is made for a customer can be made the way they like it. */
+export const takesNote = (item: SellItem) => item.extras.length > 0 || !item.hasStock
+
 const step = (quantity: string, by: number) => String(Math.max(1, Number(quantity) + by))
 
 /** What is in the cart, with everything that can be changed about it. */
 export function CartLines({ cart, onChange, catalog, locationId, quote, offline }: CartProps & { quote?: Quote }) {
   const change = (id: number, patch: Partial<CartLine>) =>
     onChange((now) => ({ ...now, lines: now.lines.map((l) => (l.id === id ? { ...l, ...patch } : l)) }))
+  // Only the newest line shows everything that can be chosen, or the one that somebody opens. The cart is small.
+  const newest = cart.lines.at(-1)?.id
+  const [opened, setOpened] = useState(newest)
+  const list = useRef<HTMLUListElement>(null)
+  useEffect(() => setOpened(newest), [newest])
+  useEffect(() => {
+    // Only inside the slip. On a phone, the page must not jump away from the products.
+    const [slip, last] = [list.current?.closest('.slip-scroll'), list.current?.lastElementChild]
+    if (slip && last) slip.scrollTop += last.getBoundingClientRect().top - slip.getBoundingClientRect().top
+  }, [newest])
   if (cart.lines.length === 0) return null
   return (
     <>
-      <ul className="cart-lines" aria-label={t('Cart')}>
+      <ul ref={list} className="cart-lines" aria-label={t('Cart')}>
         {cart.lines.map((line, index) => {
           const item = catalog.find(line.variantId)
           const name = item?.name
@@ -234,6 +249,16 @@ export function CartLines({ cart, onChange, catalog, locationId, quote, offline 
                   onChange={(e) => change(line.id, { discount: e.target.value })}
                 />
               </div>
+              {item && takesNote(item) && (
+                <div className="cart-extras" hidden={opened !== line.id}>
+                  <ExtrasFields groups={item.extras} chosen={line.extras} onChange={(extras) => change(line.id, { extras })} note={{ value: line.note ?? '', onChange: (note) => change(line.id, { note }) }} name={name} />
+                </div>
+              )}
+              {item && takesNote(item) && opened !== line.id && (
+                <button type="button" className="plain cart-chosen" aria-label={t('Change what was chosen for {name}', { name })} onClick={() => setOpened(line.id)}>
+                  {[describeExtras(item.extras, line.extras), line.note?.trim() && `“${line.note.trim()}”`].filter(Boolean).join(', ') || t('Extras')}
+                </button>
+              )}
             </li>
           )
         })}

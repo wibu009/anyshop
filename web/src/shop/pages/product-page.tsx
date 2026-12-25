@@ -12,7 +12,9 @@ import type { Product, ProductVariant } from '../types'
 import { useTitle } from '../use-title'
 import { ApiError } from '../../shared/api/client'
 import { useLoad } from '../../shared/hooks/use-load'
+import { describeExtras, missingExtras, priceWith } from '../../shared/lib/extras'
 import { formatNumber } from '../../shared/lib/format'
+import { ExtrasFields } from '../../shared/ui/extras-fields'
 import { t } from '../../shared/i18n/t'
 
 const few = 3
@@ -32,8 +34,11 @@ function BuyForm({ product }: { product: Product }) {
   )
   const [quantity, setQuantity] = useState(1)
   const [added, setAdded] = useState(0)
+  const [extras, setExtras] = useState<string[]>([])
+  const [note, setNote] = useState('')
   const variant = variants.length === 1 ? variants[0] : variants.find((v) => options.every((o) => (v.options[o.key] ?? '') === (chosen[o.key] ?? '')))
   const missing = options.filter((o) => !chosen[o.key] && variants.some((v) => v.options[o.key]))
+  const toChoose = [...missing, ...missingExtras(product.extras, extras)].map((o) => o.name.toLowerCase()).join(', ')
   const prices = variants.map((v) => v.price).sort((a, b) => Number(a) - Number(b))
   const most = Number(variant?.available ?? 0)
   // A value that leads to no variant with the other choices cannot be bought.
@@ -45,21 +50,23 @@ function BuyForm({ product }: { product: Product }) {
       className="buy"
       onSubmit={(e) => {
         e.preventDefault()
-        if (!variant || most === 0) return
+        if (!variant || most === 0 || toChoose) return
         addToCart({
           variantId: variant.id,
           slug: product.slug,
           name: product.name,
-          options: options.map((o) => variant.options[o.key]).filter(Boolean).join(', '),
+          options: [...options.map((o) => variant.options[o.key]), describeExtras(product.extras, extras)].filter(Boolean).join(', '),
           imageId: product.imageIds[0] ?? null,
           quantity: Math.min(quantity, most),
+          extras,
+          note: note.trim(),
         })
         setAdded((n) => n + 1)
       }}
     >
       <p className="big-price">
         {variant ? (
-          <PriceRange price={variant.price} priceTo={variant.price} regularPrice={variant.regularPrice} />
+          <PriceRange price={priceWith(variant.price, product.extras, extras)} priceTo={priceWith(variant.price, product.extras, extras)} regularPrice={variant.regularPrice && priceWith(variant.regularPrice, product.extras, extras)} />
         ) : (
           <PriceRange price={prices[0] ?? '0'} priceTo={prices.at(-1) ?? '0'} />
         )}
@@ -87,7 +94,11 @@ function BuyForm({ product }: { product: Product }) {
           ))}
         </fieldset>
       ))}
-      {variant && <Stock variant={variant} />}
+      {(product.extras.length > 0 || product.takesNote) && (
+        <ExtrasFields groups={product.extras} chosen={extras} onChange={setExtras} note={product.takesNote ? { value: note, onChange: setNote } : undefined} />
+      )}
+      {/* What is made for the customer is not in stock, it is just there. */}
+      {variant && (!product.takesNote || variant.isLimited) && <Stock variant={variant} />}
       {!variant && missing.length === 0 && <p className="stock none">{t('This combination does not exist. Choose another one.')}</p>}
       <div className="buy-row">
         {most > 1 && (
@@ -102,8 +113,8 @@ function BuyForm({ product }: { product: Product }) {
             </select>
           </label>
         )}
-        <button className="button" disabled={!variant || most === 0}>
-          {missing.length > 0 ? t('Choose {missing}', { missing: missing.map((o) => o.name.toLowerCase()).join(', ') }) : most === 0 ? t('Sold out') : t('Add to cart')}
+        <button className="button" disabled={!variant || most === 0 || toChoose !== ''}>
+          {toChoose ? t('Choose {missing}', { missing: toChoose }) : most === 0 ? t('Sold out') : t('Add to cart')}
         </button>
       </div>
       <p className="added" role="status" key={added}>

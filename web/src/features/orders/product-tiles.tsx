@@ -39,7 +39,7 @@ export function ProductTiles({ items, cart, onChoose, most = 24 }: { items: Sell
         {found.slice(0, most).map((item) => {
           const image = item.product.imageIds[0]
           const lines = cart?.lines.filter((l) => l.variantId === item.id) ?? []
-          const chosen = item.hasSerials ? String(lines.length || '') : (lines[0]?.quantity ?? '')
+          const chosen = item.hasSerials ? String(lines.length || '') : (lines.length > 1 ? String(lines.reduce((sum, l) => sum + (Number(l.quantity) || 0), 0)) : (lines[0]?.quantity ?? ''))
           return (
             <button key={item.id} type="button" className="tile" onClick={() => onChoose(item)}>
               {image ? <img src={pictureUrl(image)} alt="" loading="lazy" /> : <span className="letters" aria-hidden="true">{item.product.name.slice(0, 2)}</span>}

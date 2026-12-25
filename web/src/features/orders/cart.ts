@@ -3,7 +3,7 @@ import type { CatalogItem } from '../catalog/use-catalog'
 import { readDiscount } from '../../shared/lib/discount'
 
 /** What selling needs to know about a product. */
-export type SellItem = Pick<CatalogItem, 'id' | 'name' | 'sku' | 'price' | 'hasSerials' | 'hasStock' | 'isArchived'> & { product: Pick<CatalogItem['product'], 'name' | 'imageIds'> & Partial<Pick<CatalogItem['product'], 'categoryId'>>; salePrice?: string | null }
+export type SellItem = Pick<CatalogItem, 'id' | 'name' | 'sku' | 'price' | 'hasSerials' | 'hasStock' | 'extras' | 'isArchived'> & { product: Pick<CatalogItem['product'], 'name' | 'imageIds'> & Partial<Pick<CatalogItem['product'], 'categoryId'>>; salePrice?: string | null }
 
 export interface CartLine {
   id: number
@@ -12,6 +12,9 @@ export interface CartLine {
   quantity: string
   serial: string
   discount: string
+  /** Missing in sales that waited since before there were extras. */
+  extras?: string[]
+  note?: string
 }
 
 /** What a cashier has put together, exactly as typed. */
@@ -23,9 +26,9 @@ export interface Cart {
 
 export const emptyCart: Cart = { lines: [], discount: '', discountReason: '' }
 
-/** Adds a product. The same product again makes the quantity larger, but every serial number has its own line. */
+/** Adds a product. The same product again makes the quantity larger, but every serial number and everything with extras has its own line. */
 export function addToCart(cart: Cart, item: SellItem, serial = ''): Cart {
-  const existing = cart.lines.find((l) => l.variantId === item.id && (!item.hasSerials || l.serial === serial))
+  const existing = cart.lines.find((l) => l.variantId === item.id && (item.hasSerials ? l.serial === serial : !l.extras?.length && !l.note?.trim()))
   if (existing) {
     if (item.hasSerials) return cart
     const quantity = /^\d+$/.test(existing.quantity) ? String(Number(existing.quantity) + 1) : '1'
@@ -46,6 +49,8 @@ export function readCart(cart: Cart) {
       (l): SaleLine => ({
         variantId: l.variantId,
         ...(l.hasSerials ? { serial: l.serial } : { quantity: l.quantity }),
+        ...(l.extras?.length && { extras: l.extras }),
+        ...(l.note?.trim() && { note: l.note.trim() }),
         ...(l.discount.trim() && { discount: readDiscount(l.discount) }),
       }),
     ),

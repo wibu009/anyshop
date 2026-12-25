@@ -28,7 +28,7 @@ internal sealed record SaleContent(IReadOnlyList<SaleLine> Lines, Discount? Disc
     public bool HasDiscount => Discount is not null || Lines.Any(l => l.Discount is not null);
 
     /// <summary>In a fixed order for the fingerprint of the request.</summary>
-    public IEnumerable<SaleLine> SortedLines => Lines.OrderBy(l => l.VariantId).ThenBy(l => l.Serial, StringComparer.Ordinal);
+    public IEnumerable<SaleLine> SortedLines => Lines.OrderBy(l => l.VariantId).ThenBy(l => l.Serial, StringComparer.Ordinal).ThenBy(l => l.Choice.Key, StringComparer.Ordinal);
 
     public static void Validate(
         IReadOnlyList<SaleLine>? saleLines, Discount? discount, string? discountReason, Currency currency, InputChecks checks)
@@ -42,11 +42,12 @@ internal sealed record SaleContent(IReadOnlyList<SaleLine> Lines, Discount? Disc
             return;
         }
 
-        checks.That(lines.Select(l => (l.VariantId, l.Clean().Serial)).Distinct().Count() == lines.Count, "lines",
+        checks.That(lines.Select(l => l.Serial is null ? (l.VariantId, null, l.Choice.Key) : (l.VariantId, l.Clean().Serial, "")).Distinct().Count() == lines.Count, "lines",
             "A product appears twice. Change its quantity instead.");
         foreach (var (index, line) in lines.Index())
         {
             Discount.Check(checks, line.Discount, $"lines.{index}.discount", currency);
+            line.Choice.Validate(checks, $"lines.{index}");
             if (line.Serial is null)
             {
                 Quantity.Check(checks, line.Quantity, $"lines.{index}.quantity");
