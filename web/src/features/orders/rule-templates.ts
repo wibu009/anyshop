@@ -18,6 +18,7 @@ export const ruleTemplates: { group: string; templates: RuleTemplate[] }[] = [
       { title: t('Many pieces'), hint: t('A wholesale price from 10 pieces on'), make: (kind) => ({ name: t('Wholesale price'), if: [{ what: 'pieces', atLeast: 10, kind }], then: { do: 'percent', percent: 15, kind } }) },
       { title: t('Happy hour'), hint: t('Some hours on some days'), make: () => ({ name: t('Happy hour'), where: 'counter', days: ['mon', 'tue', 'wed', 'thu', 'fri'], after: '14:00', before: '17:00', then: { do: 'percent', percent: 10 } }) },
       { title: t('Goes together'), hint: t('Cheaper if somebody buys both'), make: (kind, other, amount) => ({ name: t('Better together'), if: [{ what: 'pieces', atLeast: 1, kind }, { what: 'pieces', atLeast: 1, kind: other }], then: { do: 'amount', amount: amount(20_000) } }) },
+      { title: t('Discount code'), hint: t('Only for customers who have the code'), make: () => ({ name: t('Welcome'), code: 'WELCOME10', usesPerCustomer: 1, then: { do: 'percent', percent: 10 } }) },
       { title: t('Free delivery'), hint: t('From an amount on, in the web shop'), make: (_, __, amount) => ({ name: t('Free delivery'), where: 'web', if: [{ what: 'amount', atLeast: amount(300_000) }], then: { do: 'freeDelivery' } }) },
     ],
   },

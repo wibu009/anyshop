@@ -16,6 +16,8 @@ interface ShopRule {
   name: string
   sentence: string
   value: RuleValue
+  /** How many orders used its code. */
+  uses: number | null
   /** Why it does not count. */
   problem: string | null
 }
@@ -52,6 +54,7 @@ export function RulesPage() {
             <li key={rule.key}>
               <div>
                 <h2>{rule.name}</h2>
+                {rule.uses !== null && <p className="muted">{t('Used {uses} times', { uses: rule.uses })}</p>}
                 {rule.problem ? <p className="error">{t('This rule does not count, because this version of AnyShop cannot read it. {problem} Remove it, or make it again.', { problem: say(rule.problem) })}</p> : <p>{say(rule.sentence)}</p>}
               </div>
               <div className="tools">

@@ -8,6 +8,7 @@ using AnyShop.Modules.Orders.Application.Online.Carriers;
 using AnyShop.Modules.Orders.Application.Online.Places;
 using AnyShop.Modules.Orders.Domain.Online;
 using AnyShop.Modules.Orders.Domain.Pricing;
+using AnyShop.Modules.Orders.Domain.Rules;
 using AnyShop.Modules.Payments.Contracts;
 using Microsoft.EntityFrameworkCore;
 
@@ -15,7 +16,7 @@ namespace AnyShop.Modules.Orders.Application.Online.QuoteCart;
 
 /// <summary>What a cart costs, for the customer and for the staff.</summary>
 internal sealed class CartQuoter(
-    OnlineSeller seller, DeliveryQuotes quotes, DeliveryDates dates, ICatalog catalog, IInventory inventory, IAvailability availability, ISettings settings, IGatewayPayments gateway, Currency currency)
+    OnlineSeller seller, DeliveryQuotes quotes, CouponGuesses guesses, DeliveryDates dates, ICatalog catalog, IInventory inventory, IAvailability availability, ISettings settings, IGatewayPayments gateway, Currency currency)
 {
     public async Task<Result<CartResponse>> QuoteAsync(QuoteCartQuery query, StaffSale? staff, CancellationToken ct)
     {
@@ -37,6 +38,9 @@ internal sealed class CartQuoter(
         var available = ids.ToDictionary(id => id, id => OnlineSeller.IsForSale(variants.Value[id], staff)
             ? Math.Clamp(inStock.GetValueOrDefault(id), 0, most) : 0);
 
+        var hasTriedTooMuch = staff is null && !await guesses.MayTryAsync(query.Visitor, query.Code, ct);
+        var coupon = hasTriedTooMuch ? null : CouponAsk.Of(query.Code, phoneKey: null, isNamedLater: true);
+
         // Priced without looking at single pieces, so a cart with a problem still shows its prices.
         var includeTax = await settings.GetAsync(OrderSettings.PricesIncludeTax, ct);
         var priced = await seller.PriceAsync([.. query.Lines!.SelectMany(l =>
@@ -47,7 +51,7 @@ internal sealed class CartQuoter(
             // The order has a line for every piece with a serial number, and tax is rounded for every line.
             var (lines, each) = v.HasSerials && l.Quantity <= 1000 ? ((int)l.Quantity.Value, 1) : (1, l.Quantity!.Value);
             return Enumerable.Repeat(new PricedItem(v.Id, v.ProductName, v.Options, v.Sku, null, null, each, price, 0, v.TaxRate, null), lines);
-        })], variants.Value, staff, ct);
+        })], variants.Value, staff, coupon, ct);
         if (!priced.IsSuccess)
         {
             return priced.Error;
@@ -91,7 +95,8 @@ internal sealed class CartQuoter(
             await gateway.FindNameAsync(ct), RuleResponse.From(priced.Value.Rules),
             quote?.ArriveOn is { } day ? await dates.ForCarrierAsync(day, ct) : await dates.ForOrderAsync(query.Delivery ?? DeliveryMethod.Delivery, ct),
             (staff is not null || await settings.GetAsync(WebShop.Pickup, ct)) && await inventory.GetPlaceAsync(location.Value, ct) is var place ? new PickupPlace(place.Name, place.Address) : null,
-            carriers.Count > 0, needsPlace, quote?.Carrier, isFree);
+            carriers.Count > 0, needsPlace, quote?.Carrier, isFree,
+            hasTriedTooMuch ? RuleErrors.TooManyCodes.Message : priced.Value.Rules.CouponProblem?.Message);
 
         bool IsSold(Guid id) => OnlineSeller.IsForSale(variants.Value[id], staff);
     }

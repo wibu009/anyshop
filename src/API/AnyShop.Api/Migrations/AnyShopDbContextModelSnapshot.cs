@@ -3648,6 +3648,11 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("numeric(28,4)")
                         .HasColumnName("amount");
 
+                    b.Property<string>("Code")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("code");
+
                     b.Property<string>("Key")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -3675,6 +3680,10 @@ namespace AnyShop.Api.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_order_rules");
+
+                    b.HasIndex("Code")
+                        .HasDatabaseName("ix_order_rules_code")
+                        .HasFilter("code IS NOT NULL");
 
                     b.HasIndex("OrderId")
                         .HasDatabaseName("ix_order_rules_order_id");

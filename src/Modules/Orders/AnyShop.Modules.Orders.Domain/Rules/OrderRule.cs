@@ -1,9 +1,9 @@
 namespace AnyShop.Modules.Orders.Domain.Rules;
 
 /// <summary>What an order keeps of a rule.</summary>
-public sealed record RuleRecord(string Key, string Name, RuleAction Action, decimal Amount, string? Text)
+public sealed record RuleRecord(string Key, string Name, RuleAction Action, decimal Amount, string? Text, string? Code = null)
 {
-    public static RuleRecord Of(AppliedRule applied) => new(applied.Rule.Key, applied.Rule.Name, applied.Rule.Then.Do, applied.Amount, applied.Rule.Then.Text);
+    public static RuleRecord Of(AppliedRule applied) => new(applied.Rule.Key, applied.Rule.Name, applied.Rule.Then.Do, applied.Amount, applied.Rule.Then.Text, applied.Rule.Coupon?.Code);
 }
 
 /// <summary>What a rule did to an order, copied like prices are. The rule can change or go away later.</summary>
@@ -28,8 +28,11 @@ public sealed class OrderRule
     /// <summary>What somebody confirmed or read.</summary>
     public string? Text { get; private set; }
 
+    /// <summary>The code that the customer had.</summary>
+    public string? Code { get; private set; }
+
     internal static OrderRule Create(int position, RuleRecord rule) => new()
     {
-        Id = Guid.CreateVersion7(), Position = position, Key = rule.Key, Name = rule.Name, Action = rule.Action, Amount = rule.Amount, Text = rule.Text,
+        Id = Guid.CreateVersion7(), Position = position, Key = rule.Key, Name = rule.Name, Action = rule.Action, Amount = rule.Amount, Text = rule.Text, Code = rule.Code,
     };
 }

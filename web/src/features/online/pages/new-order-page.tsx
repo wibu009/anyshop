@@ -15,6 +15,7 @@ import { readDiscount, type Discount } from '../../../shared/lib/discount'
 import { formatMoney, formatTime } from '../../../shared/lib/format'
 import { describeDays } from '../../../shared/lib/journey'
 import { newToken } from '../../../shared/lib/token'
+import { CodeField } from '../../../shared/ui/code-field'
 import { ErrorBox } from '../../../shared/ui/error-box'
 import { Field, fieldError } from '../../../shared/ui/field'
 import { PlaceFields, type Place } from '../../../shared/ui/place-fields'
@@ -35,6 +36,7 @@ interface Quote {
   paymentChoices: PaymentChoice[]
   problems: string[]
   rules: AppliedRule[]
+  codeProblem: string | null
   arrives: { from: string; until: string }
   asksForPlace: boolean
   needsPlace: boolean
@@ -52,6 +54,7 @@ interface OrderBody {
   discount?: Discount
   discountReason?: string
   confirmedRules?: ConfirmedRule[]
+  code?: string
 }
 
 const payNames: Record<PaymentChoice, string> = { OnReceipt: t('When the customer gets the goods'), BankTransfer: t('Bank transfer in advance'), Online: t('Online, with the link') }
@@ -101,6 +104,7 @@ export function NewOrderPage() {
   const [contact, setContact] = useState(noContact)
   const [discount, setDiscount] = useState('')
   const [reason, setReason] = useState('')
+  const [code, setCode] = useState('')
   const [quote, setQuote] = useState<Quote>()
   const [quoteError, setQuoteError] = useState<unknown>()
   const [taken, setTaken] = useState<Taken | undefined>(() => (last?.userId === user.id ? last : undefined))
@@ -111,9 +115,9 @@ export function NewOrderPage() {
   const asked = useMemo(
     () =>
       lines.length > 0 && lines.every((l) => l.quantity.trim())
-        ? { lines, delivery, ...(delivery === 'Delivery' && ward && { ward, province }), ...(discount.trim() && { discount: readDiscount(discount) }) }
+        ? { lines, delivery, ...(delivery === 'Delivery' && ward && { ward, province }), ...(discount.trim() && { discount: readDiscount(discount) }), ...(code && { code }) }
         : undefined,
-    [lines, delivery, ward, province, discount],
+    [lines, delivery, ward, province, discount, code],
   )
 
   // A refused order asks again, because a price, the stock or the fee may have changed.
@@ -162,10 +166,11 @@ export function NewOrderPage() {
     setSource('')
     setDiscount('')
     setReason('')
+    setCode('')
     setConfirmed([])
   }
 
-  const isReady = quote && !quote.needsPlace && quote.problems.length === 0 && isAllowed(quote.rules, confirmed) && quote.paymentChoices.includes(payment)
+  const isReady = quote && !quote.needsPlace && quote.problems.length === 0 && !quote.codeProblem && isAllowed(quote.rules, confirmed) && quote.paymentChoices.includes(payment)
   const error = order.error
   return (
     <>
@@ -189,6 +194,7 @@ export function NewOrderPage() {
               contact: Object.fromEntries(Object.entries(contact).filter(([key, value]) => value.trim() && (key === 'address' ? isSent : key === 'ward' || key === 'province' ? isSent && quote.asksForPlace : true))),
               expectedTotal: quote.total,
               ...(discount.trim() && { discount: readDiscount(discount), ...(reason.trim() && { discountReason: reason.trim() }) }),
+              ...(code && { code }),
               ...(confirmed.length > 0 && { confirmedRules: confirmed }),
             },
             done,
@@ -283,6 +289,7 @@ export function NewOrderPage() {
                     <input value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} />
                   </Field>
                 )}
+                <CodeField code={code} onChange={setCode} problem={quote?.codeProblem} name={quote?.rules.find((r) => r.code)?.name} />
                 <Field label={t('How the customer pays')} error={fieldError(error, 'payment')}>
                   <select value={payment} onChange={(e) => setPayment(e.target.value as PaymentChoice)}>
                     {(quote?.paymentChoices ?? [payment]).map((choice) => (

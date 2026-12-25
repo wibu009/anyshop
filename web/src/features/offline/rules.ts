@@ -34,6 +34,10 @@ export interface RuleValue {
   then: RuleEffect
   alone?: boolean
   position?: number
+  /** Only for customers who have it. A till without a connection does not get such a rule. */
+  code?: string
+  uses?: number
+  usesPerCustomer?: number
 }
 
 export interface KeyedRule {

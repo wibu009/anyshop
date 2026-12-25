@@ -132,6 +132,8 @@ An assistant can read the configuration and write drafts. Only you can approve a
 
 On the page "Shop rules", choose a template such as "Buy 2, get 1 free" or "Check the age", change what you like and save the draft. Once you publish it, the rule holds at the counter, in the web shop and on tills without a connection. The page also shows what the rule would have done to your last orders.
 
+A rule can also need a code, such as WELCOME10, with a limit for all orders and for each customer. Customers enter it in the cart, and cashiers at the counter. Tills without a connection do not know codes.
+
 ## Use it in Vietnamese
 
 The application speaks the language of your browser. Change it at the top of every page, next to the switch for light and dark.

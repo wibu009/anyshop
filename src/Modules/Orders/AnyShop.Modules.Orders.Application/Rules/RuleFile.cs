@@ -72,10 +72,16 @@ public static class RuleFile
             CheckEffect(then);
         }
 
+        var code = RuleCoupon.Read(rule.Code);
+        Check(rule.Code is null || code is not null, "code", "A code has 3 to 30 letters from A to Z, digits and hyphens.");
+        Check(rule.Uses is null or (>= 1 and <= 1_000_000), "uses", "A code can be used at least once. Leave the number out for no limit.");
+        Check(rule.UsesPerCustomer is null or (>= 1 and <= 1_000_000), "usesPerCustomer", "A code can be used at least once. Leave the number out for no limit.");
+        Check(rule.Code is not null || (rule.Uses is null && rule.UsesPerCustomer is null), "uses", "Only a code has a limit.");
+        Check(rule.Code is null || rule.Then?.Do is null or RuleAction.Percent or RuleAction.Amount or RuleAction.CheapestFree or RuleAction.FreeDelivery, "code", "A code can only make something cheaper or free.");
         return problems.Count > before ? null : new ShopRule(key, rule.Name!.Trim(), rule.Where, from, to, [.. days.Select(d => Week.Single(w => w.Key == d).Day)], after, until,
             [.. conditions.Select(c => new RuleCondition(c!.What!.Value, new RuleGoods(c.Kind, c.Product), c.AtLeast, c.AtMost))],
             new RuleEffect(rule.Then!.Do!.Value, new RuleGoods(rule.Then.Kind, rule.Then.Product), rule.Then.Percent, rule.Then.Amount, rule.Then.Every, rule.Then.Text?.Trim()),
-            rule.Alone, rule.Position);
+            rule.Alone, rule.Position) { Coupon = code is null ? null : new RuleCoupon(code, rule.Uses, rule.UsesPerCustomer) };
 
         void Check(bool isRight, string field, string message)
         {
@@ -173,6 +179,9 @@ public static class RuleFile
 
         Put(result, "alone", rule.IsAlone ? true : null);
         Put(result, "position", rule.Position == 0 ? null : rule.Position);
+        Put(result, "code", rule.Coupon?.Code);
+        Put(result, "uses", rule.Coupon?.MostUses);
+        Put(result, "usesPerCustomer", rule.Coupon?.MostPerCustomer);
         return result;
     }
 
@@ -229,12 +238,15 @@ public static class RuleFile
                 },
                 ["alone"] = new JsonObject { ["type"] = "boolean", ["description"] = "The discount does not come on top of others. The customer gets whatever is better." },
                 ["position"] = Number("Rules with a lower number come first."),
+                ["code"] = Text("Only customers who enter this code get it, such as SUMMER10. 3 to 30 letters, digits and hyphens. A code can only make something cheaper or free."),
+                ["uses"] = Number("How many orders can use the code. Leave it out for no limit."),
+                ["usesPerCustomer"] = Number("How many orders of one phone number can use the code."),
             },
         };
     }
 
     private sealed record RuleItem(
-        string? Name, RulePlace Where, string? From, string? To, List<string>? Days, string? After, string? Before, List<ConditionItem?>? If, EffectItem? Then, bool Alone, int Position);
+        string? Name, RulePlace Where, string? From, string? To, List<string>? Days, string? After, string? Before, List<ConditionItem?>? If, EffectItem? Then, bool Alone, int Position, string? Code = null, int? Uses = null, int? UsesPerCustomer = null);
 
     private sealed record ConditionItem(RuleFact? What, string? Kind, Guid? Product, decimal? AtLeast, decimal? AtMost);
 

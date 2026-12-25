@@ -8,7 +8,7 @@ internal sealed class QuoteSaleQueryHandler(CounterSeller seller, Currency curre
 {
     public async Task<Result<QuoteResponse>> HandleAsync(QuoteSaleQuery query, CancellationToken ct)
     {
-        var lines = await seller.QuoteAsync(query.LocationId, SaleContent.Create(query.Lines!, query.Discount, null), ct);
+        var lines = await seller.QuoteAsync(query.LocationId, SaleContent.Create(query.Lines!, query.Discount, null) with { Code = query.Code, CustomerId = query.CustomerId }, ct);
         return lines.IsSuccess ? QuoteResponse.From(lines.Value, currency) : lines.Error;
     }
 }

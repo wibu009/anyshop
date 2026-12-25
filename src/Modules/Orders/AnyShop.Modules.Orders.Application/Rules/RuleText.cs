@@ -62,6 +62,18 @@ internal sealed class RuleText(ICatalog catalog, IConfigurationReader configurat
     private static string When(ShopRule rule)
     {
         var parts = new List<string> { rule.Where switch { RulePlace.Counter => "At the counter", RulePlace.Web => "In the web shop", _ => "Everywhere" } };
+        if (rule.Coupon is { } coupon)
+        {
+            parts.Add($"with the code {coupon.Code}");
+            parts.Add((coupon.MostUses, coupon.MostPerCustomer) switch
+            {
+                ({ } all, { } each) => $"for {Orders(all)} and {each} of one customer",
+                ({ } all, _) => $"for {Orders(all)}",
+                (_, { } each) => $"for {Orders(each)} of one customer",
+                _ => "",
+            });
+        }
+
         if (rule.Days.Count > 0)
         {
             parts.Add($"on {string.Join(", ", rule.Days.Select(d => CultureInfo.InvariantCulture.DateTimeFormat.GetAbbreviatedDayName(d)))}");
@@ -83,6 +95,8 @@ internal sealed class RuleText(ICatalog catalog, IConfigurationReader configurat
         });
         return string.Join(", ", parts.Where(p => p.Length > 0));
     }
+
+    private static string Orders(int count) => count == 1 ? "1 order" : $"{count.ToString(CultureInfo.InvariantCulture)} orders";
 
     private static string Day(DateOnly day) => day.ToString("MMM d, yyyy", CultureInfo.InvariantCulture);
 

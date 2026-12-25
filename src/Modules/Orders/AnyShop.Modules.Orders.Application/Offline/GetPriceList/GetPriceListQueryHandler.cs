@@ -47,7 +47,7 @@ internal sealed class GetPriceListQueryHandler(
                     v.Variant.CounterPrice, v.Variant.TaxRate, v.Variant.HasSerials, v.Variant.IsArchived, v.Variant.ProductId, v.Variant.Kind)),
             ],
             [.. (await inventory.GetFreeUnitsAsync(till.LocationId, ct)).Select(u => new PriceListPiece(u.VariantId, u.Serial, u.Price))],
-            [.. (await rules.GetAsync(ct)).Select(r => new PriceListRule(r.Key, RuleFile.Write(r)))], (int)await settings.GetAsync(ShopFormat.DayStart, ct),
+            [.. (await rules.GetAsync(ct)).Where(r => r.Coupon is null).Select(r => new PriceListRule(r.Key, RuleFile.Write(r)))], (int)await settings.GetAsync(ShopFormat.DayStart, ct),
             CounterPayments.MayTakeTransfers.Check(access.Get()) is null ? await payout.GetAsync(ct) : null));
     }
 

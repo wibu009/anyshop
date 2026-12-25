@@ -13,7 +13,7 @@ namespace AnyShop.Modules.Orders.Application.Online.TakeOrder;
 [Requires(Permission.ManageOnlineOrders)]
 public sealed record TakeOrderCommand(
     Guid Id, List<CartLine>? Lines, DeliveryMethod? Delivery, PaymentChoice? Payment, ContactInput? Contact, string? TrackingToken, decimal? ExpectedTotal,
-    OrderSource? Source, Discount? Discount = null, string? DiscountReason = null, List<ConfirmedRule>? ConfirmedRules = null)
+    OrderSource? Source, Discount? Discount = null, string? DiscountReason = null, List<ConfirmedRule>? ConfirmedRules = null, string? Code = null)
     : ICommand<SaveOutcome>, ITransactionalCommand
 {
     string ITransactionalCommand.LockKey => $"order:{Id}";

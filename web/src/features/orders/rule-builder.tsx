@@ -190,6 +190,26 @@ export function RuleBuilder({ ruleKey, start, taken, onCancel }: { ruleKey?: str
             </Field>
           </div>
         </Part>
+        {(isDiscount || then.do === 'freeDelivery') && (
+          <Part word={t('For whom')}>
+            <div className="rule-row">
+              <Field label={t('Code. Empty means everybody.')}>
+                <input value={rule.code ?? ''} maxLength={30} pattern="[A-Za-z0-9\\-]{3,30}" title={t('3 to 30 letters from A to Z, digits and hyphens')} onChange={(e) => change({ code: e.target.value.toUpperCase(), ...(!e.target.value && { uses: undefined, usesPerCustomer: undefined }) })} />
+              </Field>
+              {rule.code && (
+                <>
+                  <Field label={t('Orders in total')}>
+                    <NumberInput label={t('Orders in total')} value={rule.uses} min={1} step={1} onChange={(uses) => change({ uses })} />
+                  </Field>
+                  <Field label={t('Orders of one customer')}>
+                    <NumberInput label={t('Orders of one customer')} value={rule.usesPerCustomer} min={1} step={1} onChange={(usesPerCustomer) => change({ usesPerCustomer })} />
+                  </Field>
+                </>
+              )}
+            </div>
+            {rule.code && <p className="muted">{t('Customers type it in the cart, and cashiers at the counter. A till without a connection does not know codes. One customer is one phone number, which nobody checks in the web shop.')}</p>}
+          </Part>
+        )}
         <Part word={t('If')}>
           {conditions.length === 0 && <p className="muted">{t('Every sale at that place and time.')}</p>}
           {conditions.map((condition, i) => (
@@ -227,7 +247,7 @@ export function RuleBuilder({ ruleKey, start, taken, onCancel }: { ruleKey?: str
         </Part>
         <Part word={t('Then')}>
           <div className="rule-condition">
-            <select aria-label={t('What happens')} value={then.do} onChange={(e) => change({ alone: false, then: firstEffect(e.target.value as RuleEffect['do'], { kind: then.kind, product: then.product }) })}>
+            <select aria-label={t('What happens')} value={then.do} onChange={(e) => change({ alone: false, ...(['refuse', 'confirm', 'remind'].includes(e.target.value) && { code: undefined, uses: undefined, usesPerCustomer: undefined }), then: firstEffect(e.target.value as RuleEffect['do'], { kind: then.kind, product: then.product }) })}>
               {Object.entries(effects).map(([key, text]) => (
                 <option key={key} value={key}>
                   {text}
@@ -307,6 +327,7 @@ export function RuleBuilder({ ruleKey, start, taken, onCancel }: { ruleKey?: str
                 ))}
               </ul>
             )}
+            {rule.code && <p className="muted">{t('As if every customer had the code. In fact, fewer do.')}</p>}
             <p className="muted">{t('Only a trial: old orders never change.')}</p>
           </>
         )}

@@ -17,9 +17,9 @@ internal sealed class TakeOrderCommandHandler(OrderPlacer placer, ICurrentActor 
         var fingerprint = RequestFingerprint.Of(new
         {
             Lines = command.Lines!.OrderBy(l => l.VariantId), command.Delivery, command.Payment, contact, tracking, command.ExpectedTotal, command.Source,
-            command.Discount, reason,
+            command.Discount, reason, command.Code,
         });
         return placer.PlaceAsync(new OrderRequest(command.Id, command.Lines!, command.Delivery!.Value, command.Payment!.Value, contact, command.TrackingToken!,
-            command.ExpectedTotal!.Value, command.ConfirmedRules, fingerprint, currentActor.Get(), command.Source!.Value, new StaffSale(command.Discount), reason), ct);
+            command.ExpectedTotal!.Value, command.ConfirmedRules, fingerprint, currentActor.Get(), command.Source!.Value, new StaffSale(command.Discount), reason, command.Code), ct);
     }
 }

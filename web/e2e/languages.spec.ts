@@ -15,6 +15,18 @@ test.afterAll(() => {
   setServerWords({})
 })
 
+test('a rule of the shop is said in one language, however long it is', () => {
+  for (const [text, translation] of [
+    ['Everywhere, with the code WELCOME10, for 1 order of one customer: 10% off everything.', 'Mọi nơi, với mã WELCOME10, cho 1 đơn của mỗi khách: giảm 10% cho mọi thứ.'],
+    [
+      'In the web shop, with the code TET-27, for 1000 orders and 2 of one customer, on Mon, Tue, from 14:00 to 17:00, until Dec 31, 2026: if the goods cost at least 300,000 VND, the delivery is free.',
+      'Trên web, với mã TET-27, cho 1000 đơn, mỗi khách 2 đơn, vào T2, T3, từ 14:00 đến 17:00, đến Dec 31, 2026: nếu tổng giá hàng ít nhất 300,000 VND thì miễn phí giao hàng.',
+    ],
+    ['At the counter: if there are at least 3 pieces of “Cups, from 2 to 3”, 10% off everything.', 'Tại quầy: nếu có ít nhất 3 cái “Cups, from 2 to 3” thì giảm 10% cho mọi thứ.'],
+  ] as const)
+    expect(say(text)).toBe(translation)
+})
+
 test('names that people typed stay as they are', () => {
   for (const [text, translation] of [
     ['"The Coffee House blend" is sold out.', '"The Coffee House blend" đã hết hàng.'],

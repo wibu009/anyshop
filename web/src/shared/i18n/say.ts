@@ -12,6 +12,10 @@ let parts: Pattern[] = []
 /** Longer texts were written by people. */
 const longest = 600
 
+/** Anything, but a name in quotes stays in one piece, whatever is in it. */
+const hole = '((?:“[^”]*”|[^“]|“(?![^”]*”))+?)'
+const comma = /, (?![^“]*”)/
+
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)
 const literal = (text: string) => text.replace(/\{\d+\}/g, '').length
 
@@ -28,7 +32,7 @@ export function setServerWords(words: Record<string, string>) {
     .toSorted(([a], [b]) => literal(b) - literal(a))
     .map(([from, to]) => ({
       isPart: from.startsWith('~'),
-      fits: new RegExp(`^${from.replace(/^~/, '').split(/(\{\d+\})/).map((part, i) => (i % 2 ? '([^]+?)' : escape(part))).join('')}$`),
+      fits: new RegExp(`^${from.replace(/^~/, '').split(/(\{\d+\})/).map((part, i) => (i % 2 ? hole : escape(part))).join('')}$`),
       to,
     }))
   exact = Object.fromEntries(Object.entries(words).map(([from, to]) => [from.replace(/^~/, ''), to]))
@@ -52,10 +56,18 @@ function known(text: string) {
 
 /** A part can be a list, such as the days of a rule. */
 function sayPart(text: string): string {
-  const said = known(text) ?? find(text, parts)
+  const own = known(text)
+  if (own !== undefined) return own
+  // A list first, or a pattern such as "{0} to {1}" would swallow all of it. Names, days and numbers stay as they are.
+  const list = text.split(comma)
+  if (list.length > 1) {
+    const each = list.map(sayPart)
+    if (list.every((item, i) => each[i] !== item || !/^\p{Ll}/u.test(item))) return each.join(', ')
+  }
+  const said = find(text, parts)
   if (said !== undefined) return said
   if (text.endsWith('.')) return `${sayPart(text.slice(0, -1))}.`
-  for (const [between, instead] of [[', ', ', '], [' and ', ` ${t('and')} `]] as const) {
+  for (const [between, instead] of [[comma, ', '], [' and ', ` ${t('and')} `]] as const) {
     const items = text.split(between)
     if (items.length > 1) return items.map(sayPart).join(instead)
   }

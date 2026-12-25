@@ -293,9 +293,11 @@ A customer writes a message or calls, and somebody of the shop makes the order.
 
 ## Milestone 29: Coupons, points and gift cards
 
-- [ ] Coupons with a time, a limit and conditions, at the counter and in the web shop
+- [x] Coupons with a time, a limit and conditions, at the counter and in the web shop
 - [ ] Points that a customer earns and spends, and that a return takes back
 - [ ] Gift cards as money that the shop owes, never as a discount
+
+**Acceptance check:** a customer uses a code in the web shop and at the counter until its uses are gone. A gift card is sold, spent in two orders and shown in the books as a debt until then. Points are earned, spent, and taken back with a return.
 
 ## Milestone 30: Found and shared
 

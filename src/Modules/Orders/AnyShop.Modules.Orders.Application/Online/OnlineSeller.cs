@@ -48,7 +48,7 @@ internal sealed class OnlineSeller(IInventory inventory, ShopRules rules, ISetti
 
     /// <summary>Prices the products. For a real order, the variants must be locked.</summary>
     public async Task<Result<PricedSale>> PriceAsync(
-        Guid locationId, IReadOnlyList<CartLine> cart, IReadOnlyDictionary<Guid, VariantInfo> variants, StaffSale? staff, CancellationToken ct)
+        Guid locationId, IReadOnlyList<CartLine> cart, IReadOnlyDictionary<Guid, VariantInfo> variants, StaffSale? staff, CouponAsk? coupon, CancellationToken ct)
     {
         var most = await GetMostPiecesAsync(staff, ct);
         var items = new List<PricedItem>();
@@ -83,13 +83,13 @@ internal sealed class OnlineSeller(IInventory inventory, ShopRules rules, ISetti
                 1, variant.WebPrice, unit.UnitCost, variant.TaxRate, null)));
         }
 
-        return await PriceAsync(items, variants, staff, ct);
+        return await PriceAsync(items, variants, staff, coupon, ct);
     }
 
     /// <summary>The same for a cart, which does not choose single pieces.</summary>
-    public async Task<Result<PricedSale>> PriceAsync(IReadOnlyList<PricedItem> items, IReadOnlyDictionary<Guid, VariantInfo> variants, StaffSale? staff, CancellationToken ct)
+    public async Task<Result<PricedSale>> PriceAsync(IReadOnlyList<PricedItem> items, IReadOnlyDictionary<Guid, VariantInfo> variants, StaffSale? staff, CouponAsk? coupon, CancellationToken ct)
     {
-        var (ruled, outcome) = await rules.ApplyAsync(items, variants, RulePlace.Web, ct);
+        var (ruled, outcome) = await rules.ApplyAsync(items, variants, RulePlace.Web, coupon, ct);
         var lines = SalePricing.Price(ruled, staff?.Discount, new PricingRules(await settings.GetAsync(OrderSettings.PricesIncludeTax, ct),
             staff is null ? 0 : Math.Min(await settings.GetAsync(OrderSettings.MaxDiscountPercent, ct), access.Get().MaxDiscountPercent)), currency);
         return lines.IsSuccess ? new PricedSale(lines.Value, outcome) : lines.Error;

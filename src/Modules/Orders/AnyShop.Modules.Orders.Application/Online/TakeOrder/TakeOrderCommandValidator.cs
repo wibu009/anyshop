@@ -1,6 +1,7 @@
 using AnyShop.Common.Application.Idempotency;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain;
+using AnyShop.Modules.Orders.Application.Rules;
 using AnyShop.Modules.Orders.Domain.Online;
 using AnyShop.Modules.Orders.Domain.Pricing;
 
@@ -16,6 +17,7 @@ internal sealed class TakeOrderCommandValidator(Currency currency) : IValidator<
         checks.That(command.Payment is not null, "payment", "Choose how the customer pays.");
         checks.That(command.Source is not null and not OrderSource.Web && Enum.IsDefined(command.Source.Value), "source", "Choose where the order came from.");
         checks.That(command.ExpectedTotal is not null, "expectedTotal", "The total shown to the customer is required.");
+        CouponAsk.Check(checks, command.Code);
         checks.That(TrackingToken.IsValid(command.TrackingToken), "trackingToken", "The secret for the link needs 32 random bytes.");
         Discount.Check(checks, command.Discount, "discount", currency);
         checks.OptionalText(command.DiscountReason, "discountReason", "The reason", 200);

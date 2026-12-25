@@ -72,7 +72,7 @@ internal sealed class OrderPlacer(
             return variants.Error;
         }
 
-        var lines = await seller.PriceAsync(location.Value, request.Lines, variants.Value, request.Staff, ct);
+        var lines = await seller.PriceAsync(location.Value, request.Lines, variants.Value, request.Staff, CouponAsk.Of(request.Code, phone, isForReal: true), ct);
         if (!lines.IsSuccess)
         {
             return lines.Error;
@@ -130,4 +130,4 @@ internal sealed class OrderPlacer(
 /// <param name="Staff">Empty if the customer orders without help.</param>
 internal sealed record OrderRequest(
     Guid Id, IReadOnlyList<CartLine> Lines, DeliveryMethod Delivery, PaymentChoice Payment, ContactDetails Contact, string TrackingToken, decimal ExpectedTotal,
-    IReadOnlyCollection<ConfirmedRule>? ConfirmedRules, string Fingerprint, Actor Actor, OrderSource Source = OrderSource.Web, StaffSale? Staff = null, string? DiscountReason = null);
+    IReadOnlyCollection<ConfirmedRule>? ConfirmedRules, string Fingerprint, Actor Actor, OrderSource Source = OrderSource.Web, StaffSale? Staff = null, string? DiscountReason = null, string? Code = null);

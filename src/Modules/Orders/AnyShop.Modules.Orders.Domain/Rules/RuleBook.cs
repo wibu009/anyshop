@@ -1,4 +1,5 @@
 using AnyShop.Common.Domain;
+using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Orders.Domain.Pricing;
 
 namespace AnyShop.Modules.Orders.Domain.Rules;
@@ -18,6 +19,9 @@ public sealed record AppliedRule(ShopRule Rule, decimal Amount);
 /// <param name="Applied">What did something, in the order of the shop.</param>
 public sealed record RuleOutcome(IReadOnlyList<decimal> Discounts, IReadOnlyList<AppliedRule> Applied)
 {
+    /// <summary>Why the code of the customer does nothing.</summary>
+    public Error? CouponProblem { get; init; }
+
     public bool HasFreeDelivery => Applied.Any(a => a.Rule.Then.Do == RuleAction.FreeDelivery);
 
     public ShopRule? Refusal => Applied.FirstOrDefault(a => a.Rule.Then.Do == RuleAction.Refuse)?.Rule;
@@ -70,7 +74,8 @@ public static class RuleBook
         }
     }
 
-    private static bool Counts(ShopRule rule, RuleMoment moment)
+    /// <summary>Whether this is the place and the time for the rule.</summary>
+    public static bool Counts(ShopRule rule, RuleMoment moment)
     {
         var (after, before) = (rule.After ?? TimeOnly.MinValue, rule.Before);
         var isTime = before is null ? moment.Time >= after

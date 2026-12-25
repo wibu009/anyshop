@@ -164,7 +164,7 @@ internal sealed class OfflineBooks(
     private async Task CompareShopRulesAsync(
         SyncSaleCommand content, IReadOnlyList<PricedItem> items, IReadOnlyDictionary<Guid, VariantInfo> variants, DateTimeOffset soldAt, List<string> problems, CancellationToken ct)
     {
-        var (_, outcome) = await shopRules.ApplyAsync(items, variants, RulePlace.Counter, ct, soldAt);
+        var (_, outcome) = await shopRules.ApplyAsync(items, variants, RulePlace.Counter, coupon: null, ct, soldAt);
         var (taken, right) = (items.Sum(i => i.RuleDiscount), outcome.Discounts.Sum());
         if (taken != right)
         {

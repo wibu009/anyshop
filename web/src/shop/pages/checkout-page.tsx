@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Totals } from './cart-page'
 import { removeOrdered, useCart } from '../cart'
+import { setCode, useCode } from '../code'
 import { forgetPending, newToken, pendingOrder, sendOrder, startPayment } from '../orders'
 import { Link, navigate } from '../router'
 import type { PaymentChoice } from '../types'
@@ -9,6 +10,7 @@ import { useTitle } from '../use-title'
 import { ApiError } from '../../shared/api/client'
 import { readStored, session, store } from '../../shared/lib/storage'
 import { useAction } from '../../shared/hooks/use-action'
+import { CodeField } from '../../shared/ui/code-field'
 import { ErrorBox } from '../../shared/ui/error-box'
 import { Field, fieldError } from '../../shared/ui/field'
 import { PlaceFields, type Place } from '../../shared/ui/place-fields'
@@ -44,8 +46,9 @@ export function CheckoutPage() {
   const [contact, setContact] = useState(() => ({ ...noContact, ...readStored<typeof noContact>(session, contactKey) }))
   const [confirmed, setConfirmed] = useState<string[]>([])
   const [pending, setPending] = useState(pendingOrder)
+  const code = useCode()
   const place = { province: contact.province, ward: contact.ward }
-  const { quote, isCurrent, error: quoteError, reload } = useQuote(items, delivery, delivery === 'Delivery' ? place : undefined)
+  const { quote, isCurrent, error: quoteError, reload } = useQuote(items, delivery, delivery === 'Delivery' ? place : undefined, code)
   const { busy, error, run, setError } = useAction()
   useTitle(t('Order'))
 
@@ -67,6 +70,7 @@ export function CheckoutPage() {
         const order = await sendOrder(body)
         removeOrdered(body.lines)
         store(session, contactKey, undefined)
+        setCode('')
         // The order is safe now. If the gateway does not answer, its page has a button to try again.
         const page = order.online?.gateway ? await startPayment(body.trackingToken).catch(() => undefined) : undefined
         if (page) window.location.assign(page)
@@ -115,7 +119,7 @@ export function CheckoutPage() {
 
   const set = (field: keyof typeof contact) => (e: { target: { value: string } }) => setContact((all) => ({ ...all, [field]: e.target.value }))
   const toConfirm = quote?.rules.filter((rule) => rule.do === 'Confirm') ?? []
-  const canOrder = quote && isCurrent && !quote.needsPlace && toConfirm.every((rule) => confirmed.includes(rule.key + rule.text)) && quote.problems.length === 0 && quote.deliveryMethods.length > 0 && quote.paymentChoices.length > 0
+  const canOrder = quote && isCurrent && !quote.needsPlace && toConfirm.every((rule) => confirmed.includes(rule.key + rule.text)) && quote.problems.length === 0 && !quote.codeProblem && quote.deliveryMethods.length > 0 && quote.paymentChoices.length > 0
   return (
     <div className="inner checkout-page">
       <h1>{t('Your order')}</h1>
@@ -132,6 +136,7 @@ export function CheckoutPage() {
             payment,
             contact: Object.fromEntries(Object.entries(contact).filter(([key, value]) => value.trim() && (!['address', 'ward', 'province'].includes(key) || (delivery === 'Delivery' && (key === 'address' || quote.asksForPlace))))),
             expectedTotal: quote.total,
+            ...(code && { code }),
             ...(toConfirm.length > 0 && { confirmedRules: toConfirm.map(({ key, text }) => ({ key, text })) }),
           }
           send(body)
@@ -192,6 +197,7 @@ export function CheckoutPage() {
             </p>
           )}
           {quote && <Totals quote={quote} showDelivery isPickup={delivery === 'Pickup'} />}
+          <CodeField code={code} onChange={setCode} problem={quote?.codeProblem} name={quote?.rules.find((r) => r.code)?.name} />
           {quote?.problems.map((problem) => (
             <p className="notice" key={problem}>
               {problem} <Link href="/cart">{t('Change the cart')}</Link>

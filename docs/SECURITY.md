@@ -30,6 +30,7 @@ The most valuable target is where the money goes.
 ## Stolen staff account
 
 - Staff see only their assigned locations and tasks. The owner defines the roles. Costs and profit are a permission of their own. The audit log is not split by location, so its permission covers the whole shop.
+- Codes for discounts are no secrets: everybody who prepares the configuration reads them, and customers pass them on. Protect the shop with a limit and a last day. One visitor can try 20 codes in ten minutes in the cart.
 - Discounts, voids and refunds have limits. Larger ones need a manager.
 - Taking cash out of a drawer for another reason, such as the bank, has no limit. It is recorded with a reason, in the shift and in the audit log.
 - Customer phone numbers are masked for everyone without the permission to see them, and bulk export is not available.
