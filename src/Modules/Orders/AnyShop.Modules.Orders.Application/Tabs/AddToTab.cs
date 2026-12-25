@@ -104,6 +104,11 @@ internal sealed class AddToTabCommandHandler(
         foreach (var line in sale.Lines)
         {
             var variant = variants.Value[line.VariantId];
+            if (variant.IsIngredient)
+            {
+                return SaleErrors.IsIngredient(variant);
+            }
+
             if (variant.HasSerials || line.Serial is not null)
             {
                 return TabErrors.NeedsSerial(variant.Label);

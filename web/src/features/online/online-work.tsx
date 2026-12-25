@@ -4,6 +4,7 @@ import { BookForm, BookingCard, type Parcel } from './carrier-booking'
 import type { CustomerMessage, GatewayPayment, OnlineOrder, Shipment } from './types'
 import { useSensitiveAction } from '../account/use-sensitive-action'
 import { can, useUser } from '../account/user-context'
+import { useCatalog } from '../catalog/use-catalog'
 import { keepEnter } from '../orders/scanner'
 import type { Order } from '../orders/types'
 import { BankRefunds, RemoveDetails } from '../payments/bank-refunds'
@@ -24,6 +25,24 @@ import { useLoad } from '../../shared/hooks/use-load'
 import { describeDays, type DeliveryMap } from '../../shared/lib/journey'
 import { DeliveryMapView } from '../../shared/ui/delivery-map'
 import { Journey } from '../../shared/ui/journey'
+
+/** In which state the goods of a failed delivery are. */
+function Conditions({ order, conditions, onChange }: { order: Order; conditions: Record<string, string>; onChange: (lineId: string, condition: string) => void }) {
+  const catalog = useCatalog()
+  return order.lines.map((line) => {
+    const name = [line.productName, line.options, line.serial].filter(Boolean).join(', ')
+    const isMade = catalog.find(line.variantId)?.hasStock === false
+    return (
+      <Field key={line.id} label={name}>
+        <select value={conditions[line.id] ?? 'Resellable'} onChange={(e) => onChange(line.id, e.target.value)}>
+          <option value="Resellable">{isMade ? t('Came back, but nobody sells it a second time') : t('Can be sold again')}</option>
+          {!isMade && <option value="Damaged">{t('Damaged, does not go back into stock')}</option>}
+          <option value="Lost">{t('The carrier lost it')}</option>
+        </select>
+      </Field>
+    )
+  })
+}
 
 interface Props {
   order: Order
@@ -408,15 +427,7 @@ function ShipmentCard(props: Props & { shipment: Shipment }) {
             <h3>{t('The goods are back in the shop')}</h3>
             <p className="muted">{t('Only now they go back into stock. The order is then cancelled, and money that the customer paid is owed back.')}</p>
             {back.notice}
-            {order.lines.map((line) => (
-              <Field key={line.id} label={[line.productName, line.options, line.serial].filter(Boolean).join(', ')}>
-                <select value={conditions[line.id] ?? 'Resellable'} onChange={(e) => setConditions((all) => ({ ...all, [line.id]: e.target.value }))}>
-                  <option value="Resellable">{t('Can be sold again')}</option>
-                  <option value="Damaged">{t('Damaged, does not go back into stock')}</option>
-                  <option value="Lost">{t('The carrier lost it')}</option>
-                </select>
-              </Field>
-            ))}
+            <Conditions order={order} conditions={conditions} onChange={(id, condition) => setConditions((all) => ({ ...all, [id]: condition }))} />
             <button disabled={back.busy || back.unanswered}>{t('Close the delivery')}</button>
             <ErrorBox error={back.error} />
           </form>

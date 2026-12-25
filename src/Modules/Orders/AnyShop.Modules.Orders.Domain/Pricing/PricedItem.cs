@@ -15,6 +15,9 @@ public sealed record PricedItem(
 
     public IReadOnlyList<LineExtra> Extras { get; init; } = [];
 
+    /// <summary>What one piece is made of. The unit cost contains it.</summary>
+    public IReadOnlyList<LineIngredient> Ingredients { get; init; } = [];
+
     /// <summary>What the customer asks for, such as "not too hot".</summary>
     public string? Note { get; init; }
 }

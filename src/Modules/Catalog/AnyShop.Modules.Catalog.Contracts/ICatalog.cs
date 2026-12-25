@@ -11,7 +11,8 @@ public interface ICatalog
 
     /// <summary>
     /// Locks the variants until the transaction ends and returns their current values. Every operation that
-    /// changes stock calls this first, which also protects the stock levels, the units and the average cost.
+    /// changes stock calls this first. The result also has the ingredients of what is made to order (rule 2.15), locked in
+    /// the same step. This also protects the stock levels, the units and the average cost.
     /// </summary>
     /// <param name="pricesFrom">For a till without a connection: the prices of a sale count that was going on then.</param>
     Task<Result<IReadOnlyDictionary<Guid, VariantInfo>>> LockVariantsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct, DateTimeOffset? pricesFrom = null);

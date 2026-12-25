@@ -16,6 +16,18 @@ public sealed record VariantInfo(
     /// <summary>What a customer can choose for one piece.</summary>
     public IReadOnlyList<ExtraGroupInfo> Extras { get; init; } = [];
 
+    /// <summary>What one piece is made of, without extras (rule 2.15).</summary>
+    public IReadOnlyList<IngredientInfo> Recipe { get; init; } = [];
+
+    /// <summary>What the extras are made of, by their ID.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<IngredientInfo>> ExtraRecipes { get; init; } = new Dictionary<string, IReadOnlyList<IngredientInfo>>();
+
+    /// <summary>Only used to make other things. Nobody sells it.</summary>
+    public bool IsIngredient { get; init; }
+
+    public IEnumerable<IngredientInfo> UsedFor(IEnumerable<string> extraIds) => Recipe.Concat(extraIds.SelectMany(id => ExtraRecipes.GetValueOrDefault(id) ?? []));
+
+
     /// <summary>It is made for the customer, who can say how.</summary>
     public bool TakesNote => !HasStock || Extras.Count > 0;
 

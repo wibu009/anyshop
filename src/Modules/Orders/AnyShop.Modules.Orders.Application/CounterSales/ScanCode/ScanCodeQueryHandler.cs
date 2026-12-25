@@ -25,6 +25,11 @@ internal sealed class ScanCodeQueryHandler(ICatalog catalog, IInventory inventor
 
         if (await catalog.FindByCodeAsync(code, ct) is { } variant)
         {
+            if (variant.IsIngredient)
+            {
+                return SaleErrors.IsIngredient(variant);
+            }
+
             return new ScanResponse(
                 variant.Id, variant.ProductName, variant.Options, variant.Sku, variant.CounterPrice, Serial: null, variant.HasSerials);
         }

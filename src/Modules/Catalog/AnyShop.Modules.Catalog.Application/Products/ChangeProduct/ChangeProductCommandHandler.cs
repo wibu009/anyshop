@@ -41,6 +41,11 @@ internal sealed class ChangeProductCommandHandler(IProductRepository products, I
             return ProductErrors.ProductNotFound;
         }
 
+        if (command.IsOnline && product.Type.IsIngredient)
+        {
+            return ProductErrors.IngredientOnline;
+        }
+
         product.Change(name, description, command.IsOnline, images);
         product.PutInto(command.CategoryId);
         return ProductResponse.From(product, access.Get());

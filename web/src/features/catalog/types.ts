@@ -29,6 +29,8 @@ export interface ProductType {
   attributes: AttributeDefinition[]
   options: OptionDefinition[]
   extras: ExtraGroup[]
+  /** Only used to make other things. Nobody sells it. */
+  isIngredient: boolean
   isArchived: boolean
 }
 
@@ -37,6 +39,7 @@ export interface ProductTypeItem {
   name: string
   trackingMode?: string
   taxRate?: number
+  isIngredient?: boolean
   attributes: { key: string; name: string; kind: AttributeKind; required?: boolean; choices?: string[] | null }[]
   options?: { key: string; name: string; values?: string[] }[]
   extras?: { key: string; name: string; required?: boolean; most?: number; items: { key: string; name: string; price?: number }[] }[]
@@ -81,4 +84,12 @@ export interface Category {
   parentId: string | null
   slug: string
   position: number
+}
+
+/** What a variant or an extra is made of. */
+export interface Recipe {
+  variantId: string | null
+  /** For example `topping/pearls`, for every product of the type. */
+  extraId: string | null
+  items: { ingredientId: string; amount: Decimal }[]
 }

@@ -91,6 +91,42 @@ public sealed class OfflineSaleTests : IAsyncLifetime
         Assert.Contains("does not fit", Problem(await SyncOkAsync(Sale([Tea(30_000, "sugar/less", "topping/gone")], 30_000))));
     }
 
+    /// <summary>Rule 2.15: only what the guest really got counts, not every topping that the shop has.</summary>
+    [Fact]
+    public async Task Ingredients_of_a_sale_without_a_connection_leave_the_stock()
+    {
+        var tea = await _shop.AddTeaAsync();
+        var (milk, pearls) = (await _shop.AddIngredientAsync("Milk"), await _shop.AddIngredientAsync("Pearls"));
+        await _shop.ReceiveAsync(milk, 1_000, 30);
+        await _shop.ReceiveAsync(pearls, 500, 40);
+        var typeId = (await _shop.GetAsync<List<JsonElement>>("/api/product-types")).Single(t => t.GetProperty("key").GetString() == "tea-none").GetProperty("id").GetGuid();
+        foreach (var recipe in new object[]
+        {
+            new { variantId = tea, items = new[] { new { ingredientId = milk, amount = 150 } } }, new { productTypeId = typeId, extraId = "topping/pearls", items = new[] { new { ingredientId = pearls, amount = 50 } } },
+        })
+        {
+            Assert.Equal(HttpStatusCode.NoContent, (await _shop.Owner.SendAsync(HttpMethod.Put, "/api/recipes", recipe)).Status);
+        }
+
+        var soldAt = Now();
+        _shop.Factory.Clock.Skip(TimeSpan.FromHours(1));
+        var count = Guid.NewGuid();
+        Assert.True((int)(await _shop.PostAsync("/api/stock-counts", new { id = count, locationId = _shop.LocationId, variantIds = new[] { pearls } })).Status < 300);
+        var entered = await _shop.Owner.SendAsync(HttpMethod.Put, $"/api/stock-counts/{count}/lines", new { lines = new[] { new { variantId = pearls, counted = 490 } } });
+        Assert.True((int)entered.Status < 300, entered.Body);
+        var posted = await _shop.PostAsync($"/api/stock-counts/{count}/post", new { });
+        Assert.True((int)posted.Status < 300, posted.Body);
+
+        object Tea(decimal unitPrice, params string[] extras) => new { variantId = tea, quantity = 1, unitPrice, taxRate = 0, extras };
+        var plain = Sale([Tea(30_000, "sugar/less")], 30_000, soldAt: soldAt);
+        Assert.Equal(HttpStatusCode.NoContent, (await SyncAsync(plain)).Status);
+        Assert.Empty(await SalesAsync(open: true));
+        Assert.Equal((4_500m, 850), ((await _shop.GetOrderAsync(plain.Id)).Lines[0].UnitCost!.Value, await _shop.OnHandAsync(milk)));
+        Assert.Contains("Pearls: it was counted after this sale", Problem(await SyncOkAsync(Sale([Tea(35_000, "sugar/less", "topping/pearls")], 35_000, soldAt: soldAt))));
+        Assert.Equal((700, 440), (await _shop.OnHandAsync(milk), await _shop.OnHandAsync(pearls)));
+        await _shop.CheckBooksAsync();
+    }
+
     /// <summary>Rule 8.1: the customer has paid, so the server writes down what happened and says what does not fit.</summary>
     [Fact]
     public async Task What_the_customer_paid_counts_and_every_difference_is_shown()

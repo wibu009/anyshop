@@ -50,6 +50,12 @@ public interface IInventory
     /// <returns>What does not fit, in words.</returns>
     Task<IReadOnlyList<string>> IssueForOfflineSaleAsync(Guid orderId, Guid locationId, IReadOnlyCollection<StockLine> lines, CancellationToken ct);
 
+    /// <summary>
+    /// Takes out what the kitchen used for an order (rule 2.15). Nobody weighs every spoon, so this never stops a sale: the
+    /// stock can become negative until somebody counts it.
+    /// </summary>
+    Task UseIngredientsAsync(Guid orderId, Guid locationId, IReadOnlyCollection<StockLine> lines, CancellationToken ct, Actor? actor = null);
+
     /// <summary>Which of these online orders hold goods that are not there any more.</summary>
     Task<IReadOnlyCollection<Guid>> GetOrdersWithMissingGoodsAsync(IReadOnlyCollection<Guid> orderIds, CancellationToken ct);
 

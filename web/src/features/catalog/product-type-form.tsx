@@ -65,6 +65,7 @@ export function ProductTypeForm(props: {
   const { initial, retiredKeys = [], busy, submitLabel, onSubmit, children } = props
   const [name, setName] = useState(initial?.name ?? '')
   const [trackingMode, setTrackingMode] = useState(initial?.trackingMode ?? 'Quantity')
+  const [isIngredient, setIsIngredient] = useState(initial?.isIngredient ?? false)
   const [taxRate, setTaxRate] = useState(String(initial?.taxRate ?? 0))
   const [options, setOptions] = useState<OptionRow[]>(
     () => initial?.options?.map((o, id) => ({ id, key: o.key, name: o.name, values: o.values?.join(', ') ?? '' })) ?? [],
@@ -100,6 +101,7 @@ export function ProductTypeForm(props: {
       name,
       trackingMode,
       taxRate: Number(taxRate),
+      ...(isIngredient && trackingMode === 'Quantity' && { isIngredient }),
       attributes: withKeys(rows, retiredKeys, 'attribute').map((row) => {
         const choices = row.kind === 'Choice' ? row.choices.split('\n').filter((c) => c.trim()) : undefined
         return { key: row.key, name: row.name, kind: row.kind, required: row.required, ...(choices && { choices }) }
@@ -135,6 +137,12 @@ export function ProductTypeForm(props: {
           <option value="None">{t('Nothing: it is made when somebody orders it, such as a coffee')}</option>
         </select>
       </Field>
+      {trackingMode === 'Quantity' && (
+        <label className="check">
+          <input type="checkbox" checked={isIngredient} onChange={(e) => setIsIngredient(e.target.checked)} />{' '}
+          {t('Only an ingredient, such as milk. Nobody sells it, and its stock is counted in grams, milliliters or pieces')}
+        </label>
+      )}
       <Field label={t('Tax rate in percent')}>
         <input type="number" value={taxRate} min={0} max={100} step={0.01} onChange={(e) => setTaxRate(e.target.value)} required />
       </Field>

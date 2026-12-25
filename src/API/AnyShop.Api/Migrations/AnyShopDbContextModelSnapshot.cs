@@ -470,6 +470,10 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_archived");
 
+                    b.Property<bool>("IsIngredient")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_ingredient");
+
                     b.Property<string>("Key")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -709,6 +713,56 @@ namespace AnyShop.Api.Migrations
                         .HasDatabaseName("ix_variants_product_id_option_values");
 
                     b.ToTable("variants", (string)null);
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Catalog.Domain.Recipes.RecipeItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(28, 4)
+                        .HasColumnType("numeric(28,4)")
+                        .HasColumnName("amount");
+
+                    b.Property<string>("ExtraId")
+                        .HasMaxLength(101)
+                        .HasColumnType("character varying(101)")
+                        .HasColumnName("extra_id");
+
+                    b.Property<Guid>("IngredientId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ingredient_id");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<Guid?>("ProductTypeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_type_id");
+
+                    b.Property<Guid?>("VariantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("variant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_recipe_items");
+
+                    b.HasIndex("IngredientId")
+                        .HasDatabaseName("ix_recipe_items_ingredient_id");
+
+                    b.HasIndex("ProductTypeId")
+                        .HasDatabaseName("ix_recipe_items_product_type_id");
+
+                    b.HasIndex("VariantId")
+                        .HasDatabaseName("ix_recipe_items_variant_id");
+
+                    b.ToTable("recipe_items", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_recipe_items_owner", "(variant_id IS NOT NULL AND product_type_id IS NULL AND extra_id IS NULL) OR (variant_id IS NULL AND product_type_id IS NOT NULL AND extra_id IS NOT NULL)");
+                        });
                 });
 
             modelBuilder.Entity("AnyShop.Modules.Configuration.Domain.Drafts.Draft", b =>
@@ -3661,6 +3715,11 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("jsonb")
                         .HasColumnName("extras");
 
+                    b.Property<string>("Ingredients")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("ingredients");
+
                     b.Property<decimal>("LineTotal")
                         .HasPrecision(28, 4)
                         .HasColumnType("numeric(28,4)")
@@ -5169,6 +5228,28 @@ namespace AnyShop.Api.Migrations
                         .HasConstraintName("fk_variants_products_product_id");
 
                     b.Navigation("Product");
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Catalog.Domain.Recipes.RecipeItem", b =>
+                {
+                    b.HasOne("AnyShop.Modules.Catalog.Domain.Products.Variant", null)
+                        .WithMany()
+                        .HasForeignKey("IngredientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_recipe_items_variants_ingredient_id");
+
+                    b.HasOne("AnyShop.Modules.Catalog.Domain.ProductTypes.ProductType", null)
+                        .WithMany()
+                        .HasForeignKey("ProductTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_recipe_items_product_types_product_type_id");
+
+                    b.HasOne("AnyShop.Modules.Catalog.Domain.Products.Variant", null)
+                        .WithMany()
+                        .HasForeignKey("VariantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_recipe_items_variants_variant_id");
                 });
 
             modelBuilder.Entity("AnyShop.Modules.Configuration.Domain.Versions.ConfigurationVersion", b =>

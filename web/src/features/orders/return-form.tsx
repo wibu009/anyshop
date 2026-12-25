@@ -195,12 +195,12 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
                           onChange={(e) => change(line.id, { quantity: e.target.value })}
                         />
                       </Field>
-                      <Field label={t('Condition')}>
+                      {catalog.find(line.variantId)?.hasStock === false ? <p className="muted">{t('Nobody sells it a second time, and its ingredients are gone.')}</p> : <Field label={t('Condition')}>
                         <select value={row.condition} onChange={(e) => change(line.id, { condition: e.target.value })}>
                           <option value="Resellable">{t('Can be sold again')}</option>
                           <option value="Damaged">{t('Damaged, does not go back into stock')}</option>
                         </select>
-                      </Field>
+                      </Field>}
                     </>
                   )}
                 </div>

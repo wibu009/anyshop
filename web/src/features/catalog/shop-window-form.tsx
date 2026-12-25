@@ -10,7 +10,7 @@ import { Field, fieldError } from '../../shared/ui/field'
 import { t } from '../../shared/i18n/t'
 
 /** What customers of the web shop see of a product. */
-export function ShopWindowForm({ product, onSaved }: { product: Product; onSaved: () => Promise<void> }) {
+export function ShopWindowForm({ product, isIngredient, onSaved }: { product: Product; isIngredient?: boolean; onSaved: () => Promise<void> }) {
   const [name, setName] = useState(product.name)
   const [description, setDescription] = useState(product.description)
   const [isOnline, setIsOnline] = useState(product.isOnline)
@@ -58,12 +58,12 @@ export function ShopWindowForm({ product, onSaved }: { product: Product; onSaved
           {t('Add a picture')}
         </button>
       </div>
-      <p>
+      {!isIngredient && <p>
         <label>
           <input type="checkbox" checked={isOnline} onChange={(e) => setIsOnline(e.target.checked)} />{' '}{t('Show it in the web shop')}
         </label>{' '}
         {product.isOnline && product.slug && <a href={`/product/${product.slug}`}>{t('Look at it')}</a>}
-      </p>
+      </p>}
       <button disabled={busy}>{t('Save product')}</button>
       <ErrorBox error={error} />
       {isSaved && (

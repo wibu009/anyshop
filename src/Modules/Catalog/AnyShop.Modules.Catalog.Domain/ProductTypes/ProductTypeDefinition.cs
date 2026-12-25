@@ -4,10 +4,11 @@ using AnyShop.Common.Domain.Results;
 namespace AnyShop.Modules.Catalog.Domain.ProductTypes;
 
 /// <summary>What the configuration says about a product type. Always valid.</summary>
+/// <param name="IsIngredient">Only used to make other things (rule 2.15). Nobody sells it.</param>
 /// <param name="TaxRate">A percentage. A setting of the shop says whether prices contain it (rule 1.4).</param>
 public sealed record ProductTypeDefinition(
     string Name, TrackingMode TrackingMode, decimal TaxRate, IReadOnlyList<AttributeDefinition> Attributes,
-    IReadOnlyList<OptionDefinition> Options, IReadOnlyList<ExtraGroup> Extras)
+    IReadOnlyList<OptionDefinition> Options, IReadOnlyList<ExtraGroup> Extras, bool IsIngredient = false)
 {
     private const int MaxAttributes = 50;
     private const int MaxOptions = 3;
@@ -18,7 +19,7 @@ public sealed record ProductTypeDefinition(
 
     public static Result<ProductTypeDefinition> Create(
         string? name, TrackingMode? trackingMode, decimal? taxRate, IReadOnlyList<NewAttribute>? attributes, IReadOnlyList<NewOption>? options,
-        IReadOnlyList<NewExtraGroup>? extras, Currency currency)
+        IReadOnlyList<NewExtraGroup>? extras, bool isIngredient, Currency currency)
     {
         var checks = new InputChecks();
         var typeName = checks.Text(name, "name", "Name", 100);
@@ -49,10 +50,13 @@ public sealed record ProductTypeDefinition(
             extraGroups.Add(DefineExtras(checks, $"extras.{index}", input, extraGroups, currency));
         }
 
+        checks.That(!isIngredient || (trackingMode ?? TrackingMode.Quantity) == TrackingMode.Quantity, "isIngredient", "Ingredients are counted by pieces, such as grams or milliliters.");
+        checks.That(!isIngredient || newExtras.Count == 0, "extras", "Nobody sells an ingredient, so it has no extras.");
+
         return checks.Error is { } error
             ? error
             : new ProductTypeDefinition(
-                typeName, trackingMode ?? TrackingMode.Quantity, taxRate ?? 0, attributeDefinitions, optionDefinitions, extraGroups);
+                typeName, trackingMode ?? TrackingMode.Quantity, taxRate ?? 0, attributeDefinitions, optionDefinitions, extraGroups, isIngredient);
     }
 
     private static AttributeDefinition DefineAttribute(

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { approveAndPublish, open, openAsOwner, openShift, openWebShop, publishType, sandbox, signIn } from './helpers'
+import { approveAndPublish, open, openAsOwner, openShift, openWebShop, publishType, sandbox, signIn, stockOf } from './helpers'
 
 // The milestone 31 acceptance check in docs/ROADMAP.md, as far as it is built: a coffee needs no stock, and a tea has toppings.
 
@@ -323,4 +323,44 @@ test('whoever makes the drinks sees each one once', async ({ page, browser }) =>
 
   await settings('false')
   await boss.context().close()
+})
+
+test('a drink takes its ingredients out of the stock', async ({ page, browser }) => {
+  test.slow()
+  const id = Date.now().toString(36)
+  const [type, only, tea, milk] = [`AI - Fresh tea ${id}`, `AI - Ingredient ${id}`, `AI - Milk tea ${id}`, `AI - Milk ml ${id}`]
+  await publishType(browser, type, 'None')
+  await publishType(browser, only, undefined, (form) => form.getByRole('checkbox', { name: /Only an ingredient/ }).check())
+  await signIn(page)
+  await openShift(page)
+  await createDrink(page, only, milk, `ai-m-${id}`)
+  await createDrink(page, type, tea, `ai-f-${id}`)
+  await open(page, 'Receive goods')
+  await page.getByLabel('Location').selectOption({ label: sandbox })
+  await page.getByRole('combobox', { name: 'Product' }).selectOption({ label: `${milk} (AI-M-${id.toUpperCase()})` })
+  await page.getByLabel('Quantity').fill('1000')
+  await page.getByLabel('Cost of all of it').fill('30500')
+  await page.getByRole('button', { name: 'Receive', exact: true }).click()
+  await expect(page.getByText('Goods received.')).toBeVisible()
+
+  await open(page, 'Stock')
+  await page.getByRole('link', { name: tea }).click()
+  const recipe = page.getByRole('form', { name: `What ${tea} is made of` })
+  await recipe.getByRole('button', { name: 'Add an ingredient' }).click()
+  await recipe.getByLabel('Ingredient').selectOption({ label: milk })
+  await recipe.getByLabel('Amount for one').fill('150')
+  await expect(recipe.getByText('The ingredients cost about 4,575')).toBeVisible()
+  await recipe.getByRole('button', { name: 'Save the recipe' }).click()
+  await expect(recipe.getByText('Saved.')).toBeVisible()
+
+  // Nobody can tap the milk, and the tea takes it.
+  await open(page, 'Sell')
+  await page.getByLabel('Location').selectOption({ label: sandbox })
+  await page.getByRole('searchbox', { name: 'Find a product to tap' }).fill(milk)
+  await expect(page.getByText('No product fits.')).toBeVisible()
+  await page.getByRole('searchbox', { name: 'Find a product to tap' }).fill(tea)
+  await page.getByRole('button', { name: tea }).first().click()
+  await page.getByRole('button', { name: 'Take cash and complete sale' }).click()
+  await expect(page.getByText('35,000 VND in cash.')).toBeVisible()
+  await expect(await stockOf(page, milk)).toHaveText('850')
 })

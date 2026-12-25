@@ -145,6 +145,7 @@ export function CartPicker({ cart, onChange, onScanning, catalog, levels, locati
           >
             <option value="">{t('Choose…')}</option>
             {catalog.items
+              .filter((v) => !v.isIngredient)
               .filter((v) => v.hasSerials || v.extras.length > 0 || !cart.lines.some((l) => l.variantId === v.id))
               .map((v) => (
                 <option key={v.id} value={v.id}>

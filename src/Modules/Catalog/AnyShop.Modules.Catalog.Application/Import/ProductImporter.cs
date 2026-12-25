@@ -380,6 +380,11 @@ internal sealed class ProductImporter(IProductRepository products, IProductTypeR
             }
         }
 
+        if (product.Type.IsIngredient && isOnline)
+        {
+            work.Fail(lines[0], ImportFields.Online, ProductErrors.IngredientOnline);
+        }
+
         foreach (var (field, message) in checks.Error?.Fields ?? new Dictionary<string, string>())
         {
             work.Plan.Problems.Add(new ImportProblem(lines[0].Number, lines[0].HeadingOf(field), message));

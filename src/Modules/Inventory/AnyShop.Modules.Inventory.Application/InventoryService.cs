@@ -88,6 +88,17 @@ internal sealed class InventoryService(
         return problems;
     }
 
+    public async Task UseIngredientsAsync(Guid orderId, Guid locationId, IReadOnlyCollection<StockLine> lines, CancellationToken ct, Actor? actor = null)
+    {
+        // An open order can name an ingredient whose type is counted by serial number by now. Nobody knows which piece it was.
+        var counted = lines.Where(l => !l.Variant.HasSerials).ToList();
+        if (counted.Count > 0)
+        {
+            await keeper.TakeOutInAnyCaseAsync(orderId, locationId, counted, ct, actor);
+            await unitOfWork.SaveChangesAsync(ct);
+        }
+    }
+
     public async Task<IReadOnlyCollection<Guid>> GetOrdersWithMissingGoodsAsync(IReadOnlyCollection<Guid> orderIds, CancellationToken ct) =>
         await db.Query<StockReservation>().Where(r => r.ClosedAt == null && orderIds.Contains(r.OrderId))
             .Where(r => r.UnitId != null

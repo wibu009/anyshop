@@ -23,6 +23,9 @@ public sealed class OrderLine
     /// <summary>What the customer chose for it. The unit price contains it already.</summary>
     public IReadOnlyList<LineExtra> Extras { get; private set; } = [];
 
+    /// <summary>What one piece is made of. The unit cost contains it already.</summary>
+    public IReadOnlyList<LineIngredient> Ingredients { get; private set; } = [];
+
     /// <summary>Only while the order is made. Afterwards, the order has it: see <see cref="Order.NoteOf"/>.</summary>
     public string? NewNote { get; private set; }
 
@@ -59,7 +62,7 @@ public sealed class OrderLine
             Options = item.Options, Sku = item.Sku, UnitId = item.UnitId, Serial = item.Serial, Quantity = item.Quantity,
             UnitPrice = item.UnitPrice, Discount = discount, OrderDiscount = orderDiscount, TaxRate = item.TaxRate, TaxAmount = tax,
             LineTotal = priceIncludesTax ? price : price + tax, UnitCost = item.UnitCost,
-            Extras = item.Extras, NewNote = item.Note,
+            Extras = item.Extras, Ingredients = item.Ingredients, NewNote = item.Note,
         };
     }
 }

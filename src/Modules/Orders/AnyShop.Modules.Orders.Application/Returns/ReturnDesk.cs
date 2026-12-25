@@ -46,9 +46,16 @@ internal sealed class ReturnDesk(
 
     /// <summary>Calculates a return without saving it.</summary>
     public async Task<Result<Return>> PrepareAsync(
-        Order order, Guid returnId, IReadOnlyList<ReturnedItem> items, bool allowLate, string fingerprint, CancellationToken ct, Guid? locationId = null) =>
-        order.TakeBack(returnId, items, await returns.GetReturnedQuantitiesAsync(order.Id, ct), allowLate, currency, currentActor.Get(),
+        Order order, Guid returnId, IReadOnlyList<ReturnedItem> items, bool allowLate, string fingerprint, CancellationToken ct, Guid? locationId = null)
+    {
+        // Nobody sells a coffee a second time. Its ingredients are gone, so their cost stays with the shop (rule 2.15).
+        var made = (await catalog.GetWithoutStockAsync([.. order.Lines.Select(l => l.VariantId).Distinct()], ct)).ToHashSet();
+        var used = order.Lines.Where(l => made.Contains(l.VariantId)).Select(l => l.Id).ToHashSet();
+        items = [.. items.Select(i => used.Contains(i.OrderLineId) && i.Condition == ReturnCondition.Resellable ? i with { Condition = ReturnCondition.Damaged } : i)
+            .GroupBy(i => (i.OrderLineId, i.Condition)).Select(g => g.First() with { Quantity = g.Sum(i => i.Quantity) })];
+        return order.TakeBack(returnId, items, await returns.GetReturnedQuantitiesAsync(order.Id, ct), allowLate, currency, currentActor.Get(),
             fingerprint, clock.GetUtcNow(), locationId);
+    }
 
     /// <summary>Saves the return and puts resellable goods back into stock. The order must be locked.</summary>
     /// <param name="locationId">Where the goods are now, if it is not where they were sold.</param>

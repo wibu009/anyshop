@@ -22,6 +22,9 @@ public interface IProductRepository
 
     Task<Variant?> FindVariantAsync(Guid variantId, CancellationToken ct);
 
+    /// <summary>Whether customers of the web shop see a product of the type.</summary>
+    Task<bool> AnyOnlineAsync(Guid productTypeId, CancellationToken ct);
+
     Task<int> CountByTypeAsync(Guid productTypeId, CancellationToken ct);
 
     /// <summary>Whether a product of the type has a value for the attribute.</summary>

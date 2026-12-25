@@ -317,7 +317,8 @@ A customer writes a message or calls, and somebody of the shop makes the order.
 - [x] Choices for a line, such as a topping with its price, less ice, and a note
 - [x] A table or a number on an open order that grows until the guests pay
 - [x] A slip or a screen for whoever makes the drinks
-- [ ] Recipes that take ingredients out of stock, and ordering with a code on the table
+- [x] Recipes that take ingredients out of stock
+- [ ] Ordering with a code on the table
 
 **Acceptance check:** a guest orders a milk tea with a topping at table 4, orders another one later, and pays both together. Whoever makes them sees each one once, and the ingredients leave the stock.
 

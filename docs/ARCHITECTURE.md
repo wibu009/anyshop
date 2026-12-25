@@ -112,6 +112,7 @@ The rules behind these tables are in [BUSINESS_RULES.md](BUSINESS_RULES.md). Tab
 
 | Table | Purpose | M1 |
 |---|---|---|
+| `recipe_items` | What a variant or an extra is made of: ingredient and amount | M31 |
 | `product_types` | Name, tracking mode, attribute definitions, extras with prices (JSONB) | Yes |
 | `products` | Type, name, attribute values (JSONB), status | Yes |
 | `categories` | Two levels of shelves for finding products | M24 |
@@ -128,7 +129,7 @@ The rules behind these tables are in [BUSINESS_RULES.md](BUSINESS_RULES.md). Tab
 | `stock_write_offs`, `stock_write_off_lines` | Damaged and lost goods | M3 |
 | `stock_counts`, `stock_count_lines` | Expected, counted and corrected quantities, and the last movement before each product was counted. One open count per location | M3 |
 | `orders` | ID, number, channel, location, status, totals, currency, actor, notes of the customer for its lines | Yes |
-| `order_lines` | Copied name, options, extras, SKU, serial number, price, discounts, tax, cost and quantity | Yes |
+| `order_lines` | Copied name, options, extras, ingredients, SKU, serial number, price, discounts, tax, cost and quantity | Yes |
 | `tabs` | What a table ordered and has not paid: location, name, when it opened and closed | M31 |
 | `tab_rounds` | One time that a table ordered: number, time, actor, fingerprint | M31 |
 | `made_tickets` | Which rounds and orders somebody made, when and who | M31 |

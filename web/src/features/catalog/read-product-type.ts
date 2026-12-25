@@ -14,6 +14,7 @@ export function readProductType(value: Record<string, unknown>): ProductTypeItem
     name: text(value.name),
     ...(typeof value.trackingMode === 'string' && { trackingMode: value.trackingMode }),
     ...(number(value.taxRate) !== undefined && { taxRate: number(value.taxRate) }),
+    ...(value.isIngredient === true && { isIngredient: true }),
     attributes: objects(value.attributes).map((a) => ({
       key: text(a.key),
       name: text(a.name),
