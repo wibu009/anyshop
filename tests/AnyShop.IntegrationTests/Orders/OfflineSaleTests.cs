@@ -65,6 +65,8 @@ public sealed class OfflineSaleTests : IAsyncLifetime
         var sale = Sale([Line(coffee, 3, unitPrice: 30_000)], 90_000);
         Assert.Equal(HttpStatusCode.NoContent, (await SyncAsync(sale)).Status);
         Assert.Empty(await SalesAsync(open: true));
+        // The guest has it already, so nobody makes it again (rule 5.23).
+        Assert.Equal(0, (await _shop.GetAsync<JsonElement>($"/api/making?locationId={_shop.LocationId}")).GetArrayLength());
         Assert.Equal(0, await _shop.CountAsync("stock_movements"));
         await _shop.CheckBooksAsync();
     }

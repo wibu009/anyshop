@@ -24,6 +24,8 @@ internal sealed class TabConfigurations : IEntityTypeConfiguration<Tab>, IEntity
         builder.ToTable("tab_rounds");
         builder.Property(r => r.Id).ValueGeneratedNever();
         builder.Property(r => r.Fingerprint).HasMaxLength(64);
+        // The list of what to make asks every few seconds.
+        builder.HasIndex(r => r.CreatedAt);
         builder.HasActor(r => r.Actor);
         builder.HasMany<TabLine>().WithOne().HasForeignKey(l => l.RoundId).OnDelete(DeleteBehavior.Restrict);
     }

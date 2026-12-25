@@ -1673,5 +1673,6 @@
   "A list of what to make": "Danh sách món cần pha",
   "For whoever makes the drinks and dishes: a page shows every order until it is made.": "Dành cho người pha chế và làm bếp: có một trang hiện từng đơn cho đến khi làm xong.",
   "There is nothing to make for this order.": "Đơn này không có gì cần pha.",
-  "A sale for a table takes what is on its tab, and nothing else.": "Đơn của bàn chỉ gồm những món bàn đã gọi."
+  "A sale for a table takes what is on its tab, and nothing else.": "Đơn của bàn chỉ gồm những món bàn đã gọi.",
+  "The table of this order has not paid everything yet, so the counter needs its notes. Try again after that.": "Bàn của đơn này chưa trả hết tiền nên quầy còn cần ghi chú. Hãy thử lại sau khi bàn trả xong."
 }

@@ -3618,6 +3618,10 @@ namespace AnyShop.Api.Migrations
                     b.HasIndex("HandedOverAt")
                         .HasDatabaseName("ix_orders_handed_over_at");
 
+                    b.HasIndex("LocationId")
+                        .HasDatabaseName("ix_orders_open_online")
+                        .HasFilter("channel = 'Online' AND status = 'Confirmed' AND fulfillment_status = 'Unfulfilled'");
+
                     b.HasIndex("Number")
                         .IsUnique()
                         .HasDatabaseName("ix_orders_number");
@@ -4127,6 +4131,9 @@ namespace AnyShop.Api.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_tab_rounds");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("ix_tab_rounds_created_at");
 
                     b.HasIndex("TabId")
                         .HasDatabaseName("ix_tab_rounds_tab_id");

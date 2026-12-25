@@ -27,6 +27,17 @@ namespace AnyShop.Api.Migrations
                     table.PrimaryKey("pk_made_tickets", x => x.id);
                 });
 
+            migrationBuilder.CreateIndex(
+                name: "ix_tab_rounds_created_at",
+                table: "tab_rounds",
+                column: "created_at");
+
+            migrationBuilder.CreateIndex(
+                name: "ix_orders_open_online",
+                table: "orders",
+                column: "location_id",
+                filter: "channel = 'Online' AND status = 'Confirmed' AND fulfillment_status = 'Unfulfilled'");
+
             migrationBuilder.Sql("ALTER TABLE made_tickets ADD CONSTRAINT fk_made_tickets_location_id FOREIGN KEY (location_id) REFERENCES locations (id);");
         }
 
@@ -35,6 +46,14 @@ namespace AnyShop.Api.Migrations
         {
             migrationBuilder.DropTable(
                 name: "made_tickets");
+
+            migrationBuilder.DropIndex(
+                name: "ix_tab_rounds_created_at",
+                table: "tab_rounds");
+
+            migrationBuilder.DropIndex(
+                name: "ix_orders_open_online",
+                table: "orders");
         }
     }
 }

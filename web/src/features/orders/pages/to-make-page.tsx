@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { receiptWidth } from '../receipt'
+import type { Setting } from '../../configuration/types'
 import { LocationSelect } from '../../inventory/location-select'
 import type { Location } from '../../inventory/types'
 import { api } from '../../../shared/api/client'
 import type { Decimal } from '../../../shared/api/types'
 import { useAction } from '../../../shared/hooks/use-action'
 import { useLoad } from '../../../shared/hooks/use-load'
-import { formatClock, formatNumber } from '../../../shared/lib/format'
+import { usePolling } from '../../../shared/hooks/use-polling'
+import { formatClock, formatNumber, formatTime } from '../../../shared/lib/format'
 import { ErrorBox } from '../../../shared/ui/error-box'
 import { t } from '../../../shared/i18n/t'
 
@@ -16,7 +19,7 @@ interface ToMake {
   /** The table, or the number of the order. */
   name: string
   orderedAt: string
-  lines: { productName: string; options: string; note: string | null; quantity: Decimal }[]
+  lines: { productName: string; options: string; note: string | null; quantity: Decimal; hasHiddenNote: boolean }[]
 }
 
 const pause = 5_000
@@ -35,6 +38,7 @@ function Lines({ lines }: Pick<ToMake, 'lines'>) {
           </strong>
           {line.options && <div>{line.options}</div>}
           {line.note && <div className="ticket-note">“{line.note}”</div>}
+          {line.hasHiddenNote && <div className="ticket-note">{t('The customer left a note. Ask somebody who works with online orders.')}</div>}
         </li>
       ))}
     </ul>
@@ -51,6 +55,7 @@ export function ToMakePage() {
   const [last, setLast] = useState<ToMake>()
   const [printed, setPrinted] = useState<ToMake>()
   const { busy, error, run } = useAction()
+  const paper = useLoad<Setting[]>('/configuration/settings').data?.find((s) => s.key === 'receipt-paper')?.value
 
   const latest = useRef(0)
   const load = useCallback(async () => {
@@ -70,9 +75,8 @@ export function ToMakePage() {
     setTickets(undefined)
     setLast(undefined)
     void load()
-    const timer = setInterval(() => void load(), pause)
-    return () => clearInterval(timer)
   }, [load])
+  usePolling(load, pause, locationId !== '')
 
   // The slip has to be on the page before the browser prints it.
   useEffect(() => {
@@ -100,16 +104,20 @@ export function ToMakePage() {
         </div>
         <ErrorBox error={problem ?? error ?? locations.error} />
         {tickets?.length === 0 && <p className="muted">{t('Everything is made. New orders appear here by themselves.')}</p>}
-        <div className="tickets" aria-live="polite">
+        <p className="spoken" role="status">
+          {tickets && t('{count} to make', { count: tickets.length })}
+        </p>
+        <div className="tickets">
           {tickets?.map((ticket) => {
             const minutes = Math.max(0, Math.floor((now - new Date(ticket.orderedAt).getTime()) / 60_000))
             return (
-              <article key={ticket.id} className="ticket" data-late={minutes >= long} aria-label={ticket.name}>
+              <article key={ticket.id} className="ticket" data-late={ticket.kind !== 'Online' && minutes >= long} aria-label={ticket.name}>
                 <header>
                   <small>{kinds[ticket.kind]}</small>
                   <h2>{ticket.name}</h2>
                   <span>
-                    {formatClock(ticket.orderedAt).slice(0, 5)} · {t('{minutes} min', { minutes })}
+                    {/* A web order is for a day that the customer sees, so minutes say nothing. */}
+                    {ticket.kind === 'Online' ? formatTime(ticket.orderedAt) : <>{formatClock(ticket.orderedAt).slice(0, 5)} · {t('{minutes} min', { minutes })}</>}
                   </span>
                 </header>
                 <Lines lines={ticket.lines} />
@@ -127,7 +135,7 @@ export function ToMakePage() {
         </div>
       </div>
       {printed && (
-        <article className="print-only ticket-slip">
+        <article className="print-only ticket-slip" style={{ width: receiptWidth(String(paper ?? '')) }}>
           <h2>{printed.name}</h2>
           <p>{formatClock(printed.orderedAt).slice(0, 5)}</p>
           <Lines lines={printed.lines} />

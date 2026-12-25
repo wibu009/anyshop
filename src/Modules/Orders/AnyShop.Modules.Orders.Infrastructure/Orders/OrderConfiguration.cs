@@ -40,6 +40,7 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.HasOne<Customer>().WithMany().HasForeignKey(o => o.CustomerId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Tab>().WithMany().HasForeignKey(o => o.TabId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(o => o.TabId).HasFilter("tab_id IS NOT NULL");
+        builder.HasIndex(o => o.LocationId).HasDatabaseName("ix_orders_open_online").HasFilter("channel = 'Online' AND status = 'Confirmed' AND fulfillment_status = 'Unfulfilled'");
         builder.HasIndex(o => o.Owed).HasFilter("owed > 0");
         builder.HasIndex(o => o.ConfirmBefore).HasFilter("confirm_before IS NOT NULL");
         builder.HasIndex(o => o.PayBefore).HasFilter("pay_before IS NOT NULL");

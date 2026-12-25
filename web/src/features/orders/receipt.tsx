@@ -5,6 +5,8 @@ import { t } from '../../shared/i18n/t'
 
 const widths: Record<string, string> = { '58 mm': '48mm', '80 mm': '72mm', A4: '180mm' }
 
+export const receiptWidth = (paper: string) => (paper === 'A4' ? '72mm' : (widths[paper] ?? '72mm'))
+
 /** What a receipt shows. A sale without a connection has nothing else yet. */
 export type ReceiptOrder = Pick<Order, 'number' | 'currency' | 'total' | 'createdAt' | 'discount' | 'tax' | 'returnableUntil' | 'exchangedFrom'> & {
   /** Receipts that a till saved before the shop had rules have none. */

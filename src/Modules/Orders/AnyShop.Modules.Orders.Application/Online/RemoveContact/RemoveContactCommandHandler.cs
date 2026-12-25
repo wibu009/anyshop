@@ -18,6 +18,8 @@ internal sealed class ContactRemover(OnlineDesk desk, IOnlineOrderRepository onl
 {
     private static readonly Error StillOpen = Error.Conflict("order_open", "This order is still open, so the shop needs the details. Finish or cancel it first.");
 
+    private static readonly Error TableStillOpen = Error.Conflict("tab_open", "The table of this order has not paid everything yet, so the counter needs its notes. Try again after that.");
+
     private static readonly Error StillOwed = Error.Conflict("refund_open", "The shop still owes this customer money, so it needs the details. Pay it back first.");
 
     public async Task<Result<Guid>> RemoveAsync(Guid orderId, CancellationToken ct)
@@ -38,6 +40,12 @@ internal sealed class ContactRemover(OnlineDesk desk, IOnlineOrderRepository onl
             return StillOwed;
         }
 
+        var tab = order.Value.TabId is { } tabId ? await tabs.LockAsync(tabId, ct) : null;
+        if (tab is { ClosedAt: null })
+        {
+            return TableStillOpen;
+        }
+
         // A counter sale has none, but maybe the bank account of a refund.
         (await online.FindContactAsync(orderId, ct))?.Remove(clock.GetUtcNow());
         foreach (var shipment in await online.GetShipmentsAsync(orderId, ct))
@@ -56,10 +64,7 @@ internal sealed class ContactRemover(OnlineDesk desk, IOnlineOrderRepository onl
         }
 
         order.Value.ForgetReasons();
-        if (order.Value.TabId is { } tabId)
-        {
-            (await tabs.LockAsync(tabId, ct))?.Forget();
-        }
+        tab?.Forget();
 
         await refunds.ForgetCustomerAsync(orderId, ct);
         audit.Record(new AuditEvent("contact.removed", "Order", orderId.ToString(), $"Removed the personal details of order {order.Value.Number}"));

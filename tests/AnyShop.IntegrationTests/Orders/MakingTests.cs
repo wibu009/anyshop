@@ -41,7 +41,7 @@ public sealed class MakingTests : IAsyncLifetime
         Assert.Equal("Coffee", Assert.Single(list[1].Lines).ProductName);
 
         // Two people tap at the same time, and a wrong tap comes back.
-        var replies = await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => MarkAsync(first)));
+        var replies = await _shop.Database.OverlapAsync($"SELECT pg_advisory_xact_lock(hashtextextended('made:{first}', 0))", () => MarkAsync(first), () => MarkAsync(first));
         Assert.All(replies, r => Assert.Equal(HttpStatusCode.NoContent, r.Status));
         Assert.Equal([list[1].Id, second], (await ListAsync()).Select(t => t.Id));
         await _shop.PostAsync($"/api/making/{first}/not-made", new { });
@@ -80,6 +80,44 @@ public sealed class MakingTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NotFound, (await MarkAsync(round)).Status);
     }
 
+    /// <summary>The other tea of the same line is paid and still has to be made without nuts.</summary>
+    [Fact]
+    public async Task A_note_stays_with_what_still_has_to_be_made()
+    {
+        var table = Guid.NewGuid();
+        await RoundAsync(Guid.NewGuid(), table, 2);
+        await RoundAsync(Guid.NewGuid(), table, 1);
+        var lines = (await _shop.GetAsync<List<TabResponse>>($"/api/tabs?locationId={_shop.LocationId}")).Single().Lines;
+        Task<Reply> PayAsync(Guid id, Guid line) => _shop.PostAsync("/api/counter-sales", new
+        {
+            id, tabId = table, locationId = _shop.LocationId, expectedTotal = 30_000, lines = new[] { new { variantId = _coffee, quantity = 1, tabLineId = line } },
+        });
+        var first = Guid.NewGuid();
+        Assert.Equal(HttpStatusCode.Created, (await PayAsync(first, lines[0].Id)).Status);
+        Assert.Equal(HttpStatusCode.NoContent, (await _shop.PostAsync($"/api/tabs/{table}/cancel-line", new { lineId = lines[0].Id, quantity = 1, open = 1, reason = "Mistake" })).Status);
+        Assert.Equal(["Hot", "Hot"], (await ListAsync()).Select(t => Assert.Single(t.Lines).Note));
+
+        // Whoever paid can only be forgotten when nobody needs the notes of the table any more.
+        await _shop.Owner.ConfirmAsync();
+        Task<Reply> ForgetAsync() => _shop.PostAsync($"/api/online-orders/{first}/remove-contact", new { });
+        Assert.Equal("tab_open", (await ForgetAsync()).ErrorCode);
+        Assert.Equal(HttpStatusCode.Created, (await PayAsync(Guid.NewGuid(), lines[1].Id)).Status);
+        Assert.Equal(HttpStatusCode.OK, (await ForgetAsync()).Status);
+        Assert.Equal(0, await _shop.CountAsync("tab_lines", "note IS NOT NULL"));
+    }
+
+    [Fact]
+    public async Task What_comes_back_before_it_is_made_leaves_the_list()
+    {
+        var sale = (await _shop.SellAsync(Guid.NewGuid(), 140_000, (_coffee, 2), (_book, 1))).Read<AnyShop.Modules.Orders.Application.Orders.GetOrder.OrderResponse>();
+        var coffee = sale.Lines.Single(l => l.VariantId == _coffee).Id;
+        Task<Reply> BackAsync() => _shop.PostAsync("/api/returns", new { id = Guid.NewGuid(), orderId = sale.Id, lines = new[] { new { orderLineId = coffee, quantity = 1, condition = "Resellable" } } });
+        Assert.Equal(HttpStatusCode.Created, (await BackAsync()).Status);
+        Assert.Equal(1, (await ListAsync()).Single().Lines.Single().Quantity);
+        await BackAsync();
+        Assert.Empty(await ListAsync());
+    }
+
     [Fact]
     public async Task An_online_order_comes_when_it_can_start()
     {
@@ -94,6 +132,24 @@ public sealed class MakingTests : IAsyncLifetime
         Assert.Equal([transfer.Id], (await ListAsync()).Select(t => t.Id));
         await MarkAsync(transfer.Id);
         Assert.Empty(await ListAsync());
+
+        // The customer wrote something that not everybody may read.
+        var (id, token) = (Guid.NewGuid(), WebShopClient.NewToken());
+        var placed = await _shop.Factory.CreateBrowser().SendAsync(HttpMethod.Post, "/api/web-shop/orders", new
+        {
+            id, delivery = "PickUp", payment = "OnReceipt", trackingToken = token, expectedTotal = 30_000, contact = new { name = "Lan", phone = "0912345678" },
+            lines = new[] { new { variantId = _coffee, quantity = 1, note = "Door code 1234" } },
+        });
+        Assert.True(placed.Status == HttpStatusCode.Created, placed.Body);
+        var (bar, packer) = (await _shop.AddStaffAsync([Permission.MakeOrders]), await _shop.AddStaffAsync([Permission.MakeOrders, Permission.ManageOnlineOrders]));
+        async Task<ToMakeLine> LineAsync(HttpClient client) => (await client.SendAsync(HttpMethod.Get, $"/api/making?locationId={_shop.LocationId}")).Read<List<ToMake>>().Single().Lines.Single();
+        Assert.Equal((null, true), await LineAsync(bar.Client) is var hidden ? (hidden.Note, hidden.HasHiddenNote) : default);
+        Assert.Equal(("Door code 1234", false), await LineAsync(packer.Client) is var shown ? (shown.Note, shown.HasHiddenNote) : default);
+
+        // A cake that takes three weeks stays until it is made.
+        _shop.Factory.Clock.Skip(TimeSpan.FromDays(20));
+        var later = await _shop.Factory.SignInAsync(packer.Account.Email, "my-own-password");
+        Assert.Equal([id], (await later.SendAsync(HttpMethod.Get, $"/api/making?locationId={_shop.LocationId}")).Read<List<ToMake>>().Select(t => t.Id));
     }
 
     [Fact]

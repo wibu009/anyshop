@@ -89,7 +89,10 @@ public sealed class Tab
         CloseIfDone(now);
     }
 
-    /// <summary>A note can say something personal, and some people write the name of a guest here (rule 10.7).</summary>
+    /// <summary>
+    /// A note can say something personal, and some people write the name of a guest here (rule 10.7). Only for a closed tab,
+    /// because the counter needs both while guests sit there.
+    /// </summary>
     public void Forget()
     {
         foreach (var line in _lines)
@@ -97,11 +100,7 @@ public sealed class Tab
             line.ForgetNote();
         }
 
-        // While guests sit there, the counter needs the name.
-        if (ClosedAt is not null)
-        {
-            Rename("Removed");
-        }
+        Rename("Removed");
     }
 
     private void CloseIfDone(DateTimeOffset now) => ClosedAt = _lines.All(l => l.Open == 0) ? now : null;

@@ -14,7 +14,7 @@ import type { SalesReport } from '../../features/reports/types'
 import { api } from '../../shared/api/client'
 import type { Transfer } from '../../features/inventory/types'
 import { useLoad } from '../../shared/hooks/use-load'
-import { formatMoney, formatNumber, shopCurrency } from '../../shared/lib/format'
+import { formatMoney, formatNumber, shopCurrency, usesMakingList } from '../../shared/lib/format'
 import { t } from '../../shared/i18n/t'
 import { language } from '../../shared/i18n/language'
 
@@ -196,6 +196,13 @@ function ToDo() {
       <h2>{t('To do')}</h2>
       <ul className="tasks">
         {till.sales.length > 0 && showTasks([{ count: till.sales.length, text: t('Sales in this browser that are not sent'), href: 'till', isUrgent: true }])}
+        {usesMakingList() && can(user, 'MakeOrders', 'Sell') && (
+          <li>
+            <a href="#/to-make">
+              <span>{t('See what to make')}</span> <Sign name="arrow" />
+            </a>
+          </li>
+        )}
         {can(user, 'ManageOnlineOrders', 'ConfirmPayments', 'ApproveRefunds') && <OnlineTasks show={showTasks} />}
         {can(user, 'ConfirmPayments', 'ApproveRefunds') && <OwedTasks show={showTasks} />}
         {can(user, 'ReviewOfflineSales') && user.type === 'Human' && <OfflineTasks show={showTasks} />}
