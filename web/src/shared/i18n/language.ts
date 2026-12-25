@@ -24,7 +24,7 @@ const patience = 5000
 export async function loadLanguage() {
   if (language !== 'en') {
     try {
-      const files = import.meta.glob<Record<string, string>>('./*.json', { import: 'default' })
+      const files = import.meta.glob<Record<string, string>>(['./*.json', '!./*.starter.json'], { import: 'default' })
       const late = new Promise<never>((_, reject) => setTimeout(() => reject(new Error('The language did not arrive.')), patience))
       const [words, serverWords] = await Promise.race([Promise.all([files[`./${language}.json`]!(), files[`./${language}.server.json`]!()]), late])
       setWords(words)

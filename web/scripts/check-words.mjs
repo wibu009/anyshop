@@ -101,7 +101,22 @@ for (const path of globSync('../src/**/*.cs', { cwd: here })) {
   }
 }
 
+/** The sample texts of ready shops and pages. Somebody who begins with one gets them in the own language. */
+const samples = new Map()
+const codes = new Set(/new Set\(\s*'([^']+)'/.exec(read('src/features/configuration/starter.ts'))[1].split(' '))
+const collect = (value, path) => {
+  if (typeof value === 'string' && /[a-z]{2}/i.test(value)) samples.set(value, path)
+  else if (value && typeof value === 'object') for (const [key, part] of Object.entries(value)) if (!codes.has(key)) collect(part, path)
+}
+for (const path of globSync('../src/Modules/Configuration/*/Presets/*.preset.json', { cwd: here })) for (const change of JSON.parse(read(path)).changes) if (change.section !== 'theme') collect(change.value, path)
+
 for (const file of globSync('src/shared/i18n/*.json', { cwd: here })) {
+  if (file.endsWith('.starter.json')) {
+    const words = JSON.parse(read(file))
+    for (const [text, place] of samples) if (!(text in words)) problems.push(`${file}: ${JSON.stringify(text)} is missing (${place})`)
+    for (const text of Object.keys(words)) if (!samples.has(text)) problems.push(`${file}: ${JSON.stringify(text)} is not used any more`)
+    continue
+  }
   const words = JSON.parse(read(file))
   const isServer = file.endsWith('.server.json')
   for (const [text, place] of isServer ? refusals : own) if (!(text in words)) problems.push(`${file}: ${JSON.stringify(text)} is missing (${place})`)
@@ -115,4 +130,4 @@ if (problems.length > 0) {
   console.error(problems.join('\n'))
   process.exit(1)
 }
-console.log(`${own.size} texts and ${refusals.size} refusals of the server have all translations.`)
+console.log(`${own.size} texts and ${refusals.size} refusals of the server and ${samples.size} sample texts have all translations.`)

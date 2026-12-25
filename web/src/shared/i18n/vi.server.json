@@ -1474,5 +1474,6 @@
   "Another line of the same product says something else.": "Dòng khác của cùng sản phẩm lại ghi khác.",
   "Several variants fit. Write into the column \"Variant SKU\" which one is meant, as an export does.": "Có nhiều biến thể khớp. Hãy ghi vào cột \"Variant SKU\" biến thể nào, như trong tệp xuất ra.",
   "A serial number can have at most 64 characters.": "Số serial dài tối đa 64 ký tự.",
-  "The serial number {0} is there twice.": "Số serial {0} bị ghi hai lần."
+  "The serial number {0} is there twice.": "Số serial {0} bị ghi hai lần.",
+  "Welcome": "Lời chào"
 }

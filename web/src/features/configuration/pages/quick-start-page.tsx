@@ -1,3 +1,4 @@
+import { starterChanges } from '../starter'
 import type { Draft, Preset } from '../types'
 import { api } from '../../../shared/api/client'
 import { useAction } from '../../../shared/hooks/use-action'
@@ -26,6 +27,8 @@ export function QuickStartPage() {
             onClick={() =>
               void run(async () => {
                 const draft = await api.post<Draft>(`/configuration/presets/${preset.key}/draft`)
+                const changes = await starterChanges(draft.changes)
+                if (JSON.stringify(changes) !== JSON.stringify(draft.changes)) await api.put(`/configuration/drafts/${draft.id}`, { title: draft.title, revision: draft.revision, changes })
                 window.location.hash = `#/configuration/drafts/${draft.id}`
               })
             }

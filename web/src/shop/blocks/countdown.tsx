@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { isPreview } from '../preview'
 import type { Block } from '../types'
+import { t } from '../../shared/i18n/t'
 
 const units = [
-  ['days', 86_400],
-  ['hours', 3600],
-  ['minutes', 60],
-  ['seconds', 1],
+  [t('days'), 86_400],
+  [t('hours'), 3600],
+  [t('minutes'), 60],
+  [t('seconds'), 1],
 ] as const
 
 /** A countdown without a moment, or one that is over. Visitors do not see it. */

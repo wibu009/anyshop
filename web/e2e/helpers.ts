@@ -77,11 +77,15 @@ export async function confirmWithPassword(page: Page, password: string) {
 
 /** Like people do it: Ctrl+K and the name. Waits for the new page, so the next step cannot act on a field of the old one. */
 export async function open(page: Page, name: string) {
-  await page.getByRole('button', { name: 'Go to a page' }).click()
+  // The designer covers the menu.
+  const studio = page.locator('.studio')
+  if (await studio.isVisible()) await page.keyboard.press('Control+k')
+  else await page.getByRole('button', { name: 'Go to a page' }).click()
   const dialog = page.getByRole('dialog', { name: 'Go to a page' })
   await dialog.getByLabel('Name of the page').fill(name)
   await dialog.getByRole('button', { name, exact: true }).click()
   await expect(dialog).toBeHidden()
+  if (name === 'Design') return expect(studio).toBeVisible()
   await expect(page.locator('.page-tabs, .rail-links').getByRole('link', { name, exact: true }).and(page.locator('[aria-current]')).first()).toBeVisible()
 }
 

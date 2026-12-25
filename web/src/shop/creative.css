@@ -113,7 +113,9 @@
 .piece[data-shape='arch'] img { aspect-ratio: 3/4; object-fit: cover; border-radius: 999px 999px 0 0; }
 .piece[data-shape='blob'] img { aspect-ratio: 1; object-fit: cover; border-radius: 58% 42% 38% 62% / 52% 46% 54% 48%; }
 .piece[data-shape='photo'] img { padding: 4% 4% 14%; background: #fffdf8; box-shadow: 0 1px 2px rgb(0 0 0 / .2), 0 18px 30px -16px rgb(0 0 0 / .45); }
-.piece[data-what='button'] .button { width: 100%; min-height: 0; padding: .7em 1em; font-size: max(.75rem, calc(var(--size) * 1cqw)); line-height: 1.2; }
+/* On a phone, the words need more room than their part of the canvas. */
+.piece[data-what='button'] { display: grid; justify-items: center; }
+.piece[data-what='button'] .button { min-width: 100%; width: max-content; max-width: 80cqw; min-height: 0; padding: .7em 1em; font-size: max(.75rem, calc(var(--size) * 1cqw)); line-height: 1.2; }
 .piece[data-what='sticker'] { aspect-ratio: 1; display: grid; place-items: center; text-align: center; font: 700 max(.6875rem, calc(var(--size) * 1cqw)) / 1.1 var(--heading-font); background: var(--tone); color: var(--on-tone); clip-path: polygon(50% 0, 58% 8%, 69% 3%, 75% 13%, 87% 12%, 88% 24%, 98% 29%, 94% 41%, 100% 50%, 94% 59%, 98% 71%, 88% 76%, 87% 88%, 75% 87%, 69% 97%, 58% 92%, 50% 100%, 42% 92%, 31% 97%, 25% 87%, 13% 88%, 12% 76%, 2% 71%, 6% 59%, 0 50%, 6% 41%, 2% 29%, 12% 24%, 13% 12%, 25% 13%, 31% 3%, 42% 8%); padding: 0 .8em; overflow-wrap: normal; }
 .piece[data-what='shape'] { aspect-ratio: 1; background: var(--tone); }
 .piece[data-what='shape'][data-shape='round'] { border-radius: 50%; }

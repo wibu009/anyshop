@@ -15,10 +15,8 @@ test('somebody in a hurry and somebody who likes to play both get their shop', a
   // Two clicks: a look and a start page.
   await page.getByRole('button', { name: 'Playroom' }).click()
   await page.getByRole('button', { name: 'Pages', exact: true }).click()
-  await expect(async () => {
-    if (!(await page.getByRole('button', { name: /^Playground/ }).isVisible())) await page.getByText('Start from a ready page').click()
-    await page.getByRole('button', { name: /^Playground/ }).click({ timeout: 1000 })
-  }).toPass()
+  await page.getByRole('button', { name: 'Start from a ready page' }).click()
+  await page.getByRole('button', { name: 'Playground', exact: true }).click()
   await expect(shop.getByText('New every week')).toBeVisible()
 
   // A sticker follows the mouse, and the form knows where it is. Every run drags it to another place, so there is always

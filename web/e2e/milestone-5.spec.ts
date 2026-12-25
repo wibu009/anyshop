@@ -147,7 +147,7 @@ test('an AI agent designs the shop, a person publishes it, and only then visitor
   await expect(preview.locator('body')).toBeVisible()
 
   await page.getByRole('button', { name: 'Pages', exact: true }).click()
-  await page.getByText('Add a block').click()
+  await page.getByRole('button', { name: 'Add a block', exact: true }).click()
   await page.getByRole('button', { name: 'Text', exact: true }).click()
   await page.getByLabel('Title', { exact: true }).fill(heading)
   await expect(preview.getByRole('heading', { name: heading })).toBeVisible()
@@ -158,8 +158,8 @@ test('an AI agent designs the shop, a person publishes it, and only then visitor
   await expect(preview.getByRole('heading', { name: heading })).toBeVisible()
 
   // Undo closes the block, because the blocks may be in another order.
-  await page.getByText('Add a block').click()
-  await page.getByRole('button', { name: 'Opening', exact: true }).click()
+  await page.getByRole('button', { name: 'Add a block', exact: true }).click()
+  await page.getByRole('button', { name: 'Welcome', exact: true }).click()
   await page.getByLabel('Second button', { exact: true }).fill(`Second ${heading}`)
 
   // Another page of the menu does not cost the work.
@@ -172,8 +172,7 @@ test('an AI agent designs the shop, a person publishes it, and only then visitor
   // Links work in the preview, and a click then edits the page that is on the screen.
   await preview.getByRole('banner').getByRole('link', { name: 'Help' }).click()
   await preview.locator('.block').first().click()
-  await expect(page.getByLabel('Page', { exact: true })).toHaveCount(0)
-  await page.getByRole('button', { name: 'All blocks' }).click()
+  await expect(page.getByRole('button', { name: 'All blocks' })).toBeVisible()
   await expect(page.getByLabel('Page', { exact: true })).toHaveValue('help')
 
   const visitor = await (await browser.newContext()).newPage()

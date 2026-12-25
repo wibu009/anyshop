@@ -12,6 +12,7 @@ import { lettersOn } from '../color'
 import { rememberProduct } from '../known-products'
 import { Link } from '../router'
 import { useShop } from '../shop-context'
+import { editable } from '../preview'
 import { prepareTransition } from '../transition'
 import type { Block, BlockItem, PageImage, ProductList } from '../types'
 import { useLoad } from '../../shared/hooks/use-load'
@@ -33,15 +34,15 @@ function Title({ block, isFirst }: { block: Block; isFirst: boolean }) {
   const Heading = isFirst ? 'h1' : 'h2'
   return (
     <Heading>
-      <span>{title}</span>
+      <span {...editable('title')}>{title}</span>
     </Heading>
   )
 }
 
-function ButtonLink({ label, href, second }: { label: string; href: string; second?: boolean }) {
+function ButtonLink({ label, href, second, field = 'button' }: { label: string; href: string; second?: boolean; field?: string }) {
   if (!label) return null
   return (
-    <Link className={second ? 'button second' : 'button'} href={href || '/products'}>
+    <Link className={second ? 'button second' : 'button'} href={href || '/products'} {...editable(field)}>
       {label}
     </Link>
   )
@@ -81,14 +82,14 @@ function Hero({ block, describe, isFirst }: Props) {
   return (
     <div className="hero" data-layout={text(block, 'layout')} data-height={text(block, 'height')} data-image={Boolean(block.image)} data-products={showsProducts}>
       <div className="hero-text">
-        {text(block, 'eyebrow') && <p className="eyebrow">{text(block, 'eyebrow')}</p>}
+        {text(block, 'eyebrow') && <p className="eyebrow" {...editable('eyebrow')}>{text(block, 'eyebrow')}</p>}
         <Heading>
-          <span>{text(block, 'title')}</span>
+          <span {...editable('title')}>{text(block, 'title')}</span>
         </Heading>
-        {text(block, 'text') && <p className="lead">{text(block, 'text')}</p>}
+        {text(block, 'text') && <p className="lead" {...editable('text')}>{text(block, 'text')}</p>}
         <div className="actions">
           <ButtonLink label={text(block, 'button')} href={text(block, 'link')} />
-          <ButtonLink label={text(block, 'button2')} href={text(block, 'link2')} second />
+          <ButtonLink label={text(block, 'button2')} href={text(block, 'link2')} second field="button2" />
         </div>
       </div>
       {block.layout !== 'type' && <Picture id={block.image} text={describe(block.image)} />}
@@ -111,7 +112,7 @@ function Products({ block, isFirst }: Props) {
       <div className="title-row">
         <Title block={block} isFirst={isFirst} />
         {text(block, 'button') && (
-          <Link className="more" href={kind ? `/products?kind=${kind}` : '/products'}>
+          <Link className="more" href={kind ? `/products?kind=${kind}` : '/products'} {...editable('button')}>
             {text(block, 'button')}
           </Link>
         )}
@@ -205,7 +206,7 @@ function Points({ block, isFirst }: Props) {
           <li key={i}>
             {item.icon === 'none' ? <span className="number">{i + 1}</span> : <Icon name={item.icon ?? 'check'} />}
             <div>
-              <h3>{item.title}</h3>
+              <h3 {...editable(`items.${i}.title`)}>{item.title}</h3>
               <RichText text={item.text ?? ''} />
             </div>
           </li>
@@ -325,7 +326,7 @@ function Countdown({ block, isFirst }: Props) {
     <div className="countdown" data-layout={text(block, 'layout')}>
       <div>
         <Title block={block} isFirst={isFirst} />
-        {text(block, 'text') && <p>{text(block, 'text')}</p>}
+        {text(block, 'text') && <p {...editable('text')}>{text(block, 'text')}</p>}
       </div>
       <Clock block={block} seconds={seconds} />
       <ButtonLink label={text(block, 'button')} href={text(block, 'link')} />
@@ -337,18 +338,18 @@ function Prices({ block, isFirst }: Props) {
   return (
     <div className="prices" data-layout={text(block, 'layout')} data-columns={text(block, 'columns')}>
       <Title block={block} isFirst={isFirst} />
-      {text(block, 'text') && <p>{text(block, 'text')}</p>}
+      {text(block, 'text') && <p {...editable('text')}>{text(block, 'text')}</p>}
       <ul>
         {(block.items ?? []).map((item, i) =>
           item.isGroup ? (
             <li key={i} className="price-group">
-              <h3>{item.name}</h3>
+              <h3 {...editable(`items.${i}.name`)}>{item.name}</h3>
               {item.detail && <small>{item.detail}</small>}
             </li>
           ) : (
             <li key={i}>
-              <span>{item.name}</span>
-              <span className="price">{item.price}</span>
+              <span {...editable(`items.${i}.name`)}>{item.name}</span>
+              <span className="price" {...editable(`items.${i}.price`)}>{item.price}</span>
               {item.detail && <small>{item.detail}</small>}
             </li>
           ),
@@ -369,8 +370,8 @@ function Steps({ block, describe, isFirst }: Props) {
               {i + 1}
             </span>
             <div>
-              <h3>{item.title}</h3>
-              {item.text && <p>{item.text}</p>}
+              <h3 {...editable(`items.${i}.title`)}>{item.title}</h3>
+              {item.text && <p {...editable(`items.${i}.text`)}>{item.text}</p>}
             </div>
             <Picture id={item.image} text={describe(item.image)} />
           </li>
@@ -440,7 +441,7 @@ const views: Record<string, (props: Props) => ReactNode> = {
       <div className="questions">
         {(block.items ?? []).map((item, i) => (
           <details key={i}>
-            <summary>{item.question}</summary>
+            <summary {...editable(`items.${i}.question`)}>{item.question}</summary>
             <RichText text={item.answer ?? ''} />
           </details>
         ))}
@@ -456,7 +457,7 @@ const views: Record<string, (props: Props) => ReactNode> = {
     >
       <div>
         <Title block={block} isFirst={isFirst} />
-        {text(block, 'text') && <p>{text(block, 'text')}</p>}
+        {text(block, 'text') && <p {...editable('text')}>{text(block, 'text')}</p>}
         <ButtonLink label={text(block, 'button')} href={text(block, 'link')} />
       </div>
     </div>
