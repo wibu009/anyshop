@@ -2755,6 +2755,10 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("needs_look");
 
+                    b.Property<DateTimeOffset?>("NewsFrom")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("news_from");
+
                     b.Property<string>("Note")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")

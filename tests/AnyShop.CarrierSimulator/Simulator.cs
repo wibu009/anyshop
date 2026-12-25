@@ -43,6 +43,9 @@ public sealed class Simulator
     /// <summary>A booking arrives, and the carrier works on it until this is finished.</summary>
     public Task? Hold { get; set; }
 
+    /// <summary>The carrier says where the next parcel is, but its answer is slow and arrives when this is finished.</summary>
+    public Task? HoldNextAnswer { get; set; }
+
     /// <summary>No answer at all, as if the carrier were away.</summary>
     public bool IsAway { get; set; }
 

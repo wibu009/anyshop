@@ -1,17 +1,25 @@
+using AnyShop.Common.Application.Outbox;
+
 namespace AnyShop.Modules.Orders.Application.Online.Messages;
 
 /// <summary>
-/// One message at a time, and none for a minute after the mail server did not answer. The same workers also call carriers
+/// A few messages at a time, and none for a minute after the mail server did not answer. The same lanes also call carriers
 /// and payment gateways, and those must not wait for a mail server that is away.
 /// </summary>
-internal sealed class MailLane(TimeProvider clock) : IDisposable
+internal sealed class MailLane(TimeProvider clock) : IOutboxGate, IDisposable
 {
-    public static readonly TimeSpan Rest = TimeSpan.FromMinutes(1);
-    private static readonly TimeSpan Turn = TimeSpan.FromSeconds(3);
-    private readonly SemaphoreSlim _lane = new(1);
+    /// <summary>Mail providers do not like more connections of one sender either.</summary>
+    private const int AtOnce = 3;
+    private static readonly TimeSpan Rest = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan Turn = TimeSpan.FromSeconds(1);
+    private readonly SemaphoreSlim _lane = new(AtOnce);
     private DateTimeOffset _closedUntil;
 
-    /// <returns>How long to wait, if somebody else is sending or the mail server rests. Whoever enters has to leave.</returns>
+    public string Kind => CustomerMail.Work;
+
+    public bool IsOpen => _lane.CurrentCount > 0 && clock.GetUtcNow() >= _closedUntil;
+
+    /// <returns>How long to wait, if too many are sending or the mail server rests. Whoever enters has to leave.</returns>
     public TimeSpan? TryEnter()
     {
         if (!_lane.Wait(0))
@@ -32,7 +40,11 @@ internal sealed class MailLane(TimeProvider clock) : IDisposable
     /// <param name="isAway">No message goes out at the moment.</param>
     public void Leave(bool isAway)
     {
-        _closedUntil = isAway ? clock.GetUtcNow() + Rest : default;
+        if (isAway)
+        {
+            _closedUntil = clock.GetUtcNow() + Rest;
+        }
+
         _lane.Release();
     }
 

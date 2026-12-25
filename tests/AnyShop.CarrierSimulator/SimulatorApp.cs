@@ -101,7 +101,17 @@ public static class SimulatorApp
 
             return Ghn(new JsonObject { ["order_code"] = parcel.Code, ["fee"] = new JsonObject { ["main_service"] = parcel.Fee }, ["total_fee"] = parcel.Fee, ["expected_delivery_time"] = InDays(2) });
         });
-        api.MapGet("/v2/shipping-order/detail", (string order_code, Simulator all) => GhnDetail(all.Parcels.GetValueOrDefault(order_code)));
+        api.MapGet("/v2/shipping-order/detail", async (string order_code, Simulator all) =>
+        {
+            var answer = GhnDetail(all.Parcels.GetValueOrDefault(order_code));
+            if (all.HoldNextAnswer is { } hold)
+            {
+                all.HoldNextAnswer = null;
+                await hold;
+            }
+
+            return answer;
+        });
         api.MapGet("/v2/shipping-order/detail-by-client-code", (string client_order_code, Simulator all) => GhnDetail(all.Parcels.Values.FirstOrDefault(p => p.Carrier == "ghn" && p.Reference == client_order_code)));
         api.MapPost("/v2/switch-status/cancel", async (HttpContext context, Simulator all) =>
         {

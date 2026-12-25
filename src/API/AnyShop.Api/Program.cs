@@ -45,7 +45,7 @@ if (identity.AiAgentAccounts && !builder.Environment.IsDevelopment())
 var connectionString = builder.Configuration.GetConnectionString("AnyShop")
     ?? throw new InvalidOperationException("Set the connection string ConnectionStrings:AnyShop.");
 builder.Services.AddAnyShopDatabase(connectionString,
-    builder.Configuration["Secrets:Key"] ?? (builder.Environment.IsDevelopment() ? DevelopmentSecrets.LoadOrCreateKey() : null));
+    builder.Configuration["Secrets:Key"] ?? (builder.Environment.IsDevelopment() ? DevelopmentSecrets.LoadOrCreateKey() : null), builder.Configuration.GetValue<int?>("Outbox:Lanes"));
 builder.Services.AddSingleton(Currency.FromCode(builder.Configuration["Shop:Currency"]));
 var webUrl = builder.Configuration.GetValue<Uri>("Shop:WebUrl")
     ?? throw new InvalidOperationException("Set Shop:WebUrl to the address of the web app.");

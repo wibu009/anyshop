@@ -1,5 +1,6 @@
 using AnyShop.Common.Infrastructure;
 using AnyShop.Common.Infrastructure.Data;
+using AnyShop.Common.Infrastructure.Outbox;
 using AnyShop.Modules.Accounting.Infrastructure;
 using AnyShop.Modules.Catalog.Infrastructure;
 using AnyShop.Modules.Configuration.Infrastructure;
@@ -29,8 +30,9 @@ internal static class DatabaseExtensions
         typeof(StorefrontModule).Assembly,
     ];
 
-    public static IServiceCollection AddAnyShopDatabase(this IServiceCollection services, string connectionString, string? secretKey) =>
-        services.AddCommonInfrastructure(options => Configure(options, connectionString), options => Configure(options, SideOf(connectionString)), secretKey, Mappings);
+    public static IServiceCollection AddAnyShopDatabase(this IServiceCollection services, string connectionString, string? secretKey, int? outboxLanes) =>
+        services.AddCommonInfrastructure(options => Configure(options, connectionString), options => Configure(options, SideOf(connectionString)), secretKey,
+            OutboxOptions.Default with { Lanes = Math.Clamp(outboxLanes ?? OutboxOptions.Default.Lanes, OutboxOptions.FewestLanes, 64) }, Mappings);
 
     /// <summary>Another name makes another pool.</summary>
     private static string SideOf(string connectionString) =>

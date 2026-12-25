@@ -29,7 +29,7 @@ openssl rand -base64 32
 
 In the portal of VNPAY, enter the address from the page "Payment gateways" as the IPN URL. It must be reachable from the internet over HTTPS. The addresses that the server calls can be changed with `Gateways__Vnpay__Sandbox`, `Gateways__Vnpay__LivePage` and `Gateways__Vnpay__LiveApi`. Compare the last two with what VNPAY gives you before you go live.
 
-A message of a gateway that did not arrive is no problem: the server asks by itself after 2 minutes. `outbox_messages` shows such work. A row without `done_at` and with many `attempts` needs a look, and `last_error` says what kind of error it was.
+A message of a gateway that did not arrive is no problem: the server asks by itself after 2 minutes. `outbox_messages` shows such work. A row without `done_at` and with many `attempts` needs a look, and `last_error` says what kind of error it was. New work begins at once, and work of another server within 3 seconds. Each server does 8 things at the same time, most of which wait for an answer from outside. If the oldest open rows are minutes old while nothing outside is broken, raise `Outbox__Lanes` (4 to 64), or start another server. All lanes share the connections of the server to the database, so stay well below `Maximum Pool Size`. Emails have a limit of their own: each server sends 3 at the same time, whatever the number of lanes is. Finished work is deleted after 30 days.
 
 ## GHN and GHTK
 

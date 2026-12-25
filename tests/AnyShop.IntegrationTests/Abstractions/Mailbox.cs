@@ -23,6 +23,10 @@ public sealed class Mailbox : IMessageChannel, IMail
     /// <summary>Every try to reach a customer, also those that failed.</summary>
     public int Tries;
 
+    /// <summary>How many were on their way at the same time, at most.</summary>
+    public int MostAtOnce;
+    private int _now;
+
     /// <summary>To the owner.</summary>
     public ConcurrentQueue<Mail> Mails { get; } = [];
     public ConcurrentQueue<Mail> ToCustomers { get; } = [];
@@ -43,7 +47,9 @@ public sealed class Mailbox : IMessageChannel, IMail
     public async Task<MailOutcome> SendAsync(string recipient, string senderName, string subject, string body, CancellationToken ct)
     {
         Interlocked.Increment(ref Tries);
+        MostAtOnce = Math.Max(MostAtOnce, Interlocked.Increment(ref _now));
         await (Hold ?? Task.CompletedTask);
+        Interlocked.Decrement(ref _now);
         if (Outcome == MailOutcome.Sent)
         {
             ToCustomers.Enqueue(new Mail(recipient, subject, body));

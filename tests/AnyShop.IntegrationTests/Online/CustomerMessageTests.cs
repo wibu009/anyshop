@@ -194,6 +194,58 @@ public sealed class CustomerMessageTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Three_go_out_at_once_and_the_limit_of_an_address_still_holds()
+    {
+        for (var i = 0; i < 24; i++)
+        {
+            await PlaceAsync();
+        }
+
+        var hold = new TaskCompletionSource();
+        Mailbox.Hold = hold.Task;
+        // As many lanes as a server has, and every message waits until all of them are busy.
+        var lanes = Enumerable.Range(0, 8).Select(_ => Task.Run(_shop.RunOutboxAsync, TestContext.Current.CancellationToken)).ToList();
+        while (Mailbox.Tries < 3)
+        {
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        }
+
+        hold.SetResult();
+        await Task.WhenAll(lanes);
+        for (var i = 0; i < 5; i++)
+        {
+            _shop.Factory.Clock.Skip(TimeSpan.FromSeconds(5));
+            await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(_shop.RunOutboxAsync, TestContext.Current.CancellationToken)));
+        }
+
+        Assert.Equal((3, 20), (Mailbox.MostAtOnce, Mailbox.ToCustomers.Count));
+        Assert.Equal(4, await _shop.CountAsync("customer_messages", "status = 'Skipped'"));
+    }
+
+    [Fact]
+    public async Task The_second_message_of_an_order_waits_for_the_first_one_and_not_long()
+    {
+        var order = await PlaceAsync();
+        await _shop.PostAsync($"/api/online-orders/{order.Id}/cancel", new { reason = "Test" });
+        var hold = new TaskCompletionSource();
+        Mailbox.Hold = hold.Task;
+        var first = Task.Run(_shop.RunOutboxAsync, TestContext.Current.CancellationToken);
+        while (Mailbox.Tries == 0)
+        {
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        }
+
+        // There is room for it, but it would arrive first.
+        await _shop.RunOutboxAsync();
+        Assert.Equal(1, Mailbox.Tries);
+        hold.SetResult();
+        await first;
+        _shop.Factory.Clock.Skip(TimeSpan.FromSeconds(10));
+        await _shop.RunOutboxAsync();
+        Assert.EndsWith("was cancelled", Mailbox.ToCustomers.ElementAt(1).Subject, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task What_was_undone_is_never_told()
     {
         // The order is saved, and only then the goods turn out to be missing.
