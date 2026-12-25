@@ -3,6 +3,7 @@ using AnyShop.Common.Application;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Catalog.Contracts;
+using AnyShop.Modules.Inventory.Application.Stock;
 using AnyShop.Modules.Inventory.Contracts;
 using AnyShop.Modules.Inventory.Domain.Stock;
 
@@ -12,7 +13,7 @@ namespace AnyShop.Modules.Inventory.Application;
 /// Moves goods in and out, and keeps the levels, the units, the ledger and the average cost in step. Every
 /// operation has locked the variants before it comes here. The caller saves the changes.
 /// </summary>
-internal sealed class StockKeeper(IStockRepository stock, ICatalog catalog, ICurrentActor currentActor, TimeProvider clock)
+internal sealed class StockKeeper(IStockRepository stock, ICatalog catalog, Batches batches, ICurrentActor currentActor, TimeProvider clock)
 {
     /// <summary>Takes goods out. Refused if there is not enough (rule 3.4).</summary>
     /// <param name="unitStatus">What pieces with a serial number become.</param>
@@ -25,6 +26,8 @@ internal sealed class StockKeeper(IStockRepository stock, ICatalog catalog, ICur
         lines = OnlyStocked(lines);
         var levels = await GetLevelsAsync(lines, ct);
         var units = await GetUnitsAsync(lines, ct);
+        var shelf = await batches.OpenAsync(lines, ct, locationId);
+        var isSale = reason == MovementReason.Sale;
         foreach (var line in lines)
         {
             if (line.UnitId is { } unitId && !units[unitId].TryLeave(locationId, unitStatus, unitStatus == UnitStatus.Sold ? sourceId : null))
@@ -33,12 +36,30 @@ internal sealed class StockKeeper(IStockRepository stock, ICatalog catalog, ICur
             }
 
             var level = levels.SingleOrDefault(l => l.VariantId == line.Variant.Id && l.LocationId == locationId);
-            if (level?.TryRemove(line.Quantity, leaveReserved) != true)
+            // Nobody sells what has expired (rule 2.16). An order that holds goods can never get those either.
+            var expired = line.Variant.HasBatches ? shelf.ExpiredAt(line.Variant.Id, locationId) : 0;
+            var free = Math.Max(0, ((leaveReserved ? level?.Available : level?.OnHand) ?? 0) - expired)
+                + (line.BatchId is { } batchId ? shelf.ExpiredIn(batchId, locationId) : isSale && line.GoneSince is null ? 0 : expired);
+            if (free < line.Quantity || level?.TryRemove(line.Quantity, leaveReserved: false) != true)
             {
-                return StockErrors.Insufficient(line.Variant.Label, line.Variant.Sku, Math.Max(0, (leaveReserved ? level?.Available : level?.OnHand) ?? 0), line.Quantity);
+                return StockErrors.Insufficient(line.Variant.Label, line.Variant.Sku, free, line.Quantity, isSale ? expired : 0);
             }
 
-            Record(line, locationId, -line.Quantity, reason, sourceId, actor);
+            if (!line.Variant.HasBatches)
+            {
+                Record(line, locationId, -line.Quantity, reason, sourceId, actor);
+                continue;
+            }
+
+            if (shelf.Take(line, locationId, alsoExpired: !isSale) is not { } parts)
+            {
+                return StockErrors.NotInBatch(line.Variant.Label, line.Quantity);
+            }
+
+            foreach (var (batch, quantity) in parts)
+            {
+                Record(line, locationId, -quantity, reason, sourceId, actor, batch.Id);
+            }
         }
 
         return Result.Success;
@@ -52,6 +73,7 @@ internal sealed class StockKeeper(IStockRepository stock, ICatalog catalog, ICur
         lines = OnlyStocked(lines);
         var levels = (await GetLevelsAsync(lines, ct)).ToList();
         var units = await GetUnitsAsync(lines, ct);
+        var shelf = await batches.OpenAsync(lines, ct, locationId);
         var problems = new List<string>();
         foreach (var line in lines)
         {
@@ -71,7 +93,11 @@ internal sealed class StockKeeper(IStockRepository stock, ICatalog catalog, ICur
             }
 
             level.RemoveInAnyCase(line.Quantity);
-            Record(line, locationId, -line.Quantity, MovementReason.Sale, orderId, actor);
+            foreach (var (batchId, quantity) in line.Variant.HasBatches ? (await shelf.TakeInAnyCaseAsync(line, locationId, ct)).Select(p => ((Guid?)p.Batch.Id, p.Quantity)) : [(null, line.Quantity)])
+            {
+                Record(line, locationId, -quantity, MovementReason.Sale, orderId, actor, batchId);
+            }
+
             if (level.OnHand < 0)
             {
                 problems.Add($"{line.Variant.Label}: the stock is {DecimalText.Format(level.OnHand)} now. Count it.");
@@ -93,6 +119,7 @@ internal sealed class StockKeeper(IStockRepository stock, ICatalog catalog, ICur
     {
         var levels = (await GetLevelsAsync(lines, ct)).ToList();
         var units = await GetUnitsAsync(lines, ct);
+        var shelf = await batches.OpenAsync(lines, ct, fromId, toId);
         foreach (var line in lines)
         {
             if (line.UnitId is { } unitId && !units[unitId].TryMove(fromId, toId))
@@ -101,9 +128,11 @@ internal sealed class StockKeeper(IStockRepository stock, ICatalog catalog, ICur
             }
 
             var from = levels.SingleOrDefault(l => l.VariantId == line.Variant.Id && l.LocationId == fromId);
-            if (from?.TryRemove(line.Quantity, leaveReserved: true) != true)
+            // What arrives says its batch, also if it expired on the way.
+            var expired = line.Variant.HasBatches && line.BatchId is null ? shelf.ExpiredAt(line.Variant.Id, fromId) : 0;
+            if (from?.TryRemove(line.Quantity, leaveReserved: true, expired) != true)
             {
-                return StockErrors.Insufficient(line.Variant.Label, line.Variant.Sku, Math.Max(0, from?.Available ?? 0), line.Quantity);
+                return StockErrors.Insufficient(line.Variant.Label, line.Variant.Sku, Math.Max(0, (from?.Available ?? 0) - expired), line.Quantity, expired);
             }
 
             var to = levels.SingleOrDefault(l => l.VariantId == line.Variant.Id && l.LocationId == toId);
@@ -115,8 +144,26 @@ internal sealed class StockKeeper(IStockRepository stock, ICatalog catalog, ICur
             }
 
             to.Add(line.Quantity);
-            Record(line, fromId, -line.Quantity, MovementReason.Transfer, sourceId);
-            Record(line, toId, line.Quantity, MovementReason.Transfer, sourceId);
+            if (!line.Variant.HasBatches)
+            {
+                Record(line, fromId, -line.Quantity, MovementReason.Transfer, sourceId);
+                Record(line, toId, line.Quantity, MovementReason.Transfer, sourceId);
+                continue;
+            }
+
+            if (shelf.Take(line, fromId, alsoExpired: false) is not { } parts)
+            {
+                return StockErrors.NotInBatch(line.Variant.Label, line.Quantity);
+            }
+
+            foreach (var (batch, quantity) in parts)
+            {
+                Record(line, fromId, -quantity, MovementReason.Transfer, sourceId, batchId: batch.Id);
+                foreach (var (arrived, part) in await shelf.PutAsync(line with { Quantity = quantity, Lot = new Lot(batch.Code, batch.ExpiresOn) }, toId, ct))
+                {
+                    Record(line, toId, part, MovementReason.Transfer, sourceId, batchId: arrived.Id);
+                }
+            }
         }
 
         return Result.Success;
@@ -128,6 +175,7 @@ internal sealed class StockKeeper(IStockRepository stock, ICatalog catalog, ICur
     {
         lines = OnlyStocked(lines);
         var levels = (await GetLevelsAsync(lines, ct)).ToList();
+        var shelf = await batches.OpenAsync(lines, ct, locationId);
         var averages = lines.Select(l => l.Variant).DistinctBy(v => v.Id).ToDictionary(v => v.Id, v => v.AverageCost);
         foreach (var line in lines)
         {
@@ -149,7 +197,10 @@ internal sealed class StockKeeper(IStockRepository stock, ICatalog catalog, ICur
             }
 
             level.Add(line.Quantity);
-            Record(line, locationId, line.Quantity, reason, sourceId);
+            foreach (var (batchId, quantity) in line.Variant.HasBatches ? (await shelf.PutAsync(line, locationId, ct)).Select(p => ((Guid?)p.Batch.Id, p.Quantity)) : [(null, line.Quantity)])
+            {
+                Record(line, locationId, quantity, reason, sourceId, batchId: batchId);
+            }
         }
     }
 
@@ -165,7 +216,7 @@ internal sealed class StockKeeper(IStockRepository stock, ICatalog catalog, ICur
     /// <summary>What is made when somebody orders it never was in the stock, so a sale or a return moves nothing (rule 2.13).</summary>
     private static List<StockLine> OnlyStocked(IReadOnlyCollection<StockLine> lines) => [.. lines.Where(l => l.Variant.HasStock)];
 
-    private void Record(StockLine line, Guid locationId, decimal quantity, MovementReason reason, Guid sourceId, Actor? actor = null)
+    private void Record(StockLine line, Guid locationId, decimal quantity, MovementReason reason, Guid sourceId, Actor? actor = null, Guid? batchId = null)
     {
         if (line.Variant.HasSerials != line.UnitId is not null)
         {
@@ -173,7 +224,12 @@ internal sealed class StockKeeper(IStockRepository stock, ICatalog catalog, ICur
             throw new InvalidOperationException($"{line.Variant.Sku} must move {(line.Variant.HasSerials ? "piece by piece" : "without pieces")}.");
         }
 
+        if (line.Variant.HasBatches != batchId is not null)
+        {
+            throw new InvalidOperationException($"{line.Variant.Sku} must move {(line.Variant.HasBatches ? "with its batch" : "without a batch")}.");
+        }
+
         stock.Add(StockMovement.Create(
-            line.Variant.Id, locationId, line.UnitId, quantity, line.UnitCost, reason, sourceId, actor ?? currentActor.Get(), clock.GetUtcNow()));
+            line.Variant.Id, locationId, line.UnitId, quantity, line.UnitCost, reason, sourceId, actor ?? currentActor.Get(), clock.GetUtcNow(), batchId));
     }
 }

@@ -27,7 +27,7 @@ internal sealed class GoodsBook(IReadDb db, ICatalog catalog, Currency currency)
         [
             .. receipts.Select(r => new BookLine(Book.Purchases, r.CreatedAt, r.SupplierReference ?? "", "Receipt", $"Goods received, {r.Lines.Count} products")
             {
-                // The same way of rounding as below, so both books have the same amount.
+                // The same way of rounding as below. Goods of one line that went into two batches can differ by the smallest unit (rule 11.5).
                 Partner = Supplier(r.SupplierId), Net = r.Lines.Sum(l => currency.Round(l.Quantity * l.UnitCost)),
             }),
             .. returns.Select(r => new BookLine(Book.Purchases, r.CreatedAt, "", "Return", $"Goods sent back, {r.Lines.Count} products") { Partner = Supplier(r.SupplierId), Net = -r.Credit }),

@@ -73,7 +73,7 @@ internal sealed class SaveRecipeCommandHandler(IRecipeRepository recipes, IProdu
                 return ProductErrors.VariantInRequestNotFound;
             }
 
-            if (ingredient.Product.Type.TrackingMode != TrackingMode.Quantity)
+            if (ingredient.Product.Type.TrackingMode is not (TrackingMode.Quantity or TrackingMode.Batch))
             {
                 return RecipeErrors.NotAnIngredient(ingredient.Product.Name);
             }

@@ -78,6 +78,7 @@ public interface IInventory
     Task<Result> IssueReservedAsync(Guid orderId, Guid locationId, IReadOnlyCollection<StockLine> lines, CancellationToken ct, Actor? actor = null);
 
     /// <summary>Puts returned goods back into stock at their original cost, unless they are damaged (rules 4.4 and 7.2).</summary>
+    /// <param name="earlierReturnIds">The other returns of this order, because each piece goes back into the batch that it came from.</param>
     Task<Result> TakeBackAsync(
-        Guid returnId, Guid orderId, Guid locationId, IReadOnlyCollection<TakenBackLine> lines, CancellationToken ct);
+        Guid returnId, Guid orderId, IReadOnlyCollection<Guid> earlierReturnIds, Guid locationId, IReadOnlyCollection<TakenBackLine> lines, CancellationToken ct);
 }

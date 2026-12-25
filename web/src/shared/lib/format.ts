@@ -75,6 +75,8 @@ export const formatSheetTime = (value: string) =>
 
 export const shopDecimals = () => shop.currencyDecimals
 
+/** With the year, such as on a box. */
+export const formatDate = (day: string) => formatDay(day, { day: 'numeric', month: 'short', year: 'numeric' })
 export const formatDay = (day: string, options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', weekday: 'short' }) =>
   new Intl.DateTimeFormat(language, { ...options, timeZone: 'UTC' }).format(new Date(`${day}T00:00:00Z`))
 

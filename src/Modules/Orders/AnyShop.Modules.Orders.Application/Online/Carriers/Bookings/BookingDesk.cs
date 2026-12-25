@@ -260,7 +260,7 @@ internal sealed class BookingDesk(
             return handedOver.Error;
         }
 
-        var taken = await desk.TakeOutAsync(order, ct, actor);
+        var taken = await desk.TakeOutAsync(order, ct, actor, booking.CreatedAt);
         if (!taken.IsSuccess)
         {
             return taken.Error;

@@ -26,12 +26,14 @@ internal sealed class ReceiveGoodsCommandValidator(Currency currency) : IValidat
 
         // Pieces with serial numbers may have different costs, so such a product can have several lines.
         var counted = lines.Where(l => l.Serials is null).ToList();
-        checks.That(counted.DistinctBy(l => l.VariantId).Count() == counted.Count, "lines", "A product appears twice.");
+        checks.That(counted.DistinctBy(l => (l.VariantId, l.Batch?.Trim(), l.ExpiresOn)).Count() == counted.Count, "lines", "A product appears twice.");
         var serials = lines.Where(l => l.Serials is not null).SelectMany(l => l.Serials!.Select(s => (l.VariantId, SerialNumber.Clean(s)))).ToList();
         checks.That(serials.Count <= MaxSerials, "lines", $"A receipt can have at most {MaxSerials} serial numbers.");
         checks.That(serials.Distinct().Count() == serials.Count, "lines", "A serial number appears twice.");
         foreach (var (index, line) in lines.Index())
         {
+            checks.OptionalText(line.Batch, $"lines.{index}.batch", "The batch", 50);
+            checks.That(line.ExpiresOn is null or { Year: >= 2000 and <= 2200 }, $"lines.{index}.expiresOn", "This is not a date on a box.");
             if (line.TotalCost is null)
             {
                 currency.CheckUnitAmount(checks, line.UnitCost, $"lines.{index}.unitCost", "Unit cost");

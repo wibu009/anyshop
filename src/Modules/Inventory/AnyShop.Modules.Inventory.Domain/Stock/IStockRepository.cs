@@ -22,6 +22,20 @@ public interface IStockRepository
     /// <summary>What moved at the location after the given ledger entry.</summary>
     Task<IReadOnlyList<StockMovement>> GetMovementsAfterAsync(Guid variantId, Guid locationId, long movementId, CancellationToken ct);
 
+    /// <summary>
+    /// The batches of the variants at these locations that are not empty, or still good. A product can have thousands of old,
+    /// empty ones. Lock the variants before changing one.
+    /// </summary>
+    Task<IReadOnlyList<StockBatch>> GetBatchesAsync(IReadOnlyCollection<Guid> variantIds, IReadOnlyCollection<Guid> locationIds, DateOnly today, CancellationToken ct);
+
+    Task<IReadOnlyDictionary<Guid, StockBatch>> GetBatchesAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct);
+
+    /// <summary>One batch, also if it is empty. Lock the variant before changing it.</summary>
+    Task<StockBatch?> FindBatchAsync(Guid variantId, Guid locationId, string code, DateOnly expiresOn, CancellationToken ct);
+
+    /// <summary>What moved because of these orders, returns or transfers.</summary>
+    Task<IReadOnlyList<StockMovement>> GetMovementsOfAsync(IReadOnlyCollection<Guid> sourceIds, IReadOnlyCollection<Guid> variantIds, CancellationToken ct);
+
     /// <summary>What an order holds now.</summary>
     Task<IReadOnlyList<StockReservation>> GetActiveReservationsAsync(Guid orderId, CancellationToken ct);
 
@@ -30,6 +44,7 @@ public interface IStockRepository
 
     void Add(StockLevel level);
     void Add(StockUnit unit);
+    void Add(StockBatch batch);
     void Add(StockMovement movement);
     void Add(StockReservation reservation);
 }

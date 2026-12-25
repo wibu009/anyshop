@@ -30,7 +30,10 @@ internal sealed class GetStockMovementsQueryHandler(IReadDb db, IActorNames acto
 
         var page = await movements.OrderByDescending(m => m.Id).Take(PageSize).ToListAsync(ct);
         var names = await actorNames.LoadAsync(page.Select(m => m.Actor), ct);
+        var batchIds = page.Where(m => m.BatchId is not null).Select(m => m.BatchId!.Value).Distinct().ToList();
+        var batches = batchIds.Count == 0 ? [] : await db.Query<StockBatch>().Where(b => batchIds.Contains(b.Id)).ToDictionaryAsync(b => b.Id, ct);
         return page.ConvertAll(m => new MovementResponse(
-            m.Id, m.VariantId, m.LocationId, m.Quantity, seesCosts ? m.UnitCost : null, m.Reason.ToString(), m.SourceId, m.CreatedAt, names[m.Actor]));
+            m.Id, m.VariantId, m.LocationId, m.Quantity, seesCosts ? m.UnitCost : null, m.Reason.ToString(), m.SourceId, m.CreatedAt, names[m.Actor],
+            m.BatchId is { } id ? new BatchLabel(batches[id].Code, batches[id].ExpiresOn == DateOnly.MaxValue ? null : batches[id].ExpiresOn) : null));
     }
 }

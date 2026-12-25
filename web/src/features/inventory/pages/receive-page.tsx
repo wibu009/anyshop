@@ -20,7 +20,7 @@ interface ReceiveBody {
   supplierReference: string | null
   paidFrom?: string
   cashShiftId?: string
-  lines: { variantId: string; quantity?: string; serials?: string[]; unitCost?: string; totalCost?: string; price?: string }[]
+  lines: { variantId: string; quantity?: string; serials?: string[]; unitCost?: string; totalCost?: string; price?: string; batch?: string; expiresOn?: string }[]
 }
 
 interface Row {
@@ -30,9 +30,11 @@ interface Row {
   serials: string
   unitCost: string
   price: string
+  batch: string
+  expiresOn: string
 }
 
-const emptyRow = (id: number): Row => ({ id, variantId: '', quantity: '', serials: '', unitCost: '', price: '' })
+const emptyRow = (id: number): Row => ({ id, variantId: '', quantity: '', serials: '', unitCost: '', price: '', batch: '', expiresOn: '' })
 
 const waysToPay: Record<string, string> = { Later: t('Later: the shop owes it'), Bank: t('Paid from the bank account'), Drawer: t('Paid in cash from a drawer'), Owner: t('The owner paid it privately') }
 
@@ -77,7 +79,7 @@ export function ReceivePage() {
             unitCost: row.unitCost,
             ...(row.price && { price: row.price }),
           }
-        : { variantId: row.variantId, quantity: readQuantity(row.quantity), ...(catalog.find(row.variantId)?.isIngredient ? { totalCost: row.unitCost } : { unitCost: row.unitCost }) },
+        : { variantId: row.variantId, quantity: readQuantity(row.quantity), ...(catalog.find(row.variantId)?.hasBatches && { batch: row.batch, expiresOn: row.expiresOn }), ...(catalog.find(row.variantId)?.isIngredient ? { totalCost: row.unitCost } : { unitCost: row.unitCost }) },
     )
     void receipt.submit({ locationId, supplierId: supplierId || null, supplierReference: reference || null, ...(paidFrom && { paidFrom }), ...(paidFrom === 'Drawer' && { cashShiftId: drawer }), lines }, done)
   }
@@ -165,6 +167,16 @@ export function ReceivePage() {
                     placeholder={isDivided(item?.unit) ? formatQuantity('0', item?.unit) : undefined}
                   />
                 </Field>
+              )}
+              {item?.hasBatches && (
+                <>
+                  <Field label={t('Expires on')} error={fieldError(receipt.error, `lines.${index}.expiresOn`)}>
+                    <input type="date" value={row.expiresOn} onChange={(e) => change(row.id, { expiresOn: e.target.value })} required />
+                  </Field>
+                  <Field label={t('Batch number (optional)')} error={fieldError(receipt.error, `lines.${index}.batch`)}>
+                    <input value={row.batch} maxLength={50} onChange={(e) => change(row.id, { batch: e.target.value })} />
+                  </Field>
+                </>
               )}
               {/* Nobody knows what a gram of sugar costs, but everybody knows what the bag did. */}
               <Field label={item?.isIngredient ? t('Cost of all of it') : isDivided(item?.unit) ? t('Cost per {unit}', { unit: signOf(item?.unit) }) : t('Cost per piece')} error={fieldError(receipt.error, `lines.${index}.${item?.isIngredient ? 'totalCost' : 'unitCost'}`)}>

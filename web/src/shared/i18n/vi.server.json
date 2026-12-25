@@ -1812,5 +1812,15 @@
   "Nobody can tell which number this is. Write 1500 or 1.5 instead.": "Không thể biết đây là số nào. Hãy viết 1500 hoặc 1.5.",
   "Quantity in": "Số lượng vào",
   "Quantity out": "Số lượng ra",
-  "Unit": "Đơn vị"
+  "Unit": "Đơn vị",
+  "This batch does not exist.": "Lô hàng này không tồn tại.",
+  "This batch of \"{0}\" does not have {1} any more.": "Lô này của “{0}” không còn đủ {1}.",
+  "\"{0}\" has no batches.": "“{0}” không quản lý theo lô.",
+  "\"{0}\" needs the last day on which it may be sold.": "“{0}” cần có hạn sử dụng.",
+  "These goods have expired already. Send them back.": "Hàng này đã hết hạn. Hãy trả lại nhà cung cấp.",
+  "This is not a date on a box.": "Đây không phải ngày in trên hộp.",
+  "This product has batches with expiry dates. Import it without stock, and then use the page \"Receive goods\".": "Sản phẩm này quản lý theo lô và hạn dùng. Hãy nhập danh sách không kèm tồn kho, rồi dùng trang \"Nhập hàng\".",
+  "Batches with expiry dates": "Lô hàng có hạn dùng",
+  "There is another batch with this number and date already. Write this one off, and receive it again.": "Đã có một lô khác với số lô và hạn dùng này. Hãy hủy lô này rồi nhập lại.",
+  "Not enough stock of \"{0}\" ({1}): {2} available, {3} requested. {4} more have expired.": "Không đủ hàng “{0}” ({1}): còn {2}, cần {3}. Còn {4} đã hết hạn."
 }

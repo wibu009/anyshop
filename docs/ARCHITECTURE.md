@@ -127,6 +127,7 @@ The rules behind these tables are in [BUSINESS_RULES.md](BUSINESS_RULES.md). Tab
 | `stock_movements` | Append-only ledger: variant, location, signed quantity, reason, source, actor | Yes |
 | `stock_levels` | On-hand and reserved totals, updated with their sources | Yes |
 | `stock_reservations` | Stock held for confirmed online orders, until they leave, are cancelled or expire | M5 |
+| `stock_batches` | What is left of every batch at a location, with its expiry date. The ledger names the batch of every movement | M36 |
 | `stock_units` | One row per serial-numbered item: status, cost, own price, the order that has it | M3 |
 | `suppliers` | Name, phone, note | M3 |
 | `stock_write_offs`, `stock_write_off_lines` | Damaged and lost goods | M3 |

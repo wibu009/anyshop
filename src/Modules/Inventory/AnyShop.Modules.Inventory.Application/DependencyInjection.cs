@@ -25,6 +25,7 @@ public static class DependencyInjection
             .AddScoped<ISupplierNames, SupplierNames>()
             .AddScoped<SupplierLedger>()
             .AddScoped<IOpenDebts, SupplierLedger>()
+            .AddScoped<Batches>()
             .AddScoped<StockKeeper>()
             .AddScoped<Reservations>()
             .AddScoped<UnitDesk>()

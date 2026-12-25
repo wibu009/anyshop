@@ -114,7 +114,7 @@ internal sealed class CatalogService(IProductRepository products, IReadDb db, Sa
         return new VariantInfo(v.Id, v.Product.Name, v.Sku, v.Price, v.AverageCost, type.DescribeOptions(v.OptionValues), type.TaxRate,
             type.TrackingMode == TrackingMode.Serial, v.IsArchived, v.Product.IsOnline)
         {
-            HasStock = type.TrackingMode != TrackingMode.None, Extras = type.DescribeExtras(), IsIngredient = type.IsIngredient, Recipe = madeOf?.Of(v) ?? [],
+            HasStock = type.TrackingMode != TrackingMode.None, HasBatches = type.TrackingMode == TrackingMode.Batch, Extras = type.DescribeExtras(), IsIngredient = type.IsIngredient, Recipe = madeOf?.Of(v) ?? [],
             ExtraRecipes = madeOf?.OfExtras(v) ?? new Dictionary<string, IReadOnlyList<IngredientInfo>>(), ProductId = v.Product.Id, Kind = type.Key, Unit = type.Unit,
             Weight = v.Weight ?? (type.Unit == UnitOfMeasure.Kilogram ? 1000 : null), CounterPrice = sale.AtCounter(v.Price, type.Key, v.Product.Id), WebPrice = sale.InWebShop(v.Price, type.Key, v.Product.Id),
         };

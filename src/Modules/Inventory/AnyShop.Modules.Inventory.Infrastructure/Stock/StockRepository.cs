@@ -31,6 +31,22 @@ internal sealed class StockRepository(AnyShopDbContext db) : IStockRepository
         await db.Set<StockMovement>().AsNoTracking()
             .Where(m => m.VariantId == variantId && m.LocationId == locationId && m.Id > movementId).ToListAsync(ct);
 
+    public async Task<IReadOnlyList<StockBatch>> GetBatchesAsync(IReadOnlyCollection<Guid> variantIds, IReadOnlyCollection<Guid> locationIds, DateOnly today, CancellationToken ct)
+    {
+        var found = await db.Set<StockBatch>().Where(b => variantIds.Contains(b.VariantId) && locationIds.Contains(b.LocationId) && (b.OnHand != 0 || b.ExpiresOn >= today)).ToListAsync(ct);
+        // An earlier step of the same request may have changed or added some that are not saved yet.
+        return [.. found.Union(db.Set<StockBatch>().Local.Where(b => variantIds.Contains(b.VariantId) && locationIds.Contains(b.LocationId)))];
+    }
+
+    public async Task<IReadOnlyDictionary<Guid, StockBatch>> GetBatchesAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct) =>
+        await db.Set<StockBatch>().Where(b => ids.Contains(b.Id)).ToDictionaryAsync(b => b.Id, ct);
+
+    public Task<StockBatch?> FindBatchAsync(Guid variantId, Guid locationId, string code, DateOnly expiresOn, CancellationToken ct) =>
+        db.Set<StockBatch>().SingleOrDefaultAsync(b => b.VariantId == variantId && b.LocationId == locationId && b.Code == code && b.ExpiresOn == expiresOn, ct);
+
+    public async Task<IReadOnlyList<StockMovement>> GetMovementsOfAsync(IReadOnlyCollection<Guid> sourceIds, IReadOnlyCollection<Guid> variantIds, CancellationToken ct) =>
+        await db.Set<StockMovement>().AsNoTracking().Where(m => variantIds.Contains(m.VariantId) && sourceIds.Contains(m.SourceId)).ToListAsync(ct);
+
     public async Task<IReadOnlyList<StockReservation>> GetActiveReservationsAsync(Guid orderId, CancellationToken ct) =>
         await db.Set<StockReservation>().Where(r => r.OrderId == orderId && r.ClosedAt == null).ToListAsync(ct);
 
@@ -40,6 +56,8 @@ internal sealed class StockRepository(AnyShopDbContext db) : IStockRepository
     public void Add(StockLevel level) => db.Add(level);
 
     public void Add(StockUnit unit) => db.Add(unit);
+
+    public void Add(StockBatch batch) => db.Add(batch);
 
     public void Add(StockMovement movement) => db.Add(movement);
 

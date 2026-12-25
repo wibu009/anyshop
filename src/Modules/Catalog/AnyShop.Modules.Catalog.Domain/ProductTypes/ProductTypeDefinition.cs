@@ -51,11 +51,11 @@ public sealed record ProductTypeDefinition(
             extraGroups.Add(DefineExtras(checks, $"extras.{index}", input, extraGroups, currency));
         }
 
-        checks.That(!isIngredient || (trackingMode ?? TrackingMode.Quantity) == TrackingMode.Quantity, "isIngredient", "Ingredients are counted by quantity, such as grams or milliliters.");
+        checks.That(!isIngredient || (trackingMode ?? TrackingMode.Quantity) is TrackingMode.Quantity or TrackingMode.Batch, "isIngredient", "Ingredients are counted by quantity, such as grams or milliliters.");
         checks.That(!isIngredient || newExtras.Count == 0, "extras", "Nobody sells an ingredient, so it has no extras.");
 
         checks.That(unit is null || Enum.IsDefined(unit.Value), "unit", $"Choose what it is sold by: {string.Join(", ", Enum.GetNames<UnitOfMeasure>())}.");
-        checks.That((unit ?? UnitOfMeasure.Piece) == UnitOfMeasure.Piece || (trackingMode ?? TrackingMode.Quantity) == TrackingMode.Quantity, "unit", "Only goods that are counted by quantity can be sold by weight, length or volume.");
+        checks.That((unit ?? UnitOfMeasure.Piece) == UnitOfMeasure.Piece || (trackingMode ?? TrackingMode.Quantity) is TrackingMode.Quantity or TrackingMode.Batch, "unit", "Only goods that are counted by quantity can be sold by weight, length or volume.");
         checks.That((unit ?? UnitOfMeasure.Piece) == UnitOfMeasure.Piece || newExtras.Count == 0, "extras", "Extras belong to one piece, so goods that are sold by weight, length or volume have none.");
 
         return checks.Error is { } error

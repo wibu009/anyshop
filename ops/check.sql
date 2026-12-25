@@ -105,6 +105,13 @@ BEGIN
         SELECT 'pick-ups that do not match their shipment', count(*) FROM carrier_bookings b LEFT JOIN shipments s ON s.id = b.shipment_id
             WHERE (b.status = 'Gone') <> (b.shipment_id IS NOT NULL) OR s.order_id <> b.order_id OR s.to_collect <> b.to_collect
         UNION ALL
+        SELECT 'batches that do not match their ledger', count(*) FROM stock_batches b
+            WHERE b.on_hand <> (SELECT coalesce(sum(m.quantity), 0) FROM stock_movements m WHERE m.batch_id = b.id)
+                OR EXISTS (SELECT 1 FROM stock_movements m WHERE m.batch_id = b.id AND (m.variant_id, m.location_id) <> (b.variant_id, b.location_id))
+        UNION ALL
+        SELECT 'stock of products with batches that is in no batch', count(*) FROM stock_levels l JOIN variants v ON v.id = l.variant_id JOIN products p ON p.id = v.product_id JOIN product_types t ON t.id = p.product_type_id
+            WHERE t.tracking_mode = 'Batch' AND l.on_hand <> (SELECT coalesce(sum(b.on_hand), 0) FROM stock_batches b WHERE b.variant_id = l.variant_id AND b.location_id = l.location_id)
+        UNION ALL
         SELECT 'offline sales that are recorded without an order', count(*) FROM offline_sales s
             WHERE (s.status = 'Recorded') <> EXISTS (SELECT 1 FROM orders o WHERE o.id = s.id)
         UNION ALL

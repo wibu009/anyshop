@@ -11,8 +11,9 @@ using AnyShop.Modules.Inventory.Domain.Suppliers;
 
 namespace AnyShop.Modules.Inventory.Application.Suppliers.SendBack;
 
+/// <param name="BatchId">Which batch, only for products with batches. Without it, what expires first.</param>
 /// <param name="Serial">Only for products that are counted by serial number. Then the quantity can be left out.</param>
-public sealed record SendBackLine(Guid VariantId, decimal? Quantity, string? Serial = null);
+public sealed record SendBackLine(Guid VariantId, decimal? Quantity, string? Serial = null, Guid? BatchId = null);
 
 /// <summary>Sends goods back to a supplier. They leave the stock at their cost, and the shop owes the supplier less.</summary>
 /// <param name="Id">Chosen by the client, so it can repeat the command safely (rule 5.9).</param>
@@ -42,7 +43,7 @@ internal sealed class SendBackCommandHandler(
 
         var lines = checks.Items(command.Lines, "lines").Take(MaxLines + 1).Select(l => l with { Serial = l.Serial is null ? null : SerialNumber.Clean(l.Serial) }).ToList();
         checks.That(lines.Count is > 0 and <= MaxLines, "lines", $"Choose 1 to {MaxLines} products.");
-        checks.That(lines.DistinctBy(l => (l.VariantId, l.Serial)).Count() == lines.Count, "lines", "A product appears twice.");
+        checks.That(lines.DistinctBy(l => (l.VariantId, l.Serial, l.BatchId)).Count() == lines.Count, "lines", "A product appears twice.");
         foreach (var (index, line) in lines.Index())
         {
             if (line.Serial is null)
@@ -62,7 +63,7 @@ internal sealed class SendBackCommandHandler(
 
         var fingerprint = RequestFingerprint.Of(new
         {
-            command.SupplierId, command.LocationId, Lines = lines.OrderBy(l => l.VariantId).ThenBy(l => l.Serial, StringComparer.Ordinal), command.Credit, note,
+            command.SupplierId, command.LocationId, Lines = lines.OrderBy(l => l.VariantId).ThenBy(l => l.Serial, StringComparer.Ordinal).ThenBy(l => l.BatchId), command.Credit, note,
         });
         if (await suppliers.FindReturnAsync(command.Id, ct) is { } existing)
         {
@@ -96,6 +97,11 @@ internal sealed class SendBackCommandHandler(
             return StockErrors.HasNone(made.Label);
         }
 
+        if (lines.FirstOrDefault(l => l.BatchId is not null && !variants.Value[l.VariantId].HasBatches) is { } whole)
+        {
+            return StockErrors.BatchesNotUsed(variants.Value[whole.VariantId].Label);
+        }
+
         if (lines.FirstOrDefault(l => variants.Value[l.VariantId].HasSerials != l.Serial is not null) is { } wrong)
         {
             var variant = variants.Value[wrong.VariantId];
@@ -113,7 +119,7 @@ internal sealed class SendBackCommandHandler(
             var variant = variants.Value[l.VariantId];
             return l.Serial is not null && units.Value[new SerialNumber(l.VariantId, l.Serial)] is var unit
                 ? new StockLine(variant, 1, unit.UnitCost, unit.Id)
-                : new StockLine(variant, l.Quantity!.Value, variant.AverageCost);
+                : new StockLine(variant, l.Quantity!.Value, variant.AverageCost) { BatchId = l.BatchId };
         });
         var cost = stockLines.Sum(l => currency.Round(l.Quantity * l.UnitCost));
         suppliers.Add(SupplierReturn.Create(command.Id, command.SupplierId, command.LocationId, command.Credit ?? cost, note,

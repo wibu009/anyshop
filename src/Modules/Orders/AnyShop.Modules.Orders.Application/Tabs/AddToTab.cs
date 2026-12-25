@@ -40,7 +40,7 @@ internal sealed class AddToTabCommandValidator(Currency currency) : IValidator<A
 }
 
 internal sealed class AddToTabCommandHandler(
-    ITabRepository tabs, ICatalog catalog, IInventory inventory, ISettings settings, ShopRules rules, IUnitOfWork unitOfWork, ICurrentAccess access, ICurrentActor actor, TimeProvider clock)
+    ITabRepository tabs, ICatalog catalog, IAvailability availability, IInventory inventory, ISettings settings, ShopRules rules, IUnitOfWork unitOfWork, ICurrentAccess access, ICurrentActor actor, TimeProvider clock)
     : ICommandHandler<AddToTabCommand, SaveOutcome>
 {
     public async Task<Result<SaveOutcome>> HandleAsync(AddToTabCommand command, CancellationToken ct)
@@ -122,6 +122,11 @@ internal sealed class AddToTabCommandHandler(
             }
 
             items.Add(item);
+        }
+
+        if (await TabDates.CheckAsync(availability, items, variants.Value, command.LocationId, ct) is { } expired)
+        {
+            return expired;
         }
 
         // What the shop does not sell now is refused now, and not when the guests want to pay.

@@ -55,6 +55,7 @@ const sections: Section[] = [
       ['import', t('Import and export'), (u) => can(u, 'ManageProducts')],
       ['labels', t('Labels'), (u) => can(u, 'ManageProducts', 'ReceiveGoods', 'Sell')],
       ['receive', t('Receive goods'), (u) => can(u, 'ReceiveGoods')],
+      ['expiry', t('Expiry dates'), (u) => can(u, 'ReceiveGoods', 'AdjustStock', 'ViewLedger', 'Sell')],
       ['reorder', t('What to reorder'), (u) => can(u, 'ReceiveGoods')],
       ['transfers', t('Move goods'), (u) => can(u, 'MoveStock')],
       ['count', t('Count stock'), (u) => can(u, 'AdjustStock')],

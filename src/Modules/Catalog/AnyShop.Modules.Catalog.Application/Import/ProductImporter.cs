@@ -619,6 +619,16 @@ internal sealed class ProductImporter(IProductRepository products, IProductTypeR
             return;
         }
 
+        if (type.TrackingMode == TrackingMode.Batch)
+        {
+            if (serials.Length > 0 || line.NumberOf(ImportFields.Stock, currency) != 0)
+            {
+                work.Fail(line, ImportFields.Stock, Error.InvalidField("stock", "This product has batches with expiry dates. Import it without stock, and then use the page \"Receive goods\"."));
+            }
+
+            return;
+        }
+
         var pieces = type.TrackingMode == TrackingMode.Serial ? serials.Split([';', ',', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) : null;
         var quantity = pieces?.Length ?? line.QuantityOf(type, currency);
         if (pieces is { Length: 0 })

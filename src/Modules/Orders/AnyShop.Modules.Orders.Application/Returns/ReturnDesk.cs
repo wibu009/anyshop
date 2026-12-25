@@ -117,7 +117,8 @@ internal sealed class ReturnDesk(
             return variants.Error;
         }
 
-        var stocked = await inventory.TakeBackAsync(goodsReturn.Id, order.Id, goodsReturn.LocationId,
+        var earlier = await db.Query<Return>().Where(r => r.OrderId == order.Id && r.Id != goodsReturn.Id).Select(r => r.Id).ToListAsync(ct);
+        var stocked = await inventory.TakeBackAsync(goodsReturn.Id, order.Id, earlier, goodsReturn.LocationId,
         [
             .. goodsReturn.Lines.Select(l =>
             {

@@ -16,6 +16,8 @@ internal sealed class StockMovementConfiguration : IEntityTypeConfiguration<Stoc
         builder.Property(m => m.Reason).HasConversion<string>().HasMaxLength(20);
         builder.HasOne<Location>().WithMany().HasForeignKey(m => m.LocationId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<StockUnit>().WithMany().HasForeignKey(m => m.UnitId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<StockBatch>().WithMany().HasForeignKey(m => m.BatchId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(m => new { m.VariantId, m.Id });
+        builder.HasIndex(m => m.SourceId);
     }
 }
