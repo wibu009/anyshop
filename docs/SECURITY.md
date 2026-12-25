@@ -38,7 +38,7 @@ The most valuable target is where the money goes.
 
 ## Stolen customer account
 
-There are no customer accounts yet. An order is opened by a link with a random secret, of which the server keeps only a hash. The secret is in the part of the address that browsers do not send, so it is not in any server log.
+There are no customer accounts yet. An order is opened by a link with a random secret, of which the server keeps only a hash. If the customer left an email address, the secret also waits encrypted until the first message has left, and it is in that message. A customer who mistypes the address sends the link to somebody else, who can then see the order with a masked phone number, and cancel it until it is paid or sent. The secret is in the part of the address that browsers do not send, so it is not in any server log.
 
 - Card numbers are never stored or handled by AnyShop.
 - Changing an email address or spending points requires confirmation.

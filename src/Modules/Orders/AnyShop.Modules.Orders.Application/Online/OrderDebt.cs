@@ -21,6 +21,11 @@ internal sealed class OrderDebt(IReadDb db, IPayments payments, DeliveryDates da
         var balance = await payments.GetBalanceAsync(order.Id, ct);
         var waitedForMoney = order.IsWaitingForMoney;
         order.UpdatePaymentStatus(balance.Paid, balance.Refunded);
+        if (order.TellsCustomer)
+        {
+            order.TellPaidBack(await payments.GetPaidBackAsync(order.Id, ct));
+        }
+
         if (waitedForMoney && order is { IsExpected: true, Delivery: { } delivery })
         {
             // Nobody prepares goods before the money is there, so the days begin now. A later day that the shop promised stays.

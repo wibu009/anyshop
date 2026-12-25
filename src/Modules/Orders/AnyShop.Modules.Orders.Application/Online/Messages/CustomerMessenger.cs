@@ -20,7 +20,7 @@ internal sealed class CustomerMessenger(
 {
     public const string Purpose = "tracking-link";
 
-    private static readonly TimeSpan Soon = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan UntilOlderIsGone = TimeSpan.FromSeconds(30);
 
     /// <summary>Old news only confuse.</summary>
     private static readonly TimeSpan Patience = TimeSpan.FromDays(1);
@@ -32,28 +32,37 @@ internal sealed class CustomerMessenger(
 
     public async Task<TimeSpan?> HandleAsync(Guid subjectId, int attempt, CancellationToken ct)
     {
-        if (!lane.TryEnter())
+        if (lane.TryEnter() is { } wait)
         {
-            return Soon;
+            return wait;
         }
 
-        var hasAnswered = true;
+        var isAway = false;
         try
         {
-            (var next, hasAnswered) = await SendAsync(subjectId, attempt, ct);
+            (var next, isAway) = await SendAsync(subjectId, ct);
             return next;
         }
         finally
         {
-            lane.Leave(hasAnswered);
+            lane.Leave(isAway);
         }
     }
 
-    private async Task<(TimeSpan? Next, bool HasAnswered)> SendAsync(Guid subjectId, int attempt, CancellationToken ct)
+    private async Task<(TimeSpan? Next, bool IsAway)> SendAsync(Guid subjectId, CancellationToken ct)
     {
         Letter? letter = null;
+        var hasOlder = false;
         await ChangeAsync(subjectId, async message =>
         {
+            // First "thank you", and then "cancelled".
+            hasOlder = await db.Query<CustomerMessage>().AnyAsync(m => m.OrderId == message.OrderId && m.CreatedAt < message.CreatedAt
+                && (m.Status == CustomerMessageStatus.Waiting || m.Status == CustomerMessageStatus.Sending), ct);
+            if (hasOlder)
+            {
+                return;
+            }
+
             if (message.Status == CustomerMessageStatus.Sending)
             {
                 message.Close(CustomerMessageStatus.Failed, "Nobody knows whether this message went out, so it was not sent again.", clock.GetUtcNow());
@@ -73,7 +82,7 @@ internal sealed class CustomerMessenger(
         }, ct);
         if (letter is null)
         {
-            return (null, true);
+            return (hasOlder ? UntilOlderIsGone : null, false);
         }
 
         // The question to the mail server is outside the transaction, and nobody hangs up in the middle of the answer.
@@ -87,9 +96,9 @@ internal sealed class CustomerMessenger(
                 case MailOutcome.Sent:
                     message.Close(CustomerMessageStatus.Sent, null, now);
                     break;
-                case MailOutcome.NotNow when now < message.CreatedAt + Patience:
+                case MailOutcome.NotNow or MailOutcome.Away when now < message.CreatedAt + Patience:
                     message.WaitAgain("The mail server does not answer. It is tried again.");
-                    next = TimeSpan.FromMinutes(Math.Min(60, Math.Pow(2, Math.Min(attempt, 6))));
+                    next = TimeSpan.FromMinutes(Math.Min(60, Math.Pow(2, Math.Min(message.Tries, 6))));
                     break;
                 case MailOutcome.Unknown:
                     message.Close(CustomerMessageStatus.Failed, "Nobody knows whether this message went out, so it was not sent again.", now);
@@ -101,7 +110,7 @@ internal sealed class CustomerMessenger(
 
             return Task.CompletedTask;
         }, CancellationToken.None);
-        return (next, outcome is MailOutcome.Sent or MailOutcome.Refused);
+        return (next, outcome is MailOutcome.Away or MailOutcome.Unknown);
     }
 
     private Task ChangeAsync(Guid id, Func<CustomerMessage, Task> change, CancellationToken ct) => unitOfWork.InTransactionAsync<bool>($"message:{id}", async () =>
@@ -133,9 +142,9 @@ internal sealed class CustomerMessenger(
             return (null, contact.Email is null ? "The customer has no email address any more." : "The news were too old.");
         }
 
-        var today = now.AddDays(-1);
+        var (today, key) = (now.AddDays(-1), address.ToLowerInvariant());
         var recent = await db.Query<CustomerMessage>().CountAsync(m => m.Status == CustomerMessageStatus.Sent && m.ClosedAt > today
-            && db.Query<OrderContact>().Any(c => c.OrderId == m.OrderId && c.Email == address), ct);
+            && db.Query<OrderContact>().Any(c => c.OrderId == m.OrderId && c.Email!.ToLower() == key), ct);
         if (recent >= MostPerAddressAndDay)
         {
             return (null, "This address got very many messages today.");
@@ -150,7 +159,7 @@ internal sealed class CustomerMessenger(
         string Money(decimal amount) => MailText.Money(isVietnamese, amount, currency);
 
         var (subject, body) = MailText.English[message.News];
-        var parts = new List<string> { Say(body, ("number", order.Number), ("refunded", Money(order.Refunded))) };
+        var parts = new List<string> { Say(body, ("number", order.Number), ("refunded", Money(order.PaidBack))) };
         if (message.News == OrderNews.Placed)
         {
             parts.Add(string.Join('\n', order.Lines.GroupBy(l => (l.ProductName, l.Options)).Select(g =>

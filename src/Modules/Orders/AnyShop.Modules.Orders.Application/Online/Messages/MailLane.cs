@@ -7,29 +7,32 @@ namespace AnyShop.Modules.Orders.Application.Online.Messages;
 internal sealed class MailLane(TimeProvider clock) : IDisposable
 {
     public static readonly TimeSpan Rest = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan Turn = TimeSpan.FromSeconds(3);
     private readonly SemaphoreSlim _lane = new(1);
     private DateTimeOffset _closedUntil;
 
-    /// <returns>False if somebody else is sending, or the mail server rests. Whoever enters has to leave.</returns>
-    public bool TryEnter()
+    /// <returns>How long to wait, if somebody else is sending or the mail server rests. Whoever enters has to leave.</returns>
+    public TimeSpan? TryEnter()
     {
         if (!_lane.Wait(0))
         {
-            return false;
+            return Turn;
         }
 
-        if (clock.GetUtcNow() >= _closedUntil)
+        var rest = _closedUntil - clock.GetUtcNow();
+        if (rest <= TimeSpan.Zero)
         {
-            return true;
+            return null;
         }
 
         _lane.Release();
-        return false;
+        return rest;
     }
 
-    public void Leave(bool hasAnswered)
+    /// <param name="isAway">No message goes out at the moment.</param>
+    public void Leave(bool isAway)
     {
-        _closedUntil = hasAnswered ? default : clock.GetUtcNow() + Rest;
+        _closedUntil = isAway ? clock.GetUtcNow() + Rest : default;
         _lane.Release();
     }
 

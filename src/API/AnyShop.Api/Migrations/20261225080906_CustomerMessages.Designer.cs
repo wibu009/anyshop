@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace AnyShop.Api.Migrations
 {
     [DbContext(typeof(AnyShopDbContext))]
-    [Migration("20261225074839_CustomerMessages")]
+    [Migration("20261225080906_CustomerMessages")]
     partial class CustomerMessages
     {
         /// <inheritdoc />
@@ -2975,6 +2975,10 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("status");
 
+                    b.Property<int>("Tries")
+                        .HasColumnType("integer")
+                        .HasColumnName("tries");
+
                     b.HasKey("Id")
                         .HasName("pk_customer_messages");
 
@@ -3314,6 +3318,11 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("numeric(28,4)")
                         .HasColumnName("owed");
 
+                    b.Property<decimal>("PaidBack")
+                        .HasPrecision(28, 4)
+                        .HasColumnType("numeric(28,4)")
+                        .HasColumnName("paid_back");
+
                     b.Property<DateTimeOffset?>("PayBefore")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("pay_before");
@@ -3332,11 +3341,6 @@ namespace AnyShop.Api.Migrations
                     b.Property<bool>("PricesIncludeTax")
                         .HasColumnType("boolean")
                         .HasColumnName("prices_include_tax");
-
-                    b.Property<decimal>("Refunded")
-                        .HasPrecision(28, 4)
-                        .HasColumnType("numeric(28,4)")
-                        .HasColumnName("refunded");
 
                     b.Property<int>("ReturnDays")
                         .HasColumnType("integer")

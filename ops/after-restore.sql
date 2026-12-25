@@ -8,6 +8,12 @@ UPDATE notifications SET next_attempt_at = NULL WHERE sent_at IS NULL;
 UPDATE outbox_messages SET attempts = attempts + 1 WHERE done_at IS NULL AND attempts = 0;
 
 -- The customers got these messages after the backup, or the news are old by now.
-UPDATE customer_messages SET status = 'Skipped', problem = 'The shop was restored from a backup.', sealed_token = NULL, closed_at = now()
-WHERE status IN ('Waiting', 'Sending');
+-- A backup of an older version does not have them.
+DO $$
+BEGIN
+  IF to_regclass('customer_messages') IS NOT NULL THEN
+    UPDATE customer_messages SET status = 'Skipped', problem = 'The shop was restored from a backup.', sealed_token = NULL, closed_at = now()
+    WHERE status IN ('Waiting', 'Sending');
+  END IF;
+END $$;
 COMMIT;

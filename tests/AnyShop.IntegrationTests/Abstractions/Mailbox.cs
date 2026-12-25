@@ -23,7 +23,9 @@ public sealed class Mailbox : IMessageChannel, IMail
     /// <summary>Every try to reach a customer, also those that failed.</summary>
     public int Tries;
 
+    /// <summary>To the owner.</summary>
     public ConcurrentQueue<Mail> Mails { get; } = [];
+    public ConcurrentQueue<Mail> ToCustomers { get; } = [];
     public bool IsConfigured { get; set; } = true;
     public bool IsBroken { get; set; }
 
@@ -44,7 +46,7 @@ public sealed class Mailbox : IMessageChannel, IMail
         await (Hold ?? Task.CompletedTask);
         if (Outcome == MailOutcome.Sent)
         {
-            Mails.Enqueue(new Mail(recipient, subject, body));
+            ToCustomers.Enqueue(new Mail(recipient, subject, body));
         }
 
         return Outcome;

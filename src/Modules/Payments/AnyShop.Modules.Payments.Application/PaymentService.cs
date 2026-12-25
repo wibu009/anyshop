@@ -122,6 +122,9 @@ internal sealed class PaymentService(
         new(await db.Query<Payment>().Where(p => p.OrderId == orderId).SumAsync(p => p.Amount, ct),
             await db.Query<Refund>().Where(r => r.OrderId == orderId).SumAsync(r => r.Amount, ct));
 
+    public Task<decimal> GetPaidBackAsync(Guid orderId, CancellationToken ct) =>
+        db.Query<Refund>().Where(r => r.OrderId == orderId && r.Method != PaymentMethod.Exchange).SumAsync(r => r.Amount, ct);
+
     public async Task<Result<OrderBalance>> RefundAsync(ReturnRefund refund, CancellationToken ct)
     {
         CashShift? shift = null;

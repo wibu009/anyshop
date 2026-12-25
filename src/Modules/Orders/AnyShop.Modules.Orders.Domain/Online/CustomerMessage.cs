@@ -31,6 +31,9 @@ public sealed class CustomerMessage
     /// <summary>The secret of the customer's link, encrypted, only until the first message has left.</summary>
     public string? SealedToken { get; private set; }
     public string? Problem { get; private set; }
+
+    /// <summary>How often the mail server was asked.</summary>
+    public int Tries { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset? ClosedAt { get; private set; }
 
@@ -45,7 +48,7 @@ public sealed class CustomerMessage
             return false;
         }
 
-        Status = CustomerMessageStatus.Sending;
+        (Status, Tries) = (CustomerMessageStatus.Sending, Tries + 1);
         return true;
     }
 

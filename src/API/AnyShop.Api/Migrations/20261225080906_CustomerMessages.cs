@@ -12,7 +12,7 @@ namespace AnyShop.Api.Migrations
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.AddColumn<decimal>(
-                name: "refunded",
+                name: "paid_back",
                 table: "orders",
                 type: "numeric(28,4)",
                 precision: 28,
@@ -37,6 +37,7 @@ namespace AnyShop.Api.Migrations
                     status = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
                     sealed_token = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
                     problem = table.Column<string>(type: "character varying(300)", maxLength: 300, nullable: true),
+                    tries = table.Column<int>(type: "integer", nullable: false),
                     created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                     closed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
                 },
@@ -64,7 +65,7 @@ namespace AnyShop.Api.Migrations
                 name: "customer_messages");
 
             migrationBuilder.DropColumn(
-                name: "refunded",
+                name: "paid_back",
                 table: "orders");
 
             migrationBuilder.DropColumn(

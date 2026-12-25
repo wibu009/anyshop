@@ -83,7 +83,6 @@ export interface RefundRequest {
   decidedBy: Actor | null
 }
 
-/** The part of an order that only orders from the web shop have. */
 /** What the shop told the customer by email. */
 export interface CustomerMessage {
   id: string
@@ -94,6 +93,7 @@ export interface CustomerMessage {
   closedAt: string | null
 }
 
+/** The part of an order that a counter sale does not have. */
 export interface OnlineOrder {
   messages: CustomerMessage[]
   source: string

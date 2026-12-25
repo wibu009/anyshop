@@ -1,4 +1,5 @@
 using AnyShop.Common.Application.Access;
+using AnyShop.Common.Application.Data;
 using AnyShop.Common.Application.Idempotency;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain;
@@ -6,6 +7,7 @@ using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Orders.Application.Online.SendOrder;
 using AnyShop.Modules.Orders.Domain.Online;
 using AnyShop.Modules.Orders.Domain.Orders;
+using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Orders.Application.Online.AddStep;
 
@@ -18,7 +20,7 @@ public sealed record AddStepCommand(Guid Id, Guid OrderId, DeliveryStepKind? Kin
     string ITransactionalCommand.LockKey => $"step:{Id}";
 }
 
-internal sealed class AddStepCommandHandler(OnlineDesk desk, IOnlineOrderRepository online, DeliveryDates dates, ICurrentAccess access, TimeProvider clock)
+internal sealed class AddStepCommandHandler(OnlineDesk desk, IOnlineOrderRepository online, IReadDb db, DeliveryDates dates, ICurrentAccess access, TimeProvider clock)
     : ICommandHandler<AddStepCommand, Guid>
 {
     private static readonly DeliveryStepKind[] ByHand = [DeliveryStepKind.Packed, DeliveryStepKind.AtPlace, DeliveryStepKind.OutForDelivery, DeliveryStepKind.Delayed];
@@ -71,7 +73,9 @@ internal sealed class AddStepCommandHandler(OnlineDesk desk, IOnlineOrderReposit
             order.Expect(day, day);
         }
 
-        if (command.Kind == DeliveryStepKind.Packed && order.Delivery == DeliveryMethod.Pickup)
+        // Two people can click it. And whoever pays in advance only comes when the money is there.
+        if (command.Kind == DeliveryStepKind.Packed && order.Delivery == DeliveryMethod.Pickup && !order.IsWaitingForMoney
+            && !await db.Query<CustomerMessage>().AnyAsync(m => m.OrderId == order.Id && m.News == OrderNews.ReadyForPickup, ct))
         {
             order.Tell(OrderNews.ReadyForPickup);
         }

@@ -25,7 +25,7 @@ internal static class MailText
 
     internal const string Total = "Total: {total}";
     internal const string Carrier = "Carrier: {carrier}, {code}";
-    internal const string OwnLink = "Follow your order here. Whoever has this link can see the order: {link}";
+    internal const string OwnLink = "Follow your order here. Whoever has this link can see the order, and cancel it until it is paid or sent: {link}";
     internal const string FindLink = "Follow your order with its number and your phone number: {link}";
     internal const string Reason = "You get this message because somebody ordered at {shop} with this address.";
 

@@ -15,9 +15,12 @@ internal sealed class CustomerNews(IOutbox outbox, TimeProvider clock) : ISaveSt
     {
         foreach (var order in db.ChangeTracker.Entries<Order>().Select(e => e.Entity).ToList())
         {
+            var now = clock.GetUtcNow();
             foreach (var news in order.TakeNews())
             {
-                var message = CustomerMessage.Create(order.Id, news, clock.GetUtcNow(), news == OrderNews.Placed ? order.SealedToken : null);
+                // Never the same time twice, because the messages of an order go out one after another.
+                now = now.AddMicroseconds(1);
+                var message = CustomerMessage.Create(order.Id, news, now, news == OrderNews.Placed ? order.SealedToken : null);
                 db.Add(message);
                 outbox.Add(CustomerMail.Work, message.Id);
             }

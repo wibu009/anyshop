@@ -75,8 +75,8 @@ public sealed class Order
     /// <summary>The secret of the link, encrypted, for the first message. Only the message keeps it.</summary>
     public string? SealedToken { get; private set; }
 
-    /// <summary>What the customer got back until now.</summary>
-    public decimal Refunded { get; private set; }
+    /// <summary>The money that the customer got back until now, as the messages say it. Goods that paid for others are not in it.</summary>
+    public decimal PaidBack { get; private set; }
 
     /// <summary>The same for a link that somebody got with the order number and the phone number. It can look, but not cancel.</summary>
     public string? FoundTrackingHash { get; private set; }
@@ -244,7 +244,6 @@ public sealed class Order
     {
         IsOnTheWay = false;
         ReachCustomer(now, endAfter);
-        Tell(OrderNews.Delivered);
     }
 
     /// <summary>The goods of a failed delivery are back. The customer never had them, so the order is cancelled after all.</summary>
@@ -331,6 +330,16 @@ public sealed class Order
         return news;
     }
 
+    /// <param name="paidBack">All money that went back until now.</param>
+    public void TellPaidBack(decimal paidBack)
+    {
+        if (paidBack > PaidBack)
+        {
+            PaidBack = paidBack;
+            Tell(OrderNews.Refunded);
+        }
+    }
+
     /// <summary>Remembers news for the customer, if there is an address to send them to.</summary>
     public void Tell(OrderNews news)
     {
@@ -353,16 +362,10 @@ public sealed class Order
             : paid >= Total ? PaymentStatus.Paid
             : paid > 0 ? PaymentStatus.PartiallyPaid
             : PaymentStatus.Unpaid;
-        // Whoever pays when the goods arrive is standing next to them.
-        if (PaymentStatus == PaymentStatus.Paid && !wasPaid && Total > 0 && FulfillmentStatus == FulfillmentStatus.Unfulfilled)
+        // Whoever pays when the goods arrive is standing next to them, and money for a cancelled order goes back.
+        if (PaymentStatus == PaymentStatus.Paid && !wasPaid && Total > 0 && Status == OrderStatus.Confirmed && FulfillmentStatus == FulfillmentStatus.Unfulfilled)
         {
             Tell(OrderNews.Paid);
-        }
-
-        if (refunded > Refunded)
-        {
-            Refunded = refunded;
-            Tell(OrderNews.Refunded);
         }
 
         if (paid > 0)

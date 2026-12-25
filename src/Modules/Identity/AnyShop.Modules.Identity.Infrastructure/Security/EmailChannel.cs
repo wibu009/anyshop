@@ -1,70 +1,114 @@
-using System.Net;
-using System.Net.Mail;
-using System.Net.Sockets;
 using AnyShop.Modules.Identity.Application.Abstractions;
 using AnyShop.Modules.Identity.Contracts;
+using MailKit;
+using MailKit.Net.Smtp;
+using MailKit.Security;
+using MimeKit;
 
 namespace AnyShop.Modules.Identity.Infrastructure.Security;
 
 internal sealed class EmailChannel(MailSettings settings) : IMessageChannel, IMail
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
+    /// <summary>Connecting and sending each take at most this long.</summary>
+    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
+
+    /// <summary>The server wants somebody to sign in first, so the settings are wrong and not the message.</summary>
+    private const int SignInRequired = 530;
 
     public bool IsConfigured => !string.IsNullOrWhiteSpace(settings.Host) && !string.IsNullOrWhiteSpace(settings.From);
 
     public async Task SendAsync(string recipient, string subject, string body, CancellationToken ct)
     {
-        using var message = new MailMessage(settings.From!, recipient, subject, body);
-        await SendAsync(message, ct);
+        using var message = Write(settings.From!, MailboxAddress.Parse(recipient), subject, body);
+        using var client = new SmtpClient();
+        await InTimeAsync(token => ConnectAsync(client, token), ct);
+        await InTimeAsync(token => client.SendAsync(message, token), ct);
+        await LeaveAsync(client);
     }
 
     public async Task<MailOutcome> SendAsync(string recipient, string senderName, string subject, string body, CancellationToken ct)
     {
+        // Without a name, because a name could carry the words of a stranger.
+        if (!MailboxAddress.TryParse(recipient, out var mailbox) || mailbox.Address != recipient)
+        {
+            return MailOutcome.Refused;
+        }
+
+        using var message = Write(senderName, mailbox, subject, body);
+        using var client = new SmtpClient();
         try
         {
-            using var message = new MailMessage(new MailAddress(settings.From!, senderName), new MailAddress(recipient)) { Subject = subject, Body = body };
-            await SendAsync(message, ct);
-            return MailOutcome.Sent;
+            await InTimeAsync(token => ConnectAsync(client, token), ct);
         }
-        catch (FormatException)
+        catch (Exception) when (!ct.IsCancellationRequested)
         {
-            return MailOutcome.Refused;
+            // Whatever goes wrong here, the server has not seen the message yet.
+            return MailOutcome.Away;
         }
-        catch (SmtpException e) when (e.InnerException is SocketException { SocketErrorCode: SocketError.ConnectionRefused or SocketError.HostNotFound or SocketError.TryAgain or SocketError.NoData or SocketError.HostUnreachable or SocketError.NetworkUnreachable })
+
+        try
         {
-            return MailOutcome.NotNow;
+            await InTimeAsync(token => client.SendAsync(message, token), ct);
         }
-        catch (SmtpException e) when ((int)e.StatusCode is >= 400 and < 500)
+        catch (ServiceNotAuthenticatedException)
         {
-            return MailOutcome.NotNow;
+            return MailOutcome.Away;
         }
-        catch (SmtpException e) when ((int)e.StatusCode is >= 500 and < 600)
+        catch (SmtpCommandException e)
         {
-            return MailOutcome.Refused;
+            // A clear answer of the server, so the message did not go out.
+            return (int)e.StatusCode switch { SignInRequired => MailOutcome.Away, >= 500 => MailOutcome.Refused, _ => MailOutcome.NotNow };
         }
-        catch (Exception e) when (e is SmtpException or TimeoutException)
+        catch (Exception)
         {
             return MailOutcome.Unknown;
         }
+
+        await LeaveAsync(client);
+        return MailOutcome.Sent;
     }
 
-    private async Task SendAsync(MailMessage message, CancellationToken ct)
+    private MimeMessage Write(string senderName, MailboxAddress recipient, string subject, string body)
     {
-        using var client = new SmtpClient(settings.Host, settings.Port) { EnableSsl = settings.UseTls };
+        var message = new MimeMessage { Subject = subject, Body = new TextPart("plain") { Text = body } };
+        message.From.Add(new MailboxAddress(senderName, settings.From!));
+        message.To.Add(recipient);
+        return message;
+    }
+
+    private async Task ConnectAsync(SmtpClient client, CancellationToken ct)
+    {
+        await client.ConnectAsync(settings.Host!, settings.Port, !settings.UseTls ? SecureSocketOptions.None
+            : settings.Port == 465 ? SecureSocketOptions.SslOnConnect : SecureSocketOptions.StartTls, ct);
         if (!string.IsNullOrEmpty(settings.User))
         {
-            client.Credentials = new NetworkCredential(settings.User, settings.Password);
+            await client.AuthenticateAsync(settings.User, settings.Password ?? "", ct);
         }
+    }
 
+    private static async Task InTimeAsync(Func<CancellationToken, Task> work, CancellationToken ct)
+    {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(Timeout);
         try
         {
-            await client.SendMailAsync(message, timeout.Token);
+            await work(timeout.Token);
         }
         catch (OperationCanceledException e) when (!ct.IsCancellationRequested)
         {
             throw new TimeoutException("The mail server did not answer.", e);
+        }
+    }
+
+    /// <summary>The message is safe already, so a rude goodbye changes nothing.</summary>
+    private static async Task LeaveAsync(SmtpClient client)
+    {
+        try
+        {
+            await InTimeAsync(token => client.DisconnectAsync(quit: true, token), CancellationToken.None);
+        }
+        catch (Exception e) when (e is IOException or TimeoutException or ProtocolException or CommandException)
+        {
         }
     }
 }

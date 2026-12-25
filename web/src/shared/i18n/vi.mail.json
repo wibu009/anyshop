@@ -15,7 +15,7 @@
   "We paid money back for order {number}. Until now you got back {refunded}.": "Shop đã hoàn tiền cho đơn {number}. Đến nay bạn đã nhận lại {refunded}.",
   "Total: {total}": "Tổng cộng: {total}",
   "Carrier: {carrier}, {code}": "Hãng vận chuyển: {carrier}, {code}",
-  "Follow your order here. Whoever has this link can see the order: {link}": "Theo dõi đơn tại đây. Ai có link này đều xem được đơn: {link}",
+  "Follow your order here. Whoever has this link can see the order, and cancel it until it is paid or sent: {link}": "Theo dõi đơn tại đây. Ai có link này đều xem được đơn, và hủy được khi đơn chưa trả tiền hay chưa gửi: {link}",
   "Follow your order with its number and your phone number: {link}": "Theo dõi đơn bằng mã đơn và số điện thoại của bạn: {link}",
   "You get this message because somebody ordered at {shop} with this address.": "Bạn nhận thư này vì có người đặt hàng tại {shop} bằng địa chỉ email này."
 }

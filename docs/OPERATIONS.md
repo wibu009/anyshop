@@ -121,7 +121,7 @@ The web app consists of files that do not change, so any web server or CDN can d
 
 ## Messages by email
 
-The settings are in the [README](../README.md#messages-to-the-owner). The mail server must offer STARTTLS, usually on port 587. Port 465 is refused at the start, because it needs another kind of connection. Messages to customers use the same server. If it does not answer, they are tried again for a day. Ask your mail provider how many messages a day it allows, and set up SPF and DKIM for the domain of the sender, or many messages end up as spam. Until a message about a sensitive change has left the server, the change does not take effect, for at most 7 days.
+The settings are in the [README](../README.md#messages-to-the-owner). The mail server must offer STARTTLS, usually on port 587. On port 465, the connection is encrypted from the beginning, which also works. Messages to customers use the same server. If it does not answer, they are tried again for a day. Ask your mail provider how many messages a day it allows, and set up SPF and DKIM for the domain of the sender, or many messages end up as spam. Until a message about a sensitive change has left the server, the change does not take effect, for at most 7 days.
 
 ## The owner cannot sign in any more
 

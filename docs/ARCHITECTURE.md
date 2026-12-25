@@ -54,7 +54,7 @@ Project references enforce most of this, so code that breaks it does not compile
 ## Patterns
 
 - **CQRS without a library:** a use case is a command or a query with its own handler. Endpoints ask for `ICommandHandler` or `IQueryHandler` directly. `HandlerRegistration` wraps each handler in the behaviors it needs: logging, validation, and a transaction for an `ITransactionalCommand`. The wrapping is decided at startup, so there is no reflection per request.
-- **Writes** go through entities and repositories. Entities have private setters and are created by factory methods that check the business rules. `IUnitOfWork` saves the changes.
+- **Writes** go through entities and repositories. Entities have private setters and are created by factory methods that check the business rules. `IUnitOfWork` saves the changes. An `ISaveStep` adds what always follows from a change, such as a message to the customer, in the same transaction.
 - **Reads** are LINQ projections on `IReadDb`, which tracks nothing.
 - **Expected refusals** are `Result` and `Error` values, not exceptions. An exception means a bug.
 - **Configuration sections:** a module that has something to configure implements `IConfigurationSection`: a schema, checks and applying. The configuration module owns drafts, approval, versions and rollback, and does not know what is inside a section.
@@ -155,6 +155,7 @@ The rules behind these tables are in [BUSINESS_RULES.md](BUSINESS_RULES.md). Tab
 | `closed_periods` | Days whose books somebody closed, with what they added up to | M16 |
 | `temporary_notes` | What all servers have to remember for minutes | M17 |
 | `server_keys` | Keys for the session cookies, encrypted | M17 |
+| `customer_messages` | What the shop tells a customer about an order by email, and what became of it | M28 |
 | `outbox_messages` | Work that happens after a transaction | M6 |
 | `media_files`, `media_contents` | Pictures and their description. In the database, so one backup holds everything | M5 |
 | `cash_shifts`, `cash_movements` | Opening float, expected and counted cash, and cash added or removed | M3 |
