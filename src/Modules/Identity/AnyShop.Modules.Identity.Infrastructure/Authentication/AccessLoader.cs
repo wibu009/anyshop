@@ -20,8 +20,9 @@ internal sealed class AccessLoader(IReadDb db, ISessionRepository sessions, Iden
     /// <summary>A click does not have to write into the database every time.</summary>
     private static readonly TimeSpan BetweenNotes = TimeSpan.FromMinutes(5);
 
+    /// <param name="isIdle">Nobody clicks. The page only looks for news by itself.</param>
     /// <returns>Null if the session is no longer valid.</returns>
-    public async Task<Access?> LoadAsync(ClaimsPrincipal? session, string? address, CancellationToken ct)
+    public async Task<Access?> LoadAsync(ClaimsPrincipal? session, string? address, bool isIdle, CancellationToken ct)
     {
         var (id, sessionId, now) = (session.GetUserId(), session.GetSessionId(), clock.GetUtcNow());
         var found = await db.Query<User>().Where(u => u.Id == id)
@@ -38,7 +39,7 @@ internal sealed class AccessLoader(IReadDb db, ISessionRepository sessions, Iden
             return null;
         }
 
-        if (now >= open.LastUsedAt + BetweenNotes)
+        if (!isIdle && now >= open.LastUsedAt + BetweenNotes)
         {
             await sessions.TouchAsync(open.Id, address, now, ct);
         }

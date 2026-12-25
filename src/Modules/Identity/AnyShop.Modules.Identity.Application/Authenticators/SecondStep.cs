@@ -17,6 +17,9 @@ internal enum CodeAnswer
 
     /// <summary>One of the codes for a lost phone. It does not work again.</summary>
     Recovery,
+
+    /// <summary>The server has another Secrets:Key than before. That is not the fault of the person.</summary>
+    Unreadable,
 }
 
 /// <summary>The only place that compares a code.</summary>
@@ -45,8 +48,12 @@ internal sealed class SecondStep(IAuthenticatorRepository authenticators, ISecre
             return authenticator.UseRecoveryCode(RecoveryCodes.Hash(typed)) ? CodeAnswer.Recovery : CodeAnswer.Wrong;
         }
 
-        if (secrets.Open(PurposeOf(userId), authenticator.SealedKey) is not { } key
-            || TimeCodes.FindStep(Convert.FromBase64String(key), typed, clock.GetUtcNow(), authenticator.LastStep) is not { } step)
+        if (secrets.Open(PurposeOf(userId), authenticator.SealedKey) is not { } key)
+        {
+            return CodeAnswer.Unreadable;
+        }
+
+        if (TimeCodes.FindStep(Convert.FromBase64String(key), typed, clock.GetUtcNow(), authenticator.LastStep) is not { } step)
         {
             return CodeAnswer.Wrong;
         }

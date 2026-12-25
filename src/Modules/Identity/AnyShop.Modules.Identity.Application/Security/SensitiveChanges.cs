@@ -102,11 +102,12 @@ internal sealed class SensitiveChanges(
                 break;
             case ChangeKind.OwnerAuthenticatorAdded:
                 var app = Read<NewAuthenticator>();
-                await RemoveAuthenticatorAsync(app.UserId);
+                await RemoveAuthenticatorAsync(app.UserId, onlyFrom: null);
                 authenticators.Add(Authenticator.Create(app.UserId, app.SealedKey, app.LastStep, app.RecoveryCodeHashes, clock.GetUtcNow()));
                 break;
             case ChangeKind.OwnerAuthenticatorRemoved:
-                await RemoveAuthenticatorAsync(Read<RemovedAuthenticator>().UserId);
+                var gone = Read<RemovedAuthenticator>();
+                await RemoveAuthenticatorAsync(gone.UserId, gone.AddedAt);
                 break;
             default:
                 await settings.Single(s => s.Kind == change.Kind.ToString()).ApplyAsync(change.Content, ct);
@@ -115,11 +116,14 @@ internal sealed class SensitiveChanges(
 
         change.Apply(clock.GetUtcNow());
 
-        async Task RemoveAuthenticatorAsync(Guid userId)
+        async Task RemoveAuthenticatorAsync(Guid userId, DateTimeOffset? onlyFrom)
         {
-            if (await authenticators.FindAsync(userId, ct) is { } old)
+            // A sign-in may be using it at this moment.
+            var user = (await users.LockAsync(userId, ct))!;
+            if (await authenticators.FindAsync(userId, ct) is { } old && (onlyFrom is null || old.AddedAt == onlyFrom))
             {
                 authenticators.Remove(old);
+                user.EndSessions();
                 // Before a new one with the same number is added.
                 await unitOfWork.SaveChangesAsync(ct);
             }

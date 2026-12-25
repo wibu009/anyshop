@@ -63,6 +63,12 @@ test('a role asks for a second step, and a lost phone is no problem', async ({ b
   await phone.getByRole('button', { name: 'Turn on' }).click()
   const items = phone.getByRole('list', { name: 'Recovery codes' }).getByRole('listitem')
   await expect(items).toHaveCount(10)
+  // The page looks for news by itself, and the codes have to stay.
+  const news = phone.waitForResponse('**/api/auth/me')
+  await phone.evaluate(() => window.dispatchEvent(new Event('online')))
+  await news
+  await phone.waitForTimeout(300)
+  await expect(items).toHaveCount(10)
   const codes = await items.allInnerTexts()
   expect(await phone.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
   await phone.getByRole('button', { name: 'I saved the codes' }).click()

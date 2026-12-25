@@ -24,8 +24,8 @@ openssl rand -base64 32
 ```
 
 - The setting is `Secrets__Key`. In Development, the application makes one by itself, outside the repository.
-- **Keep a copy, but not next to the backups.** A backup with this key opens the secrets, and whoever has both can sign in as anybody. A backup without it still restores the shop, and you enter the keys of the gateway again.
-- To change it, set the new one, start the application, and enter the keys of the gateway again. Everybody has to sign in again. Until then, nobody can pay online, and refunds of earlier payments need the portal of the gateway.
+- **Keep a copy, but not next to the backups.** A backup with this key opens the secrets, and whoever has both can sign in as anybody. A backup without it still restores the shop, and you enter the keys of the gateway again. Authenticator apps stop working too, as after a change of the key.
+- To change it, set the new one, start the application, and enter the keys of the gateway again. Everybody has to sign in again. The server cannot check the codes of authenticator apps any more: people use a passkey or a recovery code and set up the app again, and the owner resets the sign-in of staff who have neither. So add a passkey to the account of the owner first. Until the keys of the gateway are there, nobody can pay online, and refunds of earlier payments need the portal of the gateway.
 
 In the portal of VNPAY, enter the address from the page "Payment gateways" as the IPN URL. It must be reachable from the internet over HTTPS. The addresses that the server calls can be changed with `Gateways__Vnpay__Sandbox`, `Gateways__Vnpay__LivePage` and `Gateways__Vnpay__LiveApi`. Compare the last two with what VNPAY gives you before you go live.
 
@@ -89,7 +89,7 @@ The AIs of the shop can use a model on a computer of your own, for example with 
 
 3. The script checks the books: stock against the ledger, orders against their lines, refunds against payments. `ops/check.sql` does the same for any database and changes nothing.
 4. Point `ConnectionStrings__AnyShop` to the new database and start the application.
-5. Everyone has to sign in again, and security changes that were waiting are cancelled. Look at the pages "Staff", "Roles" and "My account" at once: accounts that were closed and passkeys that were removed after the backup are back.
+5. Everyone has to sign in again, and security changes that were waiting are cancelled. Look at the pages "Staff", "Roles" and "My account" at once: accounts that were closed and passkeys and authenticator apps that were removed after the backup are back, and so are used recovery codes.
 6. Sales after the backup are missing, so compare the cash, and the payments and refunds in the portal of the gateway. The shop asks the gateway about every refund that was on its way before it sends anything again.
 
 ## Grow

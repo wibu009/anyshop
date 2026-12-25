@@ -319,6 +319,8 @@ export function App() {
   const shop = useShop(Boolean(user), path.join('/'))
   // It stays until the person leaves it, so a cart does not disappear when the connection comes back.
   const [isOfflineApp, setIsOfflineApp] = useState(false)
+  // The account is complete as soon as the app is added, but nobody can show the recovery codes again.
+  const [isShowingCodes, setIsShowingCodes] = useState(false)
   if (!isOfflineApp && !user && !isConnected && canSellOffline(till)) setIsOfflineApp(true)
   if (path[0] === 'cancel-change') return <CancelChangePage key={path[1]} token={path[1] ?? ''} />
   if (isOfflineApp && till.remembered) {
@@ -348,7 +350,7 @@ export function App() {
 
   const signOut = () =>
     api.post('/auth/sign-out').then(
-      () => (setUser(null), forgetPersonalRequests(), void till.forgetUser()),
+      () => (setUser(null), setIsShowingCodes(false), forgetPersonalRequests(), void till.forgetUser()),
       (e: unknown) => alert(e instanceof Error ? e.message : t('Signing out failed.')),
     )
 
@@ -367,14 +369,14 @@ export function App() {
     )
   }
 
-  if (user.mustAddSecondStep) {
+  if (user.mustAddSecondStep || isShowingCodes) {
     return (
       <main className="alone wide">
         <UserContext value={user}>
           <h1>{t('One more step, {name}', { name: user.name })}</h1>
           <p>{t('Your role needs more than a password. Add a passkey, or an authenticator app if this device has no passkeys. After that, you can go on working.')}</p>
           <PasskeySection onChanged={reload} />
-          <AuthenticatorSection onChanged={reload} />
+          <AuthenticatorSection onChanged={reload} onShowingCodes={setIsShowingCodes} />
         </UserContext>
         <p>
           <button type="button" className="secondary" onClick={() => void signOut()}>

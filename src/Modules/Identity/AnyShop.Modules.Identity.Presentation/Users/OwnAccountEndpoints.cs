@@ -10,6 +10,7 @@ using AnyShop.Modules.Identity.Application.Sessions.GetSessions;
 using AnyShop.Modules.Identity.Application.Users.ChangePassword;
 using AnyShop.Modules.Identity.Application.Users.EndOtherSessions;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 
 namespace AnyShop.Modules.Identity.Presentation.Users;
@@ -28,11 +29,18 @@ internal sealed class OwnAccountEndpoints : IEndpoint
             (await handler.HandleAsync(new GetSessionsQuery(), ct)).ToOk());
         api.MapPost("/auth/sessions/{id:guid}/end", async (Guid id, ICommandHandler<EndSessionCommand, Guid> handler, CancellationToken ct) =>
             (await handler.HandleAsync(new EndSessionCommand(id), ct)).ToNoContent());
-        api.MapPost("/auth/authenticator/start", async (ICommandHandler<StartAuthenticatorCommand, AuthenticatorSetup> handler, CancellationToken ct) =>
-            (await handler.HandleAsync(new StartAuthenticatorCommand(), ct)).ToOk());
+        api.MapPost("/auth/authenticator/start", async (
+            HttpContext context, ICommandHandler<StartAuthenticatorCommand, AuthenticatorSetup> handler, CancellationToken ct) =>
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            return (await handler.HandleAsync(new StartAuthenticatorCommand(), ct)).ToOk();
+        });
         api.MapPost("/auth/authenticator", async (
-            AddAuthenticatorCommand command, ICommandHandler<AddAuthenticatorCommand, AddedAuthenticator> handler, CancellationToken ct) =>
-            (await handler.HandleAsync(command, ct)).ToOk());
+            HttpContext context, AddAuthenticatorCommand command, ICommandHandler<AddAuthenticatorCommand, AddedAuthenticator> handler, CancellationToken ct) =>
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            return (await handler.HandleAsync(command, ct)).ToOk();
+        });
         api.MapPost("/auth/authenticator/remove", async (ICommandHandler<RemoveAuthenticatorCommand, ChangeOutcome> handler, CancellationToken ct) =>
             (await handler.HandleAsync(new RemoveAuthenticatorCommand(), ct)).ToOk());
     }

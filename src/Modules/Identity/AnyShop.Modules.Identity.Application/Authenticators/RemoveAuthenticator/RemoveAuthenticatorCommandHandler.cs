@@ -34,7 +34,8 @@ internal sealed class RemoveAuthenticatorCommandHandler(
 
         if (user.IsOwner && !access.Get().HasPasskey)
         {
-            return await changes.RequestAsync(ChangeKind.OwnerAuthenticatorRemoved, "Remove the authenticator app of the owner", new RemovedAuthenticator(user.Id), ct);
+            return await changes.RequestAsync(ChangeKind.OwnerAuthenticatorRemoved, "Remove the authenticator app of the owner",
+                new RemovedAuthenticator(user.Id, authenticator.AddedAt), ct);
         }
 
         authenticators.Remove(authenticator);

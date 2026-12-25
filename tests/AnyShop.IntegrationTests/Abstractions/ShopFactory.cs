@@ -17,7 +17,7 @@ namespace AnyShop.IntegrationTests.Abstractions;
 public sealed class ShopFactory(string connectionString) : WebApplicationFactory<Program>
 {
     public const string OwnerEmail = "test.owner@example.test";
-    public const string OwnerPassword = "test-owner-password";
+    public const string OwnerPassword = "lamp-river-cousin-seven";
 
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {

@@ -14,7 +14,7 @@ using AnyShop.Modules.Identity.Domain.Security;
 namespace AnyShop.Modules.Identity.Application.Authenticators.AddAuthenticator;
 
 internal sealed class AddAuthenticatorCommandHandler(
-    IAuthenticatorRepository authenticators, ITemporaryNotes notes, ISecretBox secrets, OwnAccount account, SensitiveChanges changes, SessionDesk sessions,
+    IAuthenticatorRepository authenticators, ITemporaryNotes notes, ISecretBox secrets, OwnAccount account, SensitiveChanges changes, SecurityMessages messages, SessionDesk sessions,
     ICurrentAccess access, IAuditLog audit, IUnitOfWork unitOfWork, TimeProvider clock) : ICommandHandler<AddAuthenticatorCommand, AddedAuthenticator>
 {
     public async Task<Result<AddedAuthenticator>> HandleAsync(AddAuthenticatorCommand command, CancellationToken ct)
@@ -66,10 +66,14 @@ internal sealed class AddAuthenticatorCommandHandler(
             {
                 authenticators.Remove(old);
                 await unitOfWork.SaveChangesAsync(ct);
+                // One of them may be open on the lost phone.
+                user.EndSessions();
             }
 
             authenticators.Add(Authenticator.Create(user.Id, sealedKey, step, hashes, now));
             audit.Record(AccountEvents.For(user, "authenticator-added", $"Added an authenticator app to {user.Email}"));
+            await messages.TellAsync(user, "An authenticator app was added",
+                $"From now on, the account {user.Email} needs a code from the authenticator app that was just added. If this was not you, ask the owner of the shop at once to reset your sign-in.", ct);
         }
 
         await notes.ClearAsync(StartAuthenticatorCommandHandler.NoteKind, user.Id.ToString(), ct);

@@ -10,6 +10,9 @@ public static class AuthenticatorErrors
     public static readonly Error CodeWrong = Error.InvalidField(
         "code", "This code is wrong, too old or already used. Wait for the next one. If it keeps failing, check the clock of the phone.");
 
+    public static readonly Error Unreadable = Error.Conflict("code_unreadable",
+        "The server has a new key and cannot check these codes any more. Use a recovery code or a passkey, and then set up the app again.");
+
     public static readonly Error NotStarted = Error.Conflict("setup_expired", "This took too long. Start again with a new code to scan.");
 
     public static readonly Error NotFound = Error.NotFound("This account has no authenticator app.");

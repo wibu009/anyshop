@@ -1369,6 +1369,10 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("locked_until");
 
+                    b.Property<int>("LocksByCodes")
+                        .HasColumnType("integer")
+                        .HasColumnName("locks_by_codes");
+
                     b.Property<bool>("MustChangePassword")
                         .HasColumnType("boolean")
                         .HasColumnName("must_change_password");

@@ -4,8 +4,7 @@ public interface ISessionRepository
 {
     Task<Session?> FindAsync(Guid id, CancellationToken ct);
 
-    /// <summary>False also for the first sign-in of an account, because then every device is new.</summary>
-    Task<bool> IsNewDeviceAsync(Guid userId, string deviceHash, CancellationToken ct);
+    Task<bool> IsKnownDeviceAsync(Guid userId, string deviceHash, CancellationToken ct);
 
     void Add(Session session);
 

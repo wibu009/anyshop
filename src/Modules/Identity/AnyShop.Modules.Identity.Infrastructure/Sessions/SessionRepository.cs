@@ -8,11 +8,8 @@ internal sealed class SessionRepository(AnyShopDbContext db) : ISessionRepositor
 {
     public Task<Session?> FindAsync(Guid id, CancellationToken ct) => db.Set<Session>().SingleOrDefaultAsync(s => s.Id == id, ct);
 
-    public async Task<bool> IsNewDeviceAsync(Guid userId, string deviceHash, CancellationToken ct)
-    {
-        var all = db.Set<Session>().Where(s => s.UserId == userId);
-        return !await all.AnyAsync(s => s.DeviceHash == deviceHash, ct) && await all.AnyAsync(ct);
-    }
+    public Task<bool> IsKnownDeviceAsync(Guid userId, string deviceHash, CancellationToken ct) =>
+        db.Set<Session>().AnyAsync(s => s.UserId == userId && s.DeviceHash == deviceHash, ct);
 
     public void Add(Session session) => db.Add(session);
 

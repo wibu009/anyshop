@@ -13,7 +13,8 @@ internal sealed record RemovedPasskey(Guid UserId, Guid PasskeyId);
 /// <param name="SealedKey">Encrypted, like in the account later.</param>
 internal sealed record NewAuthenticator(Guid UserId, string SealedKey, long LastStep, IReadOnlyList<string> RecoveryCodeHashes);
 
-internal sealed record RemovedAuthenticator(Guid UserId);
+/// <param name="AddedAt">Says which one. Another one that was added since stays.</param>
+internal sealed record RemovedAuthenticator(Guid UserId, DateTimeOffset AddedAt);
 
 internal sealed record NewDailyRefundLimit(decimal? Limit);
 

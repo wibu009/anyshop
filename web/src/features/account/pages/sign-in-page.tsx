@@ -31,7 +31,7 @@ export function SignInPage({ onSignedIn }: { onSignedIn: () => Promise<void> }) 
         }}
       >
         <Field label={t('Email')}>
-          <input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          <input type="email" autoComplete="username" value={email} onChange={(e) => (setEmail(e.target.value), setCode(undefined))} required />
         </Field>
         <Field label={t('Password')}>
           <input

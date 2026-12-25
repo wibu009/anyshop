@@ -11,6 +11,13 @@ namespace AnyShop.Api.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.AddColumn<int>(
+                name: "locks_by_codes",
+                table: "users",
+                type: "integer",
+                nullable: false,
+                defaultValue: 0);
+
             migrationBuilder.AddColumn<bool>(
                 name: "needs_second_step",
                 table: "roles",
@@ -83,6 +90,10 @@ namespace AnyShop.Api.Migrations
 
             migrationBuilder.DropTable(
                 name: "sessions");
+
+            migrationBuilder.DropColumn(
+                name: "locks_by_codes",
+                table: "users");
 
             migrationBuilder.DropColumn(
                 name: "needs_second_step",

@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace AnyShop.Api.Migrations
 {
     [DbContext(typeof(AnyShopDbContext))]
-    [Migration("20261225101811_SecondStepAndSessions")]
+    [Migration("20261225104153_SecondStepAndSessions")]
     partial class SecondStepAndSessions
     {
         /// <inheritdoc />
@@ -1371,6 +1371,10 @@ namespace AnyShop.Api.Migrations
                     b.Property<DateTimeOffset?>("LockedUntil")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("locked_until");
+
+                    b.Property<int>("LocksByCodes")
+                        .HasColumnType("integer")
+                        .HasColumnName("locks_by_codes");
 
                     b.Property<bool>("MustChangePassword")
                         .HasColumnType("boolean")

@@ -71,6 +71,15 @@ public sealed class SecondStepTests : IAsyncLifetime
         Assert.Equal("sign_in_failed", (await SignInAsync(staff, app.Code())).Reply.ErrorCode);
         await _shop.RunWorkerAsync();
         Assert.Contains(staff.Account.Email, Assert.Single(_shop.Factory.Mailbox.Mails, m => m.Subject.Contains("knows a password")).Body);
+        // The next lock lasts twice as long, or patience would find a code some day.
+        _shop.Factory.Clock.Skip(User.LockTime);
+        for (var i = 0; i < User.MaxFailedSignIns; i++)
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, (await SignInAsync(staff, "abc123")).Reply.Status);
+        }
+
+        _shop.Factory.Clock.Skip(User.LockTime);
+        Assert.Equal("sign_in_failed", (await SignInAsync(staff, app.Code())).Reply.ErrorCode);
         _shop.Factory.Clock.Skip(User.LockTime);
         Assert.Equal(HttpStatusCode.NoContent, (await SignInAsync(staff, app.Code())).Reply.Status);
     }
@@ -98,10 +107,21 @@ public sealed class SecondStepTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task One_recovery_code_does_not_open_two_browsers()
+    {
+        var staff = await _shop.AddStaffAsync([]);
+        var (_, codes) = await SetUpAsync(staff.Client, staff.Password);
+        var replies = await _shop.Database.OverlapAsync($"SELECT 1 FROM users WHERE id = '{staff.Account.Id}' FOR UPDATE",
+            async () => (await SignInAsync(staff, codes[0])).Reply, async () => (await SignInAsync(staff, codes[0])).Reply);
+        Assert.Single(replies, r => r.Status == HttpStatusCode.NoContent);
+        Assert.Single(replies, r => r.Status == HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
     public async Task A_sensitive_change_asks_for_the_password_and_a_code()
     {
         var staff = await _shop.AddStaffAsync([]);
-        var (app, _) = await SetUpAsync(staff.Client, staff.Password);
+        var (app, codes) = await SetUpAsync(staff.Client, staff.Password);
         _shop.Factory.Clock.Skip(Confirmation.Lifetime);
         Task<Reply> ConfirmAsync(string password, string? code) => staff.Client.SendAsync(HttpMethod.Post, "/api/auth/confirm", new { password, code });
         Assert.Equal("code_needed", (await ConfirmAsync(staff.Password, null)).ErrorCode);
@@ -109,6 +129,13 @@ public sealed class SecondStepTests : IAsyncLifetime
         Assert.Contains("\"code\"", (await ConfirmAsync(staff.Password, "123")).Body);
         Assert.Equal("confirmation_needed", (await staff.Client.SendAsync(HttpMethod.Post, "/api/auth/authenticator/remove")).ErrorCode);
         Assert.Equal(HttpStatusCode.NoContent, (await ConfirmAsync(staff.Password, app.Code())).Status);
+        // Without the phone, a recovery code does it, and the person hears about it.
+        Assert.Equal(HttpStatusCode.NoContent, (await ConfirmAsync(staff.Password, codes[0])).Status);
+        await _shop.RunWorkerAsync();
+        Assert.Single(_shop.Factory.Mailbox.Mails, m => m.Subject.Contains("recovery code") && m.Recipient == staff.Account.Email);
+        Assert.Single(_shop.Factory.Mailbox.Mails, m => m.Subject.Contains("app was added") && m.Recipient == staff.Account.Email);
+        await _shop.Owner.ConfirmAsync();
+        Assert.DoesNotContain((await _shop.Owner.GetSecurityAsync()).Messages, m => m.Subject.Contains("recovery code"));
 
         Assert.True((await staff.Client.SendAsync(HttpMethod.Post, "/api/auth/authenticator/remove")).Read<ChangeOutcome>().IsApplied);
         Assert.Equal(HttpStatusCode.NoContent, (await SignInAsync(staff, null)).Reply.Status);
@@ -170,6 +197,80 @@ public sealed class SecondStepTests : IAsyncLifetime
             new { email = ShopFactory.OwnerEmail, password = ShopFactory.OwnerPassword, code = app.Code() })).Status);
         // And without a passkey, taking it away waits as well.
         Assert.NotNull((await browser.SendAsync(HttpMethod.Post, "/api/auth/authenticator/remove")).Read<ChangeOutcome>().WaitsUntil);
+
+        // A new phone in the meantime. The old wish to remove the lost one must not remove the new one.
+        await browser.SendAsync(HttpMethod.Post, "/api/auth/confirm", new { password = ShopFactory.OwnerPassword, code = added.RecoveryCodes[0] });
+        var next = new AuthenticatorApp((await browser.SendAsync(HttpMethod.Post, "/api/auth/authenticator/start")).Read<AuthenticatorSetup>().Key, _shop.Factory.Clock);
+        Assert.Equal(HttpStatusCode.OK, (await browser.SendAsync(HttpMethod.Post, "/api/auth/authenticator", new { code = next.Code() })).Status);
+        await _shop.RunWorkerAsync();
+        await _shop.Database.ExecuteAsync(
+            "UPDATE pending_changes SET effective_at = requested_at + CASE kind WHEN 'OwnerAuthenticatorAdded' THEN interval '1 hour' ELSE interval '3 hours' END WHERE status = 'Waiting'");
+        _shop.Factory.Clock.Skip(TimeSpan.FromHours(4));
+        await _shop.RunWorkerAsync();
+        Assert.Equal(0, await _shop.CountAsync("pending_changes", "status = 'Waiting'"));
+        Assert.Equal(HttpStatusCode.NoContent, (await _shop.Factory.CreateBrowser().SendAsync(HttpMethod.Post, "/api/auth/sign-in",
+            new { email = ShopFactory.OwnerEmail, password = ShopFactory.OwnerPassword, code = next.Code() })).Status);
+    }
+
+    /// <summary>The worker puts a new app in place while somebody uses a recovery code of the old one.</summary>
+    [Fact]
+    public async Task A_sign_in_does_not_bring_the_old_app_back()
+    {
+        await _shop.Owner.ConfirmAsync();
+        var (_, old) = await SetUpAsync(_shop.Owner, password: null);
+        await _shop.SellOkAsync(await _shop.AddBookAsync(stock: 5));
+        var setup = (await _shop.Owner.SendAsync(HttpMethod.Post, "/api/auth/authenticator/start")).Read<AuthenticatorSetup>();
+        var added = (await _shop.Owner.SendAsync(HttpMethod.Post, "/api/auth/authenticator",
+            new { code = new AuthenticatorApp(setup.Key, _shop.Factory.Clock).Code() })).Read<AddedAuthenticator>();
+        await _shop.RunWorkerAsync();
+        _shop.Factory.Clock.Skip(TimeSpan.FromHours(25));
+        Task<Reply> SignInAsync(string code) => _shop.Factory.CreateBrowser().SendAsync(HttpMethod.Post, "/api/auth/sign-in",
+            new { email = ShopFactory.OwnerEmail, password = ShopFactory.OwnerPassword, code });
+        // The worker comes first and is in the middle of its change when the sign-in begins.
+        var replies = await _shop.Database.OverlapInOrderAsync("SELECT 1 FROM authenticators FOR UPDATE",
+            async () =>
+            {
+                await _shop.RunWorkerAsync();
+                return await _shop.Factory.CreateBrowser().SendAsync(HttpMethod.Get, "/api/web-shop/front");
+            },
+            () => SignInAsync(old[0]));
+        Assert.DoesNotContain(replies, r => (int)r.Status >= 500);
+        Assert.Equal(HttpStatusCode.BadRequest, (await SignInAsync(old[1])).Status);
+        Assert.Equal(HttpStatusCode.NoContent, (await SignInAsync(added.RecoveryCodes[0])).Status);
+    }
+
+    [Fact]
+    public async Task A_new_key_of_the_server_leaves_the_recovery_codes()
+    {
+        var staff = await _shop.AddStaffAsync([]);
+        var (app, codes) = await SetUpAsync(staff.Client, staff.Password);
+        await using var moved = new ShopFactory(_shop.Database.ConnectionString)
+        {
+            Settings = new() { ["Secrets:Key"] = Convert.ToBase64String([.. Enumerable.Repeat((byte)7, 32)]) },
+        };
+        Task<Reply> SignInAsync(string code) => moved.CreateBrowser().SendAsync(HttpMethod.Post, "/api/auth/sign-in",
+            new { email = staff.Account.Email, password = staff.Password, code });
+        for (var i = 0; i < User.MaxFailedSignIns + 1; i++)
+        {
+            Assert.Equal("code_unreadable", (await SignInAsync(app.Code(later: 1))).ErrorCode);
+        }
+
+        Assert.Equal(HttpStatusCode.NoContent, (await SignInAsync(codes[0])).Status);
+    }
+
+    [Fact]
+    public async Task An_open_page_alone_does_not_keep_somebody_signed_in()
+    {
+        var staff = await _shop.AddStaffAsync([]);
+        staff.Client.DefaultRequestHeaders.Add("X-Idle", "1");
+        for (var hour = 0; hour < 11; hour++)
+        {
+            _shop.Factory.Clock.Skip(TimeSpan.FromHours(1));
+            Assert.Equal(HttpStatusCode.OK, (await staff.Client.SendAsync(HttpMethod.Get, "/api/auth/me")).Status);
+        }
+
+        _shop.Factory.Clock.Skip(TimeSpan.FromHours(1));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await staff.Client.SendAsync(HttpMethod.Get, "/api/auth/me")).Status);
     }
 
     [Fact]
@@ -265,12 +366,15 @@ public sealed class SecondStepTests : IAsyncLifetime
         await known.SendAsync(HttpMethod.Post, "/api/auth/sign-out");
         await known.SignInAsync(staff.Account.Email, staff.Password);
         await _shop.RunWorkerAsync();
-        var mail = Assert.Single(_shop.Factory.Mailbox.Mails, m => m.Subject.Contains("new device"));
-        Assert.Equal(staff.Account.Email, mail.Recipient);
+        Assert.Single(_shop.Factory.Mailbox.Mails, m => m.Subject.Contains("new device") && m.Recipient == staff.Account.Email);
 
+        // After a long time, nobody remembers a device. So also a stranger in a forgotten account is worth a message.
         _shop.Factory.Clock.Skip(Session.Remembered + TimeSpan.FromDays(1));
         await _shop.RunWorkerAsync();
         Assert.Equal(0, await _shop.CountAsync("sessions"));
+        await _shop.Factory.CreateBrowser().SignInAsync(staff.Account.Email, staff.Password);
+        await _shop.RunWorkerAsync();
+        Assert.Equal(2, _shop.Factory.Mailbox.Mails.Count(m => m.Subject.Contains("new device") && m.Recipient == staff.Account.Email));
     }
 
     [Fact]
@@ -278,7 +382,7 @@ public sealed class SecondStepTests : IAsyncLifetime
     {
         var staff = await _shop.AddStaffAsync([]);
         await staff.Client.ConfirmAsync(staff.Password);
-        foreach (var bad in new[] { "password123", "Manchester1!", "2026Dragon!!!", "aaaaaaaaaaaaaaa", "1234567890", $"{staff.Account.Name}-secret", "short" })
+        foreach (var bad in new[] { "password123", "Manchester1!", "2026Dragon!!!", "P@ssw0rd123", "Matkhau2026!", "hanoi12345", "anyshop2026", "aaaaaaaaaaaaaaa", "1234567890", $"{staff.Account.Name}-secret", "short" })
         {
             var reply = await staff.Client.SendAsync(HttpMethod.Put, "/api/auth/password", new { password = bad });
             Assert.True(reply.Status == HttpStatusCode.BadRequest && reply.Body.Contains("\"password\""), $"{bad}: {reply.Body}");

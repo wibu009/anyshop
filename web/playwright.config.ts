@@ -4,7 +4,7 @@ import { defineConfig } from '@playwright/test'
 const database =
   process.env.ANYSHOP_E2E_DB ?? 'Host=localhost;Port=5432;Database=anyshop_e2e;Username=anyshop;Password=anyshop'
 // The checks need a person who approves configurations. This owner exists only in the database of the checks.
-export const owner = { email: 'e2e.owner@example.test', password: 'e2e-owner-password' }
+export const owner = { email: 'e2e.owner@example.test', password: 'lamp-river-cousin-seven' }
 const api = 'http://localhost:5081'
 const web = 'http://localhost:5174'
 /** Plays the carriers GHN and GHTK. */

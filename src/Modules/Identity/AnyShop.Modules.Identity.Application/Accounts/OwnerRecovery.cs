@@ -18,16 +18,17 @@ internal sealed class OwnerRecovery(
 {
     public async Task RecoverAsync(CancellationToken ct)
     {
-        if (settings.OwnerPassword is not { Length: >= Password.MinLength } password)
+        var password = settings.OwnerPassword;
+        if (Password.FindProblem(password, (await users.FindOwnerAsync(ct))?.Email, name: null) is { } problem)
         {
-            throw new InvalidOperationException($"Set Owner:Password to the new password, with at least {Password.MinLength} characters.");
+            throw new InvalidOperationException($"Set Owner:Password to the new password. {problem}");
         }
 
         await unitOfWork.InTransactionAsync<bool>("account-security", async () =>
         {
             var owner = await users.LockAsync((await users.FindOwnerAsync(ct))?.Id
                 ?? throw new InvalidOperationException("This shop has no owner account yet. Start the application once to create it."), ct);
-            owner!.ChangePassword(passwords.Hash(password));
+            owner!.ChangePassword(passwords.Hash(password!));
             foreach (var passkey in await passkeys.GetByUserAsync(owner.Id, ct))
             {
                 passkeys.Remove(passkey);

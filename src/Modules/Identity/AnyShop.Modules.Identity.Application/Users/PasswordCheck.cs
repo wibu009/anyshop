@@ -51,20 +51,25 @@ internal sealed class PasswordCheck(
                     // Not a wrong try, and not a right one either: wrong codes before it still count.
                     error = AuthenticatorErrors.CodeNeeded;
                 }
+                else if (answer == CodeAnswer.Unreadable)
+                {
+                    error = AuthenticatorErrors.Unreadable;
+                }
                 else if (answer != CodeAnswer.Wrong)
                 {
                     user.PassSignIn();
+                    await TellAboutRecoveryAsync(user, answer, ct);
                     passed = (user, answer);
                 }
                 else
                 {
                     error = AuthenticatorErrors.CodeWrong;
-                    if (user.FailSignIn(now))
+                    if (user.FailCode(now) is { } lockTime)
                     {
                         audit.Record(AccountEvents.By(user, "locked", $"Too many wrong codes for {user.Email}") with { Actor = Actor.System });
                         await messages.TellOwnerAsync("Someone knows a password",
                             $"Someone entered the right password of {user.Email}, but too many wrong codes. "
-                            + $"The password does not work for the next {User.LockTime.TotalMinutes} minutes. If this was not you or your staff, "
+                            + $"The password does not work for the next {lockTime.TotalMinutes} minutes, and longer after every such try. If this was not you or your staff, "
                             + "choose a new password for the account.", ct);
                     }
                 }
@@ -102,9 +107,14 @@ internal sealed class PasswordCheck(
             {
                 error = AuthenticatorErrors.CodeNeeded;
             }
+            else if (answer == CodeAnswer.Unreadable)
+            {
+                error = AuthenticatorErrors.Unreadable;
+            }
             else if (isKnown && answer != CodeAnswer.Wrong)
             {
                 user.PassConfirmation();
+                await TellAboutRecoveryAsync(user, answer, ct);
                 passed = user;
             }
             else if (user.FailConfirmation())
@@ -123,4 +133,9 @@ internal sealed class PasswordCheck(
         }, ct);
         return passed is null ? error : passed;
     }
+
+    private Task TellAboutRecoveryAsync(User user, CodeAnswer answer, CancellationToken ct) =>
+        answer != CodeAnswer.Recovery ? Task.CompletedTask : messages.TellAsync(user, "A recovery code was used",
+            $"Someone used a recovery code of {user.Email}, which works only once. If this was not you, choose a new password "
+            + "and set up the authenticator app again. That also makes new recovery codes.", ct);
 }

@@ -24,7 +24,8 @@ internal sealed class SessionDesk(
 
         var device = browser.GetDevice();
         var hash = CancelTokens.Hash(device.Secret);
-        if (!user.IsSample && await sessions.IsNewDeviceAsync(user.Id, hash, ct))
+        // With the first password from the owner, every device is new.
+        if (user is { IsSample: false, MustChangePassword: false } && !await sessions.IsKnownDeviceAsync(user.Id, hash, ct))
         {
             await messages.TellAsync(user, "A sign-in on a new device",
                 $"{user.Email} signed in {how} on a device that this account has not used before: {device.Name}. "

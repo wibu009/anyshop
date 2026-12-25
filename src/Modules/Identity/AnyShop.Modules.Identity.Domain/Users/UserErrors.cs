@@ -6,7 +6,7 @@ public static class UserErrors
 {
     /// <summary>One message for every reason, so it does not reveal which emails exist or are locked.</summary>
     public static readonly Error SignInFailed = Error.Invalid(
-        "sign_in_failed", "The email or password is wrong. After several wrong tries, the password stops working for 15 minutes.");
+        "sign_in_failed", "The email or password is wrong. After several wrong tries, the password stops working for a while.");
 
     /// <summary>Only shown to someone who knows the password.</summary>
     public static readonly Error PasskeyNeeded = Error.Conflict(

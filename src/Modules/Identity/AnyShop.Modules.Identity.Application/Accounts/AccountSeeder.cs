@@ -60,9 +60,9 @@ internal sealed class AccountSeeder(
             throw new InvalidOperationException("Owner:Email uses an address that is reserved for AI agents.");
         }
 
-        if (settings.OwnerPassword.Length < Password.MinLength)
+        if (Password.FindProblem(settings.OwnerPassword, email, name: null) is { } problem)
         {
-            throw new InvalidOperationException($"Owner:Password needs at least {Password.MinLength} characters.");
+            throw new InvalidOperationException($"Owner:Password cannot be used. {problem}");
         }
 
         users.Add(User.CreateOwner(email, passwords.Hash(settings.OwnerPassword)));

@@ -20,7 +20,7 @@ interface Added {
   recoveryCodes: string[]
 }
 
-export function AuthenticatorSection({ onChanged }: { onChanged: () => Promise<void> }) {
+export function AuthenticatorSection({ onChanged, onShowingCodes }: { onChanged: () => Promise<void>; onShowingCodes?: (isShowing: boolean) => void }) {
   const { authenticator } = useUser()
   const { busy, error, run, dialog } = useSensitiveAction()
   const [setup, setSetup] = useState<Setup>()
@@ -54,6 +54,7 @@ export function AuthenticatorSection({ onChanged }: { onChanged: () => Promise<v
             type="button"
             onClick={() => {
               setAdded(undefined)
+              onShowingCodes?.(false)
               void onChanged()
             }}
           >
@@ -67,6 +68,7 @@ export function AuthenticatorSection({ onChanged }: { onChanged: () => Promise<v
             e.preventDefault()
             void run(async () => {
               setAdded(await api.post<Added>('/auth/authenticator', { code }))
+              onShowingCodes?.(true)
               setSetup(undefined)
               setCode('')
             })

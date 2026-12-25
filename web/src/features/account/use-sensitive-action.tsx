@@ -4,7 +4,7 @@ import { useUser } from './user-context'
 import { api, ApiError } from '../../shared/api/client'
 import { useAction } from '../../shared/hooks/use-action'
 import { ErrorBox } from '../../shared/ui/error-box'
-import { Field } from '../../shared/ui/field'
+import { Field, fieldError } from '../../shared/ui/field'
 import { t } from '../../shared/i18n/t'
 
 /**
@@ -81,9 +81,10 @@ function ConfirmDialog({ onConfirmed, onCancel }: { onConfirmed: () => void; onC
             />
           </Field>
         )}
-        {!user.hasPasskey && user.authenticator && (
-          <Field label={t('Code from your authenticator app')}>
-            <input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" required maxLength={30} />
+        {!user.hasPasskey && (user.authenticator || (error instanceof ApiError && error.code === 'code_needed') || code) && (
+          <Field label={t('Code from your authenticator app')} error={fieldError(error, 'code')}>
+            <input value={code} onChange={(e) => setCode(e.target.value)} autoComplete="one-time-code" required maxLength={30} />
+            <small className="muted">{t('No phone? Type one of your recovery codes.')}</small>
           </Field>
         )}
         <button disabled={busy} autoFocus={user.hasPasskey}>

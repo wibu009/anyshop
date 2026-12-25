@@ -14,13 +14,24 @@ internal static class CommonPasswords
 {
     private static readonly Lazy<FrozenSet<ulong>> Hashes = new(Load);
 
-    /// <summary>Also finds a common word with numbers or signs around it, such as "Dragon2026!".</summary>
+    /// <summary>What the English list does not know, and what thieves in Vietnam and thieves of this software try.</summary>
+    private static readonly FrozenSet<string> More =
+    [
+        "admin", "anhyeuem", "anyshop", "banhang", "cuahang", "danang", "emyeuanh", "haiphong", "hanoi", "khongbiet", "khongcomatkhau", "matkhau", "nhanvien",
+        "saigon", "tphcm", "vietnam", "xinchao", "yeuanh", "yeuem",
+    ];
+
+    /// <summary>Also finds a common word with numbers or signs around it or in place of letters, such as "Dragon2026!" and "P@ssw0rd123".</summary>
     public static bool Contains(string password)
     {
         var text = password.ToLowerInvariant();
         var word = text.TrimStart(NotLetters).TrimEnd(NotLetters);
-        return Hashes.Value.Contains(HashOf(text)) || Hashes.Value.Contains(HashOf(word)) || text.Distinct().Count() < 4;
+        return text.Distinct().Count() < 4 || new[] { text, word, Read(word), Read(text).TrimEnd(NotLetters) }.Any(t => More.Contains(t) || Hashes.Value.Contains(HashOf(t)));
     }
+
+    /// <summary>Signs that people write for letters.</summary>
+    private static string Read(string text) =>
+        text.Replace('@', 'a').Replace('4', 'a').Replace('0', 'o').Replace('3', 'e').Replace('1', 'i').Replace('$', 's').Replace('5', 's');
 
     private static char[] NotLetters { get; } = [.. Enumerable.Range(' ', '~' - ' ' + 1).Select(c => (char)c).Where(c => !char.IsAsciiLetter(c))];
 
