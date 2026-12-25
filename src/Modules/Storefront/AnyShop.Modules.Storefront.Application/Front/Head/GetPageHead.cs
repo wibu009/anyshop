@@ -31,6 +31,10 @@ internal sealed class GetPageHeadQueryHandler(IWebShop shop, IShownGoods goods, 
     : IQueryHandler<GetPageHeadQuery, PageHead>
 {
     private const int MostLetters = 200;
+    private const int LongestAddress = 8000;
+
+    /// <summary>What the list of products understands. Everything else in an address is for somebody's statistics and says nothing about the page.</summary>
+    private static readonly string[] Choices = ["category", "search", "kind", "filter", "inStock", "onSale", "sort", "page"];
 
     public async Task<Result<PageHead>> HandleAsync(GetPageHeadQuery query, CancellationToken ct)
     {
@@ -112,7 +116,7 @@ internal sealed class GetPageHeadQueryHandler(IWebShop shop, IShownGoods goods, 
     /// <returns>Null for something that is no address.</returns>
     private static (string[] Parts, IReadOnlyDictionary<string, string> Choices)? Split(string? address)
     {
-        if (address is not ['/', ..] || address.Length > 500)
+        if (address is not ['/', ..] || address.Length > LongestAddress)
         {
             return null;
         }
@@ -123,13 +127,10 @@ internal sealed class GetPageHeadQueryHandler(IWebShop shop, IShownGoods goods, 
         foreach (var pair in rest.Split('&', StringSplitOptions.RemoveEmptyEntries))
         {
             var (key, value) = pair.Split('=', 2) is [var k, var v] ? (k, v) : (pair, "");
-            // What a newsletter or an advertisement adds for its statistics says nothing about the page.
-            if (key.StartsWith("utm_", StringComparison.Ordinal) || key is "fbclid" or "gclid" or "zarsrc")
+            if (Choices.Contains(key) && value.Length > 0)
             {
-                continue;
+                choices[key] = Uri.UnescapeDataString(value.Replace('+', ' '));
             }
-
-            choices[key] = Uri.UnescapeDataString(value.Replace('+', ' '));
         }
 
         return parts.Concat(choices.Values).Any(p => p.Contains('\0')) ? null : (parts, choices);

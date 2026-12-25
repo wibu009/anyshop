@@ -6,7 +6,7 @@ public interface IShownGoods
     /// <param name="slug">The address of the product in the web shop.</param>
     Task<ShownProduct?> FindProductAsync(string slug, CancellationToken ct);
 
-    /// <returns>The name of a category.</returns>
+    /// <returns>The name of a category with something in it.</returns>
     Task<string?> FindCategoryAsync(string slug, CancellationToken ct);
 
     /// <summary>The newest products first.</summary>

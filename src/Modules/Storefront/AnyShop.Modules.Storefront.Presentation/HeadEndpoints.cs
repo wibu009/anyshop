@@ -29,9 +29,9 @@ internal sealed class HeadEndpoints : IEndpoint
             TypedResults.Content(Write((await handler.HandleAsync(new GetPageHeadQuery(address), ct)).Value, web), "text/html", Encoding.UTF8)).RequireRateLimiting(RateLimits.PageHead);
 
         shop.MapGet("/robots.txt", async (WebAddress web, IQueryHandler<GetSiteMapQuery, SiteMap> handler, CancellationToken ct) =>
-            TypedResults.Text((await handler.HandleAsync(new GetSiteMapQuery(), ct)).Value.Paths.Count == 0 ? "User-agent: *\nDisallow: /\n"
-                // A search engine runs the page like a browser, so it needs what the page asks for.
-                : $"User-agent: *\nAllow: /api/web-shop/\nDisallow: /api/\nDisallow: /admin/\nDisallow: /cart\nDisallow: /checkout\nDisallow: /order\nDisallow: /track\nDisallow: /paid/\nDisallow: /table/\n\nSitemap: {new Uri(web.Root, "/sitemap.xml")}\n")).RequireRateLimiting(RateLimits.Read);
+            TypedResults.Text(!(await handler.HandleAsync(new GetSiteMapQuery(WithPaths: false), ct)).Value.IsVisible ? "User-agent: *\nDisallow: /\n"
+                // A search engine runs the page like a browser, so it needs what the page asks for. A cart and the like say "noindex", and a page that nobody may read cannot say that.
+                : $"User-agent: *\nAllow: /api/web-shop/\nDisallow: /api/\nDisallow: /admin/\nDisallow: /paid/\nDisallow: /table/\n\nSitemap: {new Uri(web.Root, "/sitemap.xml")}\n")).RequireRateLimiting(RateLimits.Read);
 
         shop.MapGet("/sitemap.xml", async (WebAddress web, IQueryHandler<GetSiteMapQuery, SiteMap> handler, CancellationToken ct) =>
         {

@@ -44,6 +44,7 @@ test('a shared product shows its name and price, and search engines find it', as
   await expect(visitor).toHaveTitle(`${name} – ${shopName}`)
   await expect(visitor.locator('title')).toHaveCount(1)
   await expect(visitor.locator('meta[name=description]')).toHaveCount(1)
+  await expect(visitor.locator('meta[name=description]')).toHaveAttribute('content', 'A warm light for "late" readers.')
   await expect(visitor.locator('link[rel=canonical]')).toHaveAttribute('href', new RegExp(`${path}$`))
   await visitor.getByRole('link', { name: /cart/i }).first().click()
   await expect(visitor).toHaveURL(/\/cart$/)

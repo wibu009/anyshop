@@ -17,7 +17,7 @@ internal static class RateLimitExtensions
         {
             Add(RateLimits.Read, Limit("Read", 240));
             Add(RateLimits.Picture, Limit("Picture", 1200));
-            Add(RateLimits.PageHead, Limit("PageHead", 6000));
+            Add(RateLimits.PageHead, Limit("PageHead", 1200), VisitorOfPage);
             Add(RateLimits.Order, Limit("Order", 10));
             Add(RateLimits.Guess, Limit("Guess", 10));
             Add(RateLimits.Table, Limit("Table", 120));
@@ -30,8 +30,8 @@ internal static class RateLimitExtensions
                 await ApiResults.Problem(StatusCodes.Status429TooManyRequests, "too_many_requests", "That was a lot at once. Wait a minute and try again.").ExecuteAsync(context.HttpContext);
             };
 
-            void Add(string policy, int perMinute) => options.AddPolicy(policy, context => RateLimitPartition.GetSlidingWindowLimiter(
-                PartitionOf(context.Connection.RemoteIpAddress), _ => new SlidingWindowRateLimiterOptions
+            void Add(string policy, int perMinute, Func<HttpContext, IPAddress?>? visitor = null) => options.AddPolicy(policy, context => RateLimitPartition.GetSlidingWindowLimiter(
+                PartitionOf(visitor?.Invoke(context) ?? context.Connection.RemoteIpAddress), _ => new SlidingWindowRateLimiterOptions
                 {
                     PermitLimit = perMinute, Window = TimeSpan.FromMinutes(1), SegmentsPerWindow = 6,
                 }));
@@ -73,6 +73,13 @@ internal static class RateLimitExtensions
         });
         return services;
     }
+
+    /// <summary>
+    /// The web server asks what a page is about before it sends the page, and says in a header for whom. Somebody who asks
+    /// from outside has another address than this server, so their header does not count.
+    /// </summary>
+    private static IPAddress? VisitorOfPage(HttpContext context) =>
+        context.Connection.RemoteIpAddress is { } sender && IPAddress.IsLoopback(sender) && IPAddress.TryParse(context.Request.Headers["X-Page-Visitor"].ToString(), out var visitor) ? visitor : null;
 
     /// <summary>One customer with IPv6 can use any number of addresses, but only in one network.</summary>
     private static string PartitionOf(IPAddress? address)

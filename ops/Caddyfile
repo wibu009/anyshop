@@ -27,6 +27,16 @@
 		reverse_proxy {$API_ADDRESS:127.0.0.1:5080}
 	}
 
+	# Only what a page is about, see below. If this takes too long, the page goes out without it.
+	handle /api/web-shop/head {
+		reverse_proxy {$API_ADDRESS:127.0.0.1:5080} {
+			transport http {
+				dial_timeout 1s
+				response_header_timeout 2s
+			}
+		}
+	}
+
 	# The name of a file here changes with its content.
 	handle /assets/* {
 		import pages
@@ -56,6 +66,13 @@
 		import pages
 		header Cache-Control "no-cache"
 		try_files {path} /index.html
+		# The page is filled in, so a part of the file or "it has not changed" would be wrong.
+		request_header -Range
+		request_header -If-Range
+		request_header -If-None-Match
+		request_header -If-Modified-Since
+		# The request of "templates" comes from this server itself, and the limits count for every visitor.
+		request_header X-Page-Visitor {remote_host}
 		# Puts the title, the description and the picture of the page into the document. Apps in which people share links run no scripts.
 		templates {
 			mime text/html
@@ -72,7 +89,13 @@
 		}
 		handle @page {
 			import pages
-			header Cache-Control "no-cache"
+			header {
+				Cache-Control "no-cache"
+				# Nobody should keep this version.
+				-Etag
+				-Last-Modified
+				defer
+			}
 			rewrite * /index.html
 			file_server {
 				status 200

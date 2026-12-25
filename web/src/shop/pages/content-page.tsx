@@ -6,7 +6,7 @@ import { useShop } from '../shop-context'
 import type { Block, FrontPage } from '../types'
 import { ApiError } from '../../shared/api/client'
 import { useLoad } from '../../shared/hooks/use-load'
-import { useTitle } from '../use-title'
+import { plain, useTitle } from '../use-title'
 import { shopName } from '../../shared/lib/format'
 import { t } from '../../shared/i18n/t'
 
@@ -18,7 +18,7 @@ export function Blocks({ page }: { page: FrontPage }) {
 
 function PublishedPage({ pageKey }: { pageKey: string }) {
   const { data, error } = useLoad<FrontPage>(`/web-shop/pages/${encodeURIComponent(pageKey)}`)
-  useTitle(pageKey === 'home' ? undefined : data?.page.title, data?.page.description)
+  useTitle(data ? (pageKey === 'home' ? undefined : data.page.title) : null, data && plain(data.page.description))
   if (error instanceof ApiError && error.status === 404) return pageKey === 'home' ? <PlainHome /> : <NotFound />
   if (error) return <p className="notice">{t('The page could not be loaded. Check your connection and try again.')}</p>
   return data ? <Blocks page={data} /> : <div className="loading" aria-busy="true" />

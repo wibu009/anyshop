@@ -9,7 +9,7 @@ import { RichText } from '../components/rich-text'
 import { Link } from '../router'
 import { useShop } from '../shop-context'
 import type { Product, ProductVariant } from '../types'
-import { useTitle } from '../use-title'
+import { plain, useTitle } from '../use-title'
 import { ApiError } from '../../shared/api/client'
 import { useLoad } from '../../shared/hooks/use-load'
 import { describeExtras, missingExtras, priceWith } from '../../shared/lib/extras'
@@ -132,7 +132,7 @@ export function ProductPage({ slug }: { slug: string }) {
   const { theme } = useShop().front
   const { data: product, error } = useLoad<Product>(`/web-shop/products/${encodeURIComponent(slug)}`)
   const [shown, setShown] = useState(0)
-  useTitle(product?.name, product?.description.slice(0, 160))
+  useTitle(product ? product.name : null, product && plain(product.description))
   if (error instanceof ApiError && error.status === 404) return <NotFound what={t('product')} />
   if (error) return <p className="notice">{t('The product could not be loaded. Check your connection and try again.')}</p>
   const hint = knownProduct(slug)

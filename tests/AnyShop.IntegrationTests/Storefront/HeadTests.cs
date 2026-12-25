@@ -3,7 +3,9 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using AnyShop.IntegrationTests.Abstractions;
+using AnyShop.Modules.Catalog.Application.Categories;
 using AnyShop.Modules.Catalog.Application.Products;
+using AnyShop.Modules.Storefront.Application.Media;
 
 namespace AnyShop.IntegrationTests.Storefront;
 
@@ -42,6 +44,7 @@ public sealed class HeadTests : IAsyncLifetime
         var data = JsonDocument.Parse(Regex.Match(head, "<script type=\"application/ld\\+json\" data-head>(.*)</script>").Groups[1].Value).RootElement;
         Assert.Equal(("Số đỏ </script><script>alert(1)</script>", "90000", "VND", "https://schema.org/InStock"), (data.GetProperty("name").GetString(),
             data.GetProperty("offers").GetProperty("price").GetString(), data.GetProperty("offers").GetProperty("priceCurrency").GetString(), data.GetProperty("offers").GetProperty("availability").GetString()));
+        Assert.DoesNotContain("Disallow: /order", (await GetAsync("/api/web-shop/robots.txt")).Body);
         // Only the one that belongs there.
         Assert.Single(Regex.Matches(head, "<script"));
 
@@ -49,7 +52,7 @@ public sealed class HeadTests : IAsyncLifetime
         Assert.Contains("og:description\" content=\"Who we are\"", await HeadAsync("/about"));
         Assert.Contains("<title>Tiệm sách &lt;Mai&gt;</title>", await HeadAsync("/"));
         Assert.Contains("href=\"http://localhost:5173/products\"", await HeadAsync("/products"));
-        foreach (var hidden in new[] { "/cart", "/checkout", "/order", "/table/abc", "/product/nothing", "/nothing", "/products?search=a", "/product/a/b", "//evil.example/", "nonsense", "/%00", "" })
+        foreach (var hidden in new[] { "/cart", "/checkout", "/order", "/table/abc", "/product/nothing", "/nothing", "/products?search=a", "/product/a/b", "//evil.example/", "nonsense", "/%00", "/products?kind=book", "" })
         {
             Assert.Contains("noindex", await HeadAsync(hidden));
             Assert.DoesNotContain("evil", await HeadAsync(hidden));
@@ -70,6 +73,81 @@ public sealed class HeadTests : IAsyncLifetime
         // Not even its address shows something that nobody sells there.
         await _shop.AddIngredientAsync("Milk (ml)");
         Assert.Equal(["http://localhost:5173/", "http://localhost:5173/products", $"http://localhost:5173/product/{slug}"], await SiteMapAsync());
+    }
+
+    [Fact]
+    public async Task A_shared_link_has_the_picture_and_the_price_that_customers_pay()
+    {
+        await _shop.OpenWebShopAsync();
+        var (first, logo) = ((await _shop.UploadAsync(DesignTests.Png(40, 30))).Read<MediaResponse>().Id, (await _shop.UploadAsync(DesignTests.Png(41, 30))).Read<MediaResponse>().Id);
+        var book = await _shop.AddBookAsync(price: 90_000, stock: 0);
+        var product = await ShowAsync(book, imageIds: [first]);
+        var head = await HeadAsync($"/product/{product.Slug}?gbraid=1&srsltid={new string('x', 900)}");
+        Assert.Contains($"og:image\" content=\"http://localhost:5173/api/web-shop/media/{first}\"", head);
+        Assert.Contains("OutOfStock", head);
+
+        // A page can choose its own picture.
+        await _shop.Owner.PublishAsync(new Change("pages", "about", new { title = "About us", picture = logo.ToString(), blocks = Array.Empty<object>() }));
+        Assert.Contains($"media/{logo}\"", await HeadAsync("/about"));
+        await ShowAsync(book, isOnline: false);
+        Assert.Contains("noindex", await HeadAsync($"/product/{product.Slug}"));
+        Assert.DoesNotContain(await SiteMapAsync(), p => p.Contains("/product/"));
+    }
+
+    [Fact]
+    public async Task Nobody_hears_about_a_category_without_goods()
+    {
+        await _shop.OpenWebShopAsync();
+        var (shelf, inner) = (Guid.NewGuid(), Guid.NewGuid());
+        await _shop.Owner.SendAsync(HttpMethod.Put, $"/api/categories/{shelf}", new { name = "Secret launch", position = 0 });
+        await _shop.Owner.SendAsync(HttpMethod.Put, $"/api/categories/{inner}", new { name = "Inner", parentId = shelf, position = 0 });
+        var book = await _shop.AddBookAsync();
+        await ShowAsync(book, isOnline: false, categoryId: inner);
+        var slug = (await _shop.GetAsync<List<CategoryResponse>>("/api/categories")).Single(c => c.Id == shelf).Slug;
+        Assert.DoesNotContain("Secret", await HeadAsync($"/products?category={slug}"));
+        Assert.DoesNotContain(await SiteMapAsync(), p => p.Contains("category"));
+
+        await ShowAsync(book, categoryId: inner);
+        var head = await HeadAsync($"/products?category={slug}&fbclid=1");
+        Assert.Contains("<title>Secret launch – ", head);
+        Assert.DoesNotContain("noindex", head);
+        Assert.Contains("noindex", await HeadAsync($"/products?category={slug}&sort=Cheapest"));
+        Assert.Equal(2, (await SiteMapAsync()).Count(p => p.Contains("category")));
+    }
+
+    /// <summary>Whoever opens many pages loses their own lines, and nobody else's. From outside, nobody can claim to be another visitor.</summary>
+    [Fact]
+    public async Task Every_visitor_has_a_limit_of_their_own()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var factory = new ShopFactory(database.ConnectionString) { Settings = new() { ["RateLimits:PageHead"] = "2", ["Shop:TrustedProxies:0"] = "127.0.0.1" } };
+        factory.UseKestrel(0);
+        factory.StartServer();
+        using var web = new HttpClient { BaseAddress = factory.ClientOptions.BaseAddress };
+        async Task<HttpStatusCode> AskAsync(string visitor, string? from = null)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, "/api/web-shop/head?address=/");
+            request.Headers.Add("X-Page-Visitor", visitor);
+            if (from is not null)
+            {
+                request.Headers.Add("X-Forwarded-For", from);
+            }
+
+            return (await web.SendAsync(request)).StatusCode;
+        }
+
+        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.TooManyRequests, HttpStatusCode.OK],
+            [await AskAsync("198.51.100.1"), await AskAsync("198.51.100.1"), await AskAsync("198.51.100.1"), await AskAsync("198.51.100.2")]);
+        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.TooManyRequests],
+            [await AskAsync("198.51.100.3", "203.0.113.9"), await AskAsync("198.51.100.4", "203.0.113.9"), await AskAsync("198.51.100.5", "203.0.113.9")]);
+    }
+
+    private async Task<ProductResponse> ShowAsync(Guid variantId, bool isOnline = true, Guid? categoryId = null, Guid[]? imageIds = null)
+    {
+        var product = (await _shop.GetAsync<List<ProductResponse>>("/api/products")).Single(p => p.Variants.Any(v => v.Id == variantId));
+        var saved = await _shop.Owner.SendAsync(HttpMethod.Put, $"/api/products/{product.Id}", new { name = product.Name, isOnline, categoryId, imageIds = imageIds ?? [] });
+        Assert.True(saved.Status == HttpStatusCode.OK, saved.Body);
+        return saved.Read<ProductResponse>();
     }
 
     private Task<Reply> GetAsync(string path) => _visitor.SendAsync(HttpMethod.Get, path);
