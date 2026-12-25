@@ -47,8 +47,8 @@ jobs:
     env:
       ANYSHOP_TEST_DB: Host=localhost;Username=anyshop;Password=anyshop;Database=anyshop
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
       - run: dotnet build
@@ -70,7 +70,7 @@ jobs:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       # Only what visitors get. Dependabot looks at the rest, and "dotnet build" at the packages of the server.
       - run: npm audit --omit=dev --audit-level=high
 
@@ -94,11 +94,11 @@ jobs:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -111,7 +111,7 @@ jobs:
       # The checks above filled a shop with every kind of record.
       - name: Back it up and restore it
         run: ../ops/test-restore.sh postgresql://anyshop:anyshop@localhost:5432/anyshop_e2e
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-results
