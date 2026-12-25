@@ -2322,5 +2322,20 @@
   "gift cards": "thẻ quà tặng",
   "Gift cards: sold for {sold}, and {spent} of them spent. What they paid is not in the table, because the money came in when they were sold.": "Thẻ quà tặng: bán được {sold}, khách đã tiêu {spent}. Khoản đã tiêu không nằm trong bảng, vì tiền đã thu lúc bán thẻ.",
   "This was a gift card. Tap “Pay with a gift card” and scan it there.": "Đây là thẻ quà tặng. Hãy bấm “Trả bằng thẻ quà tặng” rồi quét ở đó.",
-  "Goods are taken back, and the money is on the gift card again.": "Đã nhận lại hàng, tiền đã về thẻ quà tặng."
+  "Goods are taken back, and the money is on the gift card again.": "Đã nhận lại hàng, tiền đã về thẻ quà tặng.",
+  "Has {points} points.": "Có {points} điểm.",
+  "Uses {points} points": "Dùng {points} điểm",
+  "Use {points} points, {worth} less": "Dùng {points} điểm, giảm {worth}",
+  "Earns {points} points.": "Được cộng {points} điểm.",
+  "Used {points} points: −{discount}": "Đã dùng {points} điểm: −{discount}",
+  "Points: +{earned}, now {balance}": "Điểm: +{earned}, hiện có {balance}",
+  "Earned": "Tích được",
+  "Used": "Đã dùng",
+  "Given back with returned goods": "Hoàn điểm do trả hàng",
+  "Changed by a person": "Có người chỉnh",
+  "Points": "Điểm",
+  "What happened to the points": "Lịch sử điểm",
+  "Change the points": "Chỉnh điểm",
+  "Save the points": "Lưu điểm",
+  "How many more, or −50 to take 50 away": "Cộng thêm bao nhiêu, hoặc −50 để trừ 50"
 }

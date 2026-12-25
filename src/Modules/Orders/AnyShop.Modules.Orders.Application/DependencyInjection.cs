@@ -48,6 +48,7 @@ public static class DependencyInjection
             .AddScoped<ILocationUse, OpenWork>()
             .AddScoped<CounterSeller>()
             .AddScoped<CounterPayments>()
+            .AddScoped<PointsDesk>()
             .AddScoped<TabDesk>()
             .AddScoped<TableDesk>()
             .AddScoped<MakingList>()

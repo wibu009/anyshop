@@ -3,6 +3,7 @@ using AnyShop.Common.Application.Idempotency;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
+using AnyShop.Modules.Orders.Application.Customers;
 using AnyShop.Modules.Catalog.Contracts;
 using AnyShop.Modules.Orders.Application.CounterSales;
 using AnyShop.Modules.Orders.Application.Online;
@@ -16,7 +17,7 @@ namespace AnyShop.Modules.Orders.Application.Exchanges.ExchangeGoods;
 
 /// <summary>Saves both halves of an exchange together, or nothing at all.</summary>
 internal sealed class ExchangeGoodsCommandHandler(
-    IOrderRepository orders, IReturnRepository returns, ReturnDesk desk, ICurrentAccess access, CounterSeller seller, ICatalog catalog, IPayments payments, CounterPayments counter, OrderDebt debt,
+    PointsDesk points, IOrderRepository orders, IReturnRepository returns, ReturnDesk desk, ICurrentAccess access, CounterSeller seller, ICatalog catalog, IPayments payments, CounterPayments counter, OrderDebt debt,
     Currency currency) : ICommandHandler<ExchangeGoodsCommand, SaveOutcome>
 {
     public async Task<Result<SaveOutcome>> HandleAsync(ExchangeGoodsCommand command, CancellationToken ct)
@@ -95,6 +96,7 @@ internal sealed class ExchangeGoodsCommandHandler(
         }
 
         await debt.UpdateAsync(oldOrder, ct);
+        await points.RecordSaleAsync(newOrder, ct);
         var payment = await counter.TakeAsync(newOrder, newOrder.Total - credit, command.Transfer, command.CashShiftId, command.CashReceived, ct, credit, giftCards: command.GiftCards);
         if (!payment.IsSuccess)
         {

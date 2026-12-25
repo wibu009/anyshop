@@ -29,5 +29,7 @@ internal sealed class CustomerRepository(AnyShopDbContext db) : ICustomerReposit
 
     public void Add(Customer customer) => db.Add(customer);
 
+    public void Add(PointMove move) => db.Add(move);
+
     public void Add(CustomerPayment payment) => db.Add(payment);
 }

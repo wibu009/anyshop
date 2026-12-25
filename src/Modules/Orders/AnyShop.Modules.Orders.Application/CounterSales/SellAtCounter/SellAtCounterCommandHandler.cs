@@ -12,16 +12,16 @@ namespace AnyShop.Modules.Orders.Application.CounterSales.SellAtCounter;
 
 /// <summary>Saves the order, its payment and its stock movements together, or nothing at all.</summary>
 internal sealed class SellAtCounterCommandHandler(
-    IOrderRepository orders, CounterSeller seller, ICatalog catalog, IInventory inventory, CustomerDesk customers, CounterPayments payments, TabDesk tabs, Currency currency)
+    PointsDesk points, IOrderRepository orders, CounterSeller seller, ICatalog catalog, IInventory inventory, CustomerDesk customers, CounterPayments payments, TabDesk tabs, Currency currency)
     : ICommandHandler<SellAtCounterCommand, SaveOutcome>
 {
     public async Task<Result<SaveOutcome>> HandleAsync(SellAtCounterCommand command, CancellationToken ct)
     {
-        var sale = SaleContent.Create(command.Lines!, command.Discount, command.DiscountReason) with { ConfirmedRules = command.ConfirmedRules, Code = command.Code, CustomerId = command.CustomerId };
+        var sale = SaleContent.Create(command.Lines!, command.Discount, command.DiscountReason) with { ConfirmedRules = command.ConfirmedRules, Code = command.Code, CustomerId = command.CustomerId, Points = command.Points ?? 0 };
         var fingerprint = RequestFingerprint.Of(new
         {
             command.LocationId, Lines = sale.SortedLines, command.ExpectedTotal, sale.Discount, sale.DiscountReason, command.CashShiftId,
-            command.CashReceived, command.Transfer, command.CustomerId, command.PaidLater, command.Code, command.TabId, command.GiftCards,
+            command.CashReceived, command.Transfer, command.CustomerId, command.PaidLater, command.Code, command.TabId, command.GiftCards, command.Points,
         });
         if (await orders.FindAsync(command.Id, ct) is { } existing)
         {
@@ -82,6 +82,7 @@ internal sealed class SellAtCounterCommandHandler(
             return handedOver.Error;
         }
 
+        await points.RecordSaleAsync(order, ct);
         var balance = await payments.TakeAsync(order, order.Total - paidLater, command.Transfer, command.CashShiftId, command.CashReceived, ct, giftCards: command.GiftCards);
         if (!balance.IsSuccess)
         {

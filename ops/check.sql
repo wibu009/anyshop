@@ -68,6 +68,11 @@ BEGIN
             WHERE o.due <> CASE WHEN o.customer_id IS NULL THEN 0 ELSE greatest(0, o.total - m.returned - m.paid + m.refunded) END
                 OR (o.channel = 'Counter' AND (o.status = 'Completed') <> (o.due = 0))
         UNION ALL
+        SELECT 'orders whose points differ from the points of their customer', count(*) FROM orders o
+            WHERE o.points_spent <> (SELECT coalesce(-sum(points), 0) FROM point_moves WHERE order_id = o.id AND kind = 'Spent')
+                OR (SELECT coalesce(sum(points), 0) FROM point_moves WHERE order_id = o.id AND kind IN ('Earned', 'TakenBack')) < 0
+                OR (SELECT coalesce(sum(points), 0) FROM point_moves WHERE order_id = o.id AND kind IN ('Spent', 'GivenBack')) > 0
+        UNION ALL
         SELECT 'gift cards with less than nothing on them', count(*) FROM (SELECT gift_card_id FROM gift_card_moves GROUP BY gift_card_id HAVING sum(amount) < 0) c
         UNION ALL
         SELECT 'money of orders that a gift card does not have, or the other way round', count(*) FROM

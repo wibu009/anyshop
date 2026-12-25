@@ -5,7 +5,7 @@ import { can, useUser } from '../account/user-context'
 import { api } from '../../shared/api/client'
 import { useLoad } from '../../shared/hooks/use-load'
 import { isAmount, isLess, subtract } from '../../shared/lib/amount'
-import { currencyDecimals, formatMoney } from '../../shared/lib/format'
+import { currencyDecimals, formatMoney, formatNumber } from '../../shared/lib/format'
 import { ErrorBox } from '../../shared/ui/error-box'
 import { Field } from '../../shared/ui/field'
 import { MoneyInput } from '../../shared/ui/money-input'
@@ -23,6 +23,8 @@ interface Props {
   buyer?: Buyer
   onChange: (buyer?: Buyer) => void
   total?: string
+  /** What points can pay at most: the price after all other discounts, before tax if the shop adds it. */
+  payable?: string
   currency?: string
   /** After a refusal, the customer may owe something else than the page shows. */
   refusal: unknown
@@ -112,13 +114,15 @@ function Search({ onChoose, onClose }: { onChoose: (customer: { id: string; name
   )
 }
 
-function Chosen({ buyer, onChange, total, currency, refusal }: Props & { buyer: Buyer }) {
+function Chosen({ buyer, onChange, total, payable, currency, refusal }: Props & { buyer: Buyer }) {
   const user = useUser()
   const { data, error, reload } = useLoad<CustomerMatch>(`/customers/${buyer.id}/match`)
   useEffect(() => {
     if (refusal) void reload()
   }, [refusal, reload])
   const mayOwe = can(user, 'SellOnCredit') && data !== undefined && data.creditLeft !== '0'
+  // As many whole points as the price has room for. The server decides again.
+  const most = data && payable !== undefined && Number(data.pointWorth) > 0 ? Math.max(0, Math.min(data.points, Math.floor(Number(payable) / Number(data.pointWorth)))) : 0
   const isWrong = buyer.later.trim() !== '' && total !== undefined && payNow(total, buyer) === undefined
   return (
     <div className="buyer" role="group" aria-label={t('Customer')}>
@@ -132,6 +136,13 @@ function Chosen({ buyer, onChange, total, currency, refusal }: Props & { buyer: 
         <p className="warning">
           {t('Still has to pay {due}.', { due: formatMoney(data.due, currency) })} <a href={`#/pay/${buyer.id}`}>{t('Take money for it')}</a>
         </p>
+      )}
+      {data && data.points !== 0 && <p className="muted">{t('Has {points} points.', { points: formatNumber(String(data.points)) })}</p>}
+      {(most > 0 || Boolean(buyer.points)) && (
+        <label className="check">
+          <input type="checkbox" checked={Boolean(buyer.points)} onChange={(e) => onChange({ ...buyer, points: e.target.checked ? most : 0 })} />{' '}
+          {buyer.points ? t('Uses {points} points', { points: formatNumber(String(buyer.points)) }) : t('Use {points} points, {worth} less', { points: formatNumber(String(most)), worth: formatMoney(String(most * Number(data?.pointWorth ?? 0)), currency) })}
+        </label>
       )}
       {(mayOwe || buyer.later) && total !== undefined && total !== '0' && (
         <Field label={t('Pays later, up to {left} (optional)', { left: formatMoney(data?.creditLeft ?? '0', currency) })} error={isWrong ? t('This has to be a part of the total.') : undefined}>

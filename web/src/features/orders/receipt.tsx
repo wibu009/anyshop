@@ -15,6 +15,7 @@ export type ReceiptOrder = Pick<Order, 'number' | 'currency' | 'total' | 'create
   customer?: Order['customer']
   due?: Order['due']
   table?: Order['table']
+  points?: Order['points']
   lines: Pick<OrderLine, 'id' | 'productName' | 'options' | 'serial' | 'quantity' | 'unitPrice' | 'discount' | 'orderDiscount' | 'lineTotal' | 'note'>[]
   payments: Pick<Payment, 'id' | 'method' | 'amount' | 'cashReceived' | 'change'>[]
 }
@@ -105,6 +106,12 @@ export function Receipt({ order, texts }: { order: ReceiptOrder; texts: ReceiptT
           )}
         </tfoot>
       </table>
+      {order.points && (
+        <p>
+          {order.points.spent > 0 && <>{t('Used {points} points: −{discount}', { points: formatNumber(String(order.points.spent)), discount: money(order.points.discount) })}<br /></>}
+          {t('Points: +{earned}, now {balance}', { earned: formatNumber(String(order.points.earned)), balance: formatNumber(String(order.points.balance)) })}
+        </p>
+      )}
       {order.returnableUntil && <p>{t('Returns until {returnableUntil}', { returnableUntil: formatTime(order.returnableUntil) })}</p>}
       <p className="lines">{texts.footer}</p>
     </article>

@@ -9,6 +9,9 @@ public static class PricingErrors
 
     public static readonly Error ReasonRequired = Error.InvalidField("discountReason", "Say why there is a discount.");
 
+    public static Error TooManyPoints(decimal left) =>
+        Error.InvalidField("points", $"Points can only pay {DecimalText.Format(left)} here. Use fewer.");
+
     public static Error DiscountTooLarge(string field, decimal price) =>
         Error.InvalidField(field, $"The discount cannot be more than the price, {DecimalText.Format(price)}.");
 

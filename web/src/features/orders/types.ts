@@ -35,6 +35,9 @@ export interface Quote {
   rules: AppliedRule[]
   /** Why the code of the customer does nothing. */
   codeProblem?: string | null
+  /** The part of the discount that points pay. Missing in what a till calculates itself. */
+  pointsDiscount?: Decimal
+  earnsPoints?: number
 }
 
 export interface ExchangeQuote {
@@ -144,6 +147,7 @@ export interface Order extends OrderSummary {
   due: Decimal
   /** Whose tab was paid with it. */
   table: string | null
+  points: { spent: number; discount: Decimal; earned: number; balance: number } | null
   /** Only for sales that a till made without a connection. */
   offline: { till: string; soldBy: Actor; receivedAt: string } | null
   /** What the rules of the shop did to it. */

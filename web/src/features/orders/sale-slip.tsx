@@ -4,7 +4,7 @@ import { isAllowed, SaleRules, type ConfirmedRule } from './sale-rules'
 import type { Quote } from './types'
 import { CounterPayment, takeText, type CounterPaymentState, type TransferAccount } from '../payments/counter-payment'
 import { Sign } from '../../admin/sign'
-import { formatMoney } from '../../shared/lib/format'
+import { formatMoney, formatNumber } from '../../shared/lib/format'
 import { ErrorBox } from '../../shared/ui/error-box'
 import { t } from '../../shared/i18n/t'
 
@@ -27,6 +27,8 @@ interface Props extends CartProps {
   code?: ReactNode
   /** Nothing has to be paid now. */
   isPaidLater?: boolean
+  /** The points that the customer gets for it. */
+  earns?: number
   /** What a table ordered before. It is paid now, or gets more. */
   tab?: ReactNode
   /** The table that pays now. */
@@ -38,7 +40,7 @@ interface Props extends CartProps {
 }
 
 /** The right side of the counter: the cart, the total and the payment. The button always stays on the screen. */
-export function SaleSlip({ quote, confirmed, onConfirm, error, payment, refusal, account, isReady, done, buyer, code, isPaidLater, tab, payingTable, writeDown, children, ...cart }: Props) {
+export function SaleSlip({ quote, confirmed, onConfirm, error, payment, refusal, account, isReady, done, buyer, code, isPaidLater, earns, tab, payingTable, writeDown, children, ...cart }: Props) {
   const slip = useRef<HTMLElement>(null)
   const count = cart.cart.lines.length
   return (
@@ -63,6 +65,7 @@ export function SaleSlip({ quote, confirmed, onConfirm, error, payment, refusal,
         <p className="total">{t('Total: {part}', { part: quote ? formatMoney(quote.total, quote.currency) : '—' })}</p>
         {(count > 0 || payingTable) && !writeDown && code}
         {(count > 0 || payingTable) && !writeDown && buyer}
+        {earns ? <p className="muted">{t('Earns {points} points.', { points: formatNumber(String(earns)) })}</p> : null}
         {quote && !writeDown && !isPaidLater && <CounterPayment payment={payment} currency={quote.currency} error={refusal} account={account} />}
         {children}
         {writeDown ?? <button className="pay" disabled={!isReady || !payment.isReady || (quote && !isAllowed(quote.rules, confirmed))}>

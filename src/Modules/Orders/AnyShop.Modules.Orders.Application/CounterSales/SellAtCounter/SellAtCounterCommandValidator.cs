@@ -14,6 +14,7 @@ internal sealed class SellAtCounterCommandValidator(Currency currency) : IValida
         checks.That(command.ExpectedTotal is not null, "expectedTotal", "The total shown to the customer is required.");
         checks.That(command.Lines?.TrueForAll(l => l is null || l.TabLineId is not null == command.TabId is not null) != false, "tabId", "A sale for a table takes what is on its tab, and nothing else.");
         CouponAsk.Check(checks, command.Code);
+        SaleContent.CheckPoints(checks, command.Points);
         TransferPart.Check(checks, command.Transfer, currency);
         CardPart.Check(checks, command.GiftCards, currency);
         if (command.PaidLater is not null)

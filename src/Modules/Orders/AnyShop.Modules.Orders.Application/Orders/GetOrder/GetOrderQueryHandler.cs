@@ -69,7 +69,14 @@ internal sealed class GetOrderQueryHandler(IReadDb db, OnlineOrderReader online,
             [.. requests.Select(r => new RefundRequestResponse(r.Id, r.Amount, seesAccounts ? r.Destination : null, r.Status, r.RequestedAt,
                 names[r.RequestedBy], r.DecidedAt, r.DecidedBy is null ? null : names[r.DecidedBy]))],
             order.CustomerId is null ? null : await db.Query<Customer>().Where(c => c.Id == order.CustomerId).Select(c => new OrderCustomer(c.Id, c.Name)).SingleAsync(ct), order.Due,
-            order.TabId is null ? null : await db.Query<Tab>().Where(t => t.Id == order.TabId).Select(t => t.Name).SingleAsync(ct));
+            order.TabId is null ? null : await db.Query<Tab>().Where(t => t.Id == order.TabId).Select(t => t.Name).SingleAsync(ct), await ReadPointsAsync(order, ct));
+    }
+
+    private async Task<OrderPoints?> ReadPointsAsync(Order order, CancellationToken ct)
+    {
+        var moves = order.CustomerId is null ? [] : await db.Query<PointMove>().Where(m => m.OrderId == order.Id).Select(m => new { m.Kind, m.Points }).ToListAsync(ct);
+        return moves.Count == 0 ? null : new OrderPoints(order.PointsSpent, order.PointsDiscount, moves.Where(m => m.Kind is PointMoveKind.Earned or PointMoveKind.TakenBack).Sum(m => m.Points),
+            await db.Query<PointMove>().Where(m => m.CustomerId == order.CustomerId).SumAsync(m => m.Points, ct));
     }
 
     private async Task<OfflineOrigin?> FindOriginAsync(Guid orderId, CancellationToken ct)

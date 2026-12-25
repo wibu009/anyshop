@@ -23,9 +23,14 @@ internal sealed class CustomerEndpoints : IEndpoint
             (await handler.HandleAsync(new SaveCustomerCommand(id, body.Name, body.Phone, body.Note, body.CreditLimit), ct)).ToNoContent());
         api.MapPost("/customers/{id:guid}/pay", async (Guid id, PaymentBody body, ICommandHandler<PayDebtCommand, SaveOutcome> handler, CancellationToken ct) =>
             (await handler.HandleAsync(new PayDebtCommand(body.Id, id, body.LocationId, body.Amount, body.CashShiftId, body.Transfer), ct)).ToNoContent());
+        api.MapPost("/customers/{id:guid}/points", async (Guid id, PointsBody body, ICommandHandler<CorrectPointsCommand, Guid> handler, CancellationToken ct) =>
+            (await handler.HandleAsync(new CorrectPointsCommand(body.Id, id, body.Points, body.Reason), ct)).ToNoContent());
         api.MapPost("/customers/{id:guid}/remove", async (Guid id, ICommandHandler<RemoveCustomerCommand, Guid> handler, CancellationToken ct) =>
             (await handler.HandleAsync(new RemoveCustomerCommand(id), ct)).ToNoContent());
     }
+
+    /// <param name="Id">Of the correction.</param>
+    private sealed record PointsBody(Guid Id, long? Points, string? Reason);
 
     private sealed record CustomerBody(string? Name, string? Phone, string? Note, decimal? CreditLimit);
 

@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test'
 import { approveAndPublish, open, openAsOwner, openShift, publishType, sandbox, signIn } from './helpers'
 
-// The milestone 32 acceptance check in docs/ROADMAP.md, the part about gift cards: one is sold, spent in two orders, and a debt until then.
+// The milestone 32 acceptance check in docs/ROADMAP.md, a gift card is sold, spent in two orders, and a debt until then.
+// Points are earned, spent, and taken back with a return.
 
 test('a gift card is sold, spent in two orders, and gets money back', async ({ page, browser }) => {
   test.slow()
@@ -105,4 +106,76 @@ test('a gift card is sold, spent in two orders, and gets money back', async ({ p
   await person.context().close()
   await page.reload()
   await expect(page.getByRole('navigation', { name: 'Counter' }).getByRole('link', { name: 'Gift cards' })).toHaveCount(0)
+})
+
+test('a customer earns points, uses them, and a return takes them back', async ({ page, browser }) => {
+  test.slow()
+  const id = Date.now().toString(36)
+  const [type, tea, name] = [`AI - Point tea ${id}`, `AI - Rose tea ${id}`, `AI - Mai ${id}`]
+  await publishType(browser, type, 'None')
+  const turn = async (amount: string, worth: string) => {
+    const owner = await openAsOwner(browser)
+    await open(owner, 'Shop settings')
+    await owner.getByLabel(/^Amount for one point/).fill(amount)
+    await owner.getByLabel(/^What one point is worth/).fill(worth)
+    await owner.getByRole('button', { name: 'Save as draft' }).click()
+    await approveAndPublish(owner)
+    await owner.context().close()
+  }
+  await turn('1000', '100')
+
+  await signIn(page)
+  await openShift(page)
+  await open(page, 'New product')
+  await page.getByLabel('Product type').selectOption({ label: type })
+  await page.getByLabel('Name', { exact: true }).fill(tea)
+  await page.getByLabel('SKU').fill(`ai-p-${id}`)
+  await page.getByLabel('Selling price').fill('35000')
+  await page.getByLabel('Author').fill('Mai')
+  await page.getByRole('button', { name: 'Create product' }).click()
+  await expect(page.getByText(`Created “${tea}”`)).toBeVisible()
+
+  await open(page, 'Sell')
+  await page.getByLabel('Location').selectOption({ label: sandbox })
+  const slip = page.getByRole('complementary', { name: 'Current sale' })
+  const add = async () => {
+    await page.getByRole('searchbox', { name: 'Find a product to tap' }).fill(tea)
+    await page.getByRole('button', { name: tea }).first().click()
+  }
+  await add()
+  await slip.getByRole('button', { name: 'Add a customer' }).click()
+  await slip.getByLabel(/^Customer: a part of the name/).fill(name)
+  await slip.getByRole('button', { name: 'New customer' }).click()
+  await slip.getByLabel('Phone').fill(`09${String(Date.now()).slice(-8)}`)
+  await slip.getByRole('button', { name: 'Add the customer' }).click()
+  await expect(slip.getByText('Earns 35 points.')).toBeVisible()
+  await page.getByRole('button', { name: 'Take cash and complete sale' }).click()
+  await expect(page.getByText('35,000 VND in cash.')).toBeVisible()
+
+  // The next time they are worth 3,500.
+  await add()
+  await slip.getByRole('button', { name: 'Add a customer' }).click()
+  await slip.getByLabel(/^Customer: a part of the name/).fill(name)
+  await slip.getByRole('button', { name: new RegExp(name) }).click()
+  await expect(slip.getByText('Has 35 points.')).toBeVisible()
+  await slip.getByRole('checkbox', { name: 'Use 35 points, 3,500 VND less' }).check()
+  await expect(slip.getByText('Total: 31,500 VND')).toBeVisible()
+  await page.getByRole('button', { name: 'Take cash and complete sale' }).click()
+  await expect(page.getByText('31,500 VND in cash.')).toBeVisible()
+  await page.getByRole('link', { name: 'Print the receipt' }).click()
+  await expect(page.getByRole('article', { name: 'Receipt' })).toContainText('Used 35 points: −3,500 VND')
+  await expect(page.getByRole('article', { name: 'Receipt' })).toContainText('Points: +31, now 31')
+
+  // The goods come back, and so do the points that were used.
+  await open(page, 'Orders')
+  await page.getByRole('link', { name: /^C-/ }).first().click()
+  await page.getByRole('checkbox', { name: `Return ${tea}` }).check()
+  await page.getByRole('button', { name: 'Take back and refund cash' }).click()
+  await expect(page.getByText('Goods are taken back')).toBeVisible()
+  await open(page, 'Customers')
+  await page.getByRole('link', { name }).click()
+  const moves = page.getByRole('list', { name: 'What happened to the points' })
+  await expect(moves.getByRole('listitem')).toHaveCount(5)
+  await expect(moves).toContainText('-31')
+  await turn('0', '0')
 })

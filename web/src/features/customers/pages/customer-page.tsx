@@ -1,13 +1,16 @@
+import { useState } from 'react'
 import { sourceNames } from '../../online/sources'
 import { CustomerForm } from '../customer-form'
 import type { CustomerHistory } from '../types'
 import { useSensitiveAction } from '../../account/use-sensitive-action'
 import { can, useUser } from '../../account/user-context'
 import { api } from '../../../shared/api/client'
+import { useAction } from '../../../shared/hooks/use-action'
 import { useLoad } from '../../../shared/hooks/use-load'
-import { formatMoney, formatTime, shopCurrency } from '../../../shared/lib/format'
+import { formatMoney, formatNumber, formatTime, shopCurrency } from '../../../shared/lib/format'
 import { ActorName } from '../../../shared/ui/actor-name'
 import { ErrorBox } from '../../../shared/ui/error-box'
+import { Field, fieldError } from '../../../shared/ui/field'
 import { t } from '../../../shared/i18n/t'
 import { say } from '../../../shared/i18n/say'
 
@@ -34,6 +37,62 @@ function Forget({ id, onDone }: { id: string; onDone: () => Promise<void> }) {
       <ErrorBox error={error} />
       {dialog}
     </details>
+  )
+}
+
+const pointKinds: Record<CustomerHistory['pointMoves'][number]['kind'], string> = { Earned: t('Earned'), Spent: t('Used'), TakenBack: t('Goods came back'), GivenBack: t('Given back with returned goods'), Corrected: t('Changed by a person') }
+
+/** What happened to the points, and a way to correct them (rule 7.10). */
+function Points({ id, data, onDone }: { id: string; data: CustomerHistory; onDone: () => Promise<void> }) {
+  const [points, setPoints] = useState('')
+  const [reason, setReason] = useState('')
+  const [requestId, setRequestId] = useState(() => crypto.randomUUID())
+  const { busy, error, run } = useAction()
+  return (
+    <>
+      <h2>{t('Points')}</h2>
+      <p className="total">{formatNumber(String(data.points))}</p>
+      <ul className="moves" aria-label={t('What happened to the points')}>
+        {data.pointMoves.map((m) => (
+          <li key={m.id}>
+            <span>
+              {m.orderId ? <a href={`#/orders/${m.orderId}`}>{pointKinds[m.kind]}</a> : pointKinds[m.kind]}
+              {m.reason && `: ${m.reason}`}
+              <small className="muted">
+                {formatTime(m.createdAt)}, <ActorName actor={m.actor} />
+              </small>
+            </span>
+            <strong>{m.points > 0 ? `+${formatNumber(String(m.points))}` : formatNumber(String(m.points))}</strong>
+          </li>
+        ))}
+      </ul>
+      {!data.isRemoved && (
+        <details>
+          <summary>{t('Change the points')}</summary>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              void run(async () => {
+                await api.post<void>(`/customers/${id}/points`, { id: requestId, points: Number(points), reason })
+                setPoints('')
+                setReason('')
+                setRequestId(crypto.randomUUID())
+                await onDone()
+              })
+            }}
+          >
+            <Field label={t('How many more, or −50 to take 50 away')} error={fieldError(error, 'points')}>
+              <input value={points} onChange={(e) => setPoints(e.target.value.replace('−', '-'))} inputMode="text" pattern="-?[0-9]{1,10}" required />
+            </Field>
+            <Field label={t('Reason')} error={fieldError(error, 'reason')}>
+              <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} required />
+            </Field>
+            <button disabled={busy}>{t('Save the points')}</button>
+            <ErrorBox error={error} />
+          </form>
+        </details>
+      )}
+    </>
   )
 }
 
@@ -104,6 +163,7 @@ export function CustomerPage({ id }: { id: string }) {
           </ul>
         </>
       )}
+      {(data.pointMoves.length > 0 || data.usesPoints) && <Points id={id} data={data} onDone={reload} />}
       {!data.isRemoved && !data.isMasked && (
         <div className="card">
           <h2>{t('Change this customer')}</h2>

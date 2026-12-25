@@ -324,7 +324,7 @@ A customer writes a message or calls, and somebody of the shop makes the order.
 
 ## Milestone 32: Points and gift cards
 
-- [ ] Points that a customer earns and spends, and that a return takes back
+- [x] Points that a customer earns and spends, and that a return takes back
 - [x] Gift cards as money that the shop owes, never as a discount
 
 **Acceptance check:** a gift card is sold, spent in two orders and shown in the books as a debt until then. Points are earned, spent, and taken back with a return.

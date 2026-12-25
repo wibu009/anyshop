@@ -18,6 +18,9 @@ internal sealed record SaleContent(IReadOnlyList<SaleLine> Lines, Discount? Disc
     /// <summary>Who buys it, if the shop knows.</summary>
     public Guid? CustomerId { get; init; }
 
+    /// <summary>How many points this customer uses.</summary>
+    public long Points { get; init; }
+
     private const int MaxLines = 200;
 
     public static SaleContent Create(IEnumerable<SaleLine> lines, Discount? discount, string? discountReason) =>
@@ -30,6 +33,9 @@ internal sealed record SaleContent(IReadOnlyList<SaleLine> Lines, Discount? Disc
     /// <summary>In a fixed order for the fingerprint of the request.</summary>
     public IEnumerable<SaleLine> SortedLines => Lines.OrderBy(l => l.VariantId).ThenBy(l => l.Serial, StringComparer.Ordinal).ThenBy(l => l.Choice.Key, StringComparer.Ordinal).ThenBy(l => l.TabLineId)
         .ThenBy(l => l.Quantity).ThenBy(l => l.Discount?.Percent).ThenBy(l => l.Discount?.Amount);
+
+    /// <summary>Far away from the limits of a number. How many the customer has is another question.</summary>
+    public static void CheckPoints(InputChecks checks, long? points) => checks.That(points is null or (>= 0 and <= 1_000_000_000), "points", "This is not a number of points.");
 
     public static void Validate(
         IReadOnlyList<SaleLine>? saleLines, Discount? discount, string? discountReason, Currency currency, InputChecks checks)
