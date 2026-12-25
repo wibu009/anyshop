@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { open, openWebShop, publishType, sandbox, signIn } from './helpers'
+import { approveAndPublish, open, openAsOwner, openWebShop, publishType, sandbox, signIn } from './helpers'
 
 // The milestone 27 acceptance check in docs/ROADMAP.md. Discounts, permissions and many people at once are in the
 // server tests, in Online/StaffOrderTests.
@@ -49,6 +49,25 @@ test('somebody writes down an order for a customer who sent a message', async ({
   const customer = await (await browser.newContext()).newPage()
   await customer.goto(link)
   await expect(customer.getByText(name).first()).toBeVisible()
+
+  // A shop that only sells by message never opens its web shop, and its customers still see their orders.
+  const boss = await openAsOwner(browser)
+  await open(boss, 'Web shop')
+  await boss.getByRole('button', { name: 'Close the web shop' }).click()
+  await approveAndPublish(boss)
+  await customer.reload()
+  await expect(customer.getByText(name).first()).toBeVisible()
+  await expect(customer.getByRole('link', { name: 'Products' })).toHaveCount(0)
+  await customer.goto('/products')
+  await expect(customer.getByRole('heading', { name: 'This shop is not open yet' })).toBeVisible()
+
+  // Another product does not take the link away, and neither does another page.
+  await page.getByLabel('Find a product to tap').fill(name)
+  await page.getByRole('region', { name: 'Products to tap' }).getByRole('button', { name }).click()
+  await expect(page.getByLabel(/^Send this link to the customer/)).toHaveValue(link)
+  await open(page, 'Online orders')
+  await open(page, 'Write down an order')
+  await expect(page.getByLabel(/^Send this link to the customer/)).toHaveValue(link)
 
   await page.getByRole('status').getByRole('link', { name: /^W-/ }).click()
   await expect(page.getByText('Zalo')).toBeVisible()

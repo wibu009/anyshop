@@ -18,8 +18,8 @@ function setRunning(key: string, isRunning: boolean) {
   watchers.forEach((update) => update())
 }
 
-function useStoredRequests(prefix: string) {
-  const read = useCallback(() => Object.keys(localStorage).filter((key) => key.startsWith(prefix)).sort(), [prefix])
+function useStoredRequests(prefix: string, storage: Storage) {
+  const read = useCallback(() => Object.keys(storage).filter((key) => key.startsWith(prefix)).sort(), [prefix, storage])
   const [keys, setKeys] = useState(read)
   useEffect(() => {
     const update = () => setKeys(read())
@@ -30,6 +30,13 @@ function useStoredRequests(prefix: string) {
   return keys
 }
 
+/** Forgets what other people left in this tab. */
+export function forgetPersonalRequests(exceptUserId?: string) {
+  Object.keys(sessionStorage)
+    .filter((key) => key.startsWith('anyshop.unanswered.') && (!exceptUserId || !key.startsWith(`anyshop.unanswered.${exceptUserId}.`)))
+    .forEach((key) => sessionStorage.removeItem(key))
+}
+
 /**
  * Sends a request that moves money or stock. It carries its own ID and is kept in the browser until the
  * server gives a clear answer, so repeating it after a lost connection or a reload cannot record it twice.
@@ -37,23 +44,26 @@ function useStoredRequests(prefix: string) {
  * somebody changes it, and could be sent a second time.
  * Every request has its own entry, so another tab, page or account never overwrites or clears it.
  */
-export function useSafeSubmit<TBody extends object, TResult>(name: string, path: string) {
+export function useSafeSubmit<TBody extends object, TResult>(name: string, path: string, { isPersonal = false } = {}) {
+  // Details of customers stay in this tab, so they do not wait on a computer that many people use.
+  const storage = isPersonal ? sessionStorage : localStorage
   const prefix = `anyshop.unanswered.${useContext(UserIdContext)}.${name}.`
-  const keys = useStoredRequests(prefix)
+  const keys = useStoredRequests(prefix, storage)
   const { busy, error, run, setError } = useAction()
   const unanswered = keys.filter((key) => !running.has(key))
   const oldest = unanswered[0]
 
-  const send = (key: string, body: string, onDone: (result: TResult) => void) =>
+  const send = (key: string, body: string, onDone: (result: TResult, body: TBody) => void) =>
     run(async () => {
-      localStorage.setItem(key, body)
+      storage.setItem(key, body)
       setRunning(key, true)
       try {
-        const result = await api.post<TResult>(path, JSON.parse(body))
-        localStorage.removeItem(key)
-        onDone(result)
+        const sent = JSON.parse(body) as TBody
+        const result = await api.post<TResult>(path, sent)
+        storage.removeItem(key)
+        onDone(result, sent)
       } catch (e) {
-        if (e instanceof ApiError && refused.includes(e.status)) localStorage.removeItem(key)
+        if (e instanceof ApiError && refused.includes(e.status)) storage.removeItem(key)
         throw e
       } finally {
         setRunning(key, false)
@@ -65,18 +75,18 @@ export function useSafeSubmit<TBody extends object, TResult>(name: string, path:
     busy: busy || keys.length > unanswered.length,
     error,
     unanswered: unanswered.length > 0 && !busy,
-    submit: (body: TBody, onDone: (result: TResult) => void) => {
+    submit: (body: TBody, onDone: (result: TResult, body: TBody) => void) => {
       const id = crypto.randomUUID()
       return send(prefix + id, JSON.stringify({ id, ...body }), onDone)
     },
-    retry: async (onDone: (result: TResult) => void) => {
-      const body = oldest && localStorage.getItem(oldest)
+    retry: async (onDone: (result: TResult, body: TBody) => void) => {
+      const body = oldest && storage.getItem(oldest)
       // Another tab may have settled it already.
       if (body) await send(oldest, body, onDone)
       else watchers.forEach((update) => update())
     },
     discard: () => {
-      if (oldest) localStorage.removeItem(oldest)
+      if (oldest) storage.removeItem(oldest)
       watchers.forEach((update) => update())
       setError(undefined)
     },

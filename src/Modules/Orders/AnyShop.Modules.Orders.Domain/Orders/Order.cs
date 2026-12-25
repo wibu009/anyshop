@@ -268,7 +268,7 @@ public sealed class Order
     public void AllowFinding(string hash) => FoundTrackingHash = hash;
 
     /// <summary>Free text may name the customer (rule 10.2).</summary>
-    public void ForgetCancelReason() => CancelReason = null;
+    public void ForgetReasons() => (CancelReason, DiscountReason) = (null, null);
 
     /// <summary>A counter sale to somebody whom the shop knows, before it is saved.</summary>
     /// <param name="paidLater">The part of the total that the customer pays another time. Until then, the order is not completed.</param>

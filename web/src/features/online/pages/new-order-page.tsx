@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { sourceNames } from '../sources'
 import type { PaymentChoice } from '../types'
 import { Sign } from '../../../admin/sign'
+import { useUser } from '../../account/user-context'
 import { useCatalog } from '../../catalog/use-catalog'
 import { ProductTiles } from '../../orders/product-tiles'
 import { keepEnter } from '../../orders/scanner'
@@ -11,7 +12,7 @@ import { api } from '../../../shared/api/client'
 import { useSafeSubmit } from '../../../shared/hooks/use-safe-submit'
 import { useUnsavedWarning } from '../../../shared/hooks/use-unsaved-warning'
 import { readDiscount, type Discount } from '../../../shared/lib/discount'
-import { formatMoney } from '../../../shared/lib/format'
+import { formatMoney, formatTime } from '../../../shared/lib/format'
 import { describeDays } from '../../../shared/lib/journey'
 import { newToken } from '../../../shared/lib/token'
 import { ErrorBox } from '../../../shared/ui/error-box'
@@ -58,32 +59,41 @@ const payNames: Record<PaymentChoice, string> = { OnReceipt: t('When the custome
 const isWhole = (line: Line) => /^\d{1,6}$/.test(line.quantity)
 const noContact = { name: '', phone: '', email: '', address: '', ward: '', province: '', note: '' }
 
+interface Taken {
+  order: Order
+  token: string
+}
+
+/** Somebody may leave the page while the order is on its way. The link is still here when they come back, but never on the disk. */
+let last: (Taken & { userId: string }) | undefined
+
 /** The link is only known now, because the server keeps nothing but its hash. */
-function TakenNotice({ order, token }: { order: Order; token?: string }) {
+function TakenNotice({ order, token, onClose }: Taken & { onClose: () => void }) {
   const [isCopied, setIsCopied] = useState(false)
-  const link = token && `${window.location.origin}/order#${token}`
+  const link = `${window.location.origin}/order#${token}`
+  const payBefore = order.online?.payBefore
   return (
     <div className="success" role="status">
       <p>{t('Order {link} is saved, and its goods are kept.', { link: <a href={`#/orders/${order.id}`}>{order.number}</a> })}</p>
-      {link ? (
-        <>
-          <Field label={t('Send this link to the customer. With it, they follow the order and pay for it.')}>
-            <input readOnly value={link} onFocus={(e) => e.target.select()} />
-          </Field>
-          <button type="button" className="secondary" onClick={() => void navigator.clipboard?.writeText(link).then(() => setIsCopied(true))}>
-            {isCopied ? t('Copied') : t('Copy the link')}
+      {payBefore && <p>{t('The goods are kept until {time}. Without the money, the order ends then.', { time: formatTime(payBefore) })}</p>}
+        <Field label={t('Send this link to the customer. With it, they follow the order and pay for it.')}>
+          <input readOnly value={link} onFocus={(e) => e.target.select()} />
+        </Field>
+        <button type="button" className="secondary" onClick={() => void navigator.clipboard?.writeText(link).then(() => setIsCopied(true))}>
+          {isCopied ? t('Copied') : t('Copy the link')}
+        </button>
+        <p className="muted">{t('Copy it now. It is not shown again.')}</p>
+        <button type="button" className="plain" onClick={onClose}>
+            {t('Close')}
           </button>
-        </>
-      ) : (
-        <p>{t('The customer finds it in the web shop on "Track an order", with its number and their phone number.')}</p>
-      )}
     </div>
   )
 }
 
 export function NewOrderPage() {
+  const user = useUser()
   const catalog = useCatalog()
-  const order = useSafeSubmit<OrderBody, Order>('online-order', '/online-orders')
+  const order = useSafeSubmit<OrderBody, Order>('online-order', '/online-orders', { isPersonal: true })
   const [lines, setLines] = useState<Line[]>([])
   const [delivery, setDelivery] = useState<'Delivery' | 'Pickup'>('Delivery')
   const [payment, setPayment] = useState<PaymentChoice>('OnReceipt')
@@ -93,7 +103,7 @@ export function NewOrderPage() {
   const [reason, setReason] = useState('')
   const [quote, setQuote] = useState<Quote>()
   const [quoteError, setQuoteError] = useState<unknown>()
-  const [taken, setTaken] = useState<{ order: Order; token?: string }>()
+  const [taken, setTaken] = useState<Taken | undefined>(() => (last?.userId === user.id ? last : undefined))
   const [confirmed, setConfirmed] = useConfirmations(quote?.rules, lines.length === 0)
   useUnsavedWarning(lines.length > 0)
 
@@ -137,7 +147,6 @@ export function NewOrderPage() {
   const set = (field: keyof typeof noContact) => (e: { target: { value: string } }) => setContact((all) => ({ ...all, [field]: e.target.value }))
   const change = (variantId: string, quantity: string) => setLines((all) => all.map((l) => (l.variantId === variantId ? { ...l, quantity } : l)))
   const add = (variantId: string) => {
-    setTaken(undefined)
     setLines((all) =>
       all.some((l) => l.variantId === variantId)
         ? all.map((l) => (l.variantId === variantId ? { ...l, quantity: /^\d+$/.test(l.quantity) ? String(Number(l.quantity) + 1) : '1' } : l))
@@ -145,8 +154,9 @@ export function NewOrderPage() {
     )
   }
 
-  const done = (saved: Order, token?: string) => {
-    setTaken({ order: saved, token })
+  const done = (saved: Order, { trackingToken }: OrderBody) => {
+    last = { order: saved, token: trackingToken, userId: user.id }
+    setTaken(last)
     setLines([])
     setContact(noContact)
     setSource('')
@@ -162,18 +172,16 @@ export function NewOrderPage() {
       <h1>{t('Write down an order')}</h1>
       <p className="muted">{t('For a customer who calls or writes a message. The goods are kept for them at once.')}</p>
       <ErrorBox error={catalog.error} />
-      {order.unanswered && <UnansweredNotice what={t('order')} onRetry={() => void order.retry((saved) => done(saved))} onDiscard={order.discard} />}
+      {order.unanswered && <UnansweredNotice what={t('order')} onRetry={() => void order.retry(done)} onDiscard={order.discard} />}
       <form
         onKeyDown={keepEnter}
         onSubmit={(e) => {
           e.preventDefault()
           if (!isReady) return
-          const trackingToken = newToken()
           const isSent = delivery === 'Delivery'
-          setTaken(undefined)
           void order.submit(
             {
-              trackingToken,
+              trackingToken: newToken(),
               lines,
               delivery,
               payment,
@@ -183,7 +191,7 @@ export function NewOrderPage() {
               ...(discount.trim() && { discount: readDiscount(discount), ...(reason.trim() && { discountReason: reason.trim() }) }),
               ...(confirmed.length > 0 && { confirmedRules: confirmed }),
             },
-            (saved) => done(saved, trackingToken),
+            done,
           )
         }}
       >
@@ -231,7 +239,7 @@ export function NewOrderPage() {
             </section>
           </div>
           <aside className="slip" aria-label={t('Order')}>
-            {taken && <TakenNotice {...taken} />}
+            {taken && <TakenNotice key={taken.order.id} {...taken} onClose={() => ((last = undefined), setTaken(undefined))} />}
             {lines.length === 0 && !taken && <p className="muted">{t('Tap a product to begin.')}</p>}
             {lines.length > 0 && (
               <ul className="cart-lines" aria-label={t('Products of the order')}>

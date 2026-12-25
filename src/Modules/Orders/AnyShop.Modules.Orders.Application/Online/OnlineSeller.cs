@@ -111,8 +111,10 @@ internal sealed class OnlineSeller(IInventory inventory, ShopRules rules, ISetti
     ];
 
     /// <returns>Null if the customer pays when the goods arrive.</returns>
-    public async Task<TimeSpan?> GetTimeToPayAsync(PaymentChoice payment, CancellationToken ct) => payment switch
+    public async Task<TimeSpan?> GetTimeToPayAsync(PaymentChoice payment, StaffSale? staff, CancellationToken ct) => payment switch
     {
+        // Whoever gets a link in a message does not read it at once. The short time is for somebody at the checkout.
+        PaymentChoice.Online when staff is not null => TimeSpan.FromHours((double)await settings.GetAsync(WebShop.HoursToPay, ct)),
         PaymentChoice.BankTransfer => TimeSpan.FromHours((double)await settings.GetAsync(WebShop.HoursToPay, ct)),
         PaymentChoice.Online => TimeSpan.FromMinutes((double)await settings.GetAsync(WebShop.MinutesToPay, ct)),
         _ => null,

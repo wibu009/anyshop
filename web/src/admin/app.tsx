@@ -1,3 +1,4 @@
+import { forgetPersonalRequests } from '../shared/hooks/use-safe-submit'
 import { useCallback, useEffect, useState } from 'react'
 import { GoTo, PageTabs, Rail } from './menu'
 import { Sign } from './sign'
@@ -206,7 +207,10 @@ function useSession(page: string) {
   const [isConnected, setIsConnected] = useState(true)
   const reload = useCallback(async () => {
     try {
-      setUser(await api.get<User>('/auth/me', connectionCheck))
+      const found = await api.get<User>('/auth/me', connectionCheck)
+      // Whoever worked in this tab before may have left details of customers.
+      forgetPersonalRequests(found.id)
+      setUser(found)
       setError(undefined)
       setIsConnected(true)
     } catch (e) {
@@ -342,7 +346,7 @@ export function App() {
 
   const signOut = () =>
     api.post('/auth/sign-out').then(
-      () => (setUser(null), void till.forgetUser()),
+      () => (setUser(null), forgetPersonalRequests(), void till.forgetUser()),
       (e: unknown) => alert(e instanceof Error ? e.message : t('Signing out failed.')),
     )
 

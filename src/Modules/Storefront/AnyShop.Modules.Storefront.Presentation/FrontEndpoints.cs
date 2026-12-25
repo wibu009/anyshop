@@ -19,8 +19,8 @@ internal sealed class FrontEndpoints : IEndpoint
     public void Map(IEndpointRouteBuilder api)
     {
         var shop = api.MapGroup("/web-shop").AllowAnonymous().RequireRateLimiting(RateLimits.Read);
-        shop.MapGet("/", async (IQueryHandler<GetFrontQuery, FrontResponse> handler, CancellationToken ct) =>
-            (await handler.HandleAsync(new GetFrontQuery(), ct)).ToOk());
+        shop.MapGet("/", async (bool? order, IQueryHandler<GetFrontQuery, FrontResponse> handler, CancellationToken ct) =>
+            (await handler.HandleAsync(new GetFrontQuery(order ?? false), ct)).ToOk());
         shop.MapGet("/pages/{key}", async (string key, IQueryHandler<GetFrontPageQuery, FrontPageResponse> handler, CancellationToken ct) =>
             (await handler.HandleAsync(new GetFrontPageQuery(key), ct)).ToOk());
         shop.MapPost("/shared-draft", async (OpenSharedDraftQuery query, IQueryHandler<OpenSharedDraftQuery, OpenedDraftResponse> handler, CancellationToken ct) =>

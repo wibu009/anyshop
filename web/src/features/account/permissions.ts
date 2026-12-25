@@ -19,7 +19,7 @@ export const permissionNames: Record<string, string> = {
   ManageProducts: t('Add products, change prices and barcodes'),
   PrepareConfiguration: t('Prepare changes of the configuration'),
   PublishConfiguration: t('Approve and publish the configuration'),
-  ManageOnlineOrders: t('Pack, send, hand over and cancel online orders'),
+  ManageOnlineOrders: t('Write down orders for customers, and pack, send, hand over and cancel online orders'),
   Deliver: t('Bring orders to customers: see the addresses of the own deliveries, and share the position on the way'),
   ViewContacts: t('See full phone numbers and addresses of customers, and remove them'),
   ConfirmPayments: t('Record bank transfers and payouts of carriers, and ask for refunds'),

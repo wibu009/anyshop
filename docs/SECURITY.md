@@ -33,6 +33,7 @@ The most valuable target is where the money goes.
 - Discounts, voids and refunds have limits. Larger ones need a manager.
 - Taking cash out of a drawer for another reason, such as the bank, has no limit. It is recorded with a reason, in the shift and in the audit log.
 - Customer phone numbers are masked for everyone without the permission to see them, and bulk export is not available.
+- When the staff write down an order, the browser keeps what they typed until the server answers, so nothing is recorded twice. It stays in that tab and is gone when the tab closes, somebody signs out or another person signs in. The link for the customer only stays in memory.
 - Confirming a bank transfer, taking one at the counter and approving a refund to a bank account are permissions of their own.
 
 ## Stolen customer account

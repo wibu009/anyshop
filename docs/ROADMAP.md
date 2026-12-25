@@ -282,6 +282,8 @@ A customer writes a message or calls, and somebody of the shop makes the order.
 - [x] Where the order came from, such as a call or a message, and who took it
 - [x] A link for the customer to follow and pay the order
 
+**Acceptance check:** somebody writes down an order for a customer who sent a message, and the customer follows it with the link, also while the web shop is closed.
+
 ## Milestone 28: Messages to customers
 
 - [ ] An email when an order is placed, paid, sent, delivered, cancelled or refunded, in the language of the shop

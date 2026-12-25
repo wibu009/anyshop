@@ -19,6 +19,8 @@ export interface Front {
   currencyDisplay: string
   /** False while only people with an account see the web shop. */
   isOpen: boolean
+  /** The web shop is closed, and this is only the frame around an order. */
+  isOnlyForOrders: boolean
   theme: Theme
   logoText: string | null
   pages: PageLink[]

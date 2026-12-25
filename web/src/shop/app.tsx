@@ -66,6 +66,9 @@ function Page() {
   }
 }
 
+/** The staff also take orders while the web shop is closed, and their customers follow them. */
+const isAboutOrder = (pathname: string) => /^\/(order|track|paid)(\/|$)/.test(pathname)
+
 /** Six hours. Longer timers are not exact, and a shop that was published in the meantime also shows up. */
 const longest = 6 * 3_600_000
 
@@ -92,7 +95,8 @@ function useShopState() {
         again(10_000)
         return
       }
-      const [front, kinds, categories] = await Promise.all([api.get<Front>('/web-shop'), api.get<Kind[]>('/web-shop/kinds'), api.get<Category[]>('/web-shop/categories')])
+      const front = await api.get<Front>(isAboutOrder(window.location.pathname) ? '/web-shop?order=true' : '/web-shop')
+      const [kinds, categories] = front.isOnlyForOrders ? [[], []] : await Promise.all([api.get<Kind[]>('/web-shop/kinds'), api.get<Category[]>('/web-shop/categories')])
       if (isGone) return
       setShopFormat(front)
       setState({ front, kinds, categories })
@@ -124,8 +128,9 @@ export function App() {
     if (!isPreview && !isSharedDraft) paintPage(String(theme.page))
   }, [theme])
 
-  if (error) {
-    const isClosed = error instanceof ApiError && error.status === 404
+  const isOutside = state?.front.isOnlyForOrders && !isAboutOrder(pathname)
+  if (error || isOutside) {
+    const isClosed = isOutside || (error instanceof ApiError && error.status === 404)
     return (
       <div className="closed">
         <h1>{!isClosed ? t('The shop does not answer') : isSharedDraft ? t('This link has ended') : t('This shop is not open yet')}</h1>

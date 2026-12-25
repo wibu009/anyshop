@@ -21,7 +21,7 @@ internal sealed class SalesBook(IReadDb db, Currency currency) : IBookSource, IO
         foreach (var x in await sold.SelectMany(o => o.Lines, (o, l) => new { o.Id, o.Number, o.Channel, At = o.HandedOverAt!.Value, l.TaxRate, l.LineTotal, l.TaxAmount, Cost = Math.Round(l.UnitCost * l.Quantity, decimals) })
             .GroupBy(x => new { x.Id, x.Number, x.Channel, x.At, x.TaxRate }).Select(g => new { g.Key, Total = g.Sum(x => x.LineTotal), Tax = g.Sum(x => x.TaxAmount), Cost = g.Sum(x => x.Cost) }).ToListAsync(ct))
         {
-            lines.Add(new BookLine(Book.Sales, x.Key.At, x.Key.Number, "Sale", x.Key.Channel == OrderChannel.Online ? "Order from the web shop" : "Sale at the counter")
+            lines.Add(new BookLine(Book.Sales, x.Key.At, x.Key.Number, "Sale", x.Key.Channel == OrderChannel.Online ? "Online order" : "Sale at the counter")
             {
                 OrderId = x.Key.Id, Net = x.Total - x.Tax, Tax = x.Tax, TaxRate = x.Key.TaxRate, Cost = x.Cost,
             });

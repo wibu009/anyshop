@@ -48,6 +48,8 @@ export interface OrderSummary {
   id: string
   number: string
   channel: 'Counter' | 'Online'
+  /** Where an online order came from. */
+  source?: string | null
   status: string
   paymentStatus: string
   fulfillmentStatus: string

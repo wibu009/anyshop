@@ -646,7 +646,7 @@
   "Opening hours": "Giờ mở cửa",
   "~option": "tùy chọn",
   "Option {0}": "Tùy chọn {0}",
-  "Order from the web shop": "Đơn từ web bán hàng",
+  "Online order": "Đơn trực tuyến",
   "Order of attributes": "Thứ tự thuộc tính",
   "Order of options": "Thứ tự tùy chọn",
   "Orders of at least this amount are delivered free. 0 means never.": "Đơn từ số tiền này trở lên được giao miễn phí. 0 nghĩa là không bao giờ.",
@@ -1534,7 +1534,7 @@
   "The place where it fetches the goods is gone. Connect the carrier again and choose another one.": "Nơi lấy hàng không còn nữa. Hãy kết nối lại hãng và chọn nơi khác.",
   "Sign in on developer.ghn.vn and copy the token under \"Manage token\". The test system is on developer.ghn.dev, with an account and a token of its own.": "Đăng nhập developer.ghn.vn rồi chép token ở mục \"Quản lý token\". Hệ thống thử nằm ở developer.ghn.dev, có tài khoản và token riêng.",
   "The carrier does not know this parcel.": "Hãng không biết kiện hàng này.",
-  "No location sends orders yet. Choose one on the page \"Locations\".": "Chưa có địa điểm nào gửi đơn. Hãy chọn một nơi ở trang \"Địa điểm\".",
+  "No location sends orders yet. Choose one on the page \"Web shop\".": "Chưa có địa điểm nào gửi đơn. Hãy chọn một nơi ở trang \"Trang bán hàng\".",
   "Choose how the customer gets the order.": "Hãy chọn cách khách nhận hàng.",
   "Choose how the customer pays.": "Hãy chọn cách khách trả tiền.",
   "Choose where the order came from.": "Hãy chọn đơn đến từ đâu."

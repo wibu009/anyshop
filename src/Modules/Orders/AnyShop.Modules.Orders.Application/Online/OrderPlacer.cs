@@ -9,6 +9,7 @@ using AnyShop.Modules.Orders.Application.Online.Carriers;
 using AnyShop.Modules.Orders.Application.Rules;
 using AnyShop.Modules.Orders.Domain.Online;
 using AnyShop.Modules.Orders.Domain.Orders;
+using AnyShop.Modules.Orders.Domain.Pricing;
 using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Orders.Application.Online;
@@ -26,6 +27,11 @@ internal sealed class OrderPlacer(
         if (await orders.FindAsync(request.Id, ct) is { } existing)
         {
             return RequestFingerprint.Compare(existing.Fingerprint, request.Fingerprint);
+        }
+
+        if (request is { Staff.Discount: not null, DiscountReason: null } && await settings.GetAsync(OrderSettings.DiscountReasonRequired, ct))
+        {
+            return PricingErrors.ReasonRequired;
         }
 
         var location = await seller.FindLocationAsync(request.Staff, ct);
@@ -98,7 +104,7 @@ internal sealed class OrderPlacer(
         var terms = new OnlineTerms(delivery, payment, fee,
             await settings.GetAsync(OrderSettings.PricesIncludeTax, ct),
             // Nobody can pay a free order, so it waits for nothing.
-            goods + fee > 0 ? await seller.GetTimeToPayAsync(payment, ct) is { } time ? now + time : null : null,
+            goods + fee > 0 ? await seller.GetTimeToPayAsync(payment, request.Staff, ct) is { } time ? now + time : null : null,
             hoursToConfirm > 0 ? now.AddHours(hoursToConfirm) : null,
             (int)await settings.GetAsync(OrderSettings.ReturnDays, ct), request.TrackingHash, days.From, days.Until, quote?.CarrierId, request.Source,
             request.Staff?.Discount is null ? null : request.DiscountReason);

@@ -943,7 +943,7 @@
   "Owner": "Chủ cửa hàng",
   "Pack and send": "Đóng gói và gửi",
   "Pack for pick up": "Đóng gói để khách đến lấy",
-  "Pack, send, hand over and cancel online orders": "Đóng gói, gửi, giao và hủy đơn trực tuyến",
+  "Write down orders for customers, and pack, send, hand over and cancel online orders": "Tạo đơn cho khách, đóng gói, gửi, trao hàng và hủy đơn trực tuyến",
   "Packed": "Đã đóng gói",
   "Page": "Trang",
   "Page {page} of {pages}": "Trang {page} / {pages}",
@@ -1850,7 +1850,7 @@
   "Nothing at the locations where you work.": "Không có đơn nào ở địa điểm bạn làm việc.",
   "Has to pay": "Còn nợ",
   "These are the newest of {count} orders.": "Đây là những đơn mới nhất trong {count} đơn.",
-  "Orders from the web shop are here because of the phone number, which nobody checks there.": "Đơn từ web hiện ở đây nhờ trùng số điện thoại, mà số đó không ai kiểm tra.",
+  "Online orders are here because of the phone number, which nobody checks.": "Đơn trực tuyến nằm ở đây là nhờ số điện thoại, mà không ai kiểm tra số đó.",
   "Paid later": "Đã trả nợ",
   "Customers": "Khách hàng",
   "A sale needs no customer. Add one if somebody pays later, or wants to know what they bought.": "Bán hàng không cần ghi khách. Hãy thêm khi khách mua nợ hoặc muốn xem lại đã mua gì.",
@@ -2065,7 +2065,6 @@
   "Order {link} is saved, and its goods are kept.": "Đã lưu đơn {link} và giữ hàng cho khách.",
   "Send this link to the customer. With it, they follow the order and pay for it.": "Gửi link này cho khách. Khách dùng nó để theo dõi và thanh toán đơn.",
   "Copy the link": "Chép link",
-  "The customer finds it in the web shop on \"Track an order\", with its number and their phone number.": "Khách tìm đơn ở mục \"Theo dõi đơn hàng\" trên trang bán hàng, bằng mã đơn và số điện thoại.",
   "Write down an order": "Tạo đơn cho khách",
   "For a customer who calls or writes a message. The goods are kept for them at once.": "Dành cho khách gọi điện hoặc nhắn tin. Hàng được giữ cho khách ngay.",
   "Where the order came from": "Đơn đến từ đâu",
@@ -2075,5 +2074,7 @@
   "Choose the ward first": "Hãy chọn phường, xã trước",
   "Save the order for {total}": "Lưu đơn {total}",
   "Save the order": "Lưu đơn",
+  "The goods are kept until {time}. Without the money, the order ends then.": "Hàng được giữ đến {time}. Chưa có tiền thì đơn tự hủy lúc đó.",
+  "Copy it now. It is not shown again.": "Chép ngay nhé, link không hiện lại lần nữa.",
   "Came from": "Đến từ"
 }
