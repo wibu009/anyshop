@@ -10,6 +10,11 @@ internal sealed record NewPasskey(Guid UserId, string Name, PasskeyCredential Cr
 
 internal sealed record RemovedPasskey(Guid UserId, Guid PasskeyId);
 
+/// <param name="SealedKey">Encrypted, like in the account later.</param>
+internal sealed record NewAuthenticator(Guid UserId, string SealedKey, long LastStep, IReadOnlyList<string> RecoveryCodeHashes);
+
+internal sealed record RemovedAuthenticator(Guid UserId);
+
 internal sealed record NewDailyRefundLimit(decimal? Limit);
 
 internal sealed record NewNotificationEmail(string Email);

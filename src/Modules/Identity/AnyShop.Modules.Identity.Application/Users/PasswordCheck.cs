@@ -3,18 +3,21 @@ using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Identity.Application.Abstractions;
 using AnyShop.Modules.Identity.Application.Accounts;
+using AnyShop.Modules.Identity.Application.Authenticators;
 using AnyShop.Modules.Identity.Application.Security;
 using AnyShop.Modules.Identity.Contracts;
+using AnyShop.Modules.Identity.Domain.Authenticators;
 using AnyShop.Modules.Identity.Domain.Users;
 
 namespace AnyShop.Modules.Identity.Application.Users;
 
-/// <summary>The only place that compares a password. It counts wrong ones, so nobody can try a long list.</summary>
+/// <summary>The only place that compares a password. It counts wrong ones and wrong codes, so nobody can try a long list.</summary>
 internal sealed class PasswordCheck(
-    IUserRepository users, IPasswordHasher passwords, IdentitySettings settings, SecurityMessages messages, IAuditLog audit,
+    IUserRepository users, IPasswordHasher passwords, SecondStep secondStep, IdentitySettings settings, SecurityMessages messages, IAuditLog audit,
     IUnitOfWork unitOfWork, TimeProvider clock)
 {
-    public async Task<Result<User>> CheckAsync(string? email, string? password, CancellationToken ct)
+    /// <returns>The account, and what its second step said. The caller decides about an account without one.</returns>
+    public async Task<Result<(User User, CodeAnswer Code)>> CheckAsync(string? email, string? password, string? code, CancellationToken ct)
     {
         var address = User.NormalizeEmail(email);
 
@@ -28,7 +31,8 @@ internal sealed class PasswordCheck(
         }
 
         // Tries for one account take turns here, so none of them is missed.
-        User? passed = null;
+        (User, CodeAnswer)? passed = null;
+        var error = UserErrors.SignInFailed;
         await unitOfWork.InTransactionAsync<bool>($"sign-in:{known.Id}", async () =>
         {
             var user = (await users.LockAsync(known.Id, ct))!;
@@ -41,8 +45,29 @@ internal sealed class PasswordCheck(
             // The password may have been replaced while the slow comparison ran.
             if (isRight && user.PasswordHash == hash && !user.IsDisabled)
             {
-                user.PassSignIn();
-                passed = user;
+                var answer = await secondStep.CheckAsync(user.Id, code, ct);
+                if (answer == CodeAnswer.Missing)
+                {
+                    // Not a wrong try, and not a right one either: wrong codes before it still count.
+                    error = AuthenticatorErrors.CodeNeeded;
+                }
+                else if (answer != CodeAnswer.Wrong)
+                {
+                    user.PassSignIn();
+                    passed = (user, answer);
+                }
+                else
+                {
+                    error = AuthenticatorErrors.CodeWrong;
+                    if (user.FailSignIn(now))
+                    {
+                        audit.Record(AccountEvents.By(user, "locked", $"Too many wrong codes for {user.Email}") with { Actor = Actor.System });
+                        await messages.TellOwnerAsync("Someone knows a password",
+                            $"Someone entered the right password of {user.Email}, but too many wrong codes. "
+                            + $"The password does not work for the next {User.LockTime.TotalMinutes} minutes. If this was not you or your staff, "
+                            + "choose a new password for the account.", ct);
+                    }
+                }
             }
             else if (user.FailSignIn(now))
             {
@@ -55,22 +80,29 @@ internal sealed class PasswordCheck(
 
             return true;
         }, ct);
-        return passed is null ? UserErrors.SignInFailed : passed;
+        return passed is { } account ? account : error;
     }
 
     /// <summary>
     /// Asks a signed-in person again. It has its own count, so a stranger who tries passwords cannot keep the owner from
     /// adding a passkey. Too many wrong ones end the sessions, because someone else may be sitting there.
     /// </summary>
-    public async Task<Result<User>> ConfirmAsync(User account, string? password, CancellationToken ct)
+    public async Task<Result<User>> ConfirmAsync(User account, string? password, string? code, CancellationToken ct)
     {
         var hash = account.PasswordHash;
         var isRight = passwords.Verify(hash, password ?? "");
         User? passed = null;
+        var error = UserErrors.WrongPassword;
         await unitOfWork.InTransactionAsync<bool>($"sign-in:{account.Id}", async () =>
         {
             var user = (await users.LockAsync(account.Id, ct))!;
-            if (isRight && user.PasswordHash == hash)
+            var isKnown = isRight && user.PasswordHash == hash;
+            var answer = isKnown ? await secondStep.CheckAsync(user.Id, code, ct) : CodeAnswer.NotSetUp;
+            if (answer == CodeAnswer.Missing)
+            {
+                error = AuthenticatorErrors.CodeNeeded;
+            }
+            else if (isKnown && answer != CodeAnswer.Wrong)
             {
                 user.PassConfirmation();
                 passed = user;
@@ -79,11 +111,16 @@ internal sealed class PasswordCheck(
             {
                 audit.Record(AccountEvents.By(user, "locked", $"Too many wrong passwords in an open session of {user.Email}") with { Actor = Actor.System });
                 await messages.TellOwnerAsync("Wrong passwords in an open session",
-                    $"Someone entered {User.MaxFailedSignIns} wrong passwords in an open session of {user.Email}. The account was signed out everywhere.", ct);
+                    $"Someone entered {User.MaxFailedSignIns} wrong passwords or codes in an open session of {user.Email}. The account was signed out everywhere.", ct);
+            }
+
+            if (answer == CodeAnswer.Wrong)
+            {
+                error = AuthenticatorErrors.CodeWrong;
             }
 
             return true;
         }, ct);
-        return passed is null ? UserErrors.WrongPassword : passed;
+        return passed is null ? error : passed;
     }
 }

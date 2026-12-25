@@ -3,6 +3,7 @@ using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Identity.Application.Abstractions;
+using AnyShop.Modules.Identity.Application.Sessions;
 using AnyShop.Modules.Identity.Application.Security;
 using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Identity.Domain.Security;
@@ -11,18 +12,11 @@ using AnyShop.Modules.Identity.Domain.Users;
 namespace AnyShop.Modules.Identity.Application.Users.ChangePassword;
 
 internal sealed class ChangePasswordCommandHandler(
-    OwnAccount account, IPasswordHasher passwords, SensitiveChanges changes, IUserSession session, IAuditLog audit, ICurrentAccess currentAccess)
+    OwnAccount account, IPasswordHasher passwords, SensitiveChanges changes, SessionDesk sessions, IAuditLog audit, ICurrentAccess currentAccess)
     : ICommandHandler<ChangePasswordCommand, ChangeOutcome>
 {
     public async Task<Result<ChangeOutcome>> HandleAsync(ChangePasswordCommand command, CancellationToken ct)
     {
-        var checks = new InputChecks();
-        Password.Check(checks, command.Password, "password");
-        if (checks.Error is { } error)
-        {
-            return error;
-        }
-
         var locked = await account.LockAsync(ct);
         if (!locked.IsSuccess)
         {
@@ -33,6 +27,13 @@ internal sealed class ChangePasswordCommandHandler(
         if (user.IsSample)
         {
             return AccessErrors.NotAllowed;
+        }
+
+        var checks = new InputChecks();
+        Password.Check(checks, command.Password, "password", user.Email, user.IsOwner ? null : user.Name);
+        if (checks.Error is { } error)
+        {
+            return error;
         }
 
         if (passwords.Verify(user.PasswordHash, command.Password!))
@@ -56,7 +57,7 @@ internal sealed class ChangePasswordCommandHandler(
         }
 
         // Every other session ends. This one continues with the new number.
-        await session.StartAsync(user, currentAccess.Get().Confirmation);
+        await sessions.ContinueAsync(user, currentAccess.Get().Confirmation, ct);
         return ChangeOutcome.Applied;
     }
 }

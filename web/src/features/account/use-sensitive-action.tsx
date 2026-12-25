@@ -46,6 +46,7 @@ export function useSensitiveAction(): {
 function ConfirmDialog({ onConfirmed, onCancel }: { onConfirmed: () => void; onCancel: () => void }) {
   const user = useUser()
   const [password, setPassword] = useState('')
+  const [code, setCode] = useState('')
   const { busy, error, run } = useAction()
   // A native dialog keeps the keyboard inside and closes with Escape.
   const dialog = useRef<HTMLDialogElement>(null)
@@ -55,7 +56,7 @@ function ConfirmDialog({ onConfirmed, onCancel }: { onConfirmed: () => void; onC
   const confirm = () =>
     void run(async () => {
       if (user.hasPasskey) await confirmWithPasskey()
-      else await api.post<void>('/auth/confirm', { password })
+      else await api.post<void>('/auth/confirm', { password, code: code || null })
       onConfirmed()
     })
   return (
@@ -78,6 +79,11 @@ function ConfirmDialog({ onConfirmed, onCancel }: { onConfirmed: () => void; onC
               onChange={(e) => setPassword(e.target.value)}
               required
             />
+          </Field>
+        )}
+        {!user.hasPasskey && user.authenticator && (
+          <Field label={t('Code from your authenticator app')}>
+            <input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" required maxLength={30} />
           </Field>
         )}
         <button disabled={busy} autoFocus={user.hasPasskey}>

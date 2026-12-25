@@ -77,7 +77,7 @@ internal sealed class AccountSeeder(
         Add("Stock keeper", 0, [Permission.ReceiveGoods, Permission.AdjustStock, Permission.ViewLedger, Permission.ManageProducts]);
 
         void Add(string name, decimal maxDiscountPercent, Permission[] permissions) =>
-            roles.Add(Role.Create(name, [.. permissions.Select(p => p.ToString())], maxDiscountPercent, maxRefund: null, currency).Value);
+            roles.Add(Role.Create(name, [.. permissions.Select(p => p.ToString())], maxDiscountPercent, maxRefund: null, needsSecondStep: false, currency).Value);
     }
 
     private async Task CreateAiAccountsAsync(CancellationToken ct)

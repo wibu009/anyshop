@@ -4,7 +4,7 @@ using AnyShop.Modules.Identity.Domain.Users;
 
 namespace AnyShop.Modules.Identity.Application.Staff.ResetStaffSignIn;
 
-/// <summary>For someone who forgot the password or lost their device. Removes their passkeys and ends their sessions.</summary>
+/// <summary>For someone who forgot the password or lost their device. Removes their passkeys and authenticator app, and ends their sessions.</summary>
 [OwnerOnly]
 [Confirmed]
 public sealed record ResetStaffSignInCommand(Guid Id, string? Password) : ICommand<StaffResponse>, ITransactionalCommand

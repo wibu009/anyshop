@@ -3,13 +3,14 @@ using AnyShop.Common.Domain;
 using AnyShop.Modules.Identity.Application.Abstractions;
 using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Identity.Domain.Security;
+using AnyShop.Modules.Identity.Domain.Sessions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace AnyShop.Modules.Identity.Application.Security;
 
 internal sealed partial class SecurityWorker(
-    ISecurityRepository security, INotificationQueue queue, SensitiveChanges changes, SecurityMessages messages, IMessageChannel channel,
+    ISecurityRepository security, ISessionRepository sessions, INotificationQueue queue, SensitiveChanges changes, SecurityMessages messages, IMessageChannel channel,
     IAuditLog audit, IUnitOfWork unitOfWork, SecurityLinks links, TimeProvider clock, ILogger<SecurityWorker> logger) : ISecurityWorker
 {
     public async Task ApplyDueChangesAsync(CancellationToken ct)
@@ -32,6 +33,8 @@ internal sealed partial class SecurityWorker(
             }, ct);
         }
     }
+
+    public Task ForgetOldSessionsAsync(CancellationToken ct) => sessions.ForgetAsync(clock.GetUtcNow() - Session.Remembered, ct);
 
     public async Task<bool> SendNextMessageAsync(CancellationToken ct)
     {

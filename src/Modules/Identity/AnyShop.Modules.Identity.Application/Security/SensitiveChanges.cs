@@ -4,6 +4,7 @@ using AnyShop.Common.Application.Data;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Identity.Contracts;
+using AnyShop.Modules.Identity.Domain.Authenticators;
 using AnyShop.Modules.Identity.Domain.Passkeys;
 using AnyShop.Modules.Identity.Domain.Security;
 using AnyShop.Modules.Identity.Domain.Users;
@@ -16,7 +17,7 @@ namespace AnyShop.Modules.Identity.Application.Security;
 /// the first sale there is nothing to steal yet, so they apply at once.
 /// </summary>
 internal sealed class SensitiveChanges(
-    ISecurityRepository security, IUserRepository users, IPasskeyRepository passkeys, IShopActivity shop, SecurityMessages messages,
+    ISecurityRepository security, IUserRepository users, IPasskeyRepository passkeys, IAuthenticatorRepository authenticators, IShopActivity shop, SecurityMessages messages,
     IEnumerable<ISensitiveSetting> settings, IAuditLog audit, ICurrentAccess access, IUnitOfWork unitOfWork, TimeProvider clock) : ISensitiveSettings
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -99,12 +100,30 @@ internal sealed class SensitiveChanges(
                 }
 
                 break;
+            case ChangeKind.OwnerAuthenticatorAdded:
+                var app = Read<NewAuthenticator>();
+                await RemoveAuthenticatorAsync(app.UserId);
+                authenticators.Add(Authenticator.Create(app.UserId, app.SealedKey, app.LastStep, app.RecoveryCodeHashes, clock.GetUtcNow()));
+                break;
+            case ChangeKind.OwnerAuthenticatorRemoved:
+                await RemoveAuthenticatorAsync(Read<RemovedAuthenticator>().UserId);
+                break;
             default:
                 await settings.Single(s => s.Kind == change.Kind.ToString()).ApplyAsync(change.Content, ct);
                 break;
         }
 
         change.Apply(clock.GetUtcNow());
+
+        async Task RemoveAuthenticatorAsync(Guid userId)
+        {
+            if (await authenticators.FindAsync(userId, ct) is { } old)
+            {
+                authenticators.Remove(old);
+                // Before a new one with the same number is added.
+                await unitOfWork.SaveChangesAsync(ct);
+            }
+        }
 
         T Read<T>() => JsonSerializer.Deserialize<T>(change.Content, Json)!;
     }

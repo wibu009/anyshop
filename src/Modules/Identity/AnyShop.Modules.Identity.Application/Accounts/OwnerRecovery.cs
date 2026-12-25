@@ -4,6 +4,7 @@ using AnyShop.Modules.Identity.Application.Abstractions;
 using AnyShop.Modules.Identity.Application.Security;
 using AnyShop.Modules.Identity.Application.Users;
 using AnyShop.Modules.Identity.Contracts;
+using AnyShop.Modules.Identity.Domain.Authenticators;
 using AnyShop.Modules.Identity.Domain.Passkeys;
 using AnyShop.Modules.Identity.Domain.Security;
 using AnyShop.Modules.Identity.Domain.Users;
@@ -12,7 +13,7 @@ using Microsoft.EntityFrameworkCore;
 namespace AnyShop.Modules.Identity.Application.Accounts;
 
 internal sealed class OwnerRecovery(
-    IUserRepository users, IPasskeyRepository passkeys, ISecurityRepository security, IPasswordHasher passwords, IAuditLog audit,
+    IUserRepository users, IPasskeyRepository passkeys, IAuthenticatorRepository authenticators, ISecurityRepository security, IPasswordHasher passwords, IAuditLog audit,
     SecurityMessages messages, IUnitOfWork unitOfWork, IdentitySettings settings, TimeProvider clock) : IOwnerRecovery
 {
     public async Task RecoverAsync(CancellationToken ct)
@@ -32,6 +33,11 @@ internal sealed class OwnerRecovery(
                 passkeys.Remove(passkey);
             }
 
+            if (await authenticators.FindAsync(owner.Id, ct) is { } authenticator)
+            {
+                authenticators.Remove(authenticator);
+            }
+
             foreach (var change in await security.GetWaitingAsync(ct))
             {
                 change.Cancel(clock.GetUtcNow());
@@ -39,7 +45,7 @@ internal sealed class OwnerRecovery(
 
             audit.Record(AccountEvents.For(owner, "recovered", $"Gave {owner.Email} a new password on the server") with { Actor = Actor.System });
             await messages.TellOwnerAsync("The owner's account was recovered",
-                "Someone with access to the server gave your account a new password, removed its passkeys and signed it out everywhere.", ct);
+                "Someone with access to the server gave your account a new password, removed its passkeys and authenticator app, and signed it out everywhere.", ct);
             return true;
         }, ct);
     }

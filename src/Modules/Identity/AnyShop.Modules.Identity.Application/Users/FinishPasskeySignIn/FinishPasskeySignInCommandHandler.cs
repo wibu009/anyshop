@@ -3,6 +3,7 @@ using AnyShop.Common.Application.Data;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Identity.Application.Abstractions;
+using AnyShop.Modules.Identity.Application.Sessions;
 using AnyShop.Modules.Identity.Application.Accounts;
 using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Identity.Domain.Passkeys;
@@ -12,7 +13,7 @@ using Microsoft.EntityFrameworkCore;
 namespace AnyShop.Modules.Identity.Application.Users.FinishPasskeySignIn;
 
 internal sealed class FinishPasskeySignInCommandHandler(
-    IPasskeys passkeys, IUserRepository users, IdentitySettings settings, IUserSession session, IAuditLog audit, IUnitOfWork unitOfWork,
+    IPasskeys passkeys, IUserRepository users, IdentitySettings settings, SessionDesk sessions, IAuditLog audit,
     TimeProvider clock) : ICommandHandler<FinishPasskeySignInCommand, Guid>
 {
     public async Task<Result<Guid>> HandleAsync(FinishPasskeySignInCommand command, CancellationToken ct)
@@ -30,8 +31,7 @@ internal sealed class FinishPasskeySignInCommandHandler(
         }
 
         audit.Record(AccountEvents.By(user, "signed-in", $"{user.Email} signed in with a passkey"));
-        await unitOfWork.SaveChangesAsync(ct);
-        await session.StartAsync(user, new Confirmation(clock.GetUtcNow(), WithPasskey: true));
+        await sessions.StartAsync(user, "with a passkey", new Confirmation(clock.GetUtcNow(), WithPasskey: true), ct);
         return user.Id;
     }
 }

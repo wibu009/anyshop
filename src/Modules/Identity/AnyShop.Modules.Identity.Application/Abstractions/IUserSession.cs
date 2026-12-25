@@ -1,14 +1,20 @@
 using AnyShop.Common.Application.Access;
 using AnyShop.Modules.Identity.Domain.Users;
-using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Identity.Application.Abstractions;
 
-/// <summary>The session of the person or agent who sent the current request.</summary>
+/// <summary>What the browser behind the current request remembers.</summary>
 public interface IUserSession
 {
-    /// <summary>Starts a session, or replaces the current one.</summary>
+    /// <summary>Recognizes the browser from now on, whoever signs in with it.</summary>
+    DeviceInfo GetDevice();
+
     /// <param name="confirmation">If the person has just proved who they are.</param>
-    Task StartAsync(User user, Confirmation? confirmation);
-    Task EndAsync();
+    Task WriteAsync(User user, Guid sessionId, Confirmation? confirmation);
+
+    Task ForgetAsync();
 }
+
+/// <param name="Secret">Only this browser has it.</param>
+/// <param name="Name">For people, for example "Chrome on Windows".</param>
+public sealed record DeviceInfo(string Secret, string Name, string? Address);

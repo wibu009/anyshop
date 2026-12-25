@@ -198,6 +198,7 @@ public sealed class Shop : IAsyncLifetime
         await using (var scope = Factory.Services.CreateAsyncScope())
         {
             await scope.ServiceProvider.GetRequiredService<ISecurityWorker>().ApplyDueChangesAsync(CancellationToken.None);
+            await scope.ServiceProvider.GetRequiredService<ISecurityWorker>().ForgetOldSessionsAsync(CancellationToken.None);
         }
     }
 

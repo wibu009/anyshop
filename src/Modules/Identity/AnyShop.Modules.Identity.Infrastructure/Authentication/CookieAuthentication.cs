@@ -1,3 +1,4 @@
+using AnyShop.Modules.Identity.Domain.Sessions;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
@@ -16,7 +17,7 @@ internal static class CookieAuthentication
             options.Cookie.HttpOnly = true;
             options.Cookie.SameSite = SameSiteMode.Strict;
             options.Cookie.SecurePolicy = allowHttpCookies ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
-            options.ExpireTimeSpan = TimeSpan.FromHours(12);
+            options.ExpireTimeSpan = Session.Idle;
             options.Events.OnRedirectToLogin = context =>
             {
                 context.Response.StatusCode = StatusCodes.Status401Unauthorized;
@@ -26,7 +27,7 @@ internal static class CookieAuthentication
             {
                 // Checked on every request, so a session ends as soon as its account stops being allowed.
                 var loader = context.HttpContext.RequestServices.GetRequiredService<AccessLoader>();
-                if (await loader.LoadAsync(context.Principal, context.HttpContext.RequestAborted) is { } access)
+                if (await loader.LoadAsync(context.Principal, context.HttpContext.GetAddress(), context.HttpContext.RequestAborted) is { } access)
                 {
                     context.HttpContext.Features.Set(access);
                 }

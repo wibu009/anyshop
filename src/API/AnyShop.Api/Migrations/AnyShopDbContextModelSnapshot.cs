@@ -972,6 +972,37 @@ namespace AnyShop.Api.Migrations
                     b.ToTable("audit_entries", (string)null);
                 });
 
+            modelBuilder.Entity("AnyShop.Modules.Identity.Domain.Authenticators.Authenticator", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<DateTimeOffset>("AddedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("added_at");
+
+                    b.Property<long>("LastStep")
+                        .HasColumnType("bigint")
+                        .HasColumnName("last_step");
+
+                    b.PrimitiveCollection<string[]>("RecoveryCodeHashes")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("recovery_code_hashes");
+
+                    b.Property<string>("SealedKey")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("sealed_key");
+
+                    b.HasKey("UserId")
+                        .HasName("pk_authenticators");
+
+                    b.ToTable("authenticators", (string)null);
+                });
+
             modelBuilder.Entity("AnyShop.Modules.Identity.Domain.Passkeys.Passkey", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1040,6 +1071,10 @@ namespace AnyShop.Api.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("name");
+
+                    b.Property<bool>("NeedsSecondStep")
+                        .HasColumnType("boolean")
+                        .HasColumnName("needs_second_step");
 
                     b.PrimitiveCollection<string[]>("Permissions")
                         .IsRequired()
@@ -1232,6 +1267,61 @@ namespace AnyShop.Api.Migrations
                         {
                             t.HasCheckConstraint("ck_shop_security_one_row", "id = 1");
                         });
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Identity.Domain.Sessions.Session", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Address")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("address");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Device")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("device");
+
+                    b.Property<string>("DeviceHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("device_hash");
+
+                    b.Property<DateTimeOffset?>("EndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ended_at");
+
+                    b.Property<DateTimeOffset>("LastUsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_used_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_sessions");
+
+                    b.HasIndex("LastUsedAt")
+                        .HasDatabaseName("ix_sessions_last_used_at");
+
+                    b.HasIndex("UserId", "DeviceHash")
+                        .HasDatabaseName("ix_sessions_user_id_device_hash");
+
+                    b.ToTable("sessions", (string)null);
                 });
 
             modelBuilder.Entity("AnyShop.Modules.Identity.Domain.Users.User", b =>
@@ -4744,6 +4834,16 @@ namespace AnyShop.Api.Migrations
                         .HasConstraintName("fk_ai_assistants_users_responsible_user_id");
                 });
 
+            modelBuilder.Entity("AnyShop.Modules.Identity.Domain.Authenticators.Authenticator", b =>
+                {
+                    b.HasOne("AnyShop.Modules.Identity.Domain.Users.User", null)
+                        .WithOne()
+                        .HasForeignKey("AnyShop.Modules.Identity.Domain.Authenticators.Authenticator", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_authenticators_user_user_id");
+                });
+
             modelBuilder.Entity("AnyShop.Modules.Identity.Domain.Passkeys.Passkey", b =>
                 {
                     b.HasOne("AnyShop.Modules.Identity.Domain.Users.User", null)
@@ -4761,6 +4861,16 @@ namespace AnyShop.Api.Migrations
                         .HasForeignKey("PendingChangeId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_notifications_pending_change_pending_change_id");
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Identity.Domain.Sessions.Session", b =>
+                {
+                    b.HasOne("AnyShop.Modules.Identity.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_sessions_user_user_id");
                 });
 
             modelBuilder.Entity("AnyShop.Modules.Identity.Domain.Users.User", b =>

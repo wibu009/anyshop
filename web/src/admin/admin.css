@@ -78,8 +78,14 @@ button.go-to { flex: none; min-height: 2rem; padding: 0 .4rem 0 .6rem; border-co
 .who button { justify-content: start; padding-inline: 0; }
 /* Signing in */
 main.alone { max-width: 24rem; margin: 16vh auto 0; padding: 1.25rem; }
+main.alone.wide { max-width: 40rem; margin-top: 8vh; }
 main.alone .card { padding: 1.5rem; }
 main.alone .card button { width: 100%; margin-top: .25rem; }
+
+/* The second step */
+.scan { display: block; width: 13rem; max-width: 100%; border-radius: var(--round); }
+.setup-key { overflow-wrap: anywhere; }
+.recovery-codes { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .25rem 1.5rem; padding: 0; list-style: none; }
 
 /* Things on a page */
 .card, dialog { background: var(--surface); color: inherit; border-radius: var(--round); border: 1px solid var(--line); padding: 1.25rem; }

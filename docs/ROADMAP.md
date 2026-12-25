@@ -291,57 +291,85 @@ A customer writes a message or calls, and somebody of the shop makes the order.
 
 **Acceptance check:** a customer orders with an email address and gets one message for every step until the goods arrive. A mail server that is away holds up neither an order nor a carrier.
 
-## Milestone 29: Coupons, points and gift cards
+## Milestone 29: Coupons
 
 - [x] Coupons with a time, a limit and conditions, at the counter and in the web shop
+
+**Acceptance check:** a customer uses a code in the web shop and at the counter until its uses are gone.
+
+## Milestone 30: Ready for the open internet
+
+- [x] A second step after the password: an authenticator app with recovery codes, which a role can demand
+- [x] A list of the devices on which an account is signed in, with an end for each and a message about a new one. A session ends after 30 days
+- [x] No passwords that everybody tries first
+- [ ] Headers that tell browsers what a page may do, and a ready configuration for the web server
+- [ ] An emergency stop for the owner: everybody signs in again, and refunds and settings wait while selling goes on
+- [ ] What one account did, and a message about unusual refunds and discounts
+- [ ] The audit log also goes to a storage that nobody in the shop can change
+- [ ] Automatic checks for unsafe packages and code, and steps to follow after a break-in
+
+**Acceptance check:** a role demands a second step, and somebody with it adds an authenticator app, signs in on a second device, ends the first one, and gets in with a recovery code. The owner stops everything at once while a cashier goes on selling, sees what the stolen account did, and starts again.
+
+## Milestone 31: Small cafés and food stalls
+
+- [ ] Things that are made when somebody orders them, so they need no stock
+- [ ] Choices for a line, such as a topping with its price, less ice, and a note
+- [ ] A table or a number on an open order that grows until the guests pay
+- [ ] A slip or a screen for whoever makes the drinks
+- [ ] Recipes that take ingredients out of stock, and ordering with a code on the table
+
+**Acceptance check:** a guest orders a milk tea with a topping at table 4, orders another one later, and pays both together. Whoever makes them sees each one once, and the ingredients leave the stock.
+
+## Milestone 32: Points and gift cards
+
 - [ ] Points that a customer earns and spends, and that a return takes back
 - [ ] Gift cards as money that the shop owes, never as a discount
 
-**Acceptance check:** a customer uses a code in the web shop and at the counter until its uses are gone. A gift card is sold, spent in two orders and shown in the books as a debt until then. Points are earned, spent, and taken back with a return.
+**Acceptance check:** a gift card is sold, spent in two orders and shown in the books as a debt until then. Points are earned, spent, and taken back with a return.
 
-## Milestone 30: Found and shared
+## Milestone 33: Found and shared
 
 - [ ] Title, description and picture of every page for search engines and shared links, and a site map
 
-## Milestone 31: Electronic invoices
+## Milestone 34: Electronic invoices
 
 - [ ] A connector for a provider, with a simulator. Corrections refer to the original (rule 10.3)
 
-## Milestone 32: Sale by weight and length
+## Milestone 35: Sale by weight and length
 
 - [ ] Quantities with decimals per product, in stock, sales, returns, reports and labels of a scale
 
-## Milestone 33: Batches and expiry dates
+## Milestone 36: Batches and expiry dates
 
 - [ ] Goods with a batch and a date, what expires first is sold first, and nothing expired is sold
 
-## Milestone 34: Bundles, deposits and pre-orders
+## Milestone 37: Bundles, deposits and pre-orders
 
 - [ ] Bundles that take their parts out of stock
 - [ ] Orders with a deposit, and orders for goods that are not there yet
 
-## Milestone 35: Warranty and repairs
+## Milestone 38: Warranty and repairs
 
 - [ ] Warranty by product and serial number, and repairs from intake to handover
 
-## Milestone 36: Groups and wholesale prices
+## Milestone 39: Groups and wholesale prices
 
 - [ ] Customer groups, prices per group and quantity, and prices per location
 
-## Milestone 37: Accounts of customers
+## Milestone 40: Accounts of customers
 
 - [ ] Sign-in for customers, with their orders, addresses, wish list and points
 - [ ] Reviews by people who bought the product, approved by the shop
 
-## Milestone 38: Marketplaces
+## Milestone 41: Marketplaces
 
 - [ ] Shopee and TikTok Shop: products, stock and orders, with simulators
 
-## Milestone 39: Commission and working hours
+## Milestone 42: Commission and working hours
 
 - [ ] Commission by sale, and clocking in and out
 
-## Milestone 40: Languages, card terminals and bad debts
+## Milestone 43: Languages, card terminals and bad debts
 
 - [ ] Names, descriptions and pages in several languages
 - [ ] Cards at a terminal of the bank, as a way to pay at the counter
@@ -351,4 +379,4 @@ A customer writes a message or calls, and somebody of the shop makes the order.
 
 - Remaining toggles and plugins from `FEATURES.md`
 
-Not planned: tables and kitchens of restaurants, appointments, and hotels. They need other software.
+Not planned: big restaurants with floor plans, reservations and several kitchens, appointments, and hotels. They need other software.

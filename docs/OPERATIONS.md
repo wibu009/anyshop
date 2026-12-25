@@ -135,5 +135,5 @@ With another passkey, sign in and remove the lost device. Otherwise someone with
    dotnet run --project src/API/AnyShop.Api -- recover-owner
    ```
 
-   This also removes the passkeys of the owner, signs them out everywhere, and cancels every security change that is waiting.
+   This also removes the passkeys and the authenticator app of the owner, signs them out everywhere, and cancels every security change that is waiting.
 4. Start the application, sign in with the password, and add a passkey right away. It waits 24 hours if the shop has sales.

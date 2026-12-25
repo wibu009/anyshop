@@ -22,14 +22,17 @@ public sealed class Role
     /// <summary>The most cash to pay back for one return, or empty without a limit.</summary>
     public decimal? MaxRefund { get; private set; }
 
-    public static Result<Role> Create(string? name, IReadOnlyList<string>? permissions, decimal? maxDiscountPercent, decimal? maxRefund, Currency currency)
+    /// <summary>Whoever has this role needs a passkey or an authenticator app before doing anything else.</summary>
+    public bool NeedsSecondStep { get; private set; }
+
+    public static Result<Role> Create(string? name, IReadOnlyList<string>? permissions, decimal? maxDiscountPercent, decimal? maxRefund, bool needsSecondStep, Currency currency)
     {
         var role = new Role { Id = Guid.CreateVersion7() };
-        var changed = role.Change(name, permissions, maxDiscountPercent, maxRefund, currency);
+        var changed = role.Change(name, permissions, maxDiscountPercent, maxRefund, needsSecondStep, currency);
         return changed.IsSuccess ? role : changed.Error;
     }
 
-    public Result Change(string? name, IReadOnlyList<string>? permissions, decimal? maxDiscountPercent, decimal? maxRefund, Currency currency)
+    public Result Change(string? name, IReadOnlyList<string>? permissions, decimal? maxDiscountPercent, decimal? maxRefund, bool needsSecondStep, Currency currency)
     {
         var checks = new InputChecks();
         var newName = checks.Text(name, "name", "Name", 100);
@@ -45,8 +48,8 @@ public sealed class Role
             return error;
         }
 
-        (Name, Permissions, MaxDiscountPercent, MaxRefund) =
-            (newName, [.. chosen.Distinct().Order(StringComparer.Ordinal)], maxDiscountPercent!.Value, maxRefund);
+        (Name, Permissions, MaxDiscountPercent, MaxRefund, NeedsSecondStep) =
+            (newName, [.. chosen.Distinct().Order(StringComparer.Ordinal)], maxDiscountPercent!.Value, maxRefund, needsSecondStep);
         return Result.Success;
     }
 }

@@ -11,6 +11,7 @@ internal static class SessionClaims
 {
     private const string ActorTypeClaim = "actor_type";
     private const string OnBehalfOfClaim = "actor_on_behalf_of";
+    private const string SessionClaim = "session";
     private const string VersionClaim = "session_version";
     private const string ConfirmedAtClaim = "confirmed_at";
     private const string ConfirmedWithPasskeyClaim = "confirmed_with_passkey";
@@ -31,10 +32,11 @@ internal static class SessionClaims
     }
 
     /// <summary>A browser session. The cookie is encrypted, so the browser cannot change any of this.</summary>
-    public static ClaimsPrincipal For(User user, Confirmation? confirmation)
+    public static ClaimsPrincipal For(User user, Guid sessionId, Confirmation? confirmation)
     {
         var principal = For(user.ToActor(), "session");
         var identity = (ClaimsIdentity)principal.Identity!;
+        identity.AddClaim(new Claim(SessionClaim, sessionId.ToString()));
         identity.AddClaim(new Claim(VersionClaim, user.SessionVersion.ToString(CultureInfo.InvariantCulture)));
         if (confirmation is not null)
         {
@@ -47,6 +49,10 @@ internal static class SessionClaims
 
     public static Guid? GetUserId(this ClaimsPrincipal? principal) =>
         Guid.TryParse(principal?.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
+
+    /// <summary>Null for a session from before they had numbers.</summary>
+    public static Guid? GetSessionId(this ClaimsPrincipal? principal) =>
+        Guid.TryParse(principal?.FindFirstValue(SessionClaim), out var id) ? id : null;
 
     /// <summary>Null for a session from before versions existed.</summary>
     public static int? GetSessionVersion(this ClaimsPrincipal? principal) =>

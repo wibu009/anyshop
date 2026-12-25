@@ -4,6 +4,7 @@ using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Identity.Application.Abstractions;
+using AnyShop.Modules.Identity.Application.Sessions;
 using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Identity.Domain.Users;
 using Microsoft.EntityFrameworkCore;
@@ -11,7 +12,7 @@ using Microsoft.EntityFrameworkCore;
 namespace AnyShop.Modules.Identity.Application.Users.EndOtherSessions;
 
 internal sealed class EndOtherSessionsCommandHandler(
-    OwnAccount account, IUserSession session, IAuditLog audit, IUnitOfWork unitOfWork, ICurrentAccess currentAccess)
+    OwnAccount account, SessionDesk sessions, IAuditLog audit, IUnitOfWork unitOfWork, ICurrentAccess currentAccess)
     : ICommandHandler<EndOtherSessionsCommand, Guid>
 {
     public async Task<Result<Guid>> HandleAsync(EndOtherSessionsCommand command, CancellationToken ct)
@@ -26,7 +27,7 @@ internal sealed class EndOtherSessionsCommandHandler(
         user.EndSessions();
         audit.Record(AccountEvents.For(user, "sessions-ended", $"{user.Email} signed out everywhere else"));
         await unitOfWork.SaveChangesAsync(ct);
-        await session.StartAsync(user, currentAccess.Get().Confirmation);
+        await sessions.ContinueAsync(user, currentAccess.Get().Confirmation, ct);
         return user.Id;
     }
 }

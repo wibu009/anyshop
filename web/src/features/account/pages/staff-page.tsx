@@ -168,7 +168,7 @@ export function StaffPage() {
                     : s.locationIds.map((id) => locations.data?.find((l) => l.id === id)?.name).join(', ')}
                 </td>
                 <td>
-                  {s.isDisabled ? t('Closed') : s.mustChangePassword ? t('First password') : s.hasPasskey ? t('Passkey') : t('Password only')}
+                  {s.isDisabled ? t('Closed') : s.mustChangePassword ? t('First password') : s.hasPasskey ? t('Passkey') : s.hasAuthenticator ? t('Password and code') : t('Password only')}
                 </td>
                 <td>
                   <button type="button" className="secondary" aria-label={t('Edit {name}', { name: s.name })} onClick={() => setOpen({ staff: s, task: 'edit' })}>

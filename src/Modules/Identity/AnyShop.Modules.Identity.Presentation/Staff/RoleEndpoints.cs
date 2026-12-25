@@ -21,8 +21,8 @@ internal sealed class RoleEndpoints : IEndpoint
             (await handler.HandleAsync(request.ToCommand(id), ct)).ToOk());
     }
 
-    private sealed record Request(string? Name, List<string>? Permissions, decimal? MaxDiscountPercent, decimal? MaxRefund)
+    private sealed record Request(string? Name, List<string>? Permissions, decimal? MaxDiscountPercent, decimal? MaxRefund, bool NeedsSecondStep = false)
     {
-        public SaveRoleCommand ToCommand(Guid? id) => new(id, Name, Permissions, MaxDiscountPercent, MaxRefund);
+        public SaveRoleCommand ToCommand(Guid? id) => new(id, Name, Permissions, MaxDiscountPercent, MaxRefund, NeedsSecondStep);
     }
 }

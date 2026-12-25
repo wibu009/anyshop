@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { GoTo, PageTabs, Rail } from './menu'
 import { Sign } from './sign'
 import { HomePage } from './pages/home-page'
+import { AuthenticatorSection } from '../features/account/authenticator-section'
+import { PasskeySection } from '../features/account/passkey-section'
 import { NewPasswordForm } from '../features/account/new-password-form'
 import { AccountPage } from '../features/account/pages/account-page'
 import { BooksPage } from '../features/accounting/pages/books-page'
@@ -361,6 +363,24 @@ export function App() {
         <button type="button" className="secondary" onClick={() => void signOut()}>
           {t('Sign out')}
         </button>
+      </main>
+    )
+  }
+
+  if (user.mustAddSecondStep) {
+    return (
+      <main className="alone wide">
+        <UserContext value={user}>
+          <h1>{t('One more step, {name}', { name: user.name })}</h1>
+          <p>{t('Your role needs more than a password. Add a passkey, or an authenticator app if this device has no passkeys. After that, you can go on working.')}</p>
+          <PasskeySection onChanged={reload} />
+          <AuthenticatorSection onChanged={reload} />
+        </UserContext>
+        <p>
+          <button type="button" className="secondary" onClick={() => void signOut()}>
+            {t('Sign out')}
+          </button>
+        </p>
       </main>
     )
   }
