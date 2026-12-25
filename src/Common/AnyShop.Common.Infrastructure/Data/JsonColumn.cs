@@ -9,7 +9,7 @@ namespace AnyShop.Common.Infrastructure.Data;
 public static class JsonColumn
 {
     public static void HasJsonColumn<T>(this PropertyBuilder<T> property)
-        where T : class =>
+        where T : class? =>
         property.HasColumnType("jsonb").HasConversion(
             v => JsonSerializer.Serialize(v, JsonSerializerOptions.Web),
             v => JsonSerializer.Deserialize<T>(v, JsonSerializerOptions.Web)!,

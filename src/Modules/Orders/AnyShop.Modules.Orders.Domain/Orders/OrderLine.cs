@@ -3,7 +3,7 @@ using AnyShop.Modules.Orders.Domain.Pricing;
 
 namespace AnyShop.Modules.Orders.Domain.Orders;
 
-/// <summary>Copies everything it needs from the product at the time of sale (rule 5.6). Never edited, apart from the note.</summary>
+/// <summary>Copies everything it needs from the product at the time of sale (rule 5.6). Never edited.</summary>
 public sealed class OrderLine
 {
     private OrderLine()
@@ -23,8 +23,8 @@ public sealed class OrderLine
     /// <summary>What the customer chose for it. The unit price contains it already.</summary>
     public IReadOnlyList<LineExtra> Extras { get; private set; } = [];
 
-    /// <summary>What the customer asked for. It can say something personal, so it goes with the contact details (rule 10.7).</summary>
-    public string? Note { get; private set; }
+    /// <summary>Only while the order is made. Afterwards, the order has it: see <see cref="Order.NoteOf"/>.</summary>
+    public string? NewNote { get; private set; }
 
     /// <summary>The piece with a serial number, if the product has them.</summary>
     public Guid? UnitId { get; private set; }
@@ -48,8 +48,6 @@ public sealed class OrderLine
     /// <summary>What one piece cost when it was sold (rule 4.3).</summary>
     public decimal UnitCost { get; private set; }
 
-    internal void ForgetNote() => Note = null;
-
     /// <param name="price">After all discounts.</param>
     internal static OrderLine Create(
         int position, PricedItem item, decimal discount, decimal orderDiscount, decimal price, bool priceIncludesTax, Currency currency)
@@ -61,7 +59,7 @@ public sealed class OrderLine
             Options = item.Options, Sku = item.Sku, UnitId = item.UnitId, Serial = item.Serial, Quantity = item.Quantity,
             UnitPrice = item.UnitPrice, Discount = discount, OrderDiscount = orderDiscount, TaxRate = item.TaxRate, TaxAmount = tax,
             LineTotal = priceIncludesTax ? price : price + tax, UnitCost = item.UnitCost,
-            Extras = item.Extras, Note = item.Note,
+            Extras = item.Extras, NewNote = item.Note,
         };
     }
 }

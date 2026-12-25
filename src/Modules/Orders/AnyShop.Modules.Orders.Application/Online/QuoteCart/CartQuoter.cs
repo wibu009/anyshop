@@ -114,7 +114,7 @@ internal sealed class CartQuoter(
         // In the order of the cart. What the other lines take of the same product is not left for this one.
         CartLineResponse Show(CartLine line, IReadOnlyList<OrderLine> lines) => new(line.VariantId, IsSold(line.VariantId) ? lines[0].ProductName : "", IsSold(line.VariantId) ? lines[0].Options : "",
             line.Quantity!.Value, Math.Max(0, available[line.VariantId] - query.Lines!.Where(l => l != line && l.VariantId == line.VariantId).Sum(l => l.Quantity!.Value)),
-            lines[0].UnitPrice, lines.Sum(l => l.LineTotal), lines[0].Note);
+            lines[0].UnitPrice, lines.Sum(l => l.LineTotal), lines[0].NewNote);
 
         bool IsSold(Guid id) => OnlineSeller.IsForSale(variants.Value[id], staff);
     }

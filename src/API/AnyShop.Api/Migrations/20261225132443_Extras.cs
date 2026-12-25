@@ -17,6 +17,12 @@ namespace AnyShop.Api.Migrations
                 nullable: false,
                 defaultValue: "[]");
 
+            migrationBuilder.AddColumn<string>(
+                name: "line_notes",
+                table: "orders",
+                type: "jsonb",
+                nullable: true);
+
             migrationBuilder.AlterColumn<string>(
                 name: "options",
                 table: "order_lines",
@@ -33,13 +39,6 @@ namespace AnyShop.Api.Migrations
                 type: "jsonb",
                 nullable: false,
                 defaultValue: "[]");
-
-            migrationBuilder.AddColumn<string>(
-                name: "note",
-                table: "order_lines",
-                type: "character varying(200)",
-                maxLength: 200,
-                nullable: true);
         }
 
         /// <inheritdoc />
@@ -50,11 +49,11 @@ namespace AnyShop.Api.Migrations
                 table: "product_types");
 
             migrationBuilder.DropColumn(
-                name: "extras",
-                table: "order_lines");
+                name: "line_notes",
+                table: "orders");
 
             migrationBuilder.DropColumn(
-                name: "note",
+                name: "extras",
                 table: "order_lines");
 
             migrationBuilder.AlterColumn<string>(

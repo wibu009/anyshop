@@ -14,7 +14,7 @@ internal sealed class OrderLineConfiguration : IEntityTypeConfiguration<OrderLin
         builder.Property(l => l.ProductName).HasMaxLength(200);
         builder.Property(l => l.Options).HasMaxLength(4000);
         builder.Property(l => l.Extras).HasJsonColumn();
-        builder.Property(l => l.Note).HasMaxLength(200);
+        builder.Ignore(l => l.NewNote);
         builder.Property(l => l.Sku).HasMaxLength(64);
         builder.Property(l => l.Serial).HasMaxLength(64);
         builder.Property(l => l.TaxRate).HasPrecision(5, 2);

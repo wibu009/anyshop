@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace AnyShop.Api.Migrations
 {
     [DbContext(typeof(AnyShopDbContext))]
-    [Migration("20261225130947_Extras")]
+    [Migration("20261225132443_Extras")]
     partial class Extras
     {
         /// <inheritdoc />
@@ -3455,6 +3455,10 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_on_the_way");
 
+                    b.Property<string>("LineNotes")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("line_notes");
+
                     b.Property<Guid>("LocationId")
                         .HasColumnType("uuid")
                         .HasColumnName("location_id");
@@ -3613,11 +3617,6 @@ namespace AnyShop.Api.Migrations
                         .HasPrecision(28, 4)
                         .HasColumnType("numeric(28,4)")
                         .HasColumnName("line_total");
-
-                    b.Property<string>("Note")
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
-                        .HasColumnName("note");
 
                     b.Property<string>("Options")
                         .IsRequired()
