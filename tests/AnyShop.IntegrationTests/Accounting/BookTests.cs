@@ -345,7 +345,7 @@ public sealed class BookTests : IAsyncLifetime
         await SpendAsync(50_000, "Rent", text: "Quầy hàng");
         var books = await BooksAsync("vn-household-income");
         var texts = books.Sheets.SelectMany(s => s.Rows).SelectMany(r => r.Cells).Select(c => c.Text).OfType<string>().ToHashSet();
-        Assert.Superset(new HashSet<string> { "Bán tại quầy", "Đơn từ web bán hàng", "Hàng bán bị trả lại", "Khách trả tiền", "Tiền thuê", "Quầy hàng", "Số dư đầu kỳ", "Bỏ vào két Main trước ca" }, texts);
+        Assert.Superset(new HashSet<string> { "Bán tại quầy", "Đơn trực tuyến", "Hàng bán bị trả lại", "Khách trả tiền", "Tiền thuê", "Quầy hàng", "Số dư đầu kỳ", "Bỏ vào két Main trước ca" }, texts);
     }
 
     /// <summary>Two people at the same moment: an expense never slips into books that are being closed.</summary>
