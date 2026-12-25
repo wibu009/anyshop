@@ -51,6 +51,12 @@ public sealed class PresetTests
                     ? await shop.ReceiveSerialsAsync(variant, 60_000, "IMEI-1") : await shop.ReceiveAsync(variant, 1, 60_000)).Status);
             }
 
+            if (type.IsIngredient)
+            {
+                Assert.Equal("is_ingredient", (await shop.SellAsync(Guid.NewGuid(), 100_000, (variant, 1))).ErrorCode);
+                continue;
+            }
+
             var sold = serials ? await shop.SellSerialAsync(variant, "IMEI-1", 100_000) : await shop.SellAsync(Guid.NewGuid(), 100_000, (variant, 1));
             Assert.True(sold.Status == HttpStatusCode.Created, sold.Body);
             var order = sold.Read<OrderResponse>();

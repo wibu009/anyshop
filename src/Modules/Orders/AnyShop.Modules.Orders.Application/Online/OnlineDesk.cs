@@ -4,6 +4,7 @@ using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Catalog.Contracts;
 using AnyShop.Modules.Inventory.Contracts;
+using AnyShop.Modules.Orders.Application.CounterSales;
 using AnyShop.Modules.Orders.Domain.Online;
 using AnyShop.Modules.Orders.Domain.Orders;
 using AnyShop.Modules.Payments.Contracts;
@@ -82,10 +83,19 @@ internal sealed class OnlineDesk(
     public async Task<Result> TakeOutAsync(Order order, CancellationToken ct, Actor? actor = null)
     {
         var variants = await LockVariantsAsync(order, ct);
-        return variants.IsSuccess
-            ? await inventory.IssueReservedAsync(order.Id, order.LocationId,
-                [.. order.Lines.Select(l => new StockLine(variants.Value[l.VariantId], l.Quantity, l.UnitCost, l.UnitId))], ct, actor)
-            : variants.Error;
+        if (!variants.IsSuccess)
+        {
+            return variants.Error;
+        }
+
+        var issued = await inventory.IssueReservedAsync(order.Id, order.LocationId,
+            [.. order.Lines.Select(l => new StockLine(variants.Value[l.VariantId], l.Quantity, l.UnitCost, l.UnitId))], ct, actor);
+        if (issued.IsSuccess)
+        {
+            await inventory.UseIngredientsAsync(order.Id, order.LocationId, Ingredients.Of(order, variants.Value), ct, actor);
+        }
+
+        return issued;
     }
 
     /// <summary>What the customer still has to pay.</summary>

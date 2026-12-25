@@ -2225,5 +2225,20 @@
   "See what has to be made, and mark it as made. For people who do not sell": "Xem món cần pha và đánh dấu đã xong. Dành cho người không bán hàng",
   "The customer left a note. Ask somebody who works with online orders.": "Khách có để lại ghi chú. Hãy hỏi người phụ trách đơn online.",
   "{count} to make": "{count} đơn cần pha",
-  "See what to make": "Xem món cần pha"
+  "See what to make": "Xem món cần pha",
+  "Only an ingredient, such as milk. Nobody sells it, and its stock is counted in grams, milliliters or pieces": "Chỉ là nguyên liệu, như sữa. Không bán ra, tồn kho đếm theo gam, mililít hoặc cái",
+  "What {name} is made of": "{name} gồm những gì",
+  "Nothing is taken out of the stock for it.": "Bán món này chưa trừ gì trong kho.",
+  "Ingredient": "Nguyên liệu",
+  "Amount for one": "Lượng cho một phần",
+  "The ingredients cost about {cost} now.": "Nguyên liệu hiện tốn khoảng {cost}.",
+  "Add an ingredient": "Thêm nguyên liệu",
+  "Begin like {name}": "Bắt đầu giống {name}",
+  "Save the recipe": "Lưu công thức",
+  "What it is made of": "Công thức",
+  "Every sale takes these ingredients out of the stock, and the reports know what a drink costs. Count the ingredients now and then, because nobody weighs every spoon.": "Mỗi lần bán sẽ trừ các nguyên liệu này trong kho, và báo cáo biết một ly tốn bao nhiêu. Thỉnh thoảng hãy kiểm kho, vì không ai cân từng muỗng.",
+  "There is nothing to choose yet. Add products such as milk first, with a product type that is only an ingredient.": "Chưa có gì để chọn. Hãy thêm sản phẩm như sữa trước, với loại sản phẩm chỉ là nguyên liệu.",
+  "Extras, for every product of the type “{name}”": "Món thêm, dùng chung cho mọi sản phẩm thuộc “{name}”",
+  "This is an ingredient, so nobody sells it.": "Đây là nguyên liệu nên không bán ra.",
+  "Cost of all of it": "Tổng tiền"
 }

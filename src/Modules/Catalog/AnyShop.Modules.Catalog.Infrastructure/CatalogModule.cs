@@ -3,9 +3,11 @@ using AnyShop.Modules.Catalog.Application;
 using AnyShop.Modules.Catalog.Domain.Categories;
 using AnyShop.Modules.Catalog.Domain.ProductTypes;
 using AnyShop.Modules.Catalog.Domain.Products;
+using AnyShop.Modules.Catalog.Domain.Recipes;
 using AnyShop.Modules.Catalog.Infrastructure.Categories;
 using AnyShop.Modules.Catalog.Infrastructure.ProductTypes;
 using AnyShop.Modules.Catalog.Infrastructure.Products;
+using AnyShop.Modules.Catalog.Infrastructure.Recipes;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace AnyShop.Modules.Catalog.Infrastructure;
@@ -19,5 +21,6 @@ public static class CatalogModule
             .AddScoped<IProductTypeRepository, ProductTypeRepository>()
             .AddScoped<ICategoryRepository, CategoryRepository>()
             .AddScoped<IProductImportRepository, ProductImportRepository>()
+            .AddScoped<IRecipeRepository, RecipeRepository>()
             .AddScoped<IProductRepository, ProductRepository>();
 }

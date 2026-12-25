@@ -208,7 +208,7 @@ export function NewOrderPage() {
       >
         <fieldset className="counter" disabled={order.busy || order.unanswered} style={{ border: 0, padding: 0, margin: 0 }}>
           <div className="shelf">
-            <ProductTiles most={8} items={catalog.items} onChoose={(item) => add(item.id)} />
+            <ProductTiles most={8} items={catalog.forSale} onChoose={(item) => add(item.id)} />
             <section className="card">
               <h2>{t('Customer')}</h2>
               <Field label={t('Where the order came from')} error={fieldError(error, 'source')}>

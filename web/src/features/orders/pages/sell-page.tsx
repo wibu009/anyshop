@@ -198,7 +198,7 @@ export function SellPage() {
                 {tabs.isUsed && <TabBar tabs={tabs} table={table} onChoose={choose} />}
                 {table === undefined && <HeldSales locationId={locationId} cart={cart} onChange={changeCart} find={catalog.find} payment={payment} buyer={buyer} onBuyer={setBuyer} code={code} onCode={setCode} onSwap={() => setConfirmed([])} isScanning={isScanning} />}
                 <CartPicker cart={cart} onChange={changeCart} onScanning={setIsScanning} catalog={catalog} levels={levels.data} locationId={locationId} />
-                <ProductTiles items={catalog.items} cart={cart} onChoose={(item) => changeCart((now) => addToCart(now, item))} />
+                <ProductTiles items={catalog.forSale} cart={cart} onChoose={(item) => changeCart((now) => addToCart(now, item))} />
               </>
             )}
           </div>

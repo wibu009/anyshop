@@ -41,7 +41,7 @@ internal sealed class OnlineSeller(IInventory inventory, ShopRules rules, ISetti
     }
 
     /// <summary>The staff can also sell what is not in the web shop, but nothing that is archived.</summary>
-    public static bool IsForSale(VariantInfo variant, StaffSale? staff) => !variant.IsArchived && (variant.IsOnline || staff is not null);
+    public static bool IsForSale(VariantInfo variant, StaffSale? staff) => !variant.IsArchived && !variant.IsIngredient && (variant.IsOnline || staff is not null);
 
     /// <summary>The limit keeps strangers from locking up the stock.</summary>
     public async Task<decimal> GetMostPiecesAsync(StaffSale? staff, CancellationToken ct) => staff is null ? await shop.GetMostPiecesAsync(ct) : Quantity.Max;

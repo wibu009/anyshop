@@ -47,7 +47,7 @@ internal sealed class StockKeeper(IStockRepository stock, ICatalog catalog, ICur
     /// <summary>Takes out what was sold without a connection. It is gone, so nothing is refused (rule 8.2).</summary>
     /// <returns>What does not fit, in words.</returns>
     public async Task<IReadOnlyList<string>> TakeOutInAnyCaseAsync(
-        Guid orderId, Guid locationId, IReadOnlyCollection<StockLine> lines, CancellationToken ct)
+        Guid orderId, Guid locationId, IReadOnlyCollection<StockLine> lines, CancellationToken ct, Actor? actor = null)
     {
         lines = OnlyStocked(lines);
         var levels = (await GetLevelsAsync(lines, ct)).ToList();
@@ -71,7 +71,7 @@ internal sealed class StockKeeper(IStockRepository stock, ICatalog catalog, ICur
             }
 
             level.RemoveInAnyCase(line.Quantity);
-            Record(line, locationId, -line.Quantity, MovementReason.Sale, orderId);
+            Record(line, locationId, -line.Quantity, MovementReason.Sale, orderId, actor);
             if (level.OnHand < 0)
             {
                 problems.Add($"{line.Variant.Label}: the stock is {DecimalText.Format(level.OnHand)} now. Count it.");

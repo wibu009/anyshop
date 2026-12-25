@@ -13,6 +13,8 @@ public static class ProductErrors
 
     public static readonly Error NoNewVariants = Error.Conflict("no_new_variants", "The product already has all of these variants.");
 
+    public static readonly Error IngredientOnline = Error.InvalidField("isOnline", "Nobody sells an ingredient, so the web shop cannot show it.");
+
     public static readonly Error BarcodeTaken = Error.InvalidField("barcode", "Another active product already has this barcode.");
 
     public static Error TooManyVariants(int max) => Error.InvalidField("options", $"A product can have at most {max} variants.");

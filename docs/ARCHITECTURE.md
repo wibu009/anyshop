@@ -112,6 +112,7 @@ The rules behind these tables are in [BUSINESS_RULES.md](BUSINESS_RULES.md). Tab
 
 | Table | Purpose | M1 |
 |---|---|---|
+| `recipe_items` | What a variant or an extra is made of: ingredient and amount | M31 |
 | `product_types` | Name, tracking mode, attribute definitions, extras with prices (JSONB) | Yes |
 | `products` | Type, name, attribute values (JSONB), status | Yes |
 | `categories` | Two levels of shelves for finding products | M24 |

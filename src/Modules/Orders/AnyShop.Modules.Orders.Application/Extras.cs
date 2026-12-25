@@ -40,7 +40,8 @@ internal sealed record Extras(IReadOnlyList<string>? Ids, string? Note)
         }
 
         var texts = chosen.GroupBy(e => e.Group).Select(g => $"{g.Key}: {string.Join(" + ", g.Select(e => e.Name))}").Prepend(item.Options).Where(t => t.Length > 0);
-        return (item with { Options = string.Join(", ", texts), UnitPrice = item.UnitPrice + chosen.Sum(e => e.Price), Extras = chosen, Note = Clean().Note }, problem);
+        return (item with { Options = string.Join(", ", texts), UnitPrice = item.UnitPrice + chosen.Sum(e => e.Price),
+            UnitCost = item.UnitCost + variant.IngredientCost(chosen.Select(e => e.Id)), Extras = chosen, Note = Clean().Note }, problem);
     }
 }
 

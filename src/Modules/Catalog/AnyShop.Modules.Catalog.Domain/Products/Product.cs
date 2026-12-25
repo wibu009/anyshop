@@ -74,7 +74,8 @@ public sealed class Product
         var product = new Product
         {
             Id = Guid.CreateVersion7(), ProductTypeId = type.Id, Type = type, Name = productName, Sku = productSku, Attributes = values,
-            IsOnline = true,
+            // Nobody sells an ingredient.
+            IsOnline = !type.IsIngredient,
         };
         var added = product.AddVariants(combinations, price!.Value, []);
         if (!added.IsSuccess)

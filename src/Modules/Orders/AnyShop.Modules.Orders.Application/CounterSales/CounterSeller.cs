@@ -31,6 +31,11 @@ internal sealed class CounterSeller(
             return SaleErrors.WrongTracking(variants[wrong.VariantId]);
         }
 
+        if (sale.Lines.Select(l => variants[l.VariantId]).FirstOrDefault(v => v.IsIngredient) is { } ingredient)
+        {
+            return SaleErrors.IsIngredient(ingredient);
+        }
+
         // Only a sale with its tab knows these lines.
         if (sale.Lines.Any(l => l.TabLineId is not null && l.Ordered is null))
         {
@@ -48,7 +53,7 @@ internal sealed class CounterSeller(
         {
             var variant = variants[line.VariantId];
             var unit = line.Serial is null ? null : units.Value[new SerialNumber(line.VariantId, line.Serial)];
-            return line.Ordered is { } ordered ? (Item: ordered.ToItem(line.Quantity!.Value, variant.AverageCost, variant.TaxRate, line.Discount), Problem: (Error?)null)
+            return line.Ordered is { } ordered ? (Item: ordered.ToItem(line.Quantity!.Value, variant.AverageCost + variant.IngredientCost(ordered.Extras.Select(e => e.Id)), variant.TaxRate, line.Discount), Problem: (Error?)null)
                 : line.Choice.AddTo(new PricedItem(variant.Id, variant.ProductName, variant.Options, variant.Sku, unit?.Id, unit?.Serial, line.Quantity!.Value,
                 unit?.Price ?? variant.CounterPrice, unit?.UnitCost ?? variant.AverageCost, variant.TaxRate, line.Discount), variant);
         }).ToList();
@@ -109,8 +114,14 @@ internal sealed class CounterSeller(
     {
         orders.Add(order);
         await unitOfWork.SaveChangesAsync(ct);
-        return await inventory.IssueForSaleAsync(order.Id, order.LocationId,
+        var issued = await inventory.IssueForSaleAsync(order.Id, order.LocationId,
             [.. order.Lines.Select(l => new StockLine(variants[l.VariantId], l.Quantity, l.UnitCost, l.UnitId))], ct);
+        if (issued.IsSuccess)
+        {
+            await inventory.UseIngredientsAsync(order.Id, order.LocationId, Ingredients.Of(order, variants), ct);
+        }
+
+        return issued;
     }
 
     /// <summary>For reading only. A sale locks the variants instead.</summary>

@@ -32,7 +32,16 @@ internal sealed class ReceiveGoodsCommandValidator(Currency currency) : IValidat
         checks.That(serials.Distinct().Count() == serials.Count, "lines", "A serial number appears twice.");
         foreach (var (index, line) in lines.Index())
         {
-            currency.CheckUnitAmount(checks, line.UnitCost, $"lines.{index}.unitCost", "Unit cost");
+            if (line.TotalCost is null)
+            {
+                currency.CheckUnitAmount(checks, line.UnitCost, $"lines.{index}.unitCost", "Unit cost");
+            }
+            else
+            {
+                currency.CheckUnitAmount(checks, line.TotalCost, $"lines.{index}.totalCost", "The cost of all of it");
+                checks.That(line.UnitCost is null && line.Serials is null, $"lines.{index}.totalCost", "Give either the cost of one piece or the cost of all of it.");
+            }
+
             if (line.Serials is null)
             {
                 Quantity.Check(checks, line.Quantity, $"lines.{index}.quantity");

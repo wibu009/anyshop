@@ -12,6 +12,8 @@ export interface CatalogItem extends Variant {
   hasStock: boolean
   /** What a customer can choose for one piece. */
   extras: ExtraGroup[]
+  /** Only used to make other things. Nobody sells it. */
+  isIngredient: boolean
 }
 
 const typeOf = (types: ProductType[], product: Product) => types.find((t) => t.id === product.productTypeId)
@@ -32,11 +34,14 @@ export function useCatalog() {
             hasSerials: typeOf(types.data!, product)?.trackingMode === 'Serial',
             hasStock: typeOf(types.data!, product)?.trackingMode !== 'None',
             extras: typeOf(types.data!, product)?.extras ?? [],
+            isIngredient: typeOf(types.data!, product)?.isIngredient ?? false,
           })),
         )
       : []
   return {
     items,
+    /** For pages that sell. */
+    forSale: items.filter((item) => !item.isIngredient),
     /** For pages about the stock. */
     stocked: items.filter((item) => item.hasStock),
     find: (variantId: string) => items.find((item) => item.id === variantId),

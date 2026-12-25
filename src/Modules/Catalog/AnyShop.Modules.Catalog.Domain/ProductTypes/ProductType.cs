@@ -31,6 +31,9 @@ public sealed class ProductType
     /// <summary>What customers choose while buying. Orders copy it, so nothing here has to be kept for them.</summary>
     public IReadOnlyList<ExtraGroup> Extras { get; private set; } = [];
 
+    /// <summary>Only used to make other things, such as milk. Nobody sells it (rule 2.15).</summary>
+    public bool IsIngredient { get; private set; }
+
     /// <summary>No new products of this type. Existing products can still be received, sold and returned.</summary>
     public bool IsArchived { get; private set; }
 
@@ -45,7 +48,7 @@ public sealed class ProductType
     {
         var attributes = Attributes.Where(old => definition.Attributes.All(a => a.Key != old.Key)).Select(a => a with { IsArchived = true });
         var options = Options.Where(old => definition.Options.All(o => o.Key != old.Key)).Select(o => o with { IsArchived = true });
-        (Name, TrackingMode, TaxRate, IsArchived) = (definition.Name, definition.TrackingMode, definition.TaxRate, false);
+        (Name, TrackingMode, TaxRate, IsIngredient, IsArchived) = (definition.Name, definition.TrackingMode, definition.TaxRate, definition.IsIngredient, false);
         Attributes = [.. definition.Attributes, .. attributes];
         Options = [.. definition.Options, .. options];
         Extras = definition.Extras;
@@ -54,7 +57,7 @@ public sealed class ProductType
     public void Archive() => IsArchived = true;
 
     public ProductTypeDefinition ToDefinition() =>
-        new(Name, TrackingMode, TaxRate, [.. Attributes.Where(a => !a.IsArchived)], [.. Options.Where(o => !o.IsArchived)], Extras);
+        new(Name, TrackingMode, TaxRate, [.. Attributes.Where(a => !a.IsArchived)], [.. Options.Where(o => !o.IsArchived)], Extras, IsIngredient);
 
     /// <summary>For people, in the order of the type: <c>Size: M, Color: Red</c>.</summary>
     public string DescribeOptions(IReadOnlyDictionary<string, string> values) =>

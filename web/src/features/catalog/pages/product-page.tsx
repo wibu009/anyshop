@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { OptionFields } from '../option-fields'
+import { Recipes } from '../recipe-form'
 import { ShopWindowForm } from '../shop-window-form'
 import type { Variant } from '../types'
 import { useCatalog, type CatalogItem } from '../use-catalog'
@@ -157,8 +158,8 @@ export function ProductPage({ id }: { id: string }) {
       </dl>
       {can(user, 'ManageProducts') && (
         <>
-          <h2>{t('In the web shop')}</h2>
-          <ShopWindowForm key={product.id} product={product} onSaved={catalog.reload} />
+          {type.isIngredient ? <p className="muted">{t('This is an ingredient, so nobody sells it.')}</p> : <h2>{t('In the web shop')}</h2>}
+          {!type.isIngredient && <ShopWindowForm key={product.id} product={product} onSaved={catalog.reload} />}
         </>
       )}
 
@@ -201,6 +202,7 @@ export function ProductPage({ id }: { id: string }) {
         </form>
       )}
 
+      {type.trackingMode === 'None' && can(user, 'ManageProducts') && <Recipes type={type} items={items} all={catalog.items} />}
       {type.trackingMode === 'Serial' && can(user, 'ManageProducts') && items.map((item) => <PieceList key={item.id} item={item} />)}
     </>
   )

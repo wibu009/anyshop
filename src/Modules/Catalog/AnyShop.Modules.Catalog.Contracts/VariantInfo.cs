@@ -1,3 +1,5 @@
+using AnyShop.Common.Domain;
+
 namespace AnyShop.Modules.Catalog.Contracts;
 
 /// <param name="Options">For people, for example <c>Size: M, Color: Red</c>. Empty if the product has no options.</param>
@@ -15,6 +17,20 @@ public sealed record VariantInfo(
 
     /// <summary>What a customer can choose for one piece.</summary>
     public IReadOnlyList<ExtraGroupInfo> Extras { get; init; } = [];
+
+    /// <summary>What one piece is made of, without extras (rule 2.15).</summary>
+    public IReadOnlyList<IngredientInfo> Recipe { get; init; } = [];
+
+    /// <summary>What the extras are made of, by their ID.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<IngredientInfo>> ExtraRecipes { get; init; } = new Dictionary<string, IReadOnlyList<IngredientInfo>>();
+
+    /// <summary>Only used to make other things. Nobody sells it.</summary>
+    public bool IsIngredient { get; init; }
+
+    public IEnumerable<IngredientInfo> UsedFor(IEnumerable<string> extraIds) => Recipe.Concat(extraIds.SelectMany(id => ExtraRecipes.GetValueOrDefault(id) ?? []));
+
+    /// <summary>What the ingredients of one piece cost now.</summary>
+    public decimal IngredientCost(IEnumerable<string> extraIds) => UnitCost.Round(UsedFor(extraIds).Sum(i => i.Amount * i.UnitCost));
 
     /// <summary>It is made for the customer, who can say how.</summary>
     public bool TakesNote => !HasStock || Extras.Count > 0;

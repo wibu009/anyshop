@@ -19,7 +19,7 @@ interface ReceiveBody {
   supplierReference: string | null
   paidFrom?: string
   cashShiftId?: string
-  lines: { variantId: string; quantity?: string; serials?: string[]; unitCost: string; price?: string }[]
+  lines: { variantId: string; quantity?: string; serials?: string[]; unitCost?: string; totalCost?: string; price?: string }[]
 }
 
 interface Row {
@@ -76,7 +76,7 @@ export function ReceivePage() {
             unitCost: row.unitCost,
             ...(row.price && { price: row.price }),
           }
-        : { variantId: row.variantId, quantity: row.quantity, unitCost: row.unitCost },
+        : { variantId: row.variantId, quantity: row.quantity, ...(catalog.find(row.variantId)?.isIngredient ? { totalCost: row.unitCost } : { unitCost: row.unitCost }) },
     )
     void receipt.submit({ locationId, supplierId: supplierId || null, supplierReference: reference || null, ...(paidFrom && { paidFrom }), ...(paidFrom === 'Drawer' && { cashShiftId: drawer }), lines }, done)
   }
@@ -164,7 +164,8 @@ export function ReceivePage() {
                   />
                 </Field>
               )}
-              <Field label={t('Cost per piece')} error={fieldError(receipt.error, `lines.${index}.unitCost`)}>
+              {/* Nobody knows what a gram of sugar costs, but everybody knows what the bag did. */}
+              <Field label={item?.isIngredient ? t('Cost of all of it') : t('Cost per piece')} error={fieldError(receipt.error, `lines.${index}.${item?.isIngredient ? 'totalCost' : 'unitCost'}`)}>
                 <MoneyInput value={row.unitCost} onChange={(unitCost) => change(row.id, { unitCost })} required />
               </Field>
               {item?.hasSerials && can(user, 'ManageProducts') && (

@@ -3,7 +3,7 @@ import type { CatalogItem } from '../catalog/use-catalog'
 import { readDiscount } from '../../shared/lib/discount'
 
 /** What selling needs to know about a product. */
-export type SellItem = Pick<CatalogItem, 'id' | 'name' | 'sku' | 'price' | 'hasSerials' | 'hasStock' | 'extras' | 'isArchived'> & { product: Pick<CatalogItem['product'], 'name' | 'imageIds'> & Partial<Pick<CatalogItem['product'], 'categoryId'>>; salePrice?: string | null }
+export type SellItem = Pick<CatalogItem, 'id' | 'name' | 'sku' | 'price' | 'hasSerials' | 'hasStock' | 'extras' | 'isArchived'> & { product: Pick<CatalogItem['product'], 'name' | 'imageIds'> & Partial<Pick<CatalogItem['product'], 'categoryId'>>; salePrice?: string | null; isIngredient?: boolean }
 
 export interface CartLine {
   id: number

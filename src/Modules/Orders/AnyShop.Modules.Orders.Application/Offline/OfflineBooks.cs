@@ -101,6 +101,7 @@ internal sealed class OfflineBooks(
                 .. order.Lines.Where(l => l.UnitId is not null || !variants.Value[l.VariantId].HasSerials)
                     .Select(l => new StockLine(variants.Value[l.VariantId], l.Quantity, l.UnitCost, l.UnitId)),
             ], ct));
+        await inventory.UseIngredientsAsync(order.Id, order.LocationId, Ingredients.Of(order, variants.Value), ct);
         if (sale.Total > 0)
         {
             var transfer = content.Transfer?.ToPayment();

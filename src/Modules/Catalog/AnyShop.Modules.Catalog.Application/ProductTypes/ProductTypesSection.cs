@@ -26,7 +26,7 @@ internal sealed class ProductTypesSection(IProductTypeRepository types, IProduct
 
     private sealed record Item(
         string? Name, TrackingMode? TrackingMode, decimal? TaxRate, List<NewAttribute>? Attributes, List<NewOption>? Options,
-        List<NewExtraGroup>? Extras = null);
+        List<NewExtraGroup>? Extras = null, bool? IsIngredient = null);
 
     public string Name => "productTypes";
 
@@ -42,6 +42,7 @@ internal sealed class ProductTypesSection(IProductTypeRepository types, IProduct
             "name": { "type": "string", "maxLength": 100, "description": "Shown to people. Unique among product types." },
             "trackingMode": { "enum": ["Quantity", "Serial", "None"], "description": "Quantity counts pieces. Serial gives every piece its own serial number, such as a phone. None is for what is made when somebody orders it, such as a coffee, and for services: it has no stock and is never sold out. Cannot change once there was stock or a sale without stock." },
             "taxRate": { "type": "number", "minimum": 0, "maximum": 100, "description": "The tax percentage. The setting prices-include-tax says whether prices contain it. 0 if missing." },
+            "isIngredient": { "type": "boolean", "description": "Only used to make other things, such as milk for coffee. Nobody sells it. Its stock is counted in whole grams, milliliters or pieces, so trackingMode is Quantity. The recipes are not a part of the configuration." },
             "options": {
               "type": "array",
               "maxItems": 3,
@@ -196,6 +197,11 @@ internal sealed class ProductTypesSection(IProductTypeRepository types, IProduct
             new("Stock is counted by", DescribeMode(old?.TrackingMode), DescribeMode(current?.TrackingMode)),
             new("Tax rate", DescribeTax(old), DescribeTax(current)),
         };
+        if (old?.IsIngredient == true || current?.IsIngredient == true)
+        {
+            lines.Insert(2, new DescriptionLine("Only an ingredient", old is null ? null : old.IsIngredient ? "Yes" : "No", current is null ? null : current.IsIngredient ? "Yes" : "No"));
+        }
+
         var keys = (old?.Attributes ?? []).Concat(current?.Attributes ?? []).Select(a => a.Key).Distinct();
         foreach (var attributeKey in keys)
         {
@@ -325,6 +331,12 @@ internal sealed class ProductTypesSection(IProductTypeRepository types, IProduct
             }
         }
 
+        if (definition.IsIngredient && !type.IsIngredient && await products.AnyOnlineAsync(type.Id, ct))
+        {
+            problems.Add(new ConfigurationProblem(Name, type.Key, "isIngredient",
+                $"The web shop shows products of \"{type.Name}\", so they cannot become ingredients. Take them out of the web shop first."));
+        }
+
         foreach (var (index, attribute) in definition.Attributes.Index())
         {
             if (type.Attributes.FirstOrDefault(a => a.Key == attribute.Key) is not { } old)
@@ -358,7 +370,7 @@ internal sealed class ProductTypesSection(IProductTypeRepository types, IProduct
         try
         {
             var item = value.Deserialize<Item>(Json)!;
-            return ProductTypeDefinition.Create(item.Name, item.TrackingMode, item.TaxRate, item.Attributes, item.Options, item.Extras, currency);
+            return ProductTypeDefinition.Create(item.Name, item.TrackingMode, item.TaxRate, item.Attributes, item.Options, item.Extras, item.IsIngredient ?? false, currency);
         }
         catch (JsonException e)
         {
@@ -371,5 +383,6 @@ internal sealed class ProductTypesSection(IProductTypeRepository types, IProduct
             [.. definition.Attributes.Select(a => new NewAttribute(a.Key, a.Name, a.Kind, a.Required, a.Choices))],
             [.. definition.Options.Select(o => new NewOption(o.Key, o.Name, o.Values))],
             // Nothing if there are none, so a type from before there were extras has not changed.
-            definition.Extras.Count == 0 ? null : [.. definition.Extras.Select(g => new NewExtraGroup(g.Key, g.Name, g.Required, g.Most, [.. g.Items.Select(i => new NewExtra(i.Key, i.Name, i.Price))]))]), Json)!.AsObject();
+            definition.Extras.Count == 0 ? null : [.. definition.Extras.Select(g => new NewExtraGroup(g.Key, g.Name, g.Required, g.Most, [.. g.Items.Select(i => new NewExtra(i.Key, i.Name, i.Price))]))],
+            definition.IsIngredient ? true : null), Json)!.AsObject();
 }

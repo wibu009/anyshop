@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using AnyShop.Common.Application.Data;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Catalog.Application.ProductTypes;
+using AnyShop.Modules.Catalog.Application.Recipes;
 using AnyShop.Modules.Catalog.Contracts;
 using AnyShop.Modules.Catalog.Domain.ProductTypes;
 using AnyShop.Modules.Catalog.Domain.Products;
@@ -9,15 +10,19 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Catalog.Application;
 
-internal sealed class CatalogService(IProductRepository products, IReadDb db, SalePrices sales) : ICatalog
+internal sealed class CatalogService(IProductRepository products, IReadDb db, SalePrices sales, RecipeBook recipes) : ICatalog
 {
     public async Task<Result<IReadOnlyDictionary<Guid, VariantInfo>>> GetVariantsAsync(
         IReadOnlyCollection<Guid> ids, CancellationToken ct) =>
-        Complete(ids, await Variants.Where(v => ids.Contains(v.Id)).ToListAsync(ct), await sales.LoadAsync(ct));
+        await CompleteAsync(ids, await Variants.Where(v => ids.Contains(v.Id)).ToListAsync(ct), await sales.LoadAsync(ct), isLocked: false, ct);
 
     public async Task<Result<IReadOnlyDictionary<Guid, VariantInfo>>> LockVariantsAsync(
-        IReadOnlyCollection<Guid> ids, CancellationToken ct, DateTimeOffset? pricesFrom = null) =>
-        Complete(ids, await products.LockVariantsAsync(ids, ct), await sales.LoadAsync(ct, pricesFrom));
+        IReadOnlyCollection<Guid> ids, CancellationToken ct, DateTimeOffset? pricesFrom = null)
+    {
+        // All in one step and in a fixed order, so a coffee and a receipt of milk never wait for each other in a circle.
+        var all = ids.Union(await recipes.GetIngredientIdsAsync(ids, ct)).ToList();
+        return await CompleteAsync(ids, await products.LockVariantsAsync(all, ct), await sales.LoadAsync(ct, pricesFrom), isLocked: true, ct);
+    }
 
     public async Task<VariantInfo?> FindByCodeAsync(string code, CancellationToken ct)
     {
@@ -47,21 +52,29 @@ internal sealed class CatalogService(IProductRepository products, IReadDb db, Sa
 
     private IQueryable<Variant> Variants => db.Query<Variant>().Include(v => v.Product).ThenInclude(p => p.Type);
 
-    private static Result<IReadOnlyDictionary<Guid, VariantInfo>> Complete(IReadOnlyCollection<Guid> ids, IEnumerable<Variant> found, SalePrices.Calculator sale)
+    private async Task<Result<IReadOnlyDictionary<Guid, VariantInfo>>> CompleteAsync(
+        IReadOnlyCollection<Guid> ids, IReadOnlyList<Variant> found, SalePrices.Calculator sale, bool isLocked, CancellationToken ct)
     {
-        var variants = found.ToDictionary(v => v.Id, v => ToInfo(v, sale));
+        var madeOf = await recipes.LoadAsync([.. found.Where(v => ids.Contains(v.Id))], found, ct);
+        var variants = found.ToDictionary(v => v.Id, v => ToInfo(v, sale, madeOf));
+        if (isLocked && !madeOf.IngredientIds.All(variants.ContainsKey))
+        {
+            return RecipeErrors.Changed;
+        }
+
         return ids.All(variants.ContainsKey)
             ? Result.From<IReadOnlyDictionary<Guid, VariantInfo>>(variants)
             : ProductErrors.VariantInRequestNotFound;
     }
 
-    private static VariantInfo ToInfo(Variant v, SalePrices.Calculator sale)
+    private static VariantInfo ToInfo(Variant v, SalePrices.Calculator sale, LoadedRecipes? madeOf = null)
     {
         var type = v.Product.Type;
         return new VariantInfo(v.Id, v.Product.Name, v.Sku, v.Price, v.AverageCost, type.DescribeOptions(v.OptionValues), type.TaxRate,
             type.TrackingMode == TrackingMode.Serial, v.IsArchived, v.Product.IsOnline)
         {
-            HasStock = type.TrackingMode != TrackingMode.None, Extras = type.DescribeExtras(), ProductId = v.Product.Id, Kind = type.Key, Weight = v.Weight, CounterPrice = sale.AtCounter(v.Price, type.Key, v.Product.Id), WebPrice = sale.InWebShop(v.Price, type.Key, v.Product.Id),
+            HasStock = type.TrackingMode != TrackingMode.None, Extras = type.DescribeExtras(), IsIngredient = type.IsIngredient, Recipe = madeOf?.Of(v) ?? [],
+            ExtraRecipes = madeOf?.OfExtras(v) ?? new Dictionary<string, IReadOnlyList<IngredientInfo>>(), ProductId = v.Product.Id, Kind = type.Key, Weight = v.Weight, CounterPrice = sale.AtCounter(v.Price, type.Key, v.Product.Id), WebPrice = sale.InWebShop(v.Price, type.Key, v.Product.Id),
         };
     }
 }

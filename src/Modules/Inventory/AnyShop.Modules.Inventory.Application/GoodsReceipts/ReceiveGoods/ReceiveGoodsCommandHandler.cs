@@ -71,12 +71,12 @@ internal sealed class GoodsReceiver(
         }
 
         receipts.Add(GoodsReceipt.Create(command.Id, command.LocationId, command.SupplierId, command.SupplierReference?.Trim(),
-            lines.Select(l => GoodsReceiptLine.Create(l.VariantId, l.Serials?.Count ?? l.Quantity!.Value, l.UnitCost!.Value)),
+            lines.Select(l => GoodsReceiptLine.Create(l.VariantId, l.Serials?.Count ?? l.Quantity!.Value, l.CostOfOne)),
             currentActor.Get(), fingerprint, clock.GetUtcNow(), command.PaidFrom));
         await keeper.BringInAsync(MovementReason.Receipt, command.Id, command.LocationId, stockLines, ct);
 
         // The same way of rounding as the book of purchases.
-        var total = lines.Sum(l => currency.Round((l.Serials?.Count ?? l.Quantity!.Value) * l.UnitCost!.Value));
+        var total = lines.Sum(l => currency.Round((l.Serials?.Count ?? l.Quantity!.Value) * l.CostOfOne));
         if (command.PaidFrom is { } way and not ReceiptPayment.Later && total > 0)
         {
             var paid = await payments.PayAsync(command.Id, command.SupplierId, supplier?.Name, total, Enum.Parse<PaymentSource>(way.ToString()), command.CashShiftId, command.SupplierReference?.Trim(), ct);
@@ -109,7 +109,7 @@ internal sealed class GoodsReceiver(
                 return StockErrors.SerialsNotUsed(variant.Label);
             }
 
-            stockLines.Add(new StockLine(variant, line.Quantity!.Value, line.UnitCost!.Value));
+            stockLines.Add(new StockLine(variant, line.Quantity!.Value, line.CostOfOne));
             return Result.Success;
         }
 
@@ -124,10 +124,10 @@ internal sealed class GoodsReceiver(
         {
             if (!known.TryGetValue(serial, out var unit))
             {
-                unit = StockUnit.Receive(variant.Id, serial, command.LocationId, line.UnitCost!.Value, line.Price, command.Id);
+                unit = StockUnit.Receive(variant.Id, serial, command.LocationId, line.CostOfOne, line.Price, command.Id);
                 stock.Add(unit);
             }
-            else if (!unit.TryReceiveAgain(command.LocationId, line.UnitCost!.Value, line.Price, command.Id))
+            else if (!unit.TryReceiveAgain(command.LocationId, line.CostOfOne, line.Price, command.Id))
             {
                 return StockErrors.SerialExists(serial);
             }

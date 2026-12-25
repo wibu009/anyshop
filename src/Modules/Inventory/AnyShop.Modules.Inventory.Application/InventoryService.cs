@@ -88,6 +88,15 @@ internal sealed class InventoryService(
         return problems;
     }
 
+    public async Task UseIngredientsAsync(Guid orderId, Guid locationId, IReadOnlyCollection<StockLine> lines, CancellationToken ct, Actor? actor = null)
+    {
+        if (lines.Count > 0)
+        {
+            await keeper.TakeOutInAnyCaseAsync(orderId, locationId, lines, ct, actor);
+            await unitOfWork.SaveChangesAsync(ct);
+        }
+    }
+
     public async Task<IReadOnlyCollection<Guid>> GetOrdersWithMissingGoodsAsync(IReadOnlyCollection<Guid> orderIds, CancellationToken ct) =>
         await db.Query<StockReservation>().Where(r => r.ClosedAt == null && orderIds.Contains(r.OrderId))
             .Where(r => r.UnitId != null
