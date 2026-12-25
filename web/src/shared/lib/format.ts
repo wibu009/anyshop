@@ -12,7 +12,9 @@ export interface Shop {
   usesMakingList?: boolean
   /** Guests order with a code on their table. */
   usesTableCodes?: boolean
-  usesGiftCards?: boolean
+  sellsGiftCards?: boolean
+  /** Also after the shop stopped selling them, as long as somebody has money on one. */
+  takesGiftCards?: boolean
 }
 
 let shop: Shop = { name: '', currency: '', currencyDecimals: 2, numberFormat: '1,234.56', currencyDisplay: 'Code' }
@@ -27,7 +29,8 @@ const separators: Record<string, [string, string]> = {
 export const setShopFormat = (next: Shop) => void (shop = next)
 export const usesMakingList = () => shop.usesMakingList === true
 export const usesTableCodes = () => shop.usesTableCodes === true
-export const usesGiftCards = () => shop.usesGiftCards === true
+export const sellsGiftCards = () => shop.sellsGiftCards === true
+export const takesGiftCards = () => shop.takesGiftCards === true
 export const shopName = () => shop.name || 'AnyShop'
 /** Undefined for the time zone of this device. */
 export const shopTimeZone = () => shop.timeZone

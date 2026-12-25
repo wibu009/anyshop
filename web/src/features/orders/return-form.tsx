@@ -7,11 +7,12 @@ import type { ExchangeQuote, Order, SaleLine } from './types'
 import { can, useUser } from '../account/user-context'
 import { useCatalog } from '../catalog/use-catalog'
 import type { Location, StockLevel } from '../inventory/types'
-import { CounterPayment, useCounterPayment, type PaymentPart } from '../payments/counter-payment'
+import { CounterPayment, hasCardCode, useCounterPayment, type PaymentPart } from '../payments/counter-payment'
 import { ShiftSelect, useShift } from '../payments/shift-select'
 import { api } from '../../shared/api/client'
 import { useLoad } from '../../shared/hooks/use-load'
 import { useSafeSubmit } from '../../shared/hooks/use-safe-submit'
+import { addAmounts } from '../../shared/lib/amounts'
 import type { Discount } from '../../shared/lib/discount'
 import { formatMoney, formatNumber, formatTime } from '../../shared/lib/format'
 import { ErrorBox } from '../../shared/ui/error-box'
@@ -69,7 +70,7 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
   const locationId = chosenPlace || (!open || open.some((l) => l.id === order.locationId) ? order.locationId : (open[0]?.id ?? order.locationId))
   const place = locationId === order.locationId ? {} : { locationId }
   const goodsReturn = useSafeSubmit<ReturnBody, Order>(`return of order ${order.id}`, '/returns')
-  const exchange = useSafeSubmit<ExchangeBody, Order>(`exchange of order ${order.id}`, '/exchanges')
+  const exchange = useSafeSubmit<ExchangeBody, Order>(`exchange of order ${order.id}`, '/exchanges', { isPersonal: hasCardCode })
   const [chosen, setChosen] = useState<ReturnedLine[]>([])
   const [isExchange, setIsExchange] = useState(false)
   const [cart, setCart] = useState<Cart>(emptyCart)
@@ -127,11 +128,13 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
     void levels.reload()
   }
   const paysBack = quote?.difference.startsWith('-')
+  // Everything goes back to gift cards, so nobody hands out money.
+  const isOnlyCards = !isExchange && refund !== undefined && Number(refund) > 0 && toCards.length > 0 && addAmounts(toCards.map((c) => c.amount)) === refund
   // The goods only make the debt smaller, so no money moves.
   const isOnlyDebt = !isExchange && refund === '0' && lessDue !== '0'
   const returned = () => {
     reset()
-    onSaved(isOnlyDebt ? t('Goods are taken back. The customer has to pay less now.') : refundLater ? t('Goods are taken back. The shop owes the customer the money.') : t('Goods are taken back and the cash is refunded.'))
+    onSaved(isOnlyDebt ? t('Goods are taken back. The customer has to pay less now.') : isOnlyCards ? t('Goods are taken back, and the money is on the gift card again.') : refundLater ? t('Goods are taken back. The shop owes the customer the money.') : t('Goods are taken back and the cash is refunded.'))
   }
   const exchanged = (newOrder: Order) => {
     reset()
@@ -266,7 +269,7 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
                   </label>
                 </p>
               )}
-              {(isExchange || !refundLater) && !isOnlyDebt && <ShiftSelect shift={shift} />}
+              {(isExchange || !refundLater) && !isOnlyDebt && !isOnlyCards && <ShiftSelect shift={shift} />}
             </>
           )}
           <ErrorBox error={quoteError ?? catalog.error ?? lastError} />
@@ -290,7 +293,7 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
             </>
           )}
           <button disabled={isExchange ? !quote || isScanning || (pays && !payment.isReady) || !isAllowed(quote.sale.rules, confirmed) : refund === undefined}>
-            {isExchange ? t('Complete exchange') : refundLater || isOnlyDebt ? t('Take the goods back') : t('Take back and refund cash')}
+            {isExchange ? t('Complete exchange') : refundLater || isOnlyDebt || isOnlyCards ? t('Take the goods back') : t('Take back and refund cash')}
           </button>
         </fieldset>
       </form>

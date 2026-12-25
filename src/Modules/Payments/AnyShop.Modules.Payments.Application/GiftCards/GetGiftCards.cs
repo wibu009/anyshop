@@ -11,7 +11,7 @@ namespace AnyShop.Modules.Payments.Application.GiftCards;
 
 /// <summary>How much is left on the card of a customer who stands at the counter.</summary>
 /// <param name="Code">In the body of the request, so it never gets into the log of a proxy.</param>
-[Requires(Permission.Sell)]
+[Requires(Permission.Sell, Permission.TakeReturns, Permission.ManageOnlineOrders)]
 public sealed record FindGiftCardQuery(string? Code) : IQuery<GiftCardResponse>;
 
 public sealed record GiftCardResponse(Guid Id, string LastFour, decimal Balance, DateTimeOffset CreatedAt);
@@ -69,7 +69,7 @@ public sealed record GetGiftCardQuery(Guid Id) : IQuery<GiftCardHistoryResponse>
 
 public sealed record GiftCardHistoryResponse(GiftCardResponse Card, IReadOnlyList<GiftCardMoveResponse> Moves);
 
-public sealed record GiftCardMoveResponse(Guid Id, string Kind, decimal Amount, decimal Cash, Guid? OrderId, DateTimeOffset CreatedAt, ActorResponse Actor);
+public sealed record GiftCardMoveResponse(Guid Id, string Kind, decimal Amount, decimal Cash, Guid? OrderId, string? Reference, DateTimeOffset CreatedAt, ActorResponse Actor);
 
 internal sealed class GetGiftCardQueryHandler(IReadDb db, IActorNames actorNames) : IQueryHandler<GetGiftCardQuery, GiftCardHistoryResponse>
 {
@@ -83,6 +83,6 @@ internal sealed class GetGiftCardQueryHandler(IReadDb db, IActorNames actorNames
         var moves = await db.Query<GiftCardMove>().Where(m => m.GiftCardId == card.Id).OrderByDescending(m => m.CreatedAt).ThenByDescending(m => m.Id).ToListAsync(ct);
         var names = await actorNames.LoadAsync(moves.Select(m => m.Actor), ct);
         return new GiftCardHistoryResponse(new GiftCardResponse(card.Id, card.LastFour, moves.Sum(m => m.Amount), card.CreatedAt),
-            moves.ConvertAll(m => new GiftCardMoveResponse(m.Id, m.Kind.ToString(), m.Amount, m.Cash, m.OrderId, m.CreatedAt, names[m.Actor])));
+            moves.ConvertAll(m => new GiftCardMoveResponse(m.Id, m.Kind.ToString(), m.Amount, m.Cash, m.OrderId, m.Reference, m.CreatedAt, names[m.Actor])));
     }
 }

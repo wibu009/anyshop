@@ -1,6 +1,7 @@
 using AnyShop.Common.Application.Data;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Accounting.Contracts;
+using AnyShop.Modules.Configuration.Contracts;
 using AnyShop.Modules.Payments.Contracts;
 using AnyShop.Modules.Payments.Domain;
 using AnyShop.Modules.Payments.Domain.GiftCards;
@@ -14,9 +15,6 @@ internal sealed record CardMoney(Guid CardId, decimal Amount);
 /// <summary>Takes money from cards and puts it back.</summary>
 internal sealed class GiftCardDesk(IGiftCardRepository cards, IReadDb db)
 {
-    /// <summary>Goods that were exchanged many times. Nobody follows them further.</summary>
-    private const int MostExchanges = 20;
-
     /// <summary>Finds the cards of a payment and locks them all in one step, so two tills never wait for each other in a circle.</summary>
     public async Task<Result<IReadOnlyList<(GiftCard Card, decimal Amount)>>> TakeAsync(IReadOnlyList<GiftCardPart> parts, CancellationToken ct)
     {
@@ -47,7 +45,10 @@ internal sealed class GiftCardDesk(IGiftCardRepository cards, IReadDb db)
     /// What goes back to cards before anybody gets money for this order. Otherwise a card could be turned into cash by buying
     /// something and bringing it back (rule 6.6).
     /// </summary>
-    public async Task<IReadOnlyList<CardMoney>> GetBoundAsync(Guid orderId, CancellationToken ct) => (await FollowAsync(orderId, 0, ct)).Left;
+    public async Task<IReadOnlyList<CardMoney>> GetBoundAsync(Guid orderId, CancellationToken ct) => (await FollowAsync(orderId, ct)).Left;
+
+    /// <summary>What cards ever paid into this order, also with goods of another order. Nobody gets that as cash.</summary>
+    public async Task<decimal> GetReceivedAsync(Guid orderId, CancellationToken ct) => (await FollowAsync(orderId, ct)).Received;
 
     /// <summary>Takes an amount out of the first cards.</summary>
     /// <returns>What was taken. Less than the amount if there is not that much.</returns>
@@ -73,17 +74,18 @@ internal sealed class GiftCardDesk(IGiftCardRepository cards, IReadDb db)
     }
 
     /// <summary>Goes through what happened to the money of an order, also when goods of another order paid for it.</summary>
-    /// <returns>What is left, and what went on to other orders with an exchange.</returns>
-    private async Task<(List<CardMoney> Left, Dictionary<Guid, List<CardMoney>> Passed)> FollowAsync(Guid orderId, int depth, CancellationToken ct)
+    /// <returns>What is left, what went on to other orders with an exchange, and what came in altogether.</returns>
+    private async Task<(List<CardMoney> Left, Dictionary<Guid, List<CardMoney>> Passed, decimal Received)> FollowAsync(Guid orderId, CancellationToken ct)
     {
         var moves = await db.Query<GiftCardMove>().Where(m => m.OrderId == orderId).OrderBy(m => m.CreatedAt).ThenBy(m => m.Id).ToListAsync(ct);
         var pool = moves.Where(m => m.Kind == GiftCardMoveKind.Spent).Select(m => new CardMoney(m.GiftCardId, -m.Amount)).ToList();
         // An exchange gives its ID to the return and to the new order.
-        if (depth < MostExchanges && await db.Query<Refund>().Where(r => r.ReturnId == orderId && r.Method == PaymentMethod.Exchange).Select(r => (Guid?)r.OrderId).FirstOrDefaultAsync(ct) is { } before)
+        if (await db.Query<Refund>().Where(r => r.ReturnId == orderId && r.Method == PaymentMethod.Exchange).Select(r => (Guid?)r.OrderId).FirstOrDefaultAsync(ct) is { } before)
         {
-            pool.AddRange((await FollowAsync(before, depth + 1, ct)).Passed.GetValueOrDefault(orderId, []));
+            pool.AddRange((await FollowAsync(before, ct)).Passed.GetValueOrDefault(orderId, []));
         }
 
+        var received = pool.Sum(c => c.Amount);
         var passed = new Dictionary<Guid, List<CardMoney>>();
         var refunds = pool.Count == 0 ? [] : await db.Query<Refund>().Where(r => r.OrderId == orderId).OrderBy(r => r.CreatedAt).ThenBy(r => r.Id).ToListAsync(ct);
         foreach (var refund in refunds)
@@ -101,12 +103,14 @@ internal sealed class GiftCardDesk(IGiftCardRepository cards, IReadDb db)
             }
         }
 
-        return (pool, passed);
+        return (pool, passed, received);
     }
 }
 
 /// <summary>What the shop owes to everybody with a card.</summary>
-internal sealed class GiftCardDebt(IReadDb db) : IOpenDebts
+internal sealed class GiftCardDebt(IReadDb db) : IOpenDebts, IOpenGiftCards
 {
+    public async Task<bool> AnyAsync(CancellationToken ct) => await db.Query<GiftCardMove>().SumAsync(m => m.Amount, ct) > 0;
+
     public async Task<OpenDebt> GetAsync(CancellationToken ct) => new("ShopOwesGiftCards", await db.Query<GiftCardMove>().SumAsync(m => m.Amount, ct));
 }

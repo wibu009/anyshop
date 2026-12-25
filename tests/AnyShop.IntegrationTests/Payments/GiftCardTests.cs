@@ -2,6 +2,7 @@ using System.Net;
 using AnyShop.Common.Application.Access;
 using AnyShop.IntegrationTests.Abstractions;
 using AnyShop.Modules.Accounting.Application.Money;
+using AnyShop.Modules.Configuration.Application.Shop.GetShop;
 using AnyShop.Modules.Orders.Application.Orders.GetOrder;
 using AnyShop.Modules.Orders.Application.Returns.QuoteReturn;
 using AnyShop.Modules.Payments.Application.GiftCards;
@@ -100,6 +101,44 @@ public sealed class GiftCardTests : IAsyncLifetime
         await _shop.CheckBooksAsync();
     }
 
+    /// <summary>Otherwise one person alone invents a transfer, lets a card pay the other half, takes the goods back and keeps the cash.</summary>
+    [Fact]
+    public async Task A_card_does_not_hide_a_transfer_that_never_came()
+    {
+        await SellCardAsync(Code, 40_000);
+        var cashier = (await _shop.AddStaffAsync([Permission.Sell, Permission.TakeTransfers, Permission.TakeReturns])).Client;
+        var other = await _shop.AddBookAsync(stock: 9);
+        var sold = await cashier.SendAsync(HttpMethod.Post, "/api/counter-sales", new
+        {
+            id = Guid.NewGuid(), locationId = _shop.LocationId, expectedTotal = 80_000, lines = new[] { new { variantId = _book, quantity = 1 } }, giftCards = new[] { new { code = Code, amount = 40_000 } }, transfer = new { amount = 40_000 },
+        });
+        var order = sold.Read<OrderResponse>();
+        Task<Reply> BackAsync(OrderResponse o) => cashier.SendAsync(HttpMethod.Post, "/api/returns", new { id = Guid.NewGuid(), orderId = o.Id, lines = Back(o, 1) });
+        Assert.Equal("own_transfer", (await BackAsync(order)).ErrorCode);
+        // An exchange in between does not help.
+        var swapped = await cashier.SendAsync(HttpMethod.Post, "/api/exchanges", new { id = Guid.NewGuid(), orderId = order.Id, expectedDifference = 0, lines = new[] { new { variantId = other, quantity = 1 } }, returnedLines = Back(order, 1) });
+        Assert.True(swapped.Status == HttpStatusCode.Created, swapped.Body);
+        Assert.Equal("own_transfer", (await BackAsync(swapped.Read<OrderResponse>())).ErrorCode);
+        Assert.Equal(0, await LeftAsync(Code));
+        await _shop.CheckBooksAsync();
+    }
+
+    /// <summary>A found card stays a card, however often somebody exchanges what they bought with it.</summary>
+    [Fact]
+    public async Task Many_exchanges_never_turn_a_card_into_cash()
+    {
+        await SellCardAsync(Code, 80_000);
+        var order = (await PayAsync(80_000, (Code, 80_000))).Read<OrderResponse>();
+        for (var i = 0; i < 22; i++)
+        {
+            order = (await SwapAsync(order, _book, 0)).Read<OrderResponse>();
+        }
+
+        var cash = (await _shop.GetShiftAsync()).Cash.Expected;
+        Assert.Equal(HttpStatusCode.Created, (await _shop.ReturnPartAsync(order, 1)).Status);
+        Assert.Equal((80_000m, cash), (await LeftAsync(Code), (await _shop.GetShiftAsync()).Cash.Expected));
+    }
+
     [Fact]
     public async Task Two_tills_cannot_spend_the_same_money()
     {
@@ -133,6 +172,10 @@ public sealed class GiftCardTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NoContent, (await _shop.PostAsync($"/api/gift-cards/{id}/pay-out", payout)).Status);
         Assert.Equal(HttpStatusCode.NoContent, (await _shop.PostAsync($"/api/gift-cards/{id}/pay-out", payout)).Status);
         Assert.Equal((0m, cash - 100_000), (await LeftAsync(New), (await _shop.GetShiftAsync()).Cash.Expected));
+        // Sent again after the drawer was closed, it is still the same one.
+        await _shop.PostAsync($"/api/cash-shifts/{_shop.ShiftId}/close", new { countedCash = cash - 100_000 });
+        Assert.Equal(HttpStatusCode.NoContent, (await _shop.PostAsync($"/api/gift-cards/{id}/pay-out", payout)).Status);
+        Assert.True((int)(await _shop.PostAsync("/api/cash-shifts", new { id = Guid.NewGuid(), locationId = _shop.LocationId, openingFloat = 500_000 })).Status < 300);
         Assert.Equal("gift_card_empty", (await _shop.PostAsync($"/api/gift-cards/{id}/pay-out", payout with { payoutId = Guid.NewGuid() })).ErrorCode);
         await _shop.CheckBooksAsync();
     }
@@ -167,6 +210,8 @@ public sealed class GiftCardTests : IAsyncLifetime
 
         // Turned off, nobody buys a new one, and everybody can spend an old one.
         await _shop.SetAsync("uses-gift-cards", false);
+        // The pages stay, because customers still have money on cards.
+        Assert.Equal((false, true), await _shop.GetAsync<ShopResponse>("/api/shop") is var info ? (info.SellsGiftCards, info.TakesGiftCards) : default);
         Assert.Equal("gift_cards_off", (await _shop.PostAsync("/api/gift-cards", body with { id = Guid.NewGuid(), code = "AAAA-BBBB-CCCC-DDDD" })).ErrorCode);
         Assert.Equal(HttpStatusCode.Created, (await PayAsync(80_000, (Code, 80_000))).Status);
         var cards = await _shop.GetAsync<GiftCardsResponse>("/api/gift-cards?lastFour=b4wd&withMoney=true");
@@ -180,6 +225,8 @@ public sealed class GiftCardTests : IAsyncLifetime
         var sold = await _shop.PostAsync("/api/gift-cards", new { id = Guid.NewGuid(), locationId = _shop.LocationId, code = Code, amount = 300_000, transfer = 200_000, reference = "POS7" });
         Assert.True(sold.Status == HttpStatusCode.NoContent, sold.Body);
         await PayAsync(80_000, (Code, 80_000));
+        // Whoever closes the drawer compares the transfer with the bank.
+        Assert.Equal(200_000, (await _shop.GetShiftAsync()).Transfers);
         var money = await _shop.GetAsync<MoneyResponse>("/api/money");
         Assert.Equal(200_000, money.Balances.Single(b => b.Account == "Bank").Amount);
         Assert.DoesNotContain(money.Balances, b => b.Account == "GiftCards");

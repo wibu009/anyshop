@@ -5,11 +5,14 @@ using AnyShop.Modules.Configuration.Contracts;
 
 namespace AnyShop.Modules.Configuration.Application.Shop.GetShop;
 
-internal sealed class GetShopQueryHandler(ISettings settings, Currency currency) : IQueryHandler<GetShopQuery, ShopResponse>
+internal sealed class GetShopQueryHandler(ISettings settings, IOpenGiftCards giftCards, Currency currency) : IQueryHandler<GetShopQuery, ShopResponse>
 {
-    public async Task<Result<ShopResponse>> HandleAsync(GetShopQuery query, CancellationToken ct) =>
-        new ShopResponse(await settings.GetAsync(ShopFormat.Name, ct), currency.Code, currency.Decimals,
+    public async Task<Result<ShopResponse>> HandleAsync(GetShopQuery query, CancellationToken ct)
+    {
+        var sellsGiftCards = await settings.GetAsync(ShopFormat.UsesGiftCards, ct);
+        return new ShopResponse(await settings.GetAsync(ShopFormat.Name, ct), currency.Code, currency.Decimals,
             await settings.GetAsync(ShopFormat.NumberFormat, ct), await settings.GetAsync(ShopFormat.CurrencyDisplay, ct),
             await settings.GetAsync(ShopFormat.TimeZone, ct), await settings.GetAsync(ShopFormat.UsesMakingList, ct),
-            await settings.GetAsync(ShopFormat.UsesTableCodes, ct), await settings.GetAsync(ShopFormat.UsesGiftCards, ct));
+            await settings.GetAsync(ShopFormat.UsesTableCodes, ct), sellsGiftCards, sellsGiftCards || await giftCards.AnyAsync(ct));
+    }
 }

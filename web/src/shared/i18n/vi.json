@@ -2320,5 +2320,7 @@
   "On gift cards": "Trên thẻ quà tặng",
   "Customers have {amount} on {link} that they did not spend yet.": "Khách còn {amount} chưa tiêu trên {link}.",
   "gift cards": "thẻ quà tặng",
-  "Gift cards: sold for {sold}, and {spent} of them spent. What they paid is not in the table, because the money came in when they were sold.": "Thẻ quà tặng: bán được {sold}, khách đã tiêu {spent}. Khoản đã tiêu không nằm trong bảng, vì tiền đã thu lúc bán thẻ."
+  "Gift cards: sold for {sold}, and {spent} of them spent. What they paid is not in the table, because the money came in when they were sold.": "Thẻ quà tặng: bán được {sold}, khách đã tiêu {spent}. Khoản đã tiêu không nằm trong bảng, vì tiền đã thu lúc bán thẻ.",
+  "This was a gift card. Tap “Pay with a gift card” and scan it there.": "Đây là thẻ quà tặng. Hãy bấm “Trả bằng thẻ quà tặng” rồi quét ở đó.",
+  "Goods are taken back, and the money is on the gift card again.": "Đã nhận lại hàng, tiền đã về thẻ quà tặng."
 }

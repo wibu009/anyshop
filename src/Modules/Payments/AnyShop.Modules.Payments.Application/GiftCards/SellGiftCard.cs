@@ -92,6 +92,12 @@ internal sealed class SellGiftCardCommandHandler(
                 return moved.Error;
             }
         }
+        else
+        {
+            // As for a sale: it works without a drawer, but whoever closes one can compare it with the bank (rule 6.3).
+            var shift = await shifts.KeepOpenAsync(command.LocationId, command.CashShiftId, ct);
+            shiftId = shift.IsSuccess ? shift.Value.Id : null;
+        }
 
         cards.Add(GiftCardMove.Sold(card, command.Amount.Value, cash, shiftId, string.IsNullOrWhiteSpace(command.Reference) ? null : command.Reference.Trim()));
         return SaveOutcome.Created;

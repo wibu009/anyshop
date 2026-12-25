@@ -12,7 +12,8 @@ import { useAction } from '../../../shared/hooks/use-action'
 import { useLoad } from '../../../shared/hooks/use-load'
 import { useSafeSubmit } from '../../../shared/hooks/use-safe-submit'
 import { isAmount } from '../../../shared/lib/amount'
-import { currencyDecimals, formatMoney, formatTime, shopCurrency, shopName, usesGiftCards } from '../../../shared/lib/format'
+import { subtractAmount } from '../../../shared/lib/amounts'
+import { currencyDecimals, formatMoney, formatTime, shopCurrency, shopName, sellsGiftCards } from '../../../shared/lib/format'
 import { ActorName } from '../../../shared/ui/actor-name'
 import { Barcode } from '../../../shared/ui/barcode'
 import { ErrorBox } from '../../../shared/ui/error-box'
@@ -100,6 +101,8 @@ interface Move {
   id: string
   kind: 'Sold' | 'Spent' | 'GivenBack' | 'PaidOut'
   amount: Decimal
+  cash: Decimal
+  reference: string | null
   orderId: string | null
   createdAt: string
   actor: Actor
@@ -137,13 +140,14 @@ function CardDetails({ card, locationId, onChanged, onNewCode }: { card: GiftCar
               {m.orderId ? <a href={`#/orders/${m.orderId}`}>{kinds[m.kind]}</a> : kinds[m.kind]}
               <small className="muted">
                 {formatTime(m.createdAt)}, <ActorName actor={m.actor} />
+                {m.kind === 'Sold' && m.cash !== m.amount && `, ${t('{amount} by bank transfer', { amount: formatMoney(subtractAmount(m.amount, m.cash)) })}${m.reference ? ` (${m.reference})` : ''}`}
               </small>
             </span>
             <strong>{formatMoney(m.amount)}</strong>
           </li>
         ))}
       </ul>
-      {can(user, 'ConfirmPayments') && card.balance !== '0' && (
+      {can(user, 'ConfirmPayments') && user.type === 'Human' && Number(card.balance) > 0 && (
         <>
           <Field label={t('Reason, if you change something')} error={fieldError(error, 'reason')}>
             <input value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} />
@@ -233,7 +237,7 @@ export function GiftCardsPage() {
         <ErrorBox error={locations.error} />
         <LocationSelect locations={locations.data} value={locationId} onChange={setLocationId} />
       </div>
-      {sold ? <NewCard card={sold} onClose={() => setSold(undefined)} /> : locationId && usesGiftCards() && can(user, 'Sell') && <div className="no-print"><SellCard key={locationId} locationId={locationId} onSold={show} /></div>}
+      {sold ? <NewCard card={sold} onClose={() => setSold(undefined)} /> : locationId && sellsGiftCards() && can(user, 'Sell') && <div className="no-print"><SellCard key={locationId} locationId={locationId} onSold={show} /></div>}
       {can(user, 'ConfirmPayments', 'KeepBooks') && <AllCards locationId={locationId} turn={turn} onNewCode={show} />}
     </>
   )

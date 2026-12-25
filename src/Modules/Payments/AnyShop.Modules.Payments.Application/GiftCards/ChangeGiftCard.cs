@@ -10,6 +10,7 @@ using AnyShop.Modules.Inventory.Contracts;
 using AnyShop.Modules.Payments.Application.CashShifts;
 using AnyShop.Modules.Payments.Domain;
 using AnyShop.Modules.Payments.Domain.GiftCards;
+using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Payments.Application.GiftCards;
 
@@ -22,7 +23,7 @@ public sealed record ReplaceGiftCardCommand(Guid Id, string? Code, string? Reaso
     string ITransactionalCommand.LockKey => $"gift-card:{Id}";
 }
 
-internal sealed class ReplaceGiftCardCommandHandler(IGiftCardRepository cards, IAuditLog audit) : ICommandHandler<ReplaceGiftCardCommand, Guid>
+internal sealed class ReplaceGiftCardCommandHandler(IGiftCardRepository cards, IAuditLog audit, ICurrentActor actor) : ICommandHandler<ReplaceGiftCardCommand, Guid>
 {
     public async Task<Result<Guid>> HandleAsync(ReplaceGiftCardCommand command, CancellationToken ct)
     {
@@ -33,6 +34,11 @@ internal sealed class ReplaceGiftCardCommandHandler(IGiftCardRepository cards, I
         if (checks.Error is { } error)
         {
             return error;
+        }
+
+        if (!actor.Get().IsHuman)
+        {
+            return GiftCardErrors.PeopleOnly;
         }
 
         await cards.LockAsync([command.Id], ct);
@@ -75,11 +81,17 @@ internal sealed class PayOutGiftCardCommandHandler(
     public async Task<Result<Guid>> HandleAsync(PayOutGiftCardCommand command, CancellationToken ct)
     {
         var checks = new InputChecks();
+        checks.That(command.ExpectedAmount is >= 0, "expectedAmount", "The amount that the page shows is required.");
         checks.That(command.PayoutId != Guid.Empty, "payoutId", "The payment needs its own ID.");
         var reason = checks.Text(command.Reason, "reason", "The reason", 200);
         if (checks.Error is { } error)
         {
             return error;
+        }
+
+        if (!actor.Get().IsHuman)
+        {
+            return GiftCardErrors.PeopleOnly;
         }
 
         var location = await inventory.CheckLocationAsync(command.LocationId, ct);
@@ -88,24 +100,31 @@ internal sealed class PayOutGiftCardCommandHandler(
             return location.Error;
         }
 
-        // The drawer first, as every refund does, so nobody waits in a circle.
+        if (await cards.FindAsync(command.Id, ct) is not { } card)
+        {
+            return GiftCardErrors.Unknown;
+        }
+
+        // Sent again after a lost answer. The drawer may be closed by now. Two of them take turns before this.
+        if (await db.Query<GiftCardMove>().AnyAsync(m => m.Id == command.PayoutId && m.GiftCardId == command.Id, ct))
+        {
+            return card.Id;
+        }
+
+        // The drawer, the limit and then the card, as every refund does, so nobody waits in a circle.
         var shift = await shifts.LockAsync(command.LocationId, command.CashShiftId, ct);
         if (!shift.IsSuccess)
         {
             return shift.Error;
         }
 
+        var withinLimit = await daily.CheckAsync(command.ExpectedAmount!.Value, ct);
+        if (!withinLimit.IsSuccess)
+        {
+            return withinLimit.Error;
+        }
+
         await cards.LockAsync([command.Id], ct);
-        if (await cards.FindAsync(command.Id, ct) is not { } card)
-        {
-            return GiftCardErrors.Unknown;
-        }
-
-        if (db.Query<GiftCardMove>().Any(m => m.Id == command.PayoutId && m.GiftCardId == command.Id))
-        {
-            return card.Id;
-        }
-
         var left = await cards.GetBalanceAsync(card.Id, ct);
         if (left <= 0)
         {
@@ -115,12 +134,6 @@ internal sealed class PayOutGiftCardCommandHandler(
         if (left != command.ExpectedAmount)
         {
             return GiftCardErrors.NotEnough(card.LastFour, left);
-        }
-
-        var withinLimit = await daily.CheckAsync(left, ct);
-        if (!withinLimit.IsSuccess)
-        {
-            return withinLimit.Error;
         }
 
         if (left > access.Get().MaxRefund)

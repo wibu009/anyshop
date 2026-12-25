@@ -62,6 +62,8 @@ public sealed class GiftCardMove
 
     /// <summary>The part that is in the drawer, or left it. The rest went over the bank account. The entry in the drawer has the same ID.</summary>
     public decimal Cash { get; private set; }
+
+    /// <summary>The drawer, or for a transfer the shift in which it came.</summary>
     public Guid? CashShiftId { get; private set; }
 
     /// <summary>What the bank wrote next to the transfer.</summary>

@@ -1,3 +1,4 @@
+import { isGiftCode } from '../payments/gift-codes'
 import { useEffect, useRef, useState } from 'react'
 import { Sign } from '../../admin/sign'
 import { addToCart, type Cart, type CartLine, type SellItem } from './cart'
@@ -89,6 +90,11 @@ export function CartPicker({ cart, onChange, onScanning, catalog, levels, locati
   }
 
   const look = async (scanned: string) => {
+    if (isGiftCode(scanned)) {
+      // Its code is worth money, so it goes into no address and stays on no screen.
+      setFailed((all) => [...all, t('This was a gift card. Tap “Pay with a gift card” and scan it there.')])
+      return
+    }
     try {
       const found = offline ? offline.scan(scanned) : await api.get<Scan>(`/counter-sales/scan?locationId=${locationId}&code=${encodeURIComponent(scanned)}`)
       const item = await findItem(found.variantId)

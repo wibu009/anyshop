@@ -15,7 +15,7 @@ import type { Buyer } from '../../customers/types'
 import { useCatalog } from '../../catalog/use-catalog'
 import { LocationSelect } from '../../inventory/location-select'
 import type { Location, StockLevel } from '../../inventory/types'
-import { useCounterPayment, type PaymentPart } from '../../payments/counter-payment'
+import { hasCardCode, useCounterPayment, type PaymentPart } from '../../payments/counter-payment'
 import { ShiftSelect, useShift } from '../../payments/shift-select'
 import { api } from '../../../shared/api/client'
 import { useLoad } from '../../../shared/hooks/use-load'
@@ -64,7 +64,7 @@ export function SellPage() {
   const catalog = useCatalog()
   const locations = useLoad<Location[]>('/locations')
   const levels = useLoad<StockLevel[]>('/stock-levels')
-  const sale = useSafeSubmit<SellBody, Order>('sale', '/counter-sales')
+  const sale = useSafeSubmit<SellBody, Order>('sale', '/counter-sales', { isPersonal: hasCardCode })
   const [locationId, setLocationId] = useState('')
   const shift = useShift(locationId, sale.error)
   const [cart, setCart] = useState<Cart>(emptyCart)
@@ -74,13 +74,16 @@ export function SellPage() {
   const [code, setCode] = useState('')
   const due = payNow(quote?.total, buyer)
   const payment = useCounterPayment(due, true)
+  const { clearCards } = payment
   const [confirmed, setConfirmed] = useConfirmations(quote?.rules, cart.lines.length === 0)
   // An empty cart is the next customer.
   useEffect(() => {
     if (cart.lines.length > 0) return
     setBuyer(undefined)
     setCode('')
-  }, [cart.lines.length])
+    // Their gift card must not pay for somebody else.
+    clearCards()
+  }, [cart.lines.length, clearCards])
   useUnsavedWarning(cart.lines.length > 0)
   const [quoteError, setQuoteError] = useState<unknown>()
   const [sold, setSold] = useState<Order>()

@@ -26,7 +26,7 @@ internal sealed class ExchangeGoodsCommandHandler(
         var fingerprint = RequestFingerprint.Of(new
         {
             Exchange = command.OrderId, Returned = items, Lines = sale.SortedLines, command.ExpectedDifference, sale.Discount, sale.DiscountReason,
-            command.CashShiftId, command.CashReceived, command.Transfer, command.LocationId,
+            command.CashShiftId, command.CashReceived, command.Transfer, command.LocationId, command.GiftCards,
         });
         if ((await orders.FindAsync(command.Id, ct))?.Fingerprint is { } existing)
         {

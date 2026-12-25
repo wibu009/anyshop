@@ -6,3 +6,6 @@ export const newGiftCode = () => showGiftCode(Array.from(crypto.getRandomValues(
 
 /** In groups of four, because people read and type it. */
 export const showGiftCode = (code: string) => code.match(/.{1,4}/g)?.join('-') ?? code
+
+/** As it is on the printed card. */
+export const isGiftCode = (text: string) => /^([2-9A-HJ-NP-Z]{4}-){3}[2-9A-HJ-NP-Z]{4}$/i.test(text.trim())

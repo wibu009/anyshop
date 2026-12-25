@@ -34,7 +34,7 @@ export function GiftCardsField({ payment, currency }: { payment: CounterPaymentS
             <li key={card.id}>
               <span>
                 {t('Gift card …{lastFour}', { lastFour: card.lastFour })} <strong>{formatMoney(card.amount, currency)}</strong>{' '}
-                <small className="muted">{card.balance === '0' ? t('empty') : t('of {balance}', { balance: formatMoney(card.balance, currency) })}</small>
+                <small className="muted">{Number(card.balance) === 0 ? t('empty') : t('of {balance}', { balance: formatMoney(card.balance, currency) })}</small>
               </span>
               <button type="button" className="plain" onClick={() => payment.removeCard(card.id)} aria-label={t('Remove the gift card …{lastFour}', { lastFour: card.lastFour })}>
                 {t('Remove')}
@@ -65,7 +65,7 @@ export function GiftCardsField({ payment, currency }: { payment: CounterPaymentS
           </button>
         </span>
       ) : (
-        payment.rest !== '0' && (
+        (payment.rest === undefined || Number(payment.rest) > 0) && (
           <button type="button" className="plain" onClick={() => setIsOpen(true)}>
             {t('Pay with a gift card')}
           </button>

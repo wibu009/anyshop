@@ -196,7 +196,7 @@ internal sealed class PaymentService(
         }
 
         if (cash > 0 && await source.GetOwnTransfersAsync(refund.OrderId, ct) is var own and > 0
-            && account.RefundedIn(PaymentMethod.Cash) + cash > Math.Max(0, account.Paid - own))
+            && account.RefundedIn(PaymentMethod.Cash) + cash > Math.Max(0, account.Paid - own - await giftCards.GetReceivedAsync(refund.OrderId, ct)))
         {
             return PaymentErrors.OwnTransfer;
         }

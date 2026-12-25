@@ -1,6 +1,7 @@
 using System.Reflection;
 using AnyShop.Common.Application;
 using AnyShop.Modules.Accounting.Contracts;
+using AnyShop.Modules.Configuration.Contracts;
 using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Payments.Application.Gateways;
 using AnyShop.Modules.Payments.Application.GiftCards;
@@ -28,6 +29,7 @@ public static class DependencyInjection
             .AddScoped<ShiftFinder>()
             .AddScoped<GiftCardDesk>()
             .AddScoped<IOpenDebts, GiftCardDebt>()
+            .AddScoped<IOpenGiftCards, GiftCardDebt>()
             .AddScoped<IDeliveryCash, DeliveryCash>()
             .AddScoped<GatewayAccounts>()
             .AddScoped<GatewayPayments>()

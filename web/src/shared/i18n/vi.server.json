@@ -1725,5 +1725,10 @@
   "The counter sells cards with money on them, and customers pay with them. The shop owes the money until it is spent. Some countries have rules about gift cards, so ask your accountant.": "Quầy bán thẻ có sẵn tiền và khách dùng thẻ để trả. Cửa hàng nợ số tiền đó cho tới khi khách tiêu. Một số nước có quy định riêng về thẻ quà tặng, nên hãy hỏi kế toán.",
   "Gift cards": "Thẻ quà tặng",
   "GiftCards": "Thẻ quà tặng",
-  "GiftCard": "Thẻ quà tặng"
+  "GiftCard": "Thẻ quà tặng",
+  "Replaced the gift card …{0} with …{1}: {2}": "Đã đổi thẻ quà tặng …{0} thành …{1}: {2}",
+  "Paid {0} {1} of the gift card …{2} back in cash: {3}": "Đã trả lại {0} {1} tiền mặt của thẻ quà tặng …{2}: {3}",
+  "Gift card …{0}": "Thẻ quà tặng …{0}",
+  "Only a person can do this, not an AI.": "Chỉ người mới làm được việc này, AI thì không.",
+  "The amount that the page shows is required.": "Thiếu số tiền mà trang đang hiển thị."
 }

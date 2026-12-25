@@ -11,6 +11,8 @@ public static class GiftCardErrors
 
     public static readonly Error Off = Error.Conflict("gift_cards_off", "This shop does not sell gift cards. The owner can turn them on in the shop settings.");
 
+    public static readonly Error PeopleOnly = Error.Forbidden("Only a person can do this, not an AI.");
+
     public static readonly Error CodeTaken = Error.Conflict("code_taken", "This code belongs to another card already. Make a new one.");
 
     public static readonly Error Empty = Error.Conflict("gift_card_empty", "There is no money left on this card.");
