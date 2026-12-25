@@ -146,7 +146,7 @@ export function CartPicker({ cart, onChange, onScanning, catalog, levels, locati
               .filter((v) => v.hasSerials || !cart.lines.some((l) => l.variantId === v.id))
               .map((v) => (
                 <option key={v.id} value={v.id}>
-                  {v.name} ({v.sku}){levels && t(', {id} in stock', { id: formatNumber(onHand(v.id)) })}
+                  {v.name} ({v.sku}){levels && v.hasStock && t(', {id} in stock', { id: formatNumber(onHand(v.id)) })}
                 </option>
               ))}
           </select>

@@ -70,7 +70,7 @@ export function SendBackPage() {
               <Field label={t('Product')}>
                 <select value={row.variantId} onChange={(e) => change(row.id, { variantId: e.target.value, what: '' })} required>
                   <option value="">{t('Choose…')}</option>
-                  {catalog.items.map((v) => (
+                  {catalog.stocked.map((v) => (
                     <option key={v.id} value={v.id}>
                       {v.name} ({v.sku})
                     </option>

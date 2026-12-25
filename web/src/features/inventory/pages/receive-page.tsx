@@ -140,7 +140,7 @@ export function ReceivePage() {
               <Field label={t('Product')}>
                 <select value={row.variantId} onChange={(e) => change(row.id, { variantId: e.target.value })} required>
                   <option value="">{t('Choose…')}</option>
-                  {catalog.items
+                  {catalog.stocked
                     .filter((v) => !v.isArchived)
                     .map((v) => (
                       <option key={v.id} value={v.id}>

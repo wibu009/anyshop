@@ -35,6 +35,9 @@ internal sealed class CatalogService(IProductRepository products, IReadDb db, Sa
     public async Task<IReadOnlyDictionary<Guid, string>> GetProductNamesAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct) => ids.Count == 0
         ? ReadOnlyDictionary<Guid, string>.Empty : await db.Query<Product>().Where(p => ids.Contains(p.Id)).Select(p => new { p.Id, p.Name, p.Variants.OrderBy(v => v.Position).First().Sku }).ToDictionaryAsync(p => p.Id, p => $"{p.Name} ({p.Sku})", ct);
 
+    public async Task<IReadOnlyList<Guid>> GetWithoutStockAsync(IReadOnlyCollection<Guid>? ids, CancellationToken ct) =>
+        await db.Query<Variant>().Where(v => v.Product.Type.TrackingMode == TrackingMode.None && (ids == null || ids.Contains(v.Id))).Select(v => v.Id).ToListAsync(ct);
+
     public async Task SetAverageCostAsync(Guid variantId, decimal averageCost, CancellationToken ct)
     {
         var variant = await products.FindVariantAsync(variantId, ct);
@@ -57,7 +60,7 @@ internal sealed class CatalogService(IProductRepository products, IReadDb db, Sa
         return new VariantInfo(v.Id, v.Product.Name, v.Sku, v.Price, v.AverageCost, type.DescribeOptions(v.OptionValues), type.TaxRate,
             type.TrackingMode == TrackingMode.Serial, v.IsArchived, v.Product.IsOnline)
         {
-            ProductId = v.Product.Id, Kind = type.Key, Weight = v.Weight, CounterPrice = sale.AtCounter(v.Price, type.Key, v.Product.Id), WebPrice = sale.InWebShop(v.Price, type.Key, v.Product.Id),
+            HasStock = type.TrackingMode != TrackingMode.None, ProductId = v.Product.Id, Kind = type.Key, Weight = v.Weight, CounterPrice = sale.AtCounter(v.Price, type.Key, v.Product.Id), WebPrice = sale.InWebShop(v.Price, type.Key, v.Product.Id),
         };
     }
 }

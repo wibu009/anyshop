@@ -86,6 +86,11 @@ internal sealed class SendBackCommandHandler(
             return variants.Error;
         }
 
+        if (variants.Value.Values.FirstOrDefault(v => !v.HasStock) is { } made)
+        {
+            return StockErrors.HasNone(made.Label);
+        }
+
         if (lines.FirstOrDefault(l => variants.Value[l.VariantId].HasSerials != l.Serial is not null) is { } wrong)
         {
             var variant = variants.Value[wrong.VariantId];

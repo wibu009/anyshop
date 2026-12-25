@@ -1,3 +1,4 @@
+using AnyShop.Modules.Catalog.Contracts;
 using System.Reflection;
 using AnyShop.Common.Application;
 using AnyShop.Common.Application.Outbox;
@@ -76,6 +77,7 @@ public static class DependencyInjection
             .AddScoped<CustomerDesk>()
             .AddScoped<IOpenDebts, CustomerDebts>()
             .AddScoped<ContactRemover>()
+            .AddScoped<ISaleHistory, SaleHistory>()
             .AddScoped<IShopActivity, ShopActivity>()
             .AddScoped<IAccountFigures, ShopActivity>()
             .AddScoped<IOutboxGate, RefundGate>()

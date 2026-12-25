@@ -25,6 +25,9 @@ public interface ICatalog
     /// <summary>The names of the given products with an SKU, because two can have the same name. Unknown ones are missing.</summary>
     Task<IReadOnlyDictionary<Guid, string>> GetProductNamesAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct);
 
+    /// <summary>Which of these variants are made when somebody orders them. Null means all variants.</summary>
+    Task<IReadOnlyList<Guid>> GetWithoutStockAsync(IReadOnlyCollection<Guid>? ids, CancellationToken ct);
+
     /// <summary>Changes the moving average cost. The variant must be locked. The caller saves the change.</summary>
     Task SetAverageCostAsync(Guid variantId, decimal averageCost, CancellationToken ct);
 }

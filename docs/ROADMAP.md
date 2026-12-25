@@ -313,7 +313,7 @@ A customer writes a message or calls, and somebody of the shop makes the order.
 
 ## Milestone 31: Small cafés and food stalls
 
-- [ ] Things that are made when somebody orders them, so they need no stock
+- [x] Things that are made when somebody orders them, so they need no stock
 - [ ] Choices for a line, such as a topping with its price, less ice, and a note
 - [ ] A table or a number on an open order that grows until the guests pay
 - [ ] A slip or a screen for whoever makes the drinks

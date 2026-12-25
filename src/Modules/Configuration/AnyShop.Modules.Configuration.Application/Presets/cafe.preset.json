@@ -1,0 +1,15 @@
+{
+  "key": "cafe",
+  "kind": "Shop",
+  "name": "Café",
+  "description": "Coffee, tea and small dishes that are made when somebody orders them, so nobody counts them, plus packed goods with stock. Prices include tax; set your tax rate on each product type.",
+  "changes": [
+    {"section": "productTypes", "key": "drink", "value": {"name": "Drink", "trackingMode": "None", "attributes": [{"key": "contains", "name": "Contains", "kind": "Text"}], "options": [{"key": "size", "name": "Size", "values": ["S", "M", "L"]}]}},
+    {"section": "productTypes", "key": "food", "value": {"name": "Food", "trackingMode": "None", "attributes": [{"key": "contains", "name": "Contains", "kind": "Text"}], "options": []}},
+    {"section": "productTypes", "key": "packed", "value": {"name": "Packed goods", "trackingMode": "Quantity", "attributes": [{"key": "brand", "name": "Brand", "kind": "Text"}, {"key": "content", "name": "Content", "kind": "Text"}], "options": []}},
+    {"section": "settings", "key": "return-days", "value": {"value": 1}},
+    {"section": "settings", "key": "receipt-footer", "value": {"value": "Thank you, and see you soon!"}},
+    {"section": "theme", "key": "theme", "value": {"page": "#fff8ea", "surface": "#ffffff", "text": "#3a2114", "muted": "#765241", "line": "#ecd6b8", "accent": "#b5381d", "onAccent": "#ffffff", "highlight": "#2f6d4a", "headerBackground": "#fff8ea", "headerText": "#3a2114", "footerBackground": "#3a2114", "footerText": "#fff0d8", "headingFont": "patrick-hand", "bodyFont": "nunito", "headingScale": 1.42, "headingWeight": 400, "letterSpacing": 0, "radius": 18, "buttonShape": "pill", "pattern": "checks", "header": "center", "columns": 4, "imageShape": "1/1", "card": "plain", "cardAlign": "center", "frame": "circle", "motion": "calm", "hover": "wiggle", "textSize": 17}},
+    {"section": "pages", "key": "home", "value": {"title": "Home", "inMenu": false, "blocks": [{"type": "hero", "title": "Sit down, it is ready", "text": "Freshly made when you order it.", "button": "See the menu", "link": "/products", "layout": "right"}, {"type": "kinds", "title": "What would you like?", "layout": "tiles", "items": [{"kind": "drink", "label": "Drinks"}, {"kind": "food", "label": "Food"}, {"kind": "packed", "label": "To take home"}]}, {"type": "products", "title": "New on the menu", "sort": "newest", "count": 4}, {"type": "contact", "title": "Come by", "address": "Your address", "hours": "Monday to Saturday, 7 to 20", "background": "tint"}]}}
+  ]
+}

@@ -108,6 +108,7 @@ export function ProductTypeForm(props: {
         <select value={trackingMode} onChange={(e) => setTrackingMode(e.target.value)}>
           <option value="Quantity">{t('Number of pieces')}</option>
           <option value="Serial">{t('Serial number of every piece, such as phones')}</option>
+          <option value="None">{t('Nothing: it is made when somebody orders it, such as a coffee')}</option>
         </select>
       </Field>
       <Field label={t('Tax rate in percent')}>

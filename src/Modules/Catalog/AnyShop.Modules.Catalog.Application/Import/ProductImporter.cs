@@ -602,6 +602,12 @@ internal sealed class ProductImporter(IProductRepository products, IProductTypeR
             return;
         }
 
+        if (type.TrackingMode == TrackingMode.None)
+        {
+            work.Fail(line, ImportFields.Stock, Error.InvalidField("stock", "This is made when somebody orders it, so it has no stock. Leave the cell empty."));
+            return;
+        }
+
         var pieces = type.TrackingMode == TrackingMode.Serial ? serials.Split([';', ',', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) : null;
         var quantity = pieces?.Length ?? line.NumberOf(ImportFields.Stock, currency);
         if (pieces is { Length: 0 })

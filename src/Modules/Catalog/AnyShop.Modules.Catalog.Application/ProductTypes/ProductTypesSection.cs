@@ -12,7 +12,7 @@ using AnyShop.Modules.Configuration.Contracts;
 namespace AnyShop.Modules.Catalog.Application.ProductTypes;
 
 /// <summary>Product types as a part of the configuration.</summary>
-internal sealed class ProductTypesSection(IProductTypeRepository types, IProductRepository products, IStockHistory stockHistory)
+internal sealed class ProductTypesSection(IProductTypeRepository types, IProductRepository products, IStockHistory stockHistory, ISaleHistory saleHistory)
     : IConfigurationSection
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
@@ -38,7 +38,7 @@ internal sealed class ProductTypesSection(IProductTypeRepository types, IProduct
           "type": "object",
           "properties": {
             "name": { "type": "string", "maxLength": 100, "description": "Shown to people. Unique among product types." },
-            "trackingMode": { "enum": ["Quantity", "Serial"], "description": "Quantity counts pieces. Serial gives every piece its own serial number, such as a phone. Cannot change once there was stock." },
+            "trackingMode": { "enum": ["Quantity", "Serial", "None"], "description": "Quantity counts pieces. Serial gives every piece its own serial number, such as a phone. None is for what is made when somebody orders it, such as a coffee, and for services: it has no stock and is never sold out. Cannot change once there was stock or a sale without stock." },
             "taxRate": { "type": "number", "minimum": 0, "maximum": 100, "description": "The tax percentage. The setting prices-include-tax says whether prices contain it. 0 if missing." },
             "options": {
               "type": "array",
@@ -252,10 +252,19 @@ internal sealed class ProductTypesSection(IProductTypeRepository types, IProduct
     private async Task CheckValuesInUseAsync(
         ProductType type, ProductTypeDefinition definition, List<ConfigurationProblem> problems, CancellationToken ct)
     {
-        if (definition.TrackingMode != type.TrackingMode && await stockHistory.AnyAsync(await products.GetVariantIdsAsync([type.Key], ct), ct))
+        if (definition.TrackingMode != type.TrackingMode && await products.GetVariantIdsAsync([type.Key], ct) is var variants)
         {
-            problems.Add(new ConfigurationProblem(Name, type.Key, "trackingMode",
-                $"Products of \"{type.Name}\" already had stock, so the way it is counted cannot change from {type.TrackingMode} to {definition.TrackingMode}."));
+            if (await stockHistory.AnyAsync(variants, ct))
+            {
+                problems.Add(new ConfigurationProblem(Name, type.Key, "trackingMode",
+                    $"Products of \"{type.Name}\" already had stock, so the way it is counted cannot change from {type.TrackingMode} to {definition.TrackingMode}."));
+            }
+            else if (type.TrackingMode == TrackingMode.None && await saleHistory.AnyAsync(variants, ct))
+            {
+                // They left no trace in the stock. A return or an open order would then move goods that never were there.
+                problems.Add(new ConfigurationProblem(Name, type.Key, "trackingMode",
+                    $"Products of \"{type.Name}\" were sold without stock already, so they cannot get one now. Make a new product type for goods with stock."));
+            }
         }
 
         foreach (var (index, attribute) in definition.Attributes.Index())

@@ -18,6 +18,7 @@ public sealed class PresetTests
     [InlineData("book-shop", 7)]
     [InlineData("clothing-shop", 30)]
     [InlineData("phone-shop", 14)]
+    [InlineData("cafe", 1)]
     public async Task A_shop_made_from_a_preset_can_receive_sell_and_return_everything_it_offers(string preset, int returnDays)
     {
         await using var shop = await Shop.StartAsync();
@@ -42,16 +43,20 @@ public sealed class PresetTests
             Assert.True(reply.Status == HttpStatusCode.Created, reply.Body);
             var product = reply.Read<ProductResponse>();
             Assert.Equal(Math.Pow(2, type.Options.Count), product.Variants.Count);
-            var (variant, serials) = (product.Variants[0].Id, type.TrackingMode == "Serial");
+            var (variant, serials, hasStock) = (product.Variants[0].Id, type.TrackingMode == "Serial", type.TrackingMode != "None");
 
-            Assert.Equal(HttpStatusCode.Created, (serials
-                ? await shop.ReceiveSerialsAsync(variant, 60_000, "IMEI-1") : await shop.ReceiveAsync(variant, 1, 60_000)).Status);
+            if (hasStock)
+            {
+                Assert.Equal(HttpStatusCode.Created, (serials
+                    ? await shop.ReceiveSerialsAsync(variant, 60_000, "IMEI-1") : await shop.ReceiveAsync(variant, 1, 60_000)).Status);
+            }
+
             var sold = serials ? await shop.SellSerialAsync(variant, "IMEI-1", 100_000) : await shop.SellAsync(Guid.NewGuid(), 100_000, (variant, 1));
             Assert.True(sold.Status == HttpStatusCode.Created, sold.Body);
             var order = sold.Read<OrderResponse>();
             Assert.Equal(Shop.EndAfter(order.CreatedAt, returnDays), order.ReturnableUntil);
-            Assert.Equal((40_000m, "Refunded"), (order.Lines[0].Profit, (await shop.ReturnPartAsync(order, 1)).Read<OrderResponse>().PaymentStatus));
-            Assert.Equal(1, await shop.OnHandAsync(variant));
+            Assert.Equal((hasStock ? 40_000m : 100_000m, "Refunded"), (order.Lines[0].Profit, (await shop.ReturnPartAsync(order, 1)).Read<OrderResponse>().PaymentStatus));
+            Assert.Equal(hasStock ? 1 : 0, await shop.OnHandAsync(variant));
         }
     }
 
@@ -59,7 +64,7 @@ public sealed class PresetTests
     public async Task Presets_are_listed_and_unknown_ones_are_refused()
     {
         await using var shop = await Shop.StartAsync();
-        Assert.Equal(["Book shop", "Clothing shop", "Phone shop"], (await shop.GetAsync<List<PresetResponse>>("/api/configuration/presets"))
+        Assert.Equal(["Book shop", "Café", "Clothing shop", "Phone shop"], (await shop.GetAsync<List<PresetResponse>>("/api/configuration/presets"))
             .Where(p => p.Kind == PresetKind.Shop).Select(p => p.Name));
         Assert.Equal(HttpStatusCode.NotFound, (await shop.PostAsync("/api/configuration/presets/bakery/draft", new { })).Status);
     }
