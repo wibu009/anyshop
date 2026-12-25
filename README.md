@@ -2,7 +2,7 @@
 
 A configurable shop template built on .NET. Deploy it once, then set up any kind of shop from the UI: books, clothes, phones and more, sold online and at the counter from the same core.
 
-> **Status:** milestones 1 to 21 of the [roadmap](docs/ROADMAP.md) work: set up a book, clothing or phone shop from a preset, receive goods, sell them with discounts and tax, print a receipt, take goods back or exchange them, count the stock and close the cash register. Every change of the configuration goes through a draft, an approval and a version that can be rolled back, with help from an AI assistant if you want. Staff have roles, locations and limits, people sign in with passkeys, and sensitive changes wait 24 hours. Customers can order in a web shop that you design yourself, and it shares its stock with the counter. It changes its look and prices for events by itself, and an AI can design it with you. Customers pay on delivery, by bank transfer or through VNPAY. Nobody has reviewed the security from outside, and the connection to VNPAY was only tested against a simulator, so do not run a real shop with it.
+> **Status:** milestones 1 to 24 of the [roadmap](docs/ROADMAP.md) work: set up a book, clothing or phone shop from a preset, receive goods, sell them with discounts and tax, print a receipt, take goods back or exchange them, count the stock and close the cash register. Every change of the configuration goes through a draft, an approval and a version that can be rolled back, with help from an AI assistant if you want. Staff have roles, locations and limits, people sign in with passkeys, and sensitive changes wait 24 hours. Customers can order in a web shop that you design yourself, and it shares its stock with the counter. It changes its look and prices for events by itself, and an AI can design it with you. Customers pay on delivery, by bank transfer or through VNPAY. Known customers can pay later, the shop sees what it owes its suppliers, and products come from a spreadsheet and get labels with barcodes. Nobody has reviewed the security from outside, and the connection to VNPAY was only tested against a simulator, so do not run a real shop with it.
 
 ## The idea
 
@@ -47,7 +47,7 @@ The owner account is created only while no owner exists. Changing the setting la
 ## First steps in the shop
 
 1. **Quick start:** choose the kind of shop, look at the draft, approve and publish it.
-2. **New product**, then **Receive goods**.
+2. **New product**, then **Receive goods**. If you have many products already, **Import and export** reads them from a spreadsheet and shows everything before it saves anything. **Labels** prints barcodes for products that have none.
 3. **Cash shifts:** open a shift with the cash that is in the drawer. Without one, nothing can be sold for cash.
 4. **Sell:** scan or choose products. Returns and exchanges are on the page of the order.
 5. **Shop settings:** the name on the receipt, tax, discounts, days to return goods and how amounts are written.
@@ -66,7 +66,7 @@ The currency is set once, before the first order, with `Shop__Currency` (`VND` b
 7. **Online orders** shows what to do next: send, hand over, report a delivery, refund. **Money from carriers** lists what they collected and still owe you.
 8. Customers see when an order arrives and every step on the way. If somebody of the shop brings it, give them the permission "Bring orders to customers". They open **My deliveries** on their phone, and the customer sees them on a map.
 
-Coming from an earlier version: roles that exist already do not get the new permissions. Add them on the page "Roles": work on online orders, see contacts, confirm payments, approve refunds.
+Coming from an earlier version: roles that exist already do not get the new permissions. Add them on the page "Roles": work on online orders, see contacts, confirm payments, approve refunds, pay suppliers, change customers, let customers pay later.
 
 ### On a server
 
