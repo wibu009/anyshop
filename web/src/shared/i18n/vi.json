@@ -852,7 +852,6 @@
   "Now: {part}. Lowering it works at once.": "Hiện tại: {part}. Giảm xuống thì có hiệu lực ngay.",
   "nowhere. The web shop does not offer bank transfers.": "chưa có. Web bán hàng không cho chọn chuyển khoản.",
   "Number": "Số",
-  "Number of pieces": "Số lượng",
   "Number of the invoice (optional)": "Số hóa đơn (không bắt buộc)",
   "Number on their document (optional)": "Số trên chứng từ của họ (không bắt buộc)",
   "of": "cho",
@@ -2400,5 +2399,13 @@
   "Your role may not see the details of a person here, so enter them again.": "Vai trò của bạn không được xem thông tin cá nhân ở đây, nên hãy nhập lại.",
   "Somebody gave an invoice of this order up. Look in the portal of the provider first, or the customer gets two.": "Đã có người bỏ một hóa đơn của đơn này. Hãy xem trên trang của nhà cung cấp trước, nếu không khách sẽ nhận hai hóa đơn.",
   "A person": "Một cá nhân",
-  "{count} invoices need somebody who looks at them. The reason is on the page of the order.": "{count} hóa đơn cần có người xem. Lý do nằm trên trang đơn hàng."
+  "{count} invoices need somebody who looks at them. The reason is on the page of the order.": "{count} hóa đơn cần có người xem. Lý do nằm trên trang đơn hàng.",
+  "This is the label of a scale, but “{name}” is not sold by the kilogram.": "Đây là tem của cân, nhưng “{name}” không bán theo kg.",
+  "Cost per {unit}": "Giá vốn mỗi {unit}",
+  "Its quantity": "Số lượng",
+  "The piece": "Cái, chiếc",
+  "The kilogram, such as fruit": "Kg, ví dụ trái cây",
+  "The meter, such as fabric": "Mét, ví dụ vải",
+  "The liter, such as oil": "Lít, ví dụ dầu ăn",
+  "A quantity has at most three decimals and is more than 0.": "Số lượng có tối đa ba số lẻ và phải lớn hơn 0."
 }

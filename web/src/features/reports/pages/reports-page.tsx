@@ -1,3 +1,4 @@
+import { formatQuantity } from '../../../shared/lib/units'
 import { useState } from 'react'
 import { ColumnChart } from '../column-chart'
 import { toColumns } from '../columns'
@@ -67,7 +68,7 @@ function Sales({ query }: { query: string }) {
                       {p.name}
                       <div className="muted">{p.sku}</div>
                     </td>
-                    <td className="number">{formatNumber(p.quantity)}</td>
+                    <td className="number">{formatQuantity(p.quantity)}</td>
                     <td className="number">{formatMoney(p.net)}</td>
                     {seesProfit && <td className="number">{formatMoney(p.profit!)}</td>}
                   </tr>
@@ -286,7 +287,7 @@ function Stock({ query }: { query: string }) {
                       {p.name}
                       <div className="muted">{p.sku}</div>
                     </td>
-                    <td className="number">{formatNumber(p.onHand)}</td>
+                    <td className="number">{formatQuantity(p.onHand)}</td>
                     <td className="number">{formatNumber(p.reserved)}</td>
                     {seesValue && <td className="number">{formatMoney(p.value!)}</td>}
                     <td>{lastSales.has(p.variantId) ? formatTime(lastSales.get(p.variantId)!) : t('Never')}</td>

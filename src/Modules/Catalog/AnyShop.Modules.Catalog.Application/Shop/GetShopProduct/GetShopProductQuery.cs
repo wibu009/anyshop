@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Messaging;
+using AnyShop.Common.Domain;
 using AnyShop.Modules.Catalog.Contracts;
 
 namespace AnyShop.Modules.Catalog.Application.Shop.GetShopProduct;
@@ -13,7 +14,7 @@ public sealed record GetShopProductQuery(string Slug) : IQuery<ShopProductRespon
 public sealed record ShopProductResponse(
     string Slug, string Name, string Description, string KindKey, string Kind, IReadOnlyList<Guid> ImageIds, IReadOnlyList<ShopFact> Facts,
     IReadOnlyList<ShopOption> Options, IReadOnlyList<ShopVariant> Variants,
-    IReadOnlyList<ExtraGroupInfo> Extras, bool TakesNote);
+    IReadOnlyList<ExtraGroupInfo> Extras, bool TakesNote, UnitOfMeasure Unit);
 
 public sealed record ShopFact(string Name, string Value);
 

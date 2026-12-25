@@ -1,3 +1,4 @@
+import { isDivided, type Unit } from '../../shared/lib/units'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { SaleLine } from './types'
 import type { Setting } from '../configuration/types'
@@ -20,6 +21,7 @@ export interface TabLine {
   note: string | null
   unitPrice: Decimal
   quantity: Decimal
+  unit?: Unit
   /** What somebody still has to pay for. */
   open: Decimal
   orderedAt: string
@@ -129,6 +131,9 @@ export function TabBar({ tabs, table, onChoose }: { tabs: Tabs; table?: string; 
  */
 export type Paying = Record<string, number> | undefined
 
+/** What was weighed is paid or taken off as a whole. */
+const stepOf = (line: TabLine) => (isDivided(line.unit) ? Number(line.open) : 1)
+
 const payOf = (line: TabLine, paying: Paying) => (paying ? Math.min(paying[line.id] ?? 0, Number(line.open)) : Number(line.open))
 
 export const readTab = (tab: Tab, paying: Paying): SaleLine[] =>
@@ -150,7 +155,7 @@ export function TabLines({ tab, paying, onPaying, isAdding, onChanged, onMoved }
   const [reason, setReason] = useState('')
   const [newName, setNewName] = useState<string>()
   const { busy, error, run } = useAction()
-  const change = (line: TabLine, by: number) => onPaying({ ...Object.fromEntries(openLines(tab).map((l) => [l.id, payOf(l, paying)])), [line.id]: Math.max(0, Math.min(Number(line.open), payOf(line, paying) + by)) })
+  const change = (line: TabLine, by: number) => onPaying({ ...Object.fromEntries(openLines(tab).map((l) => [l.id, payOf(l, paying)])), [line.id]: Math.max(0, Math.min(Number(line.open), payOf(line, paying) + by * stepOf(line))) })
   const move = () =>
     void run(async () => {
       await api.post(`/tabs/${tab.id}/name`, { name: newName })
@@ -160,7 +165,7 @@ export function TabLines({ tab, paying, onPaying, isAdding, onChanged, onMoved }
   const takeOff = (line: TabLine) =>
     void run(async () => {
       try {
-        await api.post(`/tabs/${tab.id}/cancel-line`, { lineId: line.id, quantity: '1', open: line.open, reason })
+        await api.post(`/tabs/${tab.id}/cancel-line`, { lineId: line.id, quantity: String(stepOf(line)), open: line.open, reason })
         setRemoving('')
         setReason('')
       } finally {

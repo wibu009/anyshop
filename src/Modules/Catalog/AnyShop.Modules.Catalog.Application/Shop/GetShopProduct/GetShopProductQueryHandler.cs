@@ -46,7 +46,7 @@ internal sealed class GetShopProductQueryHandler(IReadDb db, IWebShop shop, IAva
             {
                 var (price, left) = (sale.InWebShop(v.Price, type.Key, product.Id), available.GetValueOrDefault(v.Id));
                 return new ShopVariant(v.Id, v.OptionValues, price, price < v.Price ? v.Price : null, Math.Min(most, left), left < most);
-            }), type.DescribeExtras(), type.TrackingMode == TrackingMode.None || type.Extras.Count > 0);
+            }), type.DescribeExtras(), type.TrackingMode == TrackingMode.None || type.Extras.Count > 0, type.Unit);
     }
 
     private static string Show(JsonNode value) => value.GetValueKind() switch

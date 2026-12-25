@@ -33,6 +33,9 @@ public sealed class OrderLine
     public Guid? UnitId { get; private set; }
     public string? Serial { get; private set; }
     public decimal Quantity { get; private set; }
+
+    /// <summary>What the quantity, the price and the cost are about.</summary>
+    public UnitOfMeasure Unit { get; private set; }
     public decimal UnitPrice { get; private set; }
 
     /// <summary>The discount on this line alone.</summary>
@@ -59,7 +62,7 @@ public sealed class OrderLine
         return new OrderLine
         {
             Id = Guid.CreateVersion7(), Position = position, VariantId = item.VariantId, ProductName = item.ProductName,
-            Options = item.Options, Sku = item.Sku, UnitId = item.UnitId, Serial = item.Serial, Quantity = item.Quantity,
+            Options = item.Options, Sku = item.Sku, UnitId = item.UnitId, Serial = item.Serial, Quantity = item.Quantity, Unit = item.Unit,
             UnitPrice = item.UnitPrice, Discount = discount, OrderDiscount = orderDiscount, TaxRate = item.TaxRate, TaxAmount = tax,
             LineTotal = priceIncludesTax ? price : price + tax, UnitCost = item.UnitCost,
             Extras = item.Extras, Ingredients = item.Ingredients, NewNote = item.Note,

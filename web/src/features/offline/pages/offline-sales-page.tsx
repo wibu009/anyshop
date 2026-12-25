@@ -1,3 +1,4 @@
+import { formatQuantity } from '../../../shared/lib/units'
 import { useState } from 'react'
 import type { ReceivedSale, Till } from '../types'
 import { useSensitiveAction } from '../../account/use-sensitive-action'
@@ -5,7 +6,7 @@ import { can, useUser } from '../../account/user-context'
 import { api } from '../../../shared/api/client'
 import { useAction } from '../../../shared/hooks/use-action'
 import { useLoad } from '../../../shared/hooks/use-load'
-import { formatMoney, formatNumber, formatTime } from '../../../shared/lib/format'
+import { formatMoney, formatTime } from '../../../shared/lib/format'
 import { ActorName } from '../../../shared/ui/actor-name'
 import { ErrorBox } from '../../../shared/ui/error-box'
 import { Field, fieldError } from '../../../shared/ui/field'
@@ -96,7 +97,7 @@ function SaleCard({ sale, onChanged }: { sale: ReceivedSale; onChanged: () => Pr
       <ul>
         {sale.lines.map((line, i) => (
           <li key={i}>
-            {formatNumber(line.quantity)} × {line.name}
+            {formatQuantity(line.quantity)} × {line.name}
             {line.serial && `, S/N ${line.serial}`}, {formatMoney(line.unitPrice)}
           </li>
         ))}

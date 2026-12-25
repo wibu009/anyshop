@@ -1,3 +1,4 @@
+import type { Unit } from '../../shared/lib/units'
 import type { Decimal } from '../../shared/api/types'
 import type { ExtraGroup } from '../../shared/lib/extras'
 
@@ -25,6 +26,7 @@ export interface ProductType {
   key: string
   name: string
   trackingMode: string
+  unit: Unit
   taxRate: Decimal
   attributes: AttributeDefinition[]
   options: OptionDefinition[]
@@ -38,6 +40,7 @@ export interface ProductType {
 export interface ProductTypeItem {
   name: string
   trackingMode?: string
+  unit?: Unit
   taxRate?: number
   isIngredient?: boolean
   attributes: { key: string; name: string; kind: AttributeKind; required?: boolean; choices?: string[] | null }[]

@@ -1,3 +1,4 @@
+import { type Unit } from '../../shared/lib/units'
 import type { ExtraGroup } from '../../shared/lib/extras'
 import type { KeyedRule } from './rules'
 import type { PaymentPart, TransferAccount } from '../payments/counter-payment'
@@ -20,6 +21,7 @@ export interface PriceListItem {
   /** Missing in price lists that were saved before there were extras. */
   extras?: ExtraGroup[]
   hasStock?: boolean
+  unit?: Unit
 }
 
 export interface PriceListPiece {
@@ -50,6 +52,8 @@ export interface PriceList {
   dayStartHour: number
   /** Lists that were saved before tills could take transfers have none. */
   transferAccount?: TransferAccount | null
+  /** How the labels of a scale begin, or "Off". */
+  scaleLabels?: string
 }
 
 export interface OfflineLine {

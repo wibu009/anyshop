@@ -1,3 +1,4 @@
+import { isDivided } from '../../shared/lib/units'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Icon } from './icon'
 import { Picture } from './picture'
@@ -55,7 +56,7 @@ function SearchForm({ onSearch }: { onSearch?: () => void }) {
 }
 
 function CartLink() {
-  const count = useCart().reduce((sum, item) => sum + item.quantity, 0)
+  const count = useCart().reduce((sum, item) => sum + (isDivided(item.unit) ? 1 : item.quantity), 0)
   return (
     <Link className="cart-link" href="/cart" aria-label={t('Cart, {count} {part}', { count, part: count === 1 ? t('piece') : t('pieces') })}>
       <Icon name="cart" />

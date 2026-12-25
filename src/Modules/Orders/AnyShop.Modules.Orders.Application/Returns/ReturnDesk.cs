@@ -117,6 +117,11 @@ internal sealed class ReturnDesk(
             return variants.Error;
         }
 
+        if (goodsReturn.Lines.Select(l => variants.Value[sold[l.OrderLineId].VariantId].CheckQuantity(l.Quantity)).FirstOrDefault(p => p is not null) is { } divided)
+        {
+            return divided;
+        }
+
         var stocked = await inventory.TakeBackAsync(goodsReturn.Id, order.Id, goodsReturn.LocationId,
         [
             .. goodsReturn.Lines.Select(l =>

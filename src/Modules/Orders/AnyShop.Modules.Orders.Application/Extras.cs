@@ -25,11 +25,11 @@ internal sealed record Extras(IReadOnlyList<string>? Ids, string? Note)
         checks.That(Ids is null || (Ids.Count <= Max && Ids.All(i => i is { Length: > 0 and <= 101 }) && Ids.Distinct().Count() == Ids.Count), $"{field}.extras", "This is not a choice of extras.");
     }
 
-    /// <summary>Adds the ingredients and what they cost now.</summary>
+    /// <summary>Adds the ingredients and what they cost now, and what it is sold by.</summary>
     public static PricedItem MadeOf(PricedItem item, VariantInfo variant, IEnumerable<string> extraIds)
     {
         var used = variant.UsedFor(extraIds).GroupBy(i => i.VariantId).Select(g => new LineIngredient(g.Key, g.Sum(i => i.Amount), g.First().UnitCost)).ToList();
-        return item with { UnitCost = item.UnitCost + UnitCost.Round(used.Sum(i => i.Amount * i.UnitCost)), Ingredients = used };
+        return item with { UnitCost = item.UnitCost + UnitCost.Round(used.Sum(i => i.Amount * i.UnitCost)), Ingredients = used, Unit = variant.Unit };
     }
 
     /// <summary>Adds names and prices. What does not fit is left out, so a cart can still show its prices.</summary>
@@ -38,7 +38,7 @@ internal sealed record Extras(IReadOnlyList<string>? Ids, string? Note)
     {
         var ids = Ids ?? [];
         var chosen = variant.Extras.SelectMany(g => g.Items.Select(i => new LineExtra($"{g.Key}/{i.Key}", g.Name, i.Name, i.Price))).Where(e => ids.Contains(e.Id)).ToList();
-        Error? problem = chosen.Count < ids.Count ? ExtraErrors.Changed(variant.Label) : null;
+        var problem = variant.CheckQuantity(item.Quantity) ?? (chosen.Count < ids.Count ? ExtraErrors.Changed(variant.Label) : null);
         foreach (var group in variant.Extras)
         {
             var count = chosen.Count(e => e.Id.StartsWith($"{group.Key}/", StringComparison.Ordinal));

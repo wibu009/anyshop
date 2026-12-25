@@ -52,7 +52,7 @@ internal sealed class CartQuoter(
             // A product that left the web shop keeps its new price to itself.
             var price = OnlineSeller.IsForSale(v, staff) ? v.WebPrice : 0;
             // The order has a line for every piece with a serial number, and tax is rounded for every line.
-            var (lines, each) = v.HasSerials && l.Quantity <= 1000 ? ((int)l.Quantity.Value, 1) : (1, l.Quantity!.Value);
+            var (lines, each) = v.HasSerials && l.Quantity <= 1000 && decimal.IsInteger(l.Quantity.Value) ? ((int)l.Quantity.Value, 1) : (1, l.Quantity!.Value);
             var item = new PricedItem(v.Id, v.ProductName, v.Options, v.Sku, null, null, each, price, 0, v.TaxRate, null);
             if (OnlineSeller.IsForSale(v, staff))
             {
@@ -114,7 +114,7 @@ internal sealed class CartQuoter(
         // In the order of the cart. What the other lines take of the same product is not left for this one.
         CartLineResponse Show(CartLine line, int position, IReadOnlyList<OrderLine> lines) => new(line.VariantId, IsSold(line.VariantId) ? lines[0].ProductName : "", IsSold(line.VariantId) ? lines[0].Options : "",
             line.Quantity!.Value, Math.Max(0, available[line.VariantId] - query.Lines!.Where((l, i) => i != position && l.VariantId == line.VariantId).Sum(l => l.Quantity!.Value)),
-            lines[0].UnitPrice, lines.Sum(l => l.LineTotal), lines[0].NewNote);
+            lines[0].UnitPrice, lines.Sum(l => l.LineTotal), lines[0].NewNote, IsSold(line.VariantId) ? variants.Value[line.VariantId].Unit : UnitOfMeasure.Piece);
 
         bool IsSold(Guid id) => OnlineSeller.IsForSale(variants.Value[id], staff);
     }

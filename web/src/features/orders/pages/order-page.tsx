@@ -1,3 +1,4 @@
+import { formatPrice, formatQuantity } from '../../../shared/lib/units'
 import { useState } from 'react'
 import { ReturnForm } from '../return-form'
 import { OrderInvoices } from '../../accounting/invoices'
@@ -19,7 +20,7 @@ const conditions: Record<string, string> = { Resellable: t('back in stock'), Dam
 
 function returnedText(line: OrderLine) {
   if (line.returnedQuantity === '0') return '—'
-  return line.returnableQuantity === '0' ? t('Returned') : t('{quantity} returned', { quantity: formatNumber(line.returnedQuantity) })
+  return line.returnableQuantity === '0' ? t('Returned') : t('{quantity} returned', { quantity: formatQuantity(line.returnedQuantity, line.unit) })
 }
 
 export function OrderPage({ id }: { id: string }) {
@@ -197,8 +198,8 @@ export function OrderPage({ id }: { id: string }) {
                   {line.note && <div>“{line.note}”</div>}
                 </td>
                 <td>{line.sku}</td>
-                <td className="number">{formatNumber(line.quantity)}</td>
-                <td className="number">{formatMoney(line.unitPrice)}</td>
+                <td className="number">{formatQuantity(line.quantity, line.unit)}</td>
+                <td className="number">{formatPrice(line.unitPrice, line.unit)}</td>
                 <td className="number">{formatMoney(line.lineTotal)}</td>
                 <td className="number">{line.unitCost ? formatMoney(line.unitCost) : '—'}</td>
                 <td className="number">{line.profit ? formatMoney(line.profit) : '—'}</td>
@@ -274,7 +275,7 @@ export function OrderPage({ id }: { id: string }) {
               <li key={r.id}>
                 {formatTime(r.createdAt)}:{' '}
                 {r.lines
-                  .map((l) => `${formatNumber(l.quantity)} × ${lineName(l.orderLineId)} (${conditions[l.condition] ?? l.condition})`)
+                  .map((l) => `${formatQuantity(l.quantity, order.lines.find((x) => x.id === l.orderLineId)?.unit)} × ${lineName(l.orderLineId)} (${conditions[l.condition] ?? l.condition})`)
                   .join(', ')}
                 {r.locationId !== order.locationId && ` ${t('at {place}', { place: locationName(locations.data, r.locationId) ?? '' })}`}
                 {t(', {amount}, taken back by', { amount: formatMoney(r.amount, order.currency) })}{' '}<ActorName actor={r.actor} />

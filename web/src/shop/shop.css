@@ -419,6 +419,9 @@ main > .inner { padding-block: clamp(1.5rem, 4vw, 3rem); }
 .buy-row .button { flex: 1; }
 .amount span { display: block; font-size: .85em; }
 .shop .amount select { width: 5rem; }
+.amount .amount-typed, .amount-typed { display: flex; gap: .4rem; align-items: center; font-size: 1em; }
+.amount-typed span { font-size: 1em; }
+.shop .amount-typed input { width: 5rem; }
 .added:not(:empty) { font-weight: 600; }
 .product-page dl > div { display: grid; grid-template-columns: 9rem 1fr; padding-block: .5rem; border-bottom: 1px solid var(--line); }
 .product-page dt { color: var(--muted); }

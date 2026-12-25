@@ -3,6 +3,7 @@ using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Data;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain.Results;
+using AnyShop.Common.Domain;
 using AnyShop.Modules.Inventory.Contracts;
 using AnyShop.Modules.Orders.Domain.Tabs;
 using Microsoft.EntityFrameworkCore;
@@ -18,7 +19,7 @@ public sealed record TabResponse(Guid Id, string Name, DateTimeOffset OpenedAt, 
 
 /// <param name="Open">What somebody still has to pay for.</param>
 public sealed record TabLineResponse(
-    Guid Id, Guid VariantId, string ProductName, string Options, string? Note, decimal UnitPrice, decimal Quantity, decimal Open, DateTimeOffset OrderedAt);
+    Guid Id, Guid VariantId, string ProductName, string Options, string? Note, decimal UnitPrice, decimal Quantity, decimal Open, DateTimeOffset OrderedAt, UnitOfMeasure Unit);
 
 internal sealed class GetTabsQueryHandler(IReadDb db, IInventory inventory) : IQueryHandler<GetTabsQuery, IReadOnlyList<TabResponse>>
 {
@@ -36,7 +37,7 @@ internal sealed class GetTabsQueryHandler(IReadDb db, IInventory inventory) : IQ
         return Result.From<IReadOnlyList<TabResponse>>(tabs.ConvertAll(tab => new TabResponse(tab.Id, tab.Name, tab.OpenedAt,
         [
             .. tab.Lines.Where(l => l.Quantity > l.Cancelled).OrderBy(l => l.Position)
-                .Select(l => new TabLineResponse(l.Id, l.VariantId, l.ProductName, l.Options, l.Note, l.UnitPrice, l.Quantity - l.Cancelled, l.Open, rounds[l.RoundId])),
+                .Select(l => new TabLineResponse(l.Id, l.VariantId, l.ProductName, l.Options, l.Note, l.UnitPrice, l.Quantity - l.Cancelled, l.Open, rounds[l.RoundId], l.Unit)),
         ])));
     }
 }

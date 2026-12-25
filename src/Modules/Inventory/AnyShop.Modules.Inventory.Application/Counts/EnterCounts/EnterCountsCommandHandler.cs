@@ -40,17 +40,22 @@ internal sealed class EnterCountsCommandHandler(ICountRepository counts, ICurren
 
         // Locked, so it is clear which sales and receipts happened before this count and which come later.
         var ids = lines.Select(l => l.VariantId).Distinct().ToList();
-        await catalog.LockVariantsAsync(ids, ct);
+        var variants = await catalog.LockVariantsAsync(ids, ct);
+        if (!variants.IsSuccess)
+        {
+            return variants.Error;
+        }
+
         var lastMovements = await stock.GetLastMovementIdsAsync(ids, ct);
         foreach (var (index, entered) in lines.Index())
         {
-            Enter(expected[entered.VariantId], entered, lastMovements.GetValueOrDefault(entered.VariantId), $"lines.{index}", checks);
+            Enter(expected[entered.VariantId], entered, variants.Value[entered.VariantId].Unit, lastMovements.GetValueOrDefault(entered.VariantId), $"lines.{index}", checks);
         }
 
         return checks.Error is { } error ? error : count.Id;
     }
 
-    private static void Enter(StockCountLine line, CountedLine entered, long lastMovementId, string field, InputChecks checks)
+    private static void Enter(StockCountLine line, CountedLine entered, UnitOfMeasure unit, long lastMovementId, string field, InputChecks checks)
     {
         if (entered.Counted is null && entered.Serials is null)
         {
@@ -58,8 +63,8 @@ internal sealed class EnterCountsCommandHandler(ICountRepository counts, ICurren
         }
         else if (line.ExpectedSerials is null)
         {
-            var isNumber = entered.Counted is >= 0 and <= Quantity.Max && entered.Counted.Value.Scale == 0;
-            checks.That(isNumber, field, "The count must be a whole number, 0 or more.");
+            var isNumber = entered.Counted is >= 0 and <= Quantity.Max && (unit == UnitOfMeasure.Piece ? decimal.IsInteger(entered.Counted.Value) : Quantity.IsFine(entered.Counted.Value));
+            checks.That(isNumber, field, unit == UnitOfMeasure.Piece ? "The count must be a whole number, 0 or more." : "The count must be 0 or more, with at most three decimals.");
             checks.That(entered.Serials is null, field, "This product has no serial numbers.");
             if (isNumber)
             {

@@ -246,7 +246,7 @@ public sealed class RecipeTests : IAsyncLifetime
         Assert.Contains("become ingredients", (await _shop.Owner.DraftActionAsync(draft, "approve")).Body + (await _shop.Owner.DraftActionAsync(draft, "publish")).Body
             + (await _shop.Owner.CreateDraftAsync(new Change("productTypes", "book", new { name = "Book", isIngredient = true, attributes = new[] { new { key = "a1", name = "Author", kind = "Text", required = true } } }))).Problems.FirstOrDefault()?.Message);
         var wrong = await _shop.Owner.CreateDraftAsync(new Change("productTypes", "x", new { name = "X", isIngredient = true, trackingMode = "None", attributes = Array.Empty<object>() }));
-        Assert.Contains("counted by pieces", Assert.Single(wrong.Problems).Message);
+        Assert.Contains("counted by quantity", Assert.Single(wrong.Problems).Message);
     }
 
     [Fact]

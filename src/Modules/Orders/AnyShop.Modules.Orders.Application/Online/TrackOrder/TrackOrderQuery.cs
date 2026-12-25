@@ -27,7 +27,7 @@ public sealed record TrackedOrderResponse(
 /// <param name="Problem">Why the last try did not work.</param>
 public sealed record OnlinePaymentState(string? Gateway, bool IsBeingChecked, string? Problem);
 
-public sealed record TrackedLine(string ProductName, string Options, string? Serial, decimal Quantity, decimal UnitPrice, decimal LineTotal, string? Note);
+public sealed record TrackedLine(string ProductName, string Options, string? Serial, decimal Quantity, decimal UnitPrice, decimal LineTotal, string? Note, UnitOfMeasure Unit);
 
 public sealed record TrackedShipment(string Carrier, string? TrackingCode, DateTimeOffset SentAt);
 

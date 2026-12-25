@@ -1,3 +1,4 @@
+import { isDivided, signOf, type Unit } from '../../shared/lib/units'
 import { useState } from 'react'
 import { Icon } from './icon'
 import { ProductPicture } from './picture'
@@ -11,11 +12,12 @@ import { percentOff } from '../../shared/lib/amounts'
 import { formatMoney, shopCurrency } from '../../shared/lib/format'
 import { t } from '../../shared/i18n/t'
 
-export function PriceRange({ price, priceTo, regularPrice }: { price: string; priceTo: string; regularPrice?: string | null }) {
+export function PriceRange({ price, priceTo, regularPrice, unit }: { price: string; priceTo: string; regularPrice?: string | null; unit?: Unit }) {
   return (
     <span className="price">
       {price !== priceTo && <span className="from">{t('from')}{' '}</span>}
       {formatMoney(price, shopCurrency())}
+      {isDivided(unit) && <span className="from"> / {signOf(unit)}</span>}
       {regularPrice && (
         <>
           {' '}
@@ -42,7 +44,7 @@ function QuickAdd({ product }: { product: ProductSummary }) {
       aria-label={t('Put {name} into the cart', { name })}
       data-added={added > 0}
       onClick={() => {
-        addToCart({ variantId, slug, name, options: '', imageId: imageIds[0] ?? null, quantity: 1 })
+        addToCart({ variantId, slug, name, options: '', imageId: imageIds[0] ?? null, quantity: 1, unit: product.unit })
         setAdded((n) => n + 1)
       }}
     >
@@ -77,7 +79,7 @@ export function ProductCard({ product }: { product: ProductSummary }) {
         <span className="card-text">
           {theme.showType === true && <span className="kind">{product.kind}</span>}
           <span className="name">{product.name}</span>
-          <PriceRange price={product.price} priceTo={product.priceTo} regularPrice={product.regularPrice} />
+          <PriceRange price={product.price} priceTo={product.priceTo} regularPrice={product.regularPrice} unit={product.unit} />
         </span>
       </Link>
       {theme.quickAdd === true && <QuickAdd product={product} />}

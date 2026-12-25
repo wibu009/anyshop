@@ -150,4 +150,4 @@ public sealed record InvoiceContent(InvoiceBuyer Buyer, IReadOnlyList<InvoiceLin
 
 /// <param name="Sku">Null for the delivery.</param>
 /// <param name="Net">Without tax, after all discounts. Never negative, also not on an adjustment.</param>
-public sealed record InvoiceLine(string Name, string? Sku, decimal Quantity, decimal Net, decimal TaxRate, decimal Tax);
+public sealed record InvoiceLine(string Name, string? Sku, decimal Quantity, decimal Net, decimal TaxRate, decimal Tax, UnitOfMeasure Unit = UnitOfMeasure.Piece);

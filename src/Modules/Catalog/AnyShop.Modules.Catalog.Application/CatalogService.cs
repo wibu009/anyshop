@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using AnyShop.Common.Application.Data;
 using AnyShop.Common.Domain.Results;
+using AnyShop.Common.Domain;
 using AnyShop.Modules.Catalog.Application.ProductTypes;
 using AnyShop.Modules.Catalog.Application.Recipes;
 using AnyShop.Modules.Catalog.Contracts;
@@ -58,7 +59,7 @@ internal sealed class CatalogService(IProductRepository products, IReadDb db, Sa
     public async Task<IReadOnlyList<MenuProduct>> GetMenuAsync(CancellationToken ct)
     {
         // Anybody with a picture of a code can ask for it, so it reads only what the menu shows.
-        var products = await db.Query<Product>().Where(p => p.IsOnline && !p.Type.IsIngredient && p.Type.TrackingMode != TrackingMode.Serial && p.Variants.Any(v => !v.IsArchived))
+        var products = await db.Query<Product>().Where(p => p.IsOnline && !p.Type.IsIngredient && p.Type.TrackingMode != TrackingMode.Serial && p.Type.Unit == UnitOfMeasure.Piece && p.Variants.Any(v => !v.IsArchived))
             .OrderBy(p => p.Id).Take(MostOnMenu).Select(p => new { p.Id, p.Name, p.Description, p.ImageIds, p.CategoryId, p.ProductTypeId }).ToListAsync(ct);
         var ids = products.ConvertAll(p => p.Id);
         var variants = (await db.Query<Variant>().Where(v => ids.Contains(v.ProductId) && !v.IsArchived).OrderBy(v => v.Position)
@@ -114,7 +115,8 @@ internal sealed class CatalogService(IProductRepository products, IReadDb db, Sa
             type.TrackingMode == TrackingMode.Serial, v.IsArchived, v.Product.IsOnline)
         {
             HasStock = type.TrackingMode != TrackingMode.None, Extras = type.DescribeExtras(), IsIngredient = type.IsIngredient, Recipe = madeOf?.Of(v) ?? [],
-            ExtraRecipes = madeOf?.OfExtras(v) ?? new Dictionary<string, IReadOnlyList<IngredientInfo>>(), ProductId = v.Product.Id, Kind = type.Key, Weight = v.Weight, CounterPrice = sale.AtCounter(v.Price, type.Key, v.Product.Id), WebPrice = sale.InWebShop(v.Price, type.Key, v.Product.Id),
+            ExtraRecipes = madeOf?.OfExtras(v) ?? new Dictionary<string, IReadOnlyList<IngredientInfo>>(), ProductId = v.Product.Id, Kind = type.Key, Unit = type.Unit,
+            Weight = v.Weight ?? (type.Unit == UnitOfMeasure.Kilogram ? 1000 : null), CounterPrice = sale.AtCounter(v.Price, type.Key, v.Product.Id), WebPrice = sale.InWebShop(v.Price, type.Key, v.Product.Id),
         };
     }
 }

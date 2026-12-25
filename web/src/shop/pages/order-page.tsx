@@ -1,3 +1,4 @@
+import { formatQuantity } from '../../shared/lib/units'
 import { useEffect, useMemo, useState } from 'react'
 import { renderSVG } from 'uqr'
 import { NotFound } from './not-found'
@@ -8,7 +9,7 @@ import type { Stage, TrackedOrder } from '../types'
 import { useTitle } from '../use-title'
 import { api, ApiError } from '../../shared/api/client'
 import { useAction } from '../../shared/hooks/use-action'
-import { formatMoney, formatNumber, formatTime } from '../../shared/lib/format'
+import { formatMoney, formatTime } from '../../shared/lib/format'
 import { ErrorBox } from '../../shared/ui/error-box'
 import { t } from '../../shared/i18n/t'
 
@@ -151,7 +152,7 @@ export function OrderPage({ token }: { token: string }) {
             {order.lines.map((line, i) => (
               <li className="order-line" key={i}>
                 <span>
-                  {formatNumber(line.quantity)} × {line.productName}
+                  {formatQuantity(line.quantity, line.unit)} × {line.productName}
                   {(line.options || line.serial) && <small className="muted"> {[line.options, line.serial].filter(Boolean).join(', ')}</small>}
                   {line.note && <small className="muted"> “{line.note}”</small>}
                 </span>

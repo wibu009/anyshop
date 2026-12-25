@@ -641,6 +641,7 @@ internal sealed class ProductImporter(IProductRepository products, IProductTypeR
 
         var checks = new InputChecks();
         Quantity.Check(checks, quantity == 0 ? 1 : quantity, "stock");
+        checks.That(type.Unit != UnitOfMeasure.Piece || quantity is null || decimal.IsInteger(quantity.Value), "stock", "This is counted by pieces, so its stock is a whole number.");
         if (checks.Error is { } wrong)
         {
             work.Fail(line, ImportFields.Stock, wrong);

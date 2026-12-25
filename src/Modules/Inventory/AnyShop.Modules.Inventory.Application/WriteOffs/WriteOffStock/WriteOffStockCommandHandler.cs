@@ -38,6 +38,11 @@ internal sealed class WriteOffStockCommandHandler(
             return variants.Error;
         }
 
+        if (lines.Select(l => variants.Value[l.VariantId].CheckQuantity(l.Quantity)).FirstOrDefault(p => p is not null) is { } divided)
+        {
+            return divided;
+        }
+
         if (variants.Value.Values.FirstOrDefault(v => !v.HasStock) is { } made)
         {
             return StockErrors.HasNone(made.Label);

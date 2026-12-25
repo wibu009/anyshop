@@ -69,6 +69,12 @@ internal sealed class OfflineBooks(
             return variants.Error;
         }
 
+        // The till refuses it as well, so this never was a sale.
+        if (content.Lines!.Select(l => variants.Value[l.VariantId].CheckQuantity(l.Quantity)).FirstOrDefault(p => p is not null) is { } divided)
+        {
+            return divided;
+        }
+
         var units = await inventory.FindAnyUnitsAsync(till.LocationId,
             [.. content.Lines!.Where(l => l.Serial is not null).Select(l => new SerialNumber(l.VariantId, SerialNumber.Clean(l.Serial)))], ct);
         var problems = new List<string>();

@@ -30,6 +30,10 @@ public static class OrderSettings
     public static readonly ChoiceSetting ReceiptPaper = new("receipt-paper", Receipt, "Paper", "The width of the receipt paper.",
         "80 mm", ["58 mm", "80 mm", "A4"]);
 
+    public static readonly ChoiceSetting ScaleLabels = new("scale-labels", Selling, "Labels of a scale begin with",
+        "For labels with 13 digits: these two, five of the product, five for the grams, and one to check. The five digits are the barcode or the SKU of a product that is sold by the kilogram.",
+        ScaleLabel.Off, [ScaleLabel.Off, "20", "21", "22", "23", "24", "25", "26", "27", "28", "29"]);
+
     public static readonly NumberSetting OfflineHours = new("offline-hours", Selling, "Hours to sell without a connection",
         "How long a till may use its saved price list. Only tills that the owner has allowed can do it.", 24, 1, 168);
 
@@ -46,5 +50,5 @@ public static class OrderSettings
         "So much cheaper is a sale for every point that the customer uses. 0 means that nobody can use points yet.", 0, 0, 1_000_000_000);
 
     internal static readonly IReadOnlyList<SettingDefinition> All =
-        [OfflineHours, PricesIncludeTax, MaxDiscountPercent, DiscountReasonRequired, ReturnDays, ReceiptHeader, ReceiptFooter, ReceiptPaper, UsesTabs, Tables, AmountForPoint, PointWorth];
+        [ScaleLabels, OfflineHours, PricesIncludeTax, MaxDiscountPercent, DiscountReasonRequired, ReturnDays, ReceiptHeader, ReceiptFooter, ReceiptPaper, UsesTabs, Tables, AmountForPoint, PointWorth];
 }

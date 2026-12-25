@@ -1,3 +1,4 @@
+import { formatQuantity } from '../../shared/lib/units'
 import { useCallback, useEffect, useState } from 'react'
 import { Totals } from './cart-page'
 import { removeOrdered, toLines, useCart } from '../cart'
@@ -184,7 +185,7 @@ export function CheckoutPage() {
           <ul className="short-list">
             {quote?.lines.map((line, index) => (
               <li key={index}>
-                {line.quantity} × {line.productName}
+                {formatQuantity(line.quantity, line.unit)} × {line.productName}
                 {line.options && <span className="muted"> ({line.options})</span>}
                 {line.note && <span className="muted"> “{line.note}”</span>}
               </li>

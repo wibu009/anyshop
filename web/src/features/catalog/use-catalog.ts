@@ -1,3 +1,4 @@
+import type { Unit } from '../../shared/lib/units'
 import { useCallback } from 'react'
 import type { Product, ProductType, Variant } from './types'
 import { useLoad } from '../../shared/hooks/use-load'
@@ -8,6 +9,7 @@ export interface CatalogItem extends Variant {
   /** The product with its options, such as "Tee, M, Red". */
   name: string
   hasSerials: boolean
+  unit: Unit
   /** False for what is made when somebody orders it. */
   hasStock: boolean
   /** What a customer can choose for one piece. */
@@ -32,6 +34,7 @@ export function useCatalog() {
             product,
             name: [product.name, ...Object.values(variant.options)].join(', '),
             hasSerials: typeOf(types.data!, product)?.trackingMode === 'Serial',
+            unit: typeOf(types.data!, product)?.unit ?? 'Piece',
             hasStock: typeOf(types.data!, product)?.trackingMode !== 'None',
             extras: typeOf(types.data!, product)?.extras ?? [],
             isIngredient: typeOf(types.data!, product)?.isIngredient ?? false,

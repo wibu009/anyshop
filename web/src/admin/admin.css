@@ -186,7 +186,7 @@ dialog h2:first-child, dialog form > h2:first-child { margin-top: 0; }
 main .counter { display: grid; grid-template-columns: minmax(0, 1fr) minmax(20rem, 24rem); gap: 1.5rem; align-items: start; }
 .to-slip { display: none; }
 main .slip { position: sticky; top: 4.75rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--round); padding: 1.25rem; display: flex; flex-direction: column; max-height: calc(100dvh - 6.25rem); }
-.slip-scroll { overflow-y: auto; min-height: 5rem; margin-inline: -1.25rem; padding-inline: 1.25rem; scrollbar-width: thin; }
+.slip-scroll { overflow-y: auto; min-height: 7.5rem; margin-inline: -1.25rem; padding-inline: 1.25rem; scrollbar-width: thin; }
 
 .receipt { font-size: .85rem; background: #fff; color: #000; padding: .75rem; }
 .receipt .total { font-size: 1.1rem; }

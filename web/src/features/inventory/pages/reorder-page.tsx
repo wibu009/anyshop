@@ -1,3 +1,4 @@
+import { formatQuantity } from '../../../shared/lib/units'
 import { useState } from 'react'
 import type { Actor, Decimal } from '../../../shared/api/types'
 import { api } from '../../../shared/api/client'
@@ -47,7 +48,7 @@ export function ReorderPage() {
   // One block for each location, because the supplier has to know where to bring it.
   const list = locations
     .map((location) =>
-      [`${location}:`, ...accepted.filter((s) => s.location === location).map((s) => `${formatNumber(s.quantity)} × ${s.name} (${s.sku})`)].join('\n'),
+      [`${location}:`, ...accepted.filter((s) => s.location === location).map((s) => `${formatQuantity(s.quantity)} × ${s.name} (${s.sku})`)].join('\n'),
     )
     .join('\n\n')
   const row = (s: Suggestion) => (
@@ -59,11 +60,11 @@ export function ReorderPage() {
         </div>
       </td>
       <td className="number">
-        {formatNumber(s.onHand)}
+        {formatQuantity(s.onHand)}
         {s.reserved !== '0' && <div className="muted">{t('{reserved} reserved', { reserved: formatNumber(s.reserved) })}</div>}
       </td>
       <td className="number">
-        <strong>{formatNumber(s.quantity)}</strong>
+        <strong>{formatQuantity(s.quantity)}</strong>
       </td>
     </>
   )
@@ -162,7 +163,7 @@ export function ReorderPage() {
           <ul>
             {ordered.map((s) => (
               <li key={s.id}>
-                {formatNumber(s.quantity)} × {s.name} ({s.sku}), {s.location}, {s.orderedAt && formatTime(s.orderedAt)}
+                {formatQuantity(s.quantity)} × {s.name} ({s.sku}), {s.location}, {s.orderedAt && formatTime(s.orderedAt)}
               </li>
             ))}
           </ul>

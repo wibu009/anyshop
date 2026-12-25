@@ -1,3 +1,4 @@
+import { type Unit } from '../../shared/lib/units'
 import type { Actor, Decimal } from '../../shared/api/types'
 import type { OnlineOrder, RefundRequest } from '../online/types'
 import type { Discount } from '../../shared/lib/discount'
@@ -53,6 +54,8 @@ export interface Scan {
   productName: string
   serial: string | null
   needsSerial: boolean
+  /** Only from the label of a scale. */
+  quantity?: Decimal | null
 }
 
 export interface OrderSummary {
@@ -78,6 +81,7 @@ export interface OrderLine {
   sku: string
   serial: string | null
   quantity: Decimal
+  unit?: Unit
   unitPrice: Decimal
   discount: Decimal
   orderDiscount: Decimal

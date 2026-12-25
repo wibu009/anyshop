@@ -1,3 +1,4 @@
+import { formatQuantity } from '../../shared/lib/units'
 import { useEffect, useMemo, useState } from 'react'
 import { emptyCart, readCart, type Cart } from './cart'
 import { CartEditor } from './cart-editor'
@@ -203,12 +204,12 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
                   </label>
                   {row && (
                     <>
-                      <Field label={t('How many, up to {returnableQuantity}', { returnableQuantity: formatNumber(line.returnableQuantity) })}>
+                      <Field label={t('How many, up to {returnableQuantity}', { returnableQuantity: formatQuantity(line.returnableQuantity, line.unit) })}>
                         <input
                           value={row.quantity}
-                          inputMode="numeric"
+                          inputMode="decimal"
                           readOnly={line.serial !== null}
-                          onChange={(e) => change(line.id, { quantity: e.target.value })}
+                          onChange={(e) => change(line.id, { quantity: e.target.value.replace(',', '.') })}
                         />
                       </Field>
                       {catalog.find(line.variantId)?.hasStock === false ? <p className="muted">{t('Nobody sells it a second time, and its ingredients are gone.')}</p> : <Field label={t('Condition')}>

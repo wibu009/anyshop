@@ -49,6 +49,11 @@ internal sealed class SuggestReorderCommandHandler(
             return Error.InvalidField("suggestions", "A product is not bought in any more. Use only the IDs that you got.");
         }
 
+        if (inputs.Select(s => variants.Value[s.VariantId].CheckQuantity(s.Quantity)).FirstOrDefault(p => p is not null) is { } divided)
+        {
+            return divided;
+        }
+
         foreach (var old in (await suggestions.GetOpenAsync(ids, ct)).Where(o => inputs.Any(s => (s.VariantId, s.LocationId) == (o.VariantId, o.LocationId))))
         {
             old.Replace();

@@ -1,3 +1,5 @@
+import { AmountField } from '../components/amount-field'
+import { formatPrice } from '../../shared/lib/units'
 import { setQuantity, useCart, type CartItem } from '../cart'
 import { setCode, useCode } from '../code'
 import { GoesWith } from '../components/goes-with'
@@ -86,18 +88,12 @@ function Line({ item, line, quote }: { item: CartItem; line?: CartQuote['lines']
         <Link href={`/product/${item.slug}`}>{item.name}</Link>
         {item.options && <p className="muted">{item.options}</p>}
         {item.note && <p className="muted">“{item.note}”</p>}
-        {line && (line.productName ? <p>{formatMoney(line.unitPrice, quote!.currency)}</p> : <p className="error">{t('Not sold here any more')}</p>)}
+        {line && (line.productName ? <p>{formatPrice(line.unitPrice, line.unit, quote!.currency)}</p> : <p className="error">{t('Not sold here any more')}</p>)}
       </div>
       <div className="cart-amount">
         <label>
           <span className="hidden">{t('Quantity of {name}', { name })}</span>
-          <select value={item.quantity} onChange={(e) => setQuantity(item, Number(e.target.value))}>
-            {Array.from({ length: most }, (_, i) => (
-              <option key={i} value={i + 1}>
-                {i + 1}
-              </option>
-            ))}
-          </select>
+          <AmountField unit={line?.unit ?? item.unit} value={item.quantity} most={most} onChange={(quantity) => setQuantity(item, quantity)} />
         </label>
         <button type="button" className="plain" onClick={() => setQuantity(item, 0)} aria-label={t('Remove {name}', { name })}>
           {t('Remove')}
