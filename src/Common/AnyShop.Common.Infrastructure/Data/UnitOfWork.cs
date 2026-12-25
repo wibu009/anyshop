@@ -1,11 +1,12 @@
 using AnyShop.Common.Application.Data;
 using AnyShop.Common.Domain.Results;
+using AnyShop.Common.Infrastructure.Outbox;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
 namespace AnyShop.Common.Infrastructure.Data;
 
-internal sealed class UnitOfWork(AnyShopDbContext db, IEnumerable<ISaveStep> steps) : IUnitOfWork
+internal sealed class UnitOfWork(AnyShopDbContext db, IEnumerable<ISaveStep> steps, OutboxNews news, OutboxSignal signal) : IUnitOfWork
 {
     public async Task SaveChangesAsync(CancellationToken ct)
     {
@@ -17,6 +18,10 @@ internal sealed class UnitOfWork(AnyShopDbContext db, IEnumerable<ISaveStep> ste
         try
         {
             await db.SaveChangesAsync(ct);
+            if (db.Database.CurrentTransaction is null)
+            {
+                TellLanes();
+            }
         }
         catch (DbUpdateException e) when (e.InnerException is PostgresException
         {
@@ -41,12 +46,23 @@ internal sealed class UnitOfWork(AnyShopDbContext db, IEnumerable<ISaveStep> ste
         {
             // Disposing the transaction undoes what was saved so far. Forget the unsaved rest too.
             db.ChangeTracker.Clear();
+            news.Count = 0;
             return result;
         }
 
         await SaveChangesAsync(ct);
         // Past this point a client that hangs up must not leave the outcome half decided.
         await transaction.CommitAsync(CancellationToken.None);
+        TellLanes();
         return result;
+    }
+
+    private void TellLanes()
+    {
+        if (news.Count > 0)
+        {
+            signal.Ring(news.Count);
+            news.Count = 0;
+        }
     }
 }

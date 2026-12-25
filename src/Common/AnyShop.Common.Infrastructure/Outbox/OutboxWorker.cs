@@ -6,26 +6,27 @@ using Microsoft.Extensions.Logging;
 namespace AnyShop.Common.Infrastructure.Outbox;
 
 /// <summary>Works through the outbox for as long as the application runs.</summary>
-public sealed partial class OutboxWorker(IServiceScopeFactory scopes, ILogger<OutboxWorker> logger) : BackgroundService
+public sealed partial class OutboxWorker(IServiceScopeFactory scopes, OutboxOptions options, OutboxSignal signal, ILogger<OutboxWorker> logger) : BackgroundService
 {
-    private static readonly TimeSpan Pause = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan BetweenCleanings = TimeSpan.FromHours(1);
 
     /// <summary>One slow answer from outside must not hold up everything else.</summary>
-    private const int AtOnce = 4;
-
     protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
-        Task.WhenAll(Enumerable.Range(0, AtOnce).Select(_ => WorkAsync(stoppingToken)));
+        Task.WhenAll([
+            .. Enumerable.Range(0, options.Lanes).Select(_ => RepeatAsync(processor => processor.ProcessNextAsync(stoppingToken), signal.WaitAsync, stoppingToken)),
+            RepeatAsync(processor => processor.CleanAsync(stoppingToken), ct => Task.Delay(BetweenCleanings, ct), stoppingToken),
+        ]);
 
-    private async Task WorkAsync(CancellationToken stoppingToken)
+    /// <param name="work">Tells whether there can be more.</param>
+    private async Task RepeatAsync(Func<IOutboxProcessor, Task<bool>> work, Func<CancellationToken, Task> waitAsync, CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(Pause);
         try
         {
-            do
+            while (true)
             {
                 try
                 {
-                    while (await ProcessNextAsync(stoppingToken))
+                    while (await InScopeAsync(work))
                     {
                     }
                 }
@@ -34,8 +35,9 @@ public sealed partial class OutboxWorker(IServiceScopeFactory scopes, ILogger<Ou
                     // The database may be away for a moment. The work is saved there, so nothing is lost.
                     LogFailed(e);
                 }
+
+                await waitAsync(stoppingToken);
             }
-            while (await timer.WaitForNextTickAsync(stoppingToken));
         }
         catch (OperationCanceledException)
         {
@@ -43,10 +45,10 @@ public sealed partial class OutboxWorker(IServiceScopeFactory scopes, ILogger<Ou
         }
     }
 
-    private async Task<bool> ProcessNextAsync(CancellationToken ct)
+    private async Task<bool> InScopeAsync(Func<IOutboxProcessor, Task<bool>> work)
     {
         await using var scope = scopes.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<IOutboxProcessor>().ProcessNextAsync(ct);
+        return await work(scope.ServiceProvider.GetRequiredService<IOutboxProcessor>());
     }
 
     [LoggerMessage(LogLevel.Error, "The outbox could not be read and will be tried again")]

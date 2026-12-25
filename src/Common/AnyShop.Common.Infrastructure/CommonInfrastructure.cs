@@ -16,7 +16,7 @@ public static class CommonInfrastructure
     /// <param name="secretKey">What opens the secrets in the database. Without it, none can be saved.</param>
     /// <param name="mappings">Assemblies with the entity configurations of the modules.</param>
     public static IServiceCollection AddCommonInfrastructure(
-        this IServiceCollection services, Action<DbContextOptionsBuilder> configureDatabase, Action<DbContextOptionsBuilder> configureSide, string? secretKey, params Assembly[] mappings)
+        this IServiceCollection services, Action<DbContextOptionsBuilder> configureDatabase, Action<DbContextOptionsBuilder> configureSide, string? secretKey, OutboxOptions outbox, params Assembly[] mappings)
     {
         services.AddSingleton(new ModuleAssemblies([typeof(CommonInfrastructure).Assembly, .. mappings]));
         services.AddDbContext<AnyShopDbContext>(configureDatabase);
@@ -28,6 +28,9 @@ public static class CommonInfrastructure
         services.AddServerKeys(secrets);
         services.AddSingleton(provider => new SideConnections(configureSide, provider.GetRequiredService<ModuleAssemblies>()));
         services.AddSingleton<ITemporaryNotes, TemporaryNotes>();
+        services.AddSingleton(outbox);
+        services.AddSingleton<OutboxSignal>();
+        services.AddScoped<OutboxNews>();
         services.AddScoped<IOutbox, Outbox.Outbox>();
         services.AddScoped<IOutboxProcessor, OutboxProcessor>();
         services.AddHostedService<OutboxWorker>();
