@@ -49,7 +49,7 @@ function RecipeEditor({ name, target, saved, ingredients, others, onSaved }: {
       onSubmit={(e) => {
         e.preventDefault()
         void run(async () => {
-          await api.put('/recipes', { ...target, items: rows.map(({ ingredientId, amount }) => ({ ingredientId, amount })) })
+          await api.put('/recipes', { ...target, items: rows.map(({ ingredientId, amount }) => ({ ingredientId, amount: readQuantity(amount) })) })
           setIsSaved(true)
           await onSaved()
         })
