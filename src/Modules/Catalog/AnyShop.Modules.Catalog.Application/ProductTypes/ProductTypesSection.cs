@@ -318,6 +318,11 @@ internal sealed class ProductTypesSection(IProductTypeRepository types, IProduct
                 problems.Add(new ConfigurationProblem(Name, type.Key, "trackingMode",
                     $"Products of \"{type.Name}\" were sold without stock already, so they cannot get one now. Make a new product type for goods with stock."));
             }
+            else if (await saleHistory.IsOnTabAsync(variants, ct))
+            {
+                problems.Add(new ConfigurationProblem(Name, type.Key, "trackingMode",
+                    $"A table ordered products of \"{type.Name}\" and has not paid yet. Change the way they are counted after that."));
+            }
         }
 
         foreach (var (index, attribute) in definition.Attributes.Index())

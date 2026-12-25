@@ -3879,6 +3879,12 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("character varying(40)")
                         .HasColumnName("name");
 
+                    b.Property<string>("NameKey")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("name_key");
+
                     b.Property<DateTimeOffset>("OpenedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("opened_at");
@@ -3886,8 +3892,9 @@ namespace AnyShop.Api.Migrations
                     b.HasKey("Id")
                         .HasName("pk_tabs");
 
-                    b.HasIndex("LocationId")
-                        .HasDatabaseName("ix_tabs_location_id")
+                    b.HasIndex("LocationId", "NameKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_tabs_location_id_name_key")
                         .HasFilter("closed_at IS NULL");
 
                     b.ToTable("tabs", (string)null);
@@ -3972,6 +3979,68 @@ namespace AnyShop.Api.Migrations
                         .HasDatabaseName("ix_tab_lines_tab_id");
 
                     b.ToTable("tab_lines", (string)null);
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Tabs.TabRemoval", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(28, 4)
+                        .HasColumnType("numeric(28,4)")
+                        .HasColumnName("amount");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("LineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("line_id");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(28, 4)
+                        .HasColumnType("numeric(28,4)")
+                        .HasColumnName("quantity");
+
+                    b.Property<Guid>("TabId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tab_id");
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Actor", "AnyShop.Modules.Orders.Domain.Tabs.TabRemoval.Actor#Actor", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<Guid>("Id")
+                                .HasColumnType("uuid")
+                                .HasColumnName("actor_id");
+
+                            b1.Property<Guid?>("OnBehalfOfId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("actor_on_behalf_of_id");
+
+                            b1.Property<string>("Type")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("actor_type");
+                        });
+
+                    b.HasKey("Id")
+                        .HasName("pk_tab_removals");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("ix_tab_removals_created_at");
+
+                    b.HasIndex("LineId")
+                        .HasDatabaseName("ix_tab_removals_line_id");
+
+                    b.HasIndex("TabId")
+                        .HasDatabaseName("ix_tab_removals_tab_id");
+
+                    b.ToTable("tab_removals", (string)null);
                 });
 
             modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Tabs.TabRound", b =>
@@ -5514,6 +5583,23 @@ namespace AnyShop.Api.Migrations
                         .HasConstraintName("fk_tab_lines_tabs_tab_id");
                 });
 
+            modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Tabs.TabRemoval", b =>
+                {
+                    b.HasOne("AnyShop.Modules.Orders.Domain.Tabs.TabLine", null)
+                        .WithMany()
+                        .HasForeignKey("LineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_tab_removals_tab_lines_line_id");
+
+                    b.HasOne("AnyShop.Modules.Orders.Domain.Tabs.Tab", null)
+                        .WithMany("Removals")
+                        .HasForeignKey("TabId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_tab_removals_tabs_tab_id");
+                });
+
             modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Tabs.TabRound", b =>
                 {
                     b.HasOne("AnyShop.Modules.Orders.Domain.Tabs.Tab", null)
@@ -5679,6 +5765,8 @@ namespace AnyShop.Api.Migrations
             modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Tabs.Tab", b =>
                 {
                     b.Navigation("Lines");
+
+                    b.Navigation("Removals");
 
                     b.Navigation("Rounds");
                 });

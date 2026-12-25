@@ -9,7 +9,9 @@ using AnyShop.Modules.Catalog.Contracts;
 using AnyShop.Modules.Configuration.Contracts;
 using AnyShop.Modules.Inventory.Contracts;
 using AnyShop.Modules.Orders.Application.CounterSales;
+using AnyShop.Modules.Orders.Application.Rules;
 using AnyShop.Modules.Orders.Domain.Pricing;
+using AnyShop.Modules.Orders.Domain.Rules;
 using AnyShop.Modules.Orders.Domain.Tabs;
 
 namespace AnyShop.Modules.Orders.Application.Tabs;
@@ -18,9 +20,10 @@ namespace AnyShop.Modules.Orders.Application.Tabs;
 /// <param name="Id">Of this round, chosen by the client, so sending it again adds nothing.</param>
 /// <param name="TabId">Also chosen by the client. An unknown one opens a tab.</param>
 /// <param name="Name">For a new tab, for example "Table 4".</param>
+/// <param name="ConfirmedRules">What the rules of the shop ask for, such as the age. Nobody is asked again at the payment.</param>
 /// <param name="Lines">Discounts come when the guests pay.</param>
 [Requires(Permission.Sell)]
-public sealed record AddToTabCommand(Guid Id, Guid TabId, Guid LocationId, string? Name, List<SaleLine>? Lines) : ICommand<SaveOutcome>, ITransactionalCommand
+public sealed record AddToTabCommand(Guid Id, Guid TabId, Guid LocationId, string? Name, List<SaleLine>? Lines, List<ConfirmedRule>? ConfirmedRules = null) : ICommand<SaveOutcome>, ITransactionalCommand
 {
     string ITransactionalCommand.LockKey => $"tab:{TabId}";
 }
@@ -37,7 +40,7 @@ internal sealed class AddToTabCommandValidator(Currency currency) : IValidator<A
 }
 
 internal sealed class AddToTabCommandHandler(
-    ITabRepository tabs, ICatalog catalog, IInventory inventory, ISettings settings, IUnitOfWork unitOfWork, ICurrentAccess access, ICurrentActor actor, TimeProvider clock)
+    ITabRepository tabs, ICatalog catalog, IInventory inventory, ISettings settings, ShopRules rules, IUnitOfWork unitOfWork, ICurrentAccess access, ICurrentActor actor, TimeProvider clock)
     : ICommandHandler<AddToTabCommand, SaveOutcome>
 {
     public async Task<Result<SaveOutcome>> HandleAsync(AddToTabCommand command, CancellationToken ct)
@@ -97,7 +100,7 @@ internal sealed class AddToTabCommandHandler(
             return variants.Error;
         }
 
-        var lines = new List<TabLine>();
+        var items = new List<PricedItem>();
         foreach (var line in sale.Lines)
         {
             var variant = variants.Value[line.VariantId];
@@ -113,10 +116,18 @@ internal sealed class AddToTabCommandHandler(
                 return unclear;
             }
 
-            lines.Add(TabLine.Create(item));
+            items.Add(item);
         }
 
-        var added = tab.Add(TabRound.Create(command.Id, actor.Get(), fingerprint, now), lines);
+        // What the shop does not sell now is refused now, and not when the guests want to pay.
+        var (_, outcome) = await rules.ApplyAsync(items, variants.Value, RulePlace.Counter, coupon: null, ct);
+        var allowed = ShopRules.Check(outcome, command.ConfirmedRules);
+        if (!allowed.IsSuccess)
+        {
+            return allowed.Error;
+        }
+
+        var added = tab.Add(TabRound.Create(command.Id, actor.Get(), fingerprint, now), items.ConvertAll(TabLine.Create));
         return added.IsSuccess ? SaveOutcome.Created : added.Error;
     }
 }

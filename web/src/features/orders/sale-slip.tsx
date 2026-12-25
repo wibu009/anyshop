@@ -29,6 +29,8 @@ interface Props extends CartProps {
   isPaidLater?: boolean
   /** What a table ordered before. It is paid now, or gets more. */
   tab?: ReactNode
+  /** The table that pays now. */
+  payingTable?: string
   /** The button that writes something down for a table. Nobody pays then. */
   writeDown?: ReactNode
   /** Something to say above the button. */
@@ -36,7 +38,7 @@ interface Props extends CartProps {
 }
 
 /** The right side of the counter: the cart, the total and the payment. The button always stays on the screen. */
-export function SaleSlip({ quote, confirmed, onConfirm, error, payment, refusal, account, isReady, done, buyer, code, isPaidLater, tab, writeDown, children, ...cart }: Props) {
+export function SaleSlip({ quote, confirmed, onConfirm, error, payment, refusal, account, isReady, done, buyer, code, isPaidLater, tab, payingTable, writeDown, children, ...cart }: Props) {
   const slip = useRef<HTMLElement>(null)
   const count = cart.cart.lines.length
   return (
@@ -53,14 +55,14 @@ export function SaleSlip({ quote, confirmed, onConfirm, error, payment, refusal,
         {tab}
         {/* A table gets its discount when it pays. */}
         <CartLines {...cart} quote={quote} hasDiscounts={!writeDown} />
-        {tab && !writeDown && quote && <SaleDiscount {...cart} quote={quote} />}
+        {payingTable && <SaleDiscount {...cart} quote={quote} />}
       </div>
       <ErrorBox error={error} />
       <div className="slip-pay">
         {quote && <SaleRules rules={quote.rules} currency={quote.currency} confirmed={confirmed} onConfirm={onConfirm} />}
         <p className="total">{t('Total: {part}', { part: quote ? formatMoney(quote.total, quote.currency) : '—' })}</p>
-        {(count > 0 || quote) && !writeDown && code}
-        {(count > 0 || quote) && !writeDown && buyer}
+        {(count > 0 || payingTable) && !writeDown && code}
+        {(count > 0 || payingTable) && !writeDown && buyer}
         {quote && !writeDown && !isPaidLater && <CounterPayment payment={payment} currency={quote.currency} error={refusal} account={account} />}
         {children}
         {writeDown ?? <button className="pay" disabled={!isReady || !payment.isReady || (quote && !isAllowed(quote.rules, confirmed))}>
@@ -69,10 +71,10 @@ export function SaleSlip({ quote, confirmed, onConfirm, error, payment, refusal,
       </div>
     </aside>
       {/* On a small screen, the cart is below the products. */}
-      {count > 0 && (
+      {(count > 0 || payingTable) && (
         <button type="button" className="to-slip" onClick={() => slip.current?.scrollIntoView({ behavior: 'smooth' })}>
           <span>
-            {count} {count === 1 ? t('product') : t('products')}
+            {count === 0 ? payingTable : <>{count} {count === 1 ? t('product') : t('products')}</>}
           </span>
           <strong>{quote ? formatMoney(quote.total, quote.currency) : '…'}</strong>
           <span>{t('To the cart')}</span>

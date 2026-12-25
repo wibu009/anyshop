@@ -14,6 +14,7 @@ public sealed class Tab
 
     private readonly List<TabRound> _rounds = [];
     private readonly List<TabLine> _lines = [];
+    private readonly List<TabRemoval> _removals = [];
 
     private Tab()
     {
@@ -25,13 +26,21 @@ public sealed class Tab
 
     /// <summary>For example "Table 4". Only one open tab at a location has it.</summary>
     public string Name { get; private set; } = null!;
+
+    /// <summary>Tells names apart, in any letter case and however the letters were typed.</summary>
+    public string NameKey { get; private set; } = null!;
     public DateTimeOffset OpenedAt { get; private set; }
     public DateTimeOffset? ClosedAt { get; private set; }
     public IReadOnlyCollection<TabRound> Rounds => _rounds;
     public IReadOnlyCollection<TabLine> Lines => _lines;
 
+    /// <summary>What came off without being paid.</summary>
+    public IReadOnlyCollection<TabRemoval> Removals => _removals;
+
+    public static string KeyOf(string name) => name.Trim().Normalize().ToLowerInvariant();
+
     public static Tab Open(Guid id, Guid locationId, string name, DateTimeOffset now) =>
-        new() { Id = id, LocationId = locationId, Name = name, OpenedAt = now };
+        new() { Id = id, LocationId = locationId, Name = name, NameKey = KeyOf(name), OpenedAt = now };
 
     public Result Add(TabRound round, IReadOnlyList<TabLine> lines)
     {
@@ -52,11 +61,11 @@ public sealed class Tab
     }
 
     /// <summary>For guests who move to another table.</summary>
-    public void Rename(string name) => Name = name;
+    public void Rename(string name) => (Name, NameKey) = (name, KeyOf(name));
 
     /// <summary>Takes something off, because it was a mistake or never came.</summary>
     /// <param name="open">How much of it the person saw. Otherwise two people could take it off twice.</param>
-    public Result<TabLine> Cancel(Guid lineId, decimal quantity, decimal open, DateTimeOffset now)
+    public Result<TabLine> Cancel(Guid lineId, decimal quantity, decimal open, Actor actor, DateTimeOffset now)
     {
         if (_lines.SingleOrDefault(l => l.Id == lineId) is not { } line || line.Open != open || quantity > open)
         {
@@ -64,6 +73,7 @@ public sealed class Tab
         }
 
         line.Cancel(quantity);
+        _removals.Add(TabRemoval.Create(line, quantity, actor, now));
         CloseIfDone(now);
         return line;
     }
@@ -79,12 +89,12 @@ public sealed class Tab
         CloseIfDone(now);
     }
 
-    /// <summary>A note can say something personal (rule 10.7). What is not paid yet still needs its note.</summary>
-    public void ForgetNotes()
+    /// <summary>Some people write the name of a guest here (rule 10.7). While guests sit there, the counter needs it.</summary>
+    public void ForgetName()
     {
-        foreach (var line in _lines.Where(l => l.Open == 0))
+        if (ClosedAt is not null)
         {
-            line.ForgetNote();
+            Rename("Removed");
         }
     }
 

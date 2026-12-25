@@ -1,3 +1,4 @@
+using AnyShop.Modules.Identity.Application.Staff.GetAccountWork;
 using System.Net;
 using AnyShop.Common.Application.Access;
 using AnyShop.IntegrationTests.Abstractions;
@@ -54,8 +55,9 @@ public sealed class TabTests : IAsyncLifetime
         await OrderAsync(Guid.NewGuid(), "Table 4", Coffee());
 
         await _shop.Owner.ConfirmAsync();
-        Assert.Equal(HttpStatusCode.OK, (await _shop.PostAsync($"/api/online-orders/{id}/remove-contact", new { })).Status);
         Assert.Equal(0, await _shop.CountAsync("tab_lines", $"note IS NOT NULL AND tab_id = '{table}'"));
+        Assert.Equal(HttpStatusCode.OK, (await _shop.PostAsync($"/api/online-orders/{id}/remove-contact", new { })).Status);
+        Assert.Equal(("Removed", null), ((await _shop.GetOrderAsync(id)).Table, (await _shop.GetOrderAsync(id)).Lines[0].Note));
         await _shop.CheckBooksAsync();
     }
 
@@ -116,7 +118,74 @@ public sealed class TabTests : IAsyncLifetime
         Assert.Equal("tab_changed", (await PayAsync(Guid.NewGuid(), table, 60_000, new { variantId = _tea, quantity = 2, tabLineId = line })).ErrorCode);
         Assert.Equal(HttpStatusCode.NoContent, (await CancelAsync(1, 1)).Status);
         Assert.Empty(await TabsAsync());
-        Assert.Equal(2, await _shop.CountAsync("audit_entries", "action = 'tab.line_cancelled' AND summary LIKE '%Milk tea%Table 2%Too sweet%'"));
+        Assert.Equal(2, await _shop.CountAsync("audit_entries", "action = 'tab.line_cancelled' AND summary LIKE '%1 × \"Milk tea, Sugar: Less\" for 30000%Too sweet%'"));
+        await _shop.CheckBooksAsync();
+
+        // The page about the account and the message about unusual work count it.
+        var me = (await _shop.GetAsync<System.Text.Json.JsonElement>("/api/auth/me")).GetProperty("id").GetGuid();
+        var work = await _shop.GetAsync<AccountWorkResponse>($"/api/accounts/{me}/work?days=1");
+        Assert.Equal((2, 60_000m), work.Figures.Where(f => f.Name == "Taken off tabs").Select(f => (f.Count, f.Amount)).Single());
+
+        // While the shop is stopped, nobody hides cash this way.
+        await OrderAsync(Guid.NewGuid(), "Table 3", Tea(1));
+        await _shop.Owner.SendAsync(HttpMethod.Post, "/api/security/stop");
+        var open = (await TabsAsync()).Single();
+        Assert.Equal(HttpStatusCode.Conflict, (await _shop.PostAsync($"/api/tabs/{open.Id}/cancel-line", new { lineId = open.Lines[0].Id, quantity = 1, open = 1, reason = "Mistake" })).Status);
+    }
+
+    /// <summary>"No beer after 22:00" is about ordering. Whoever has the beer must be able to pay for it.</summary>
+    [Fact]
+    public async Task Rules_that_refuse_count_when_the_table_orders()
+    {
+        var (table, beer) = (Guid.NewGuid(), await _shop.AddBookAsync(price: 20_000, stock: 9));
+        object Beer() => new { variantId = beer, quantity = 1 };
+        await _shop.Owner.PublishAsync(new Change("rules", "age", new { name = "Age", then = new { @do = "confirm", text = "Is the guest 18?" } }));
+        Assert.Equal("rule_confirmation", (await RoundAsync(Guid.NewGuid(), table, "Table 5", Beer())).ErrorCode);
+        var confirmed = await _shop.PostAsync("/api/tabs/rounds", new
+        {
+            id = Guid.NewGuid(), tabId = table, locationId = _shop.LocationId, name = "Table 5", lines = new[] { Beer() }, confirmedRules = new[] { new { key = "age", text = "Is the guest 18?" } },
+        });
+        Assert.True(confirmed.Status == HttpStatusCode.NoContent, confirmed.Body);
+        await _shop.Owner.PublishAsync(new Change("rules", "age", new { name = "Age", then = new { @do = "refuse", text = "Not now." } }),
+            new Change("rules", "ten", new { name = "Ten", then = new { @do = "percent", percent = 10 } }));
+        Assert.Equal("rule_refused", (await RoundAsync(Guid.NewGuid(), table, "Table 5", Beer())).ErrorCode);
+
+        var tab = Assert.Single(await TabsAsync());
+        var paid = await PayAsync(Guid.NewGuid(), table, 18_000, All(tab));
+        Assert.True(paid.Status == HttpStatusCode.Created, paid.Body);
+        await _shop.CheckBooksAsync();
+    }
+
+    /// <summary>A refused payment changes nothing, and a tab can be paid like any other sale.</summary>
+    [Fact]
+    public async Task A_payment_that_fails_leaves_the_tab_open()
+    {
+        var (table, water) = (Guid.NewGuid(), await _shop.AddBookAsync(price: 10_000, stock: 1));
+        await OrderAsync(table, "BÀN Đ", new { variantId = water, quantity = 1 }, Tea(1, "topping/pearls"));
+        Assert.Equal("tab_name_taken", (await RoundAsync(Guid.NewGuid(), Guid.NewGuid(), "bàn đ".Normalize(System.Text.NormalizationForm.FormD), Tea(1))).ErrorCode);
+        await _shop.SellOkAsync(water, total: 10_000);
+        var tab = Assert.Single(await TabsAsync());
+        Assert.Equal(HttpStatusCode.Conflict, (await PayAsync(Guid.NewGuid(), table, 45_000, All(tab))).Status);
+        Assert.Equal([1m, 1m], (await TabsAsync()).Single().Lines.Select(l => l.Open));
+
+        // The type cannot begin to count its products while a table has one.
+        var draft = await _shop.Owner.CreateDraftAsync(new Change("productTypes", "tea-none", new { name = "Tea", trackingMode = "Serial", attributes = Array.Empty<object>() }));
+        Assert.Contains(draft.Problems, p => p.Message.Contains("has not paid yet", StringComparison.Ordinal));
+        // Neither can a location close.
+        var garden = await _shop.AddLocationAsync();
+        Assert.Equal(HttpStatusCode.NoContent, (await _shop.PostAsync("/api/tabs/rounds", new { id = Guid.NewGuid(), tabId = Guid.NewGuid(), locationId = garden, name = "BÀN Đ", lines = new[] { Tea(1) } })).Status);
+        Assert.Contains("have not paid yet", (await _shop.PostAsync($"/api/locations/{garden}/close", new { })).Body);
+
+        await _shop.ReceiveAsync(water, 1, 5_000);
+        var id = Guid.NewGuid();
+        var paid = await _shop.PostAsync("/api/counter-sales", new
+        {
+            id, tabId = table, locationId = _shop.LocationId, expectedTotal = 36_000, lines = All(tab), discount = new { percent = "20" }, discountReason = "Regular",
+        });
+        Assert.True(paid.Status == HttpStatusCode.Created, paid.Body);
+        var back = (await _shop.ReturnPartAsync(await _shop.GetOrderAsync(id), 1)).Read<OrderResponse>();
+        Assert.Equal(8_000, back.Refunds.Sum(r => r.Amount));
+        await _shop.CheckBooksAsync();
     }
 
     [Fact]
@@ -136,8 +205,9 @@ public sealed class TabTests : IAsyncLifetime
         object Line(Guid tabLineId, decimal quantity = 1) => new { variantId = _tea, quantity, tabLineId };
         // The line of another table, a line without its table, twice the same line, and in an exchange.
         Assert.Equal("tab_changed", (await PayAsync(Guid.NewGuid(), table, 30_000, Line(b))).ErrorCode);
-        Assert.Equal("not_found", (await PayAsync(Guid.NewGuid(), null, 30_000, Line(a))).ErrorCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await PayAsync(Guid.NewGuid(), null, 30_000, Line(a))).Status);
         Assert.Equal(HttpStatusCode.BadRequest, (await PayAsync(Guid.NewGuid(), table, 60_000, Line(a), Line(a))).Status);
+        Assert.Equal(HttpStatusCode.BadRequest, (await PayAsync(Guid.NewGuid(), table, 30_000, Tea(1))).Status);
         var order = await _shop.SellOkAsync(await _shop.AddCoffeeAsync(), total: 30_000);
         Assert.Equal("not_found", (await _shop.PostAsync("/api/exchanges", new
         {

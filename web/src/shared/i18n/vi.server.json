@@ -1667,5 +1667,8 @@
   "Tables pay at the end": "Khách trả tiền khi về",
   "For a café: the counter writes down what a table orders, and the guests pay when they leave.": "Dành cho quán: quầy ghi món theo bàn, khách trả tiền khi về.",
   "Tables": "Bàn",
-  "Their names with commas between them, such as 1, 2, 3, Terrace. Somebody can always type another name.": "Tên các bàn, cách nhau bằng dấu phẩy, ví dụ 1, 2, 3, Sân thượng. Lúc bán vẫn gõ được tên khác."
+  "Their names with commas between them, such as 1, 2, 3, Terrace. Somebody can always type another name.": "Tên các bàn, cách nhau bằng dấu phẩy, ví dụ 1, 2, 3, Sân thượng. Lúc bán vẫn gõ được tên khác.",
+  "{0} took things off tabs {1} times in the last 24 hours, {2} together. The shop sells about {3} on an average day. Maybe somebody else uses this account: look at what it did. The page \"Staff\" leads there, and the page \"Security\" for your own account.": "{0} đã bớt món khỏi bàn {1} lần trong 24 giờ qua, tổng cộng {2}. Cửa hàng bán khoảng {3} mỗi ngày. Có thể người khác đang dùng tài khoản này: hãy xem nó đã làm gì. Trang \"Nhân viên\" dẫn đến đó, còn tài khoản của bạn thì ở trang \"Bảo mật\".",
+  "A sale for a table needs something from its tab.": "Đơn của bàn phải có món mà bàn đã gọi.",
+  "A table ordered products of \"{0}\" and has not paid yet. Change the way they are counted after that.": "Có bàn đã gọi sản phẩm thuộc \"{0}\" mà chưa trả tiền. Hãy đổi cách đếm sau khi họ trả."
 }

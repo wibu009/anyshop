@@ -29,6 +29,9 @@ public sealed record RuleOutcome(IReadOnlyList<decimal> Discounts, IReadOnlyList
 
     public ShopRule? Refusal => Applied.FirstOrDefault(a => a.Rule.Then.Do == RuleAction.Refuse)?.Rule;
 
+    /// <summary>For something that is allowed already: only what makes it cheaper, and what to say.</summary>
+    public RuleOutcome WithoutQuestions() => this with { Applied = [.. Applied.Where(a => a.Rule.Then.Do is not (RuleAction.Refuse or RuleAction.Confirm))] };
+
     public IEnumerable<ShopRule> ToConfirm => Applied.Where(a => a.Rule.Then.Do == RuleAction.Confirm).Select(a => a.Rule);
 }
 

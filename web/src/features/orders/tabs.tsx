@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { SaleLine } from './types'
 import type { Setting } from '../configuration/types'
 import { Sign } from '../../admin/sign'
@@ -32,7 +32,8 @@ export interface Tab {
   lines: TabLine[]
 }
 
-const isSame = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+const keyOf = (name: string) => name.trim().normalize().toLowerCase()
+const isSame = (a: string, b: string) => keyOf(a) === keyOf(b)
 
 /** The tables of the shop with what is open at them. Other counters change them too, so it looks again now and then. */
 export function useTabs(locationId: string) {
@@ -41,22 +42,33 @@ export function useTabs(locationId: string) {
   const isOn = valueOf('uses-tabs') === true
   const [tabs, setTabs] = useState<Tab[]>([])
   const [error, setError] = useState<unknown>()
+  const latest = useRef(0)
   const reload = useCallback(async () => {
-    if (!isOn || !locationId) return setTabs([])
+    // An answer that arrives late must not bring back an older state, or the tables of another location.
+    const turn = ++latest.current
+    if (!locationId) return setTabs([])
     try {
-      setTabs(await api.get<Tab[]>(`/tabs?locationId=${locationId}`))
+      const answer = await api.get<Tab[]>(`/tabs?locationId=${locationId}`)
+      if (turn !== latest.current) return
+      setTabs(answer)
       setError(undefined)
     } catch (e) {
-      setError(e)
+      if (turn === latest.current) setError(e)
     }
-  }, [isOn, locationId])
+  }, [locationId])
   useEffect(() => {
+    setTabs([])
     void reload()
+  }, [reload])
+  // Tabs that were open when somebody turned it off can still be paid. A shop that never used it does not ask again.
+  const isUsed = isOn || tabs.length > 0
+  useEffect(() => {
+    if (!isUsed) return
     const timer = setInterval(() => document.visibilityState === 'visible' && void reload(), 15_000)
     return () => clearInterval(timer)
-  }, [reload])
-  const names = String(valueOf('tables') ?? '').split(',').map((name) => name.trim()).filter(Boolean)
-  return { isOn, tabs, names, error, reload, find: (name: string) => tabs.find((tab) => isSame(tab.name, name)) }
+  }, [reload, isUsed])
+  const names = String((isOn && valueOf('tables')) || '').split(',').map((name) => name.trim()).filter(Boolean)
+  return { isOn, isUsed, tabs, names, error, reload, find: (name: string) => tabs.find((tab) => isSame(tab.name, name)) }
 }
 
 export type Tabs = ReturnType<typeof useTabs>
@@ -92,7 +104,7 @@ export function TabBar({ tabs, table, onChoose }: { tabs: Tabs; table?: string; 
           </button>
         )
       })}
-      <span className="table-other">
+      {tabs.isOn && <span className="table-other">
         <input
           value={other}
           maxLength={40}
@@ -108,16 +120,19 @@ export function TabBar({ tabs, table, onChoose }: { tabs: Tabs; table?: string; 
         <button type="button" className="secondary" disabled={!other.trim()} onClick={choose}>
           {t('Choose')}
         </button>
-      </span>
+      </span>}
       <ErrorBox error={tabs.error} />
     </div>
   )
 }
 
-/** How much of each line the guests pay now. Everything, unless somebody pays alone. */
-export type Paying = Record<string, number>
+/**
+ * How much of each line the guests pay now. Undefined means everything. Once somebody pays alone, what another counter adds
+ * in the meantime is not on their bill.
+ */
+export type Paying = Record<string, number> | undefined
 
-const payOf = (line: TabLine, paying: Paying) => Math.min(paying[line.id] ?? Number(line.open), Number(line.open))
+const payOf = (line: TabLine, paying: Paying) => (paying ? Math.min(paying[line.id] ?? 0, Number(line.open)) : Number(line.open))
 
 export const readTab = (tab: Tab, paying: Paying): SaleLine[] =>
   openLines(tab).filter((l) => payOf(l, paying) > 0).map((l) => ({ variantId: l.variantId, quantity: String(payOf(l, paying)), tabLineId: l.id }))
@@ -138,7 +153,7 @@ export function TabLines({ tab, paying, onPaying, isAdding, onChanged, onMoved }
   const [reason, setReason] = useState('')
   const [newName, setNewName] = useState<string>()
   const { busy, error, run } = useAction()
-  const change = (line: TabLine, by: number) => onPaying({ ...paying, [line.id]: Math.max(0, Math.min(Number(line.open), payOf(line, paying) + by)) })
+  const change = (line: TabLine, by: number) => onPaying({ ...Object.fromEntries(openLines(tab).map((l) => [l.id, payOf(l, paying)])), [line.id]: Math.max(0, Math.min(Number(line.open), payOf(line, paying) + by)) })
   const move = () =>
     void run(async () => {
       await api.post(`/tabs/${tab.id}/name`, { name: newName })
@@ -174,8 +189,10 @@ export function TabLines({ tab, paying, onPaying, isAdding, onChanged, onMoved }
         )}
       </div>
       <ul className="cart-lines" aria-label={t('Ordered by {name}', { name: tab.name })}>
-        {openLines(tab).map((line) => {
-          const name = [line.productName, line.options].filter(Boolean).join(', ')
+        {openLines(tab).map((line, index, all) => {
+          const plain = [line.productName, line.options].filter(Boolean).join(', ')
+          // Two equal teas need two names, or nobody who listens to the page knows which one a button belongs to.
+          const name = all.filter((l) => l.productName === line.productName && l.options === line.options).length > 1 ? `${plain}, ${index + 1}` : plain
           return (
             <li key={line.id}>
               <span className="letters" aria-hidden="true">{formatNumber(line.open)}×</span>

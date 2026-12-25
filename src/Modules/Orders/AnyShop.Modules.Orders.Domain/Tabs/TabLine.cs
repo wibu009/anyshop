@@ -47,9 +47,18 @@ public sealed class TabLine
 
     internal void Join(TabRound round, int position) => (TabId, RoundId, Position) = (round.TabId, round.Id, position);
 
-    internal void Cancel(decimal quantity) => Cancelled += quantity;
+    internal void Cancel(decimal quantity)
+    {
+        Cancelled += quantity;
+        ForgetNoteIfDone();
+    }
 
-    internal void Pay(decimal quantity) => Paid += quantity;
+    internal void Pay(decimal quantity)
+    {
+        Paid += quantity;
+        ForgetNoteIfDone();
+    }
 
-    internal void ForgetNote() => Note = null;
+    /// <summary>It can say something personal (rule 10.7), and an order that was paid has a copy.</summary>
+    private void ForgetNoteIfDone() => Note = Open == 0 ? null : Note;
 }

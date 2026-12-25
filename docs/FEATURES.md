@@ -13,7 +13,7 @@ This is the full picture, not a to-do list for one release. The [roadmap](ROADMA
 | Stock | Receive, issue, count, reserve, damaged goods, several locations, transfers | Serials, batches, low-stock alerts | |
 | Purchasing | Suppliers, goods receipts, supplier debt, supplier returns | | |
 | Orders | Create, cancel, return, refund | Exchanges, deposits, split orders, quotes | |
-| Counter sales | Scan, receipt, open and close shift, cash count, bank transfer QR, split payments, sales on hold | Offline sales | |
+| Counter sales | Scan, receipt, open and close shift, cash count, bank transfer QR, split payments, sales on hold | Offline sales, tables that pay at the end | |
 | Web shop | Search, filter, cart, guest checkout, order tracking, orders by phone and message, messages to the customer by email | Wish list, reviews, blog, SEO, languages | |
 | Payments | Cash, cash on delivery, bank transfer QR | | Payment gateways, installments |
 | Delivery | Shipping fees, store pickup, expected days, steps on the way, own deliveries with a map, COD reconciliation | | GHN, GHTK, other carriers |

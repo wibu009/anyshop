@@ -59,6 +59,12 @@ internal sealed class CounterSeller(
 
         var phone = sale is { Code: not null, CustomerId: { } buyer } ? await db.Query<Customer>().Where(c => c.Id == buyer && c.RemovedAt == null).Select(c => c.PhoneKey).SingleOrDefaultAsync(ct) : null;
         var (ruled, outcome) = await rules.ApplyAsync(items.ConvertAll(i => i.Item), variants, RulePlace.Counter, CouponAsk.Of(sale.Code, phone, isForReal), ct);
+        if (sale.Lines.All(l => l.Ordered is not null))
+        {
+            // Guests must be able to pay for what they have. The rules allowed it when they ordered it (rule 5.22).
+            outcome = outcome.WithoutQuestions();
+        }
+
         var lines = SalePricing.Price(ruled, sale.Discount, new PricingRules(
             await settings.GetAsync(OrderSettings.PricesIncludeTax, ct),
             Math.Min(await settings.GetAsync(OrderSettings.MaxDiscountPercent, ct), access.Get().MaxDiscountPercent)), currency);

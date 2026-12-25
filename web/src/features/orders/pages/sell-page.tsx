@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { addToCart, emptyCart, readCart, type Cart } from '../cart'
 import { CartPicker } from '../cart-editor'
 import { ProductTiles } from '../product-tiles'
-import { useConfirmations, type ConfirmedRule } from '../sale-rules'
+import { isAllowed, useConfirmations, type ConfirmedRule } from '../sale-rules'
 import { HeldSales } from '../held-sales'
 import { paidText } from '../paid-text'
 import { SaleSlip } from '../sale-slip'
@@ -46,6 +46,7 @@ interface RoundBody {
   locationId: string
   name: string
   lines: SaleLine[]
+  confirmedRules?: ConfirmedRule[]
 }
 
 function SoldNotice({ order }: { order: Order }) {
@@ -72,7 +73,7 @@ export function SellPage() {
   const [code, setCode] = useState('')
   const due = payNow(quote?.total, buyer)
   const payment = useCounterPayment(due)
-  const [confirmed, setConfirmed] = useConfirmations(quote?.rules, cart.lines.length === 0 && !quote)
+  const [confirmed, setConfirmed] = useConfirmations(quote?.rules, cart.lines.length === 0)
   // An empty cart is the next customer.
   useEffect(() => {
     if (cart.lines.length > 0) return
@@ -85,7 +86,7 @@ export function SellPage() {
   const tabs = useTabs(locationId)
   const round = useSafeSubmit<RoundBody, void>('round', '/tabs/rounds')
   const [table, setTable] = useState<string>()
-  const [paying, setPaying] = useState<Paying>({})
+  const [paying, setPaying] = useState<Paying>()
   const tab = table === undefined ? undefined : tabs.find(table)
   // Either the table orders something, or it pays what it ordered before.
   const isAdding = table !== undefined && cart.lines.length > 0
@@ -117,9 +118,19 @@ export function SellPage() {
     setCart(update)
   }
 
+  /** Whoever comes next pays in another way. What is in the cart goes with its buyer. */
+  const forget = () => {
+    setPaying(undefined)
+    if (cart.lines.length > 0) return
+    setBuyer(undefined)
+    setCode('')
+    payment.reset()
+  }
+
   const choose = (next?: string) => {
+    if (next === table) return
     setSold(undefined)
-    setPaying({})
+    forget()
     setTable(next)
     // What was given for the last table is not for this one.
     setCart((now) => ({ ...now, lines: now.lines.map((l) => ({ ...l, discount: '' })), discount: '', discountReason: '' }))
@@ -139,7 +150,7 @@ export function SellPage() {
     setBuyer(undefined)
     payment.reset()
     setCode('')
-    setPaying({})
+    setPaying(undefined)
     void levels.reload()
     void tabs.reload()
   }
@@ -175,12 +186,16 @@ export function SellPage() {
         <fieldset className="counter" disabled={sale.busy || sale.unanswered || round.busy || round.unanswered} style={{ border: 0, padding: 0, margin: 0 }}>
           <div className="shelf">
             <div className="shelf-top">
-              <LocationSelect locations={locations.data} value={locationId} onChange={setLocationId} />
+              <LocationSelect locations={locations.data} value={locationId} onChange={(id) => {
+                setLocationId(id)
+                setTable(undefined)
+                forget()
+              }} />
               {locationId && <ShiftSelect shift={shift} />}
             </div>
             {locationId && (
               <>
-                {tabs.isOn && <TabBar tabs={tabs} table={table} onChoose={choose} />}
+                {tabs.isUsed && <TabBar tabs={tabs} table={table} onChoose={choose} />}
                 {table === undefined && <HeldSales locationId={locationId} cart={cart} onChange={changeCart} find={catalog.find} payment={payment} buyer={buyer} onBuyer={setBuyer} code={code} onCode={setCode} onSwap={() => setConfirmed([])} isScanning={isScanning} />}
                 <CartPicker cart={cart} onChange={changeCart} onScanning={setIsScanning} catalog={catalog} levels={levels.data} locationId={locationId} />
                 <ProductTiles items={catalog.items} cart={cart} onChoose={(item) => changeCart((now) => addToCart(now, item))} />
@@ -195,7 +210,7 @@ export function SellPage() {
             quote={quote}
             confirmed={confirmed}
             onConfirm={setConfirmed}
-            error={quoteError ?? sale.error ?? round.error}
+            error={quoteError ?? (isAdding ? round.error : sale.error)}
             payment={payment}
             refusal={sale.error}
             code={<CodeField code={code} onChange={setCode} problem={quote?.codeProblem} name={quote?.rules.find((r) => r.code)?.name} />}
@@ -204,12 +219,13 @@ export function SellPage() {
             isReady={Boolean(quote && locationId && !quote.codeProblem) && !isScanning}
             done={sold && <SoldNotice order={sold} />}
             tab={tab ? <TabLines key={tab.id} tab={tab} paying={paying} onPaying={setPaying} isAdding={isAdding} onChanged={() => void tabs.reload()} onMoved={(name) => void tabs.reload().then(() => setTable(name))} /> : table !== undefined && !sold && cart.lines.length === 0 ? <p className="muted">{t('Tap what {table} orders.', { table })}</p> : undefined}
+            payingTable={tab && !isAdding ? tab.name : undefined}
             writeDown={isAdding ? (
               <button
                 type="button"
                 className="pay"
-                disabled={!quote || isScanning}
-                onClick={() => content && void round.submit({ tabId: tab?.id ?? crypto.randomUUID(), locationId, name: table!, lines: content.lines }, written)}
+                disabled={!quote || isScanning || !isAllowed(quote.rules, confirmed)}
+                onClick={() => content && void round.submit({ tabId: tab?.id ?? crypto.randomUUID(), locationId, name: table!, lines: content.lines, ...(confirmed.length > 0 && { confirmedRules: confirmed }) }, written)}
               >
                 {t('Write down for {table}', { table: table! })}
               </button>
