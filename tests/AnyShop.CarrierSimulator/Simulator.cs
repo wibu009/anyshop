@@ -37,6 +37,12 @@ public sealed class Simulator
     /// <summary>Every path that was asked, with the body.</summary>
     public ConcurrentQueue<(string Path, string Body)> Requests { get; } = new();
 
+    /// <summary>The key that works now. A shop can make another one in the portal, and the old one is over.</summary>
+    public string ValidToken { get; set; } = Token;
+
+    /// <summary>A booking arrives, and the carrier works on it until this is finished.</summary>
+    public Task? Hold { get; set; }
+
     /// <summary>No answer at all, as if the carrier were away.</summary>
     public bool IsAway { get; set; }
 

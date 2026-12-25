@@ -33,18 +33,19 @@ A message of a gateway that did not arrive is no problem: the server asks by its
 
 ## GHN and GHTK
 
-1. Register at the carrier, and add the place where it fetches your goods there. GHN has a test system with an account of its own (`dev-online-gateway.ghn.vn`), and so has GHTK (`services-staging.ghtklab.com`).
-2. Make a token in the portal of the carrier. The server needs `Secrets:Key` to keep it.
+1. Register at the carrier, and add the place where it fetches your goods there. Both have a test system with an account of its own: GHN on `developer.ghn.dev`, and GHTK on `khachhang-staging.ghtklab.com`.
+2. Make a token: at GHN on `developer.ghn.vn` under "Manage token", at GHTK in the API settings of your shop. The token of GHTK needs the rights to create orders, to calculate fees and to read the status. The server needs `Secrets:Key` to keep it.
 3. On the page **Carriers**, the owner chooses the system, enters the token, and chooses the place. A token that does not work is refused at once.
 4. Enter the address from that page as the webhook in the portal. It must be reachable from the internet over HTTPS. Without it, the shop asks every 20 minutes.
-5. Give your products a weight, on their page or with the import. In the settings are the usual weight of a piece and the usual size of a parcel for everything else.
+5. Give your products a weight, on their page or with the import. In the settings are the usual weight of a piece, the usual size of a parcel, and the delivery fee for the case that no carrier answers.
 
 - The carrier takes the fee from the shop, and customers pay it to the shop with their order. The goods are insured for their value, at GHN up to 5,000,000 VND.
-- The carrier must be allowed to be called from the server: `online-gateway.ghn.vn` and `services.giaohangtietkiem.vn`. The addresses can be changed with `Carriers__GhnLive`, `Carriers__GhnSandbox`, `Carriers__GhtkLive` and `Carriers__GhtkSandbox`.
-- After a change of `Secrets:Key`, the page says which carriers have to be connected again.
-- `outbox_messages` with the kind `carrier-booking` shows the work with the carriers.
+- The server must be allowed to call `online-gateway.ghn.vn` and `services.giaohangtietkiem.vn`. The addresses can be changed with `Carriers__GhnLive`, `Carriers__GhnSandbox`, `Carriers__GhtkLive` and `Carriers__GhtkSandbox`. If you limit the token of GHN to some IP addresses, add every server.
+- When a token is over, the page and the orders say so. Enter a new one of the same account there, and everything that is on the way goes on. The same helps after a change of `Secrets:Key`. Disconnecting is only for the end: nobody follows the open parcels any more.
+- `outbox_messages` with the kind `carrier-booking` shows the work with the carriers, and the log says why a carrier gave no usable answer.
+- If the customer takes only a part of the goods, the shop only notices that the carrier collected less. The rest comes back under another code of the carrier, so look in its portal.
 
-**This was only tested against a simulator** that answers like the documentation of both carriers in December 2026. Begin with the test system, send one real parcel to yourself, and compare the fee, the cash and the label before you let customers use it.
+**This was only tested against a simulator** that answers like the documentation of both carriers in December 2026. The documentation of GHTK contradicts itself in some places, such as how to cancel a parcel and which fields of the pick-up are needed. Begin with the test system, cancel a parcel there, send one real parcel to yourself, and compare the fee, the weight, the cash and the label before you let customers use it.
 
 ## Other carriers that report by themselves
 

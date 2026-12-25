@@ -97,6 +97,7 @@ export function BookingCard({ order, booking, onChanged, onRefresh }: { order: O
   const user = useUser()
   const { busy, error, run } = useAction()
   const [state, tone] = states[booking.status]
+  const isOpen = ['Waiting', 'Booked', 'Cancelling'].includes(booking.status)
   const isAsking = booking.status === 'Waiting' || booking.status === 'Cancelling'
   // The answer of the carrier comes within seconds. The driver takes longer.
   useEffect(() => {
@@ -108,6 +109,8 @@ export function BookingCard({ order, booking, onChanged, onRefresh }: { order: O
     run(async () => {
       // Opened by the click itself, because browsers block a window that opens later.
       const page = window.open('', '_blank')
+      // The page of the carrier must not reach back into this one.
+      if (page) page.opener = null
       try {
         const label = await api.open(`/carrier-bookings/${booking.id}/label`)
         if (page) page.location.href = label
@@ -131,6 +134,18 @@ export function BookingCard({ order, booking, onChanged, onRefresh }: { order: O
       </p>
       {booking.isTest && <p className="warning">{t('This is the test system of the carrier. Nobody comes.')}</p>}
       {booking.problem && <p className={booking.status === 'Refused' ? 'error' : 'warning'}>{say(booking.problem)}</p>}
+      {can(user, 'ManageOnlineOrders') && booking.problem && (isOpen || booking.needsLook) && (
+        <p>
+          <button
+            type="button"
+            className="secondary"
+            disabled={busy}
+            onClick={() => (!isOpen || confirm(t('Is the parcel still in the shop, and is nobody coming for it? Look in the portal of the carrier first. After this, the order can be sent in another way or cancelled.'))) && void run(async () => onChanged(await api.post<Order>(`/carrier-bookings/${booking.id}/settle`)))}
+          >
+            {isOpen ? t('The carrier does not have it, free the order') : t('I have looked at it')}
+          </button>
+        </p>
+      )}
       <p>
         {booking.toCollect !== '0' && t('It collects {amount}.', { amount: formatMoney(booking.toCollect, order.currency) })}{' '}
         {booking.fee && t('Its fee for the shop is {amount}.', { amount: formatMoney(booking.fee, order.currency) })}

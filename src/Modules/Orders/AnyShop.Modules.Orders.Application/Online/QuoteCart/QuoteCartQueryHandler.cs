@@ -59,10 +59,22 @@ internal sealed class QuoteCartQueryHandler(
         var isDelivery = (query.Delivery ?? DeliveryMethod.Delivery) == DeliveryMethod.Delivery;
         var carriers = isDelivery ? await quotes.GetCarriersAsync(ct) : [];
         var to = query is { Ward: { } ward, Province: { } province } && PlaceList.Has(province, ward) ? new Destination(ward, province) : null;
-        var quote = carriers.Count > 0 && to is not null
-            ? (await quotes.AskAsync(carriers, to, await quotes.PackAsync(query.Lines!.Select(l => (variants.Value[l.VariantId], l.Quantity!.Value)), ct), goods, ct)).Quote : null;
+        QuoteNote? note = null;
+        if (carriers.Count > 0 && to is not null)
+        {
+            var box = await quotes.PackAsync(query.Lines!.Select(l => (variants.Value[l.VariantId], l.Quantity!.Value)), ct);
+            note = await quotes.AskAsync(carriers, to, box, goods, query.Visitor, ct);
+            if (note is null)
+            {
+                return WebShopErrors.TooManyPlaces;
+            }
+        }
+
+        var quote = note?.Quote;
+        var isFree = await seller.IsDeliveryFreeAsync(priced.Value, ct);
         var needsPlace = carriers.Count > 0 && to is null;
-        var fee = await seller.GetDeliveryFeeAsync(query.Delivery, priced.Value, quote, ct);
+        // A total with a fee that nobody knows yet would only be wrong.
+        var fee = needsPlace ? 0 : await seller.GetDeliveryFeeAsync(query.Delivery, priced.Value, quote, ct);
         var freeFrom = await settings.GetAsync(WebShop.FreeDeliveryFrom, ct);
         var problems = query.Lines!.Where(l => l.Quantity > available[l.VariantId])
             .Select(l => (Variant: variants.Value[l.VariantId], Left: available[l.VariantId]))
@@ -80,7 +92,7 @@ internal sealed class QuoteCartQueryHandler(
             await gateway.FindNameAsync(ct), RuleResponse.From(priced.Value.Rules),
             quote?.ArriveOn is { } day ? await dates.ForCarrierAsync(day, ct) : await dates.ForOrderAsync(query.Delivery ?? DeliveryMethod.Delivery, ct),
             await settings.GetAsync(WebShop.Pickup, ct) && await inventory.GetPlaceAsync(location.Value, ct) is var place ? new PickupPlace(place.Name, place.Address) : null,
-            carriers.Count > 0, needsPlace, quote?.Carrier);
+            carriers.Count > 0, needsPlace, quote?.Carrier, isFree);
 
         bool IsSold(Guid id) => variants.Value[id] is { IsOnline: true, IsArchived: false };
     }

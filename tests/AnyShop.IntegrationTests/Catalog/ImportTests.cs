@@ -103,9 +103,9 @@ public sealed partial class ImportTests : IAsyncLifetime
         await ImportOkAsync("Type,Name,SKU,Price,Fabric,Size,Description\nTee,Basic,B1,100000,Cotton,S,\"Soft, and \"\"light\"\"\"\nTee,Basic,B1,110000,Cotton,M,\nTee,Other,O1,90000,Linen,,");
         var export = await _shop.Owner.GetByteArrayAsync("/api/products/export");
         var rows = SheetReader.Read(export, 100)!;
-        Assert.Equal(["Type", "Name", "SKU", "Barcode", "Price", "Category", "Description", "In the web shop"], rows[0].Take(8));
+        Assert.Equal(["Type", "Name", "SKU", "Barcode", "Price", "Weight (g)", "Category", "Description", "In the web shop"], rows[0].Take(9));
         Assert.Superset(new HashSet<string> { "Size", "Color", "Fabric", "Washable", "Weight" }, rows[0].ToHashSet());
-        Assert.Equal(["Tee", "Basic", "B1", "", "100000", "", "Soft, and \"light\"", "yes"], rows[1].Take(8));
+        Assert.Equal(["Tee", "Basic", "B1", "", "100000", "", "", "Soft, and \"light\"", "yes"], rows[1].Take(9));
         Assert.Equal(("S", "Cotton"), (rows[1][rows[0].ToList().IndexOf("Size")], rows[1][rows[0].ToList().IndexOf("Fabric")]));
         var same = await PreviewAsync(export);
         Assert.Equal((0, 2, 0), (same.EffectCount, same.Unchanged, same.ProblemCount));

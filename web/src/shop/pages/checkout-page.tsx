@@ -207,6 +207,11 @@ export function CheckoutPage() {
             {busy ? t('Sending…') : t('Order now')}
           </button>
           <ErrorBox error={error ?? quoteError} />
+          {quoteError !== undefined && !isCurrent && (
+            <button type="button" className="button second" onClick={reload}>
+              {t('Try again')}
+            </button>
+          )}
           <p className="muted">{t('The shop only uses your details for this order.')}</p>
         </aside>
       </form>

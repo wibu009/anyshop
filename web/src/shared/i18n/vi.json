@@ -2032,7 +2032,6 @@
   "Customers see its fee and its day while they order": "Khách thấy phí và ngày giao của hãng này ngay lúc đặt hàng",
   "Customers see its fee while they order. The day comes from your settings, because this carrier says it only afterwards": "Khách thấy phí của hãng này ngay lúc đặt hàng. Ngày giao lấy từ cài đặt của shop, vì hãng này chỉ báo ngày sau khi đã nhận đơn",
   "AnyShop asks this carrier every 20 minutes. If you enter this address in its portal, news arrives at once:": "AnyShop tự hỏi hãng này mỗi 20 phút. Nếu bạn dán địa chỉ này vào trang quản lý của họ thì tin sẽ đến ngay:",
-  "Disconnect {name}? Pick-ups that wait are cancelled here, and you follow its shipments by hand.": "Ngắt kết nối {name}? Các lượt chờ lấy hàng sẽ bị hủy ở đây, và bạn phải tự theo dõi các kiện đang giao.",
   "Another carrier, with a program in between": "Hãng khác, qua một chương trình trung gian",
   "Whoever runs the software of the carrier needs the same secret and the address that appears here. The format of the messages is in docs/OPERATIONS.md.": "Bên vận hành phần mềm của hãng vận chuyển cần cùng mã bí mật và địa chỉ hiện ra ở đây. Định dạng tin nhắn nằm trong docs/OPERATIONS.md.",
   "With a connected carrier, customers see its own fee and day while they order. You ask it to come with one click, print its label, and it says by itself where the parcel is. Without one, the fee and the days come from your settings, and you write the steps yourself.": "Khi đã kết nối, khách thấy đúng phí và ngày giao của hãng vận chuyển ngay lúc đặt hàng. Bạn bấm một nút để gọi lấy hàng, in nhãn của họ, và họ tự báo kiện hàng đang ở đâu. Nếu không kết nối, phí và ngày giao lấy từ cài đặt của shop, còn hành trình thì bạn tự ghi.",
@@ -2043,5 +2042,19 @@
   "Its fee: {amount}": "Phí của họ: {amount}",
   "Weight (g)": "Cân nặng (g)",
   "weight, weight in grams#headings": "cân nặng, khối lượng, trọng lượng",
-  "Weight of {sku} in grams": "Cân nặng của {sku} tính bằng gam"
+  "Weight of {sku} in grams": "Cân nặng của {sku} tính bằng gam",
+  "Your connected carriers could not be loaded.": "Không tải được các hãng vận chuyển đã kết nối.",
+  "The carrier was told to collect money for this order, and it will. If the customer has paid already, cancel the pick-up and ask the carrier again.": "Hãng vận chuyển đã được dặn thu tiền đơn này và họ sẽ thu. Nếu khách đã trả rồi, hãy hủy lấy hàng rồi gọi hãng lại.",
+  "Is the parcel still in the shop, and is nobody coming for it? Look in the portal of the carrier first. After this, the order can be sent in another way or cancelled.": "Kiện hàng còn ở shop và không ai đến lấy, đúng không? Hãy xem trang quản lý của hãng trước. Sau bước này, đơn có thể gửi cách khác hoặc hủy.",
+  "The carrier does not have it, free the order": "Hãng không cầm hàng, giải phóng đơn",
+  "I have looked at it": "Tôi đã xem",
+  "Problem with the carrier": "Vướng ở hãng vận chuyển",
+  "Enter a new token": "Nhập token mới",
+  "Use this token": "Dùng token này",
+  "The key of the server changed, so it cannot read the token of this carrier any more. Enter it again.": "Khóa của máy chủ đã đổi nên không đọc được token của hãng này nữa. Hãy nhập lại.",
+  "The carrier does not accept the token: {problem} Nobody hears where the parcels are until you enter a new one.": "Hãng không chấp nhận token: {problem} Shop không biết kiện hàng ở đâu cho tới khi bạn nhập token mới.",
+  "Disconnect {name}? Customers will not see its fee any more.": "Ngắt kết nối {name}? Khách sẽ không thấy phí của hãng này nữa.",
+  "If no carrier answers or goes to an address, customers pay your own delivery fee, and that is 0 now. {link}.": "Nếu không hãng nào trả lời hoặc giao tới địa chỉ đó, khách trả phí giao hàng của shop, mà phí đó đang là 0. {link}.",
+  "Set a fee in the shop settings": "Đặt phí trong cài đặt shop",
+  "Try again": "Thử lại"
 }

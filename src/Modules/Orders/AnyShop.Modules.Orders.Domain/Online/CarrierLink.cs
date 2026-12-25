@@ -31,6 +31,9 @@ public sealed class CarrierLink
     public string? PickUpId { get; private set; }
     public string? PickUpText { get; private set; }
 
+    /// <summary>Why the carrier does not talk to the shop any more, for example because the key is over.</summary>
+    public string? Problem { get; private set; }
+
     /// <summary>The web shop asks it for the fee and the day of arrival.</summary>
     public bool IsForCheckout { get; private set; }
 
@@ -57,6 +60,11 @@ public sealed class CarrierLink
             Id = id, Provider = provider, Name = name, Environment = environment, Code = code, Secret = secret, PickUpId = pickUpId, PickUpText = pickUpText,
             IsForCheckout = true, CreatedAt = now,
         };
+
+    /// <summary>Another key of the same account. Everything that is on the way goes on.</summary>
+    public void ChangeKey(string? code, string secret) => (Code, Secret, Problem) = (code, secret, null);
+
+    public void Notice(string? problem) => Problem = problem is { Length: > 300 } ? problem[..300] : problem;
 
     public void UseForCheckout(bool isForCheckout) => IsForCheckout = isForCheckout;
 

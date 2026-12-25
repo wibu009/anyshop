@@ -16,6 +16,14 @@ internal sealed class GetPlacesQueryHandler : IQueryHandler<GetPlacesQuery, IRea
         Task.FromResult(Result.From(PlaceList.All));
 }
 
+/// <summary>The names for the classes that talk to a carrier.</summary>
+public static class PlaceNames
+{
+    public static IEnumerable<string> Provinces => PlaceList.All.Keys;
+
+    public static IEnumerable<string> WardsOf(string province) => PlaceList.All.TryGetValue(province, out var wards) ? wards : [];
+}
+
 /// <summary>
 /// The 34 provinces and 3321 wards of Vietnam since July 2025, when the districts were abolished. The largest two cities come
 /// first. When another country gets a carrier, it needs a list of its own.

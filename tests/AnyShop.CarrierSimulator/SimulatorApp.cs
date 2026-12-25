@@ -9,7 +9,7 @@ public static class SimulatorApp
     private static readonly Dictionary<string, (string Status, string Name)[]> Ways = new()
     {
         ["ghn"] = [("picked", "Picked up"), ("transporting", "On the road"), ("delivering", "Out for delivery"), ("delivered", "Delivered"), ("delivery_fail", "Nobody at home"), ("returning", "Comes back"), ("returned", "Back in the shop"), ("lost", "Lost"), ("cancel", "Cancelled")],
-        ["ghtk"] = [("3", "Picked up"), ("4", "Out for delivery"), ("5", "Delivered"), ("10", "Delayed"), ("9", "Nobody at home"), ("20", "Comes back"), ("21", "Back in the shop"), ("13", "Lost"), ("-1", "Cancelled")],
+        ["ghtk"] = [("3", "Picked up"), ("7", "Came in vain"), ("4", "Out for delivery"), ("5", "Delivered"), ("10", "Delayed"), ("9", "Nobody at home"), ("20", "Comes back"), ("21", "Back in the shop"), ("13", "Lost"), ("-1", "Cancelled")],
     };
 
     public static WebApplication Build(string[] args, Simulator? simulator = null)
@@ -35,8 +35,15 @@ public static class SimulatorApp
                     return;
                 }
 
-                if (context.Request.Headers["Token"] != Simulator.Token)
+                if (context.Request.Headers["Token"] != all.ValidToken)
                 {
+                    if (!string.IsNullOrEmpty(context.Request.Headers["X-Client-Source"]))
+                    {
+                        // The documentation of GHTK also has this answer, without any words.
+                        context.Response.StatusCode = 403;
+                        return;
+                    }
+
                     context.Response.StatusCode = 401;
                     await context.Response.WriteAsJsonAsync(context.Request.Path.StartsWithSegments("/shiip")
                         ? new JsonObject { ["code"] = 401, ["message"] = "Token is not valid!", ["data"] = null }
@@ -68,7 +75,8 @@ public static class SimulatorApp
         api.MapGet("/v3/master-data/ward/all-by-province-id", (int province_id) => Ghn(province_id != 1000001 ? null : new JsonArray(
             new JsonObject { ["_id"] = 1003646, ["name"] = "Phường Vũng Tàu", ["type"] = "ward", ["parent_id"] = 1000001, ["status"] = 1 },
             new JsonObject { ["_id"] = 1003647, ["name"] = "Phường Hoà Hưng", ["type"] = "ward", ["parent_id"] = 1000001, ["status"] = 1 },
-            new JsonObject { ["_id"] = 1003648, ["name"] = "Phường Sài Gòn", ["type"] = "ward", ["parent_id"] = 1000001, ["status"] = 1 })));
+            new JsonObject { ["_id"] = 1003648, ["name"] = "Phường Sài Gòn", ["type"] = "ward", ["parent_id"] = 1000001, ["status"] = 1 },
+            new JsonObject { ["_id"] = 1003649, ["name"] = "Xã Thanh An", ["type"] = "ward", ["parent_id"] = 1000001, ["status"] = 1 })));
         api.MapPost("/v2/shipping-order/preview", async (HttpContext context, Simulator all) =>
         {
             var request = await ReadAsync(context);
@@ -82,6 +90,7 @@ public static class SimulatorApp
                 return refused;
             }
 
+            await (all.Hold ?? Task.CompletedTask);
             var parcel = all.Add("ghn", (string)request["client_order_code"]!, request, (decimal)request["cod_amount"]!, GhnFee(request), "ready_to_pick");
             if (all.LosesNextAnswer)
             {
@@ -137,7 +146,7 @@ public static class SimulatorApp
         {
             var request = await ReadAsync(context);
             var order = request["order"]!.AsObject();
-            foreach (var field in new[] { "id", "pick_name", "pick_address", "pick_tel", "name", "address", "province", "ward", "tel" })
+            foreach (var field in new[] { "id", "pick_name", "pick_address", "pick_tel", "pick_province", "pick_ward", "name", "address", "province", "ward", "tel" })
             {
                 if (string.IsNullOrEmpty((string?)order[field]))
                 {
@@ -155,7 +164,10 @@ public static class SimulatorApp
                 });
             }
 
-            var parcel = all.Add("ghtk", reference, request, (decimal)order["pick_money"]!, GhtkFee((int)order["total_weight"]!), "2");
+            await (all.Hold ?? Task.CompletedTask);
+            // Without another word, the weights of the products are kilograms.
+            var grams = (int)(request["products"]!.AsArray().Sum(p => (decimal)p!["weight"]! * (int)p["quantity"]!) * 1000);
+            var parcel = all.Add("ghtk", reference, request, (decimal)order["pick_money"]!, GhtkFee(grams), "2");
             if (all.LosesNextAnswer)
             {
                 all.LosesNextAnswer = false;
@@ -172,9 +184,9 @@ public static class SimulatorApp
         api.MapGet("/shipment/v2/{code}", (string code, Simulator all) => FindGhtk(all, code) is not { } parcel ? GhtkError("Không tìm thấy đơn hàng") : Results.Json(new JsonObject
         {
             ["success"] = true, ["message"] = "",
-            ["order"] = new JsonObject { ["label_id"] = parcel.Code, ["partner_id"] = parcel.Reference, ["status"] = parcel.Status, ["status_text"] = "…", ["deliver_date"] = InDays(3)[..10], ["pick_money"] = parcel.Collects, ["is_freeship"] = "1" },
+            ["order"] = new JsonObject { ["label_id"] = parcel.Code, ["partner_id"] = parcel.Reference, ["status"] = parcel.Status, ["status_text"] = parcel.Status switch { "7" => "Không lấy được hàng", "8" => "Hoãn lấy hàng", _ => "…" }, ["ship_money"] = $"{parcel.Fee}", ["insurance"] = "0", ["deliver_date"] = InDays(3)[..10], ["pick_money"] = parcel.Collects, ["is_freeship"] = "1" },
         }));
-        api.MapGet("/shipment/cancel/{code}", (string code, Simulator all) =>
+        api.MapPost("/shipment/cancel/{code}", (string code, Simulator all) =>
         {
             if (FindGhtk(all, code) is not { } parcel || parcel.Status is not ("1" or "2" or "12"))
             {

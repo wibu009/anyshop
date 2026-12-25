@@ -148,6 +148,8 @@ export interface CartQuote {
   needsPlace: boolean
   /** Who said the fee and the day. */
   carrier: string | null
+  /** Free wherever it goes. */
+  isDeliveryFree: boolean
   pickupAt: { name: string; address: string | null } | null
   /** What the rules of the shop did, and what the customer has to confirm. */
   rules: { key: string; name: string; do: string; amount: Decimal; text: string | null }[]

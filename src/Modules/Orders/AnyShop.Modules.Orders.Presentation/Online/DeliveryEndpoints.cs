@@ -48,8 +48,10 @@ internal sealed class DeliveryEndpoints : IEndpoint
             (await handler.HandleAsync(new GetCarriersQuery(), ct)).ToOk());
         api.MapPost("/carriers", async (AddCarrierCommand command, ICommandHandler<AddCarrierCommand, Guid> handler, CancellationToken ct) =>
             (await handler.HandleAsync(command, ct)).ToNoContent());
-        api.MapPost("/carriers/{id:guid}/remove", async (Guid id, ICommandHandler<RemoveCarrierCommand, Guid> handler, CancellationToken ct) =>
-            (await handler.HandleAsync(new RemoveCarrierCommand(id), ct)).ToNoContent());
+        api.MapPost("/carriers/{id:guid}/remove", async (Guid id, bool? evenWithParcels, ICommandHandler<RemoveCarrierCommand, Guid> handler, CancellationToken ct) =>
+            (await handler.HandleAsync(new RemoveCarrierCommand(id, evenWithParcels ?? false), ct)).ToNoContent());
+        api.MapPost("/carriers/{id:guid}/key", async (Guid id, KeyBody body, ICommandHandler<ReplaceCarrierKeyCommand, Guid> handler, CancellationToken ct) =>
+            (await handler.HandleAsync(new ReplaceCarrierKeyCommand(id, body.Token, body.Code), ct)).ToNoContent());
         api.MapPost("/carriers/{id:guid}/notify", async (Guid id, HttpRequest request, ICommandHandler<ReceiveCarrierMessageCommand, bool> handler, CancellationToken ct) =>
         {
             // The signature covers every character, so the body is read as it is.
@@ -78,6 +80,7 @@ internal sealed class DeliveryEndpoints : IEndpoint
             (await handler.HandleAsync(new GetParcelQuery(id), ct)).ToOk());
         api.MapPost("/carrier-bookings", (BookCarrierCommand command, Answer<BookCarrierCommand> answer, CancellationToken ct) => answer.AfterAsync(command, ct));
         api.MapPost("/carrier-bookings/{id:guid}/cancel", (Guid id, Answer<CancelBookingCommand> answer, CancellationToken ct) => answer.AfterAsync(new CancelBookingCommand(id), ct));
+        api.MapPost("/carrier-bookings/{id:guid}/settle", (Guid id, Answer<SettleBookingCommand> answer, CancellationToken ct) => answer.AfterAsync(new SettleBookingCommand(id), ct));
         api.MapGet("/carrier-bookings/{id:guid}/label", async (Guid id, IQueryHandler<GetLabelQuery, CarrierLabel> handler, CancellationToken ct) =>
         {
             var label = await handler.HandleAsync(new GetLabelQuery(id), ct);
@@ -117,6 +120,8 @@ internal sealed class DeliveryEndpoints : IEndpoint
             return new Dictionary<string, string>();
         }
     }
+
+    private sealed record KeyBody(string? Token, string? Code);
 
     private sealed record CheckoutBody(bool IsForCheckout);
 

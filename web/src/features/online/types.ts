@@ -39,6 +39,8 @@ export interface OnlineOrderSummary {
   isBooked: boolean
   /** The carrier says that it brought them back. */
   isBackFromCarrier: boolean
+  /** Something went wrong at the carrier that people have to decide. */
+  hasCarrierProblem: boolean
   /** The status of the last shipment. */
   shipment: Shipment['status'] | null
 }
@@ -115,6 +117,8 @@ export interface Booking {
   toCollect: Decimal
   fee: Decimal | null
   problem: string | null
+  /** Somebody has to look at it. */
+  needsLook: boolean
   shipmentId: string | null
   paidOutAt: string | null
   createdAt: string

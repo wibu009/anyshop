@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useSensitiveAction } from '../../account/use-sensitive-action'
 import { useUser } from '../../account/user-context'
-import { api } from '../../../shared/api/client'
+import { api, ApiError } from '../../../shared/api/client'
 import { useAction } from '../../../shared/hooks/use-action'
 import { useLoad } from '../../../shared/hooks/use-load'
 import { formatTime } from '../../../shared/lib/format'
@@ -21,6 +21,8 @@ interface Carrier {
   environment: keyof typeof systems | null
   pickUp: string | null
   isForCheckout: boolean
+  /** Why it does not talk to the shop any more. */
+  problem: string | null
 }
 
 /** One that AnyShop can talk to. */
@@ -40,6 +42,8 @@ interface PickUp {
 
 interface KnownCarriers {
   canKeepSecrets: boolean
+  /** What customers pay if no carrier answers or goes there. */
+  feeWithout: string
   environments: (keyof typeof systems)[]
   carriers: Known[]
 }
@@ -111,7 +115,43 @@ function ConnectForm({ known, environments, onDone }: { known: Known; environmen
   )
 }
 
-function CarrierCard({ carrier, givesDay, onChanged }: { carrier: Carrier; givesDay: boolean; onChanged: () => Promise<void> }) {
+/** A token can be over. A new one of the same account changes nothing for the parcels on the way. */
+function KeyForm({ carrier, codeHelp, onDone }: { carrier: Carrier; codeHelp: string | null; onDone: () => Promise<void> }) {
+  const [token, setToken] = useState('')
+  const [code, setCode] = useState('')
+  const { busy, error, run, dialog } = useSensitiveAction()
+  return (
+    <details open={!carrier.canRead || carrier.problem !== null}>
+      <summary>{t('Enter a new token')}</summary>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          void run(async () => {
+            await api.post<void>(`/carriers/${carrier.id}/key`, { token, ...(code.trim() && { code }) })
+            setToken('')
+            await onDone()
+          })
+        }}
+      >
+        <Field label={t('Token of your account')} error={fieldError(error, 'token')}>
+          <input type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} required maxLength={200} />
+        </Field>
+        {codeHelp && (
+          <Field label={say(codeHelp)} error={fieldError(error, 'code')}>
+            <input autoComplete="off" value={code} onChange={(e) => setCode(e.target.value)} maxLength={50} />
+          </Field>
+        )}
+        <button className="secondary" disabled={busy}>
+          {t('Use this token')}
+        </button>
+        <ErrorBox error={error} />
+      </form>
+      {dialog}
+    </details>
+  )
+}
+
+function CarrierCard({ carrier, known, onChanged }: { carrier: Carrier; known?: Known; onChanged: () => Promise<void> }) {
   const sensitive = useSensitiveAction()
   const { busy, error, run } = useAction()
   const isOwner = useUser().isOwner
@@ -126,11 +166,12 @@ function CarrierCard({ carrier, givesDay, onChanged }: { carrier: Carrier; gives
         </p>
       )}
       {carrier.pickUp && <p>{t('The driver comes to: {place}', { place: carrier.pickUp })}</p>}
-      {!carrier.canRead && <p className="warning">{t('The key of the server changed, so it cannot read the secret of this carrier any more. Disconnect it, and connect it again.')}</p>}
+      {!carrier.canRead && <p className="warning">{carrier.provider ? t('The key of the server changed, so it cannot read the token of this carrier any more. Enter it again.') : t('The key of the server changed, so it cannot read the secret of this carrier any more. Disconnect it, and connect it again.')}</p>}
+      {carrier.problem && <p className="error">{t('The carrier does not accept the token: {problem} Nobody hears where the parcels are until you enter a new one.', { problem: say(carrier.problem) })}</p>}
       {carrier.provider && (
         <label className="check">
           <input type="checkbox" checked={carrier.isForCheckout} disabled={busy || !isOwner} onChange={(e) => void run(async () => (await api.put<void>(`/carriers/${carrier.id}/checkout`, { isForCheckout: e.target.checked }), await onChanged()))} />
-          {givesDay ? t('Customers see its fee and its day while they order') : t('Customers see its fee while they order. The day comes from your settings, because this carrier says it only afterwards')}
+          {known?.givesDay ? t('Customers see its fee and its day while they order') : t('Customers see its fee while they order. The day comes from your settings, because this carrier says it only afterwards')}
         </label>
       )}
       <p className="muted">
@@ -141,6 +182,7 @@ function CarrierCard({ carrier, givesDay, onChanged }: { carrier: Carrier; gives
       </p>
       <p>{carrier.lastMessageAt ? t('Last message {time}', { time: formatTime(carrier.lastMessageAt) }) : t('No message has arrived yet.')}</p>
       <ErrorBox error={error ?? sensitive.error} />
+      {isOwner && carrier.provider && <KeyForm carrier={carrier} codeHelp={known?.codeHelp ?? null} onDone={onChanged} />}
       {isOwner && (
         <button
           type="button"
@@ -148,13 +190,16 @@ function CarrierCard({ carrier, givesDay, onChanged }: { carrier: Carrier; gives
           disabled={sensitive.busy}
           aria-label={t('Disconnect {name}', { name: carrier.name })}
           onClick={() =>
-            confirm(
-              carrier.provider
-                ? t('Disconnect {name}? Pick-ups that wait are cancelled here, and you follow its shipments by hand.', { name: carrier.name })
-                : t('Disconnect {name}? Its messages do not count any more.', { name: carrier.name }),
-            ) &&
+            confirm(carrier.provider ? t('Disconnect {name}? Customers will not see its fee any more.', { name: carrier.name }) : t('Disconnect {name}? Its messages do not count any more.', { name: carrier.name })) &&
             void sensitive.run(async () => {
-              await api.post<void>(`/carriers/${carrier.id}/remove`)
+              try {
+                await api.post<void>(`/carriers/${carrier.id}/remove`)
+              } catch (e) {
+                // It still has parcels of the shop. The words of the server say what that means.
+                if (!(e instanceof ApiError && e.code === 'carrier_busy')) throw e
+                if (!confirm(e.message)) return
+                await api.post<void>(`/carriers/${carrier.id}/remove?evenWithParcels=true`)
+              }
               await onChanged()
             })
           }
@@ -215,8 +260,13 @@ export function CarriersPage() {
       <p className="muted">{t('With a connected carrier, customers see its own fee and day while they order. You ask it to come with one click, print its label, and it says by itself where the parcel is. Without one, the fee and the days come from your settings, and you write the steps yourself.')}</p>
       <ErrorBox error={carriers.error ?? known.error} />
       {carriers.data?.map((carrier) => (
-        <CarrierCard key={carrier.id} carrier={carrier} givesDay={known.data?.carriers.find((k) => k.key === carrier.provider)?.givesDay ?? false} onChanged={carriers.reload} />
+        <CarrierCard key={carrier.id} carrier={carrier} known={known.data?.carriers.find((k) => k.key === carrier.provider)} onChanged={carriers.reload} />
       ))}
+      {known.data?.feeWithout === '0' && carriers.data?.some((c) => c.isForCheckout) && (
+        <p className="warning">
+          {t('If no carrier answers or goes to an address, customers pay your own delivery fee, and that is 0 now. {link}.', { link: <a href="#/settings">{t('Set a fee in the shop settings')}</a> })}
+        </p>
+      )}
       {known.data && !known.data.canKeepSecrets && <p className="warning">{t('The server has no key for secrets yet, so it cannot keep the token of a carrier. docs/OPERATIONS.md says how to set it.')}</p>}
       {carriers.data && known.data?.canKeepSecrets && !isOwner && free.length > 0 && <p className="muted">{t('Only the owner can connect a carrier.')}</p>}
       {carriers.data && known.data?.canKeepSecrets && isOwner && (

@@ -1,10 +1,13 @@
 using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Data;
 using AnyShop.Common.Application.Messaging;
+using AnyShop.Common.Application.Outbox;
 using AnyShop.Common.Application.Secrets;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
+using AnyShop.Modules.Configuration.Contracts;
 using AnyShop.Modules.Identity.Contracts;
+using AnyShop.Modules.Orders.Application.Online.Carriers.Bookings;
 using AnyShop.Modules.Orders.Domain.Online;
 using Microsoft.EntityFrameworkCore;
 
@@ -15,7 +18,8 @@ namespace AnyShop.Modules.Orders.Application.Online.Carriers;
 public sealed record GetKnownCarriersQuery : IQuery<KnownCarriers>;
 
 /// <param name="CanKeepSecrets">False if the server has no key for secrets.</param>
-public sealed record KnownCarriers(bool CanKeepSecrets, IReadOnlyList<CarrierEnvironment> Environments, IReadOnlyList<CarrierInfo> Carriers);
+/// <param name="FeeWithout">What customers pay if no carrier answers or goes there.</param>
+public sealed record KnownCarriers(bool CanKeepSecrets, decimal FeeWithout, IReadOnlyList<CarrierEnvironment> Environments, IReadOnlyList<CarrierInfo> Carriers);
 
 /// <summary>Where the carrier can fetch goods. The owner chooses one of these places before connecting.</summary>
 /// <param name="Token">The key of the shop's account at the carrier. It is used once and not saved.</param>
@@ -26,6 +30,11 @@ public sealed record FindPickUpsCommand(string Provider, CarrierEnvironment? Env
 [OwnerOnly]
 [Confirmed]
 public sealed record ConnectCarrierCommand(Guid Id, string Provider, CarrierEnvironment? Environment, string? Token, string? Code, string? PickUpId) : ICommand<Guid>;
+
+/// <summary>Another key for the same account, for example because the old one is over. Everything that is on the way goes on.</summary>
+[OwnerOnly]
+[Confirmed]
+public sealed record ReplaceCarrierKeyCommand(Guid Id, string? Token, string? Code) : ICommand<Guid>;
 
 /// <param name="IsForCheckout">Customers see and pay the fee of this carrier.</param>
 [OwnerOnly]
@@ -46,10 +55,10 @@ internal static class CarrierErrors
     public static Error WrongCurrency(string name, string currency) => Error.Conflict("wrong_currency", $"{name} only works in its own country, and this shop calculates in {currency}.");
 }
 
-internal sealed class GetKnownCarriersQueryHandler(CarrierAccounts accounts, CarrierRules rules, ISecretBox secrets, Currency currency) : IQueryHandler<GetKnownCarriersQuery, KnownCarriers>
+internal sealed class GetKnownCarriersQueryHandler(CarrierAccounts accounts, CarrierRules rules, ISecretBox secrets, ISettings settings, Currency currency) : IQueryHandler<GetKnownCarriersQuery, KnownCarriers>
 {
-    public Task<Result<KnownCarriers>> HandleAsync(GetKnownCarriersQuery query, CancellationToken ct) =>
-        Task.FromResult(Result.From(new KnownCarriers(secrets.IsReady, rules.Environments, [.. accounts.All.Select(c => c.Info).Where(c => c.Currency == currency.Code)])));
+    public async Task<Result<KnownCarriers>> HandleAsync(GetKnownCarriersQuery query, CancellationToken ct) =>
+        new KnownCarriers(secrets.IsReady, await settings.GetAsync(WebShop.DeliveryFee, ct), rules.Environments, [.. accounts.All.Select(c => c.Info).Where(c => c.Currency == currency.Code)]);
 }
 
 /// <summary>Asks the carrier with a key that somebody just typed.</summary>
@@ -144,6 +153,46 @@ internal sealed class ConnectCarrierCommandHandler(CarrierDoor door, IOnlineOrde
                 secrets.Close(CarrierSecrets.PurposeOf(command.Id), account.Token), place.Id, text.Length <= 300 ? text : text[..300], clock.GetUtcNow()));
             audit.Record(new AuditEvent("carrier.added", "Carrier", command.Id.ToString(), $"Connected the carrier \"{carrier.Info.Name}\" ({account.Environment})"));
             return command.Id;
+        }, ct);
+    }
+}
+
+internal sealed class ReplaceCarrierKeyCommandHandler(CarrierDoor door, IOnlineOrderRepository online, IReadDb db, ISecretBox secrets, IOutbox outbox, IUnitOfWork unitOfWork, IAuditLog audit)
+    : ICommandHandler<ReplaceCarrierKeyCommand, Guid>
+{
+    public async Task<Result<Guid>> HandleAsync(ReplaceCarrierKeyCommand command, CancellationToken ct)
+    {
+        if (await db.Query<CarrierLink>().SingleOrDefaultAsync(c => c.Id == command.Id && c.RemovedAt == null && c.Provider != null, ct) is not { } known)
+        {
+            return CarrierErrors.NotConnected;
+        }
+
+        var opened = await door.KnockAsync(known.Provider!, Enum.Parse<CarrierEnvironment>(known.Environment!), command.Token, command.Code, ct);
+        if (!opened.IsSuccess)
+        {
+            return opened.Error;
+        }
+
+        if (opened.Value.Places.All(p => p.Id != known.PickUpId))
+        {
+            return Error.InvalidField("token", "This key belongs to another account, or the place where the carrier fetches the goods is gone. Disconnect the carrier to use another account.");
+        }
+
+        return await unitOfWork.InTransactionAsync<Guid>("carriers", async () =>
+        {
+            if (await online.FindCarrierAsync(command.Id, ct) is not { } link)
+            {
+                return CarrierErrors.NotConnected;
+            }
+
+            link.ChangeKey(opened.Value.Account.Code, secrets.Close(CarrierSecrets.PurposeOf(link.Id), opened.Value.Account.Token));
+            foreach (var id in await db.Query<CarrierBooking>().Where(b => b.CarrierId == link.Id && b.ClosedAt == null).Select(b => b.Id).ToListAsync(ct))
+            {
+                await outbox.WakeAsync(CarrierWork.Booking, id, ct);
+            }
+
+            audit.Record(new AuditEvent("carrier.key-changed", "Carrier", link.Id.ToString(), $"Entered another key for the carrier \"{link.Name}\""));
+            return link.Id;
         }, ct);
     }
 }

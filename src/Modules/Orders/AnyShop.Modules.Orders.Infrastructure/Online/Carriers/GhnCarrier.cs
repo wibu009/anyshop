@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Text.Json.Nodes;
 using AnyShop.Common.Domain;
 using AnyShop.Modules.Orders.Application.Online.Carriers;
+using AnyShop.Modules.Orders.Application.Online.Places;
 using AnyShop.Modules.Orders.Domain.Online;
 
 namespace AnyShop.Modules.Orders.Infrastructure.Online.Carriers;
@@ -19,7 +20,7 @@ internal sealed class GhnCarrier(CarrierHttp http, CarrierOptions options, GhnPl
     private const string OtherReason = "GHN-CANCEL-OTHER";
 
     public CarrierInfo Info { get; } = new("ghn", "GHN", "VND",
-        "On khachhang.ghn.vn, open the settings of the account and copy the API token. The test system has its own account and its own token.", CodeHelp: null, GivesDay: true);
+        "Sign in on developer.ghn.vn and copy the token under \"Manage token\". The test system is on developer.ghn.dev, with an account and a token of its own.", CodeHelp: null, GivesDay: true);
 
     public async Task<CarrierAnswer<IReadOnlyList<PickUpPlace>>> GetPickUpsAsync(CarrierAccount account, CancellationToken ct)
     {
@@ -48,20 +49,21 @@ internal sealed class GhnCarrier(CarrierHttp http, CarrierOptions options, GhnPl
         var answer = await SendAsync(HttpMethod.Get, account, code is null
             ? $"v2/shipping-order/detail-by-client-code?client_order_code={Uri.EscapeDataString(reference)}"
             : $"v2/shipping-order/detail?order_code={Uri.EscapeDataString(code)}", null, ct);
-        return Read<CarrierNews>(answer, data => data.Text("order_code") is { } found && StageOf(data.Text("status")) is { } stage
-            ? new CarrierNews(found, stage, data.Day("leadtime"), data.Number("cod_amount"), data.IsTrue("is_cod_transferred"), data.Text("reason")) : null);
+        return ReadAnswer<CarrierNews>(answer, data => data.Text("order_code") is not { } found ? CarrierAnswer<CarrierNews>.None : StageOf(data.Text("status")) is { } stage
+            ? new CarrierNews(found, stage, data.Day("leadtime"), data.Number("cod_amount"), data.IsTrue("is_cod_transferred"), data.Text("reason"))
+            : CarrierAnswer<CarrierNews>.Refused($"It has a status that AnyShop does not know: {data.Text("status")}"));
     }
 
     public async Task<CarrierAnswer<CarrierDone>> CancelAsync(CarrierAccount account, string code, CancellationToken ct)
     {
         var answer = await SendAsync(HttpMethod.Post, account, "v2/switch-status/cancel", new JsonObject { ["order_codes"] = new JsonArray(code), ["reason_code"] = OtherReason }, ct);
-        if (answer?["data"] is JsonArray { Count: > 0 } all)
+        if (answer.Body?["data"] is JsonArray { Count: > 0 } all)
         {
             var one = all[0];
             return one.IsTrue("result") ? CarrierDone.Instance : CarrierAnswer<CarrierDone>.Refused(one.Text("message"));
         }
 
-        return IsRefusal(answer) ? CarrierAnswer<CarrierDone>.Refused(MessageOf(answer!)) : CarrierAnswer<CarrierDone>.None;
+        return Refuse<CarrierDone>(answer);
     }
 
     public async Task<CarrierAnswer<CarrierLabel>> GetLabelAsync(CarrierAccount account, string code, CancellationToken ct)
@@ -134,7 +136,7 @@ internal sealed class GhnCarrier(CarrierHttp http, CarrierOptions options, GhnPl
         return body;
     }
 
-    internal Task<JsonObject?> SendAsync(HttpMethod method, CarrierAccount account, string path, JsonObject? body, CancellationToken ct)
+    internal Task<CarrierReply> SendAsync(HttpMethod method, CarrierAccount account, string path, JsonObject? body, CancellationToken ct)
     {
         var headers = new List<(string, string)> { ("Token", account.Token) };
         if (account.PickUpId.Length > 0)
@@ -152,19 +154,31 @@ internal sealed class GhnCarrier(CarrierHttp http, CarrierOptions options, GhnPl
         _ => options.Practice,
     };
 
-    private static CarrierAnswer<T> Read<T>(JsonObject? answer, Func<JsonObject, T?> read)
+    private static CarrierAnswer<T> Read<T>(CarrierReply answer, Func<JsonObject, T?> read)
+        where T : class => ReadAnswer(answer, data => read(data) is { } value ? value : CarrierAnswer<T>.None);
+
+    private static CarrierAnswer<T> ReadAnswer<T>(CarrierReply answer, Func<JsonObject, CarrierAnswer<T>> read)
+        where T : class =>
+        !answer.IsLockedOut && answer.Body.Text("code") == "200" && answer.Body!["data"] is JsonObject data ? read(data) : Refuse<T>(answer);
+
+    /// <summary>GHN says no with 400. Everything else is no clear answer, or it does not talk to the shop at all.</summary>
+    private static CarrierAnswer<T> Refuse<T>(CarrierReply answer)
         where T : class
     {
-        if (answer?.Text("code") == "200" && answer["data"] is JsonObject data)
+        var code = answer.Body.Text("code");
+        if (answer.IsLockedOut || code is "401" or "403")
         {
-            return read(data) is { } value ? value : CarrierAnswer<T>.None;
+            return CarrierAnswer<T>.LockedOut(answer.Body is { } body ? MessageOf(body) : null);
         }
 
-        return IsRefusal(answer) ? CarrierAnswer<T>.Refused(MessageOf(answer!)) : CarrierAnswer<T>.None;
-    }
+        if (code != "400")
+        {
+            return CarrierAnswer<T>.None;
+        }
 
-    /// <summary>GHN says no with 400 and the like. Everything else is no clear answer.</summary>
-    private static bool IsRefusal(JsonObject? answer) => answer.Text("code") is { Length: 3 } code && code[0] == '4';
+        var message = MessageOf(answer.Body!);
+        return answer.Body.Text("code_message") == "ORDER_NOT_FOUND" || message?.Contains("không tồn tại", StringComparison.OrdinalIgnoreCase) == true ? CarrierAnswer<T>.Unknown : CarrierAnswer<T>.Refused(message);
+    }
 
     /// <summary>In front of the last dash is only the name of a system of GHN.</summary>
     private static string? MessageOf(JsonObject answer)
@@ -190,13 +204,13 @@ internal sealed class GhnPlaces(TimeProvider clock)
     /// <returns>The names as GHN writes them, or the ones of the shop if its list does not help.</returns>
     public async Task<(string Ward, string Province)> FindAsync(GhnCarrier carrier, CarrierAccount account, string ward, string province, CancellationToken ct)
     {
-        if (Best(await LoadAsync(carrier, account, "v3/master-data/province/all?offset=0&limit=200", ct), province) is not { } inProvince)
+        if (Best(await LoadAsync(carrier, account, "v3/master-data/province/all?offset=0&limit=200", ct), province, PlaceNames.Provinces) is not { } inProvince)
         {
             return (ward, province);
         }
 
         var wards = await LoadAsync(carrier, account, $"v3/master-data/ward/all-by-province-id?province_id={Uri.EscapeDataString(inProvince.Id)}&offset=0&limit=200", ct);
-        return (Best(wards, ward)?.Name ?? ward, inProvince.Name);
+        return (Best(wards, ward, PlaceNames.WardsOf(province))?.Name ?? ward, inProvince.Name);
     }
 
     private async Task<IReadOnlyList<Place>> LoadAsync(GhnCarrier carrier, CarrierAccount account, string path, CancellationToken ct)
@@ -208,7 +222,7 @@ internal sealed class GhnPlaces(TimeProvider clock)
         }
 
         var answer = await carrier.SendAsync(HttpMethod.Get, account, path, null, ct);
-        if (answer?["data"] is not JsonArray { Count: > 0 } data)
+        if (answer.Body?["data"] is not JsonArray { Count: > 0 } data)
         {
             return known.Places ?? [];
         }
@@ -218,12 +232,40 @@ internal sealed class GhnPlaces(TimeProvider clock)
         return places;
     }
 
-    /// <summary>The same letters, and then as many of the same accents as possible.</summary>
-    private static Place? Best(IReadOnlyList<Place> places, string name)
+    /// <summary>
+    /// The name with its accents counts, wherever they are written. Two wards of one province can differ only by an accent, so
+    /// plain letters are enough only if they are clear in both lists.
+    /// </summary>
+    private static Place? Best(IReadOnlyList<Place> places, string name, IEnumerable<string> own)
     {
-        var code = PlainLetters.ToCode(name);
-        return places.Where(p => PlainLetters.ToCode(p.Name) == code).MinBy(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase) ? -1 : p.Name.Length == name.Length ? p.Name.Zip(name).Count(c => c.First != c.Second) : 100);
+        var (spoken, code) = (Accents.WithoutPlace(name), PlainLetters.ToCode(name));
+        return places.FirstOrDefault(p => Accents.WithoutPlace(p.Name) == spoken)
+            ?? (own.Count(o => PlainLetters.ToCode(o) == code) <= 1 && places.Where(p => PlainLetters.ToCode(p.Name) == code).ToList() is [var one] ? one : null);
     }
 
     private sealed record Place(string Id, string Name);
+}
+
+/// <summary>Vietnamese writes one accent for each syllable, and there are two schools about where it stands: "Hòa" and "Hoà".</summary>
+internal static class Accents
+{
+    /// <summary>Every row is a vowel, and then the same one with each of the five tones.</summary>
+    private static readonly string[] Vowels = ["aàáảãạ", "ăằắẳẵặ", "âầấẩẫậ", "eèéẻẽẹ", "êềếểễệ", "iìíỉĩị", "oòóỏõọ", "ôồốổỗộ", "ơờớởỡợ", "uùúủũụ", "ưừứửữự", "yỳýỷỹỵ"];
+
+    /// <summary>The words with their tones at the end, so both ways of writing are the same.</summary>
+    public static string WithoutPlace(string text)
+    {
+        var words = text.ToLowerInvariant().Split([' ', '-', '–', '.', '\''], StringSplitOptions.RemoveEmptyEntries);
+        return string.Join(' ', words.Select(word =>
+        {
+            var tones = "";
+            var letters = word.Select(c =>
+            {
+                var row = Vowels.FirstOrDefault(v => v.Contains(c));
+                tones += row?.IndexOf(c) is > 0 and var tone ? tone.ToString(System.Globalization.CultureInfo.InvariantCulture) : "";
+                return row?[0] ?? c;
+            }).ToArray();
+            return new string(letters) + tones;
+        }));
+    }
 }

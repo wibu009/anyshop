@@ -18,7 +18,9 @@ async function confirmIfAsked(boss: Page) {
 }
 
 async function disconnect(boss: Page) {
-  boss.once('dialog', (d) => void d.accept())
+  // It also asks about parcels that are still with the carrier.
+  boss.removeAllListeners('dialog')
+  boss.on('dialog', (d) => void d.accept())
   await boss.getByRole('button', { name: 'Disconnect GHN' }).click()
   await confirmIfAsked(boss)
   await expect(boss.getByRole('heading', { name: 'Connect GHN' })).toBeVisible()

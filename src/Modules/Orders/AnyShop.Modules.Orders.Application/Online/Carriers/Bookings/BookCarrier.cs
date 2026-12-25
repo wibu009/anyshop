@@ -47,7 +47,17 @@ public sealed record CancelBookingCommand(Guid Id) : ICommand<Guid>, ITransactio
     string ITransactionalCommand.LockKey => $"booking:{Id}";
 }
 
-/// <summary>The label for the parcel, from the carrier.</summary>
+/// <summary>
+/// Somebody has looked at a problem that the carrier does not solve. If the goods are still in the shop, the order is free
+/// again, whatever the carrier thinks.
+/// </summary>
+[Requires(Permission.ManageOnlineOrders)]
+public sealed record SettleBookingCommand(Guid Id) : ICommand<Guid>, ITransactionalCommand
+{
+    string ITransactionalCommand.LockKey => $"booking:{Id}";
+}
+
+/// <summary>The label for the parcel, from the carrier. It shows the whole address, because the parcel needs it.</summary>
 [Requires(Permission.ManageOnlineOrders)]
 public sealed record GetLabelQuery(Guid BookingId) : IQuery<CarrierLabel>;
 
@@ -83,7 +93,7 @@ internal sealed class GetParcelQueryHandler(IReadDb db, DeliveryQuotes quotes, I
     }
 }
 
-internal sealed class BookCarrierCommandHandler(OnlineDesk desk, IOnlineOrderRepository online, IOutbox outbox, IUnitOfWork unitOfWork, ICurrentActor currentActor, IAuditLog audit, TimeProvider clock)
+internal sealed class BookCarrierCommandHandler(OnlineDesk desk, IOnlineOrderRepository online, IOutbox outbox, IUnitOfWork unitOfWork, ICurrentAccess access, IAuditLog audit, TimeProvider clock)
     : ICommandHandler<BookCarrierCommand, Guid>
 {
     private const int MostGrams = 1_000_000;
@@ -110,6 +120,12 @@ internal sealed class BookCarrierCommandHandler(OnlineDesk desk, IOnlineOrderRep
         if (checks.Error is { } error)
         {
             return error;
+        }
+
+        if (street is not null && !access.Get().Has(Permission.ViewContacts))
+        {
+            // Whoever may not read an address may not replace it either.
+            return AccessErrors.NotAllowed;
         }
 
         var locked = await desk.LockAsync(command.OrderId, ct);
@@ -139,7 +155,10 @@ internal sealed class BookCarrierCommandHandler(OnlineDesk desk, IOnlineOrderRep
         var contact = (await online.FindContactAsync(order.Id, ct))!;
         if (street is not null)
         {
-            contact.CorrectAddress(street, command.Ward!, command.Province!);
+            if (contact.CorrectAddress(street, command.Ward!, command.Province!))
+            {
+                audit.Record(new AuditEvent("contact.changed", "Order", order.Id.ToString(), $"Changed the address of the order {order.Number}"));
+            }
         }
         else if (contact.Ward is null)
         {
@@ -153,7 +172,7 @@ internal sealed class BookCarrierCommandHandler(OnlineDesk desk, IOnlineOrderRep
             return booked.Error;
         }
 
-        online.Add(CarrierBooking.Create(command.Id, order, link.Id, due, box, command.MayOpen, note, currentActor.Get(), clock.GetUtcNow()));
+        online.Add(CarrierBooking.Create(command.Id, order, link.Id, due, box, command.MayOpen, note, access.Get().Actor, clock.GetUtcNow()));
         await unitOfWork.SaveChangesAsync(ct);
         outbox.Add(CarrierWork.Booking, command.Id);
         audit.Record(new AuditEvent("carrier.booked", "Order", order.Id.ToString(), $"Asked the carrier \"{link.Name}\" to come for the order {order.Number}"));
@@ -182,6 +201,40 @@ internal sealed class CancelBookingCommandHandler(OnlineDesk desk, IOutbox outbo
             booking.Stop();
             await outbox.WakeAsync(CarrierWork.Booking, booking.Id, ct);
             audit.Record(new AuditEvent("carrier.stopped", "Order", order.Id.ToString(), $"Told the carrier not to come for the order {order.Number}"));
+        }
+
+        return order.Id;
+    }
+}
+
+internal sealed class SettleBookingCommandHandler(OnlineDesk desk, IAuditLog audit, TimeProvider clock) : ICommandHandler<SettleBookingCommand, Guid>
+{
+    private static readonly Error Nothing = Error.Conflict("no_problem", "The carrier works on this parcel, and there is no problem to decide.");
+
+    public async Task<Result<Guid>> HandleAsync(SettleBookingCommand command, CancellationToken ct)
+    {
+        var locked = await desk.LockBookingAsync(command.Id, ct);
+        if (!locked.IsSuccess)
+        {
+            return locked.Error;
+        }
+
+        var (order, booking) = locked.Value;
+        if (booking.IsOpen)
+        {
+            if (booking.Problem is null)
+            {
+                return Nothing;
+            }
+
+            booking.Cancel("Somebody in the shop said that the carrier does not have it.", clock.GetUtcNow());
+            order.Unbook();
+            audit.Record(new AuditEvent("carrier.given-up", "Order", order.Id.ToString(), $"Said that the carrier does not have the order {order.Number}, and freed it"));
+        }
+        else if (booking.NeedsLook)
+        {
+            booking.Calm();
+            audit.Record(new AuditEvent("carrier.seen", "Order", order.Id.ToString(), $"Looked at the problem with the parcel of the order {order.Number}"));
         }
 
         return order.Id;

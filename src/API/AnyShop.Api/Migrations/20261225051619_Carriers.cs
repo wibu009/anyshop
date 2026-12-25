@@ -80,6 +80,13 @@ namespace AnyShop.Api.Migrations
                 nullable: true);
 
             migrationBuilder.AddColumn<string>(
+                name: "problem",
+                table: "carrier_links",
+                type: "character varying(300)",
+                maxLength: 300,
+                nullable: true);
+
+            migrationBuilder.AddColumn<string>(
                 name: "provider",
                 table: "carrier_links",
                 type: "character varying(20)",
@@ -106,6 +113,10 @@ namespace AnyShop.Api.Migrations
                     may_open = table.Column<bool>(type: "boolean", nullable: false),
                     note = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
                     problem = table.Column<string>(type: "character varying(300)", maxLength: 300, nullable: true),
+                    needs_look = table.Column<bool>(type: "boolean", nullable: false),
+                    tried_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    failures = table.Column<int>(type: "integer", nullable: false),
+                    arrive_on = table.Column<DateOnly>(type: "date", nullable: true),
                     shipment_id = table.Column<Guid>(type: "uuid", nullable: true),
                     paid_out_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                     created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
@@ -149,11 +160,11 @@ namespace AnyShop.Api.Migrations
                 columns: new[] { "carrier_id", "tracking_code" });
 
             migrationBuilder.CreateIndex(
-                name: "ix_carrier_bookings_open",
+                name: "ix_carrier_bookings_needs_look",
                 table: "carrier_bookings",
                 column: "order_id",
                 unique: true,
-                filter: "status IN ('Waiting', 'Booked', 'Cancelling')");
+                filter: "needs_look");
 
             migrationBuilder.CreateIndex(
                 name: "ix_carrier_bookings_reference",
@@ -231,6 +242,10 @@ namespace AnyShop.Api.Migrations
 
             migrationBuilder.DropColumn(
                 name: "pick_up_text",
+                table: "carrier_links");
+
+            migrationBuilder.DropColumn(
+                name: "problem",
                 table: "carrier_links");
 
             migrationBuilder.DropColumn(

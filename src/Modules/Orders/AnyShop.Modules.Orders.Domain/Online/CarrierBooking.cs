@@ -31,6 +31,9 @@ public enum CarrierStage
 
     /// <summary>Between the places of the carrier.</summary>
     Moving,
+
+    /// <summary>The driver came in vain, and the carrier does not try again.</summary>
+    NotPickedUp,
     OutForDelivery,
     Delayed,
     Delivered,
@@ -53,6 +56,8 @@ public enum CarrierStage
 /// </summary>
 public sealed class CarrierBooking
 {
+    public const int MostLetters = 300;
+
     private CarrierBooking()
     {
     }
@@ -87,6 +92,18 @@ public sealed class CarrierBooking
 
     /// <summary>What went wrong, or the words of the carrier.</summary>
     public string? Problem { get; private set; }
+
+    /// <summary>The problem does not solve itself. The order stays in the list of work until somebody has looked at it.</summary>
+    public bool NeedsLook { get; private set; }
+
+    /// <summary>When the carrier was asked to come for the last time, whatever it answered.</summary>
+    public DateTimeOffset? TriedAt { get; private set; }
+
+    /// <summary>So many questions in a row had no usable answer.</summary>
+    public int Failures { get; private set; }
+
+    /// <summary>The day of arrival in the last news. The same day again does not replace what somebody in the shop promised since.</summary>
+    public DateOnly? ArriveOn { get; private set; }
     public Guid? ShipmentId { get; private set; }
 
     /// <summary>The carrier says that it paid out the money it collected.</summary>
@@ -112,29 +129,63 @@ public sealed class CarrierBooking
     /// <summary>The carrier accepted it. Somebody may have wanted to stop it in the meantime, and that still counts.</summary>
     public void Accept(string trackingCode, decimal? fee, DateTimeOffset now)
     {
-        (TrackingCode, Fee, BookedAt, Problem) = (trackingCode, fee, now, null);
+        (TrackingCode, Fee, BookedAt, Problem, Failures) = (trackingCode, fee, now, null, 0);
         if (Status == CarrierBookingStatus.Waiting)
         {
             Status = CarrierBookingStatus.Booked;
         }
     }
 
-    public void Refuse(string problem, DateTimeOffset now) => (Status, Problem, ClosedAt) = (CarrierBookingStatus.Refused, problem, now);
+    /// <summary>Right before the carrier is asked to come. From now on, it may have a parcel, whatever happens to the answer.</summary>
+    public void Try(DateTimeOffset now) => TriedAt = now;
+
+    public void Refuse(string problem, DateTimeOffset now) => (Status, Problem, ClosedAt) = (CarrierBookingStatus.Refused, Cut(problem), now);
 
     /// <summary>Asks the carrier to stop. It is only cancelled when the carrier says so.</summary>
     public void Stop() => (Status, Problem) = (CarrierBookingStatus.Cancelling, null);
 
     /// <summary>The carrier does not stop any more.</summary>
-    public void GoOn(string problem) => (Status, Problem) = (CarrierBookingStatus.Booked, problem);
+    public void GoOn(string problem) => (Status, Problem, NeedsLook) = (CarrierBookingStatus.Booked, Cut(problem), true);
 
-    public void Cancel(string? problem, DateTimeOffset now) => (Status, Problem, ClosedAt) = (CarrierBookingStatus.Cancelled, problem, now);
+    public void Cancel(string? problem, DateTimeOffset now) => (Status, Problem, NeedsLook, ClosedAt) = (CarrierBookingStatus.Cancelled, Cut(problem), false, now);
 
     /// <summary>The carrier has the goods.</summary>
-    public void Leave(Guid shipmentId) => (Status, ShipmentId, Problem) = (CarrierBookingStatus.Gone, shipmentId, null);
+    public void Leave(Guid shipmentId) => (Status, ShipmentId, Problem, NeedsLook) = (CarrierBookingStatus.Gone, shipmentId, null, false);
 
     public void Reach(CarrierStage stage) => Stage = stage;
 
-    public void Notice(string? problem) => Problem = problem;
+    public void Notice(string? problem) => Problem = Cut(problem);
+
+    /// <summary>Somebody has to do something.</summary>
+    public void Alarm(string problem) => (Problem, NeedsLook) = (Cut(problem), true);
+
+    /// <summary>Somebody has looked at it.</summary>
+    public void Calm() => (Problem, NeedsLook) = (null, false);
+
+    /// <summary>The carrier gave no usable answer.</summary>
+    public void Fail() => Failures++;
+
+    /// <summary>The carrier answers. What was only about its silence is over.</summary>
+    public void Hear()
+    {
+        if (Failures > 0 && !NeedsLook)
+        {
+            Problem = null;
+        }
+
+        Failures = 0;
+    }
+
+    /// <returns>Whether this is another day than in the news before.</returns>
+    public bool Expect(DateOnly? day)
+    {
+        var isNew = day is not null && day != ArriveOn;
+        ArriveOn = day ?? ArriveOn;
+        return isNew;
+    }
+
+    /// <summary>If the answer to the booking got lost, the fee comes later.</summary>
+    public void LearnFee(decimal? fee) => Fee ??= fee;
 
     public void PayOut(DateTimeOffset now) => PaidOutAt ??= now;
 
@@ -142,6 +193,9 @@ public sealed class CarrierBooking
 
     /// <summary>Its texts may lead to the customer (rule 10.2).</summary>
     public void Forget() => (TrackingCode, Note, Problem) = (null, null, null);
+
+    /// <summary>The words of a carrier can be longer than a sentence.</summary>
+    private static string? Cut(string? text) => text is { Length: > MostLetters } ? $"{text[..(MostLetters - 1)]}…" : text;
 }
 
 /// <param name="Weight">In grams.</param>

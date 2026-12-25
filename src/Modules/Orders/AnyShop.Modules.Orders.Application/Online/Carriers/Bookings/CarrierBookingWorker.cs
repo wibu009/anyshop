@@ -21,8 +21,8 @@ internal sealed partial class CarrierBookingWorker(IReadDb db, CarrierAccounts a
     /// <summary>After that, a person has to look for the parcel.</summary>
     private static readonly TimeSpan Patience = TimeSpan.FromDays(60);
 
-    /// <summary>So many tries without an answer are worth a word to the shop.</summary>
-    private const int TriesBeforeWarning = 3;
+    /// <summary>A request that is still on its way, or that the carrier is still working on, can make a parcel later. Longer than two requests may take.</summary>
+    private static readonly TimeSpan UntilUnknownIsSure = TimeSpan.FromMinutes(3);
 
     public string Kind => CarrierWork.Booking;
 
@@ -44,6 +44,7 @@ internal sealed partial class CarrierBookingWorker(IReadDb db, CarrierAccounts a
         {
             // Never give up here: with the right key, the shop can ask again.
             LogUnreadable(link.Id);
+            await desk.FailAsync(booking.Id, "The server cannot read the key of this carrier any more. The owner has to enter it again on the page \"Carriers\".", isSure: true, ct);
             return TimeSpan.FromMinutes(30);
         }
 
@@ -55,21 +56,37 @@ internal sealed partial class CarrierBookingWorker(IReadDb db, CarrierAccounts a
 
         return booking.Status switch
         {
-            CarrierBookingStatus.Waiting => await BookAsync(booking, link, carrier, account, attempt, ct),
-            CarrierBookingStatus.Cancelling => await StopAsync(booking, link, carrier, account, attempt, ct),
+            CarrierBookingStatus.Waiting => await BookAsync(booking, link, carrier, account, ct),
+            CarrierBookingStatus.Cancelling => await StopAsync(booking, link, carrier, account, ct),
             _ => await AskAsync(booking, link, carrier, account, ct),
         };
     }
 
-    private async Task<TimeSpan?> BookAsync(CarrierBooking booking, CarrierLink link, ICarrier carrier, CarrierAccount account, int attempt, CancellationToken ct)
+    private async Task<TimeSpan?> BookAsync(CarrierBooking booking, CarrierLink link, ICarrier carrier, CarrierAccount account, CancellationToken ct)
     {
+        if (!await desk.TryAsync(booking.Id, ct))
+        {
+            return Soon;
+        }
+
         var order = await db.Query<Order>().Include(o => o.Lines).SingleAsync(o => o.Id == booking.OrderId, ct);
         var contact = await db.Query<OrderContact>().SingleAsync(c => c.OrderId == booking.OrderId, ct);
         var parcel = new Parcel(booking.Reference, new Receiver(contact.Name, contact.Phone, contact.Street ?? "", contact.Ward ?? "", contact.Province ?? ""),
             new ParcelBox(booking.Weight, booking.Length, booking.Width, booking.Height), booking.ToCollect, order.Total - order.DeliveryFee, booking.MayOpen, booking.Note,
             [.. order.Lines.OrderBy(l => l.Position).GroupBy(l => (l.VariantId, l.UnitPrice)).Select(g => new ParcelItem(g.First().ProductName, g.First().Sku, g.Sum(l => l.Quantity), g.Key.UnitPrice))]);
         var answer = await carrier.BookAsync(account, parcel, ct);
-        if (answer.Refusal is { } why)
+        if (answer is { Refusal: not null, IsLockedOut: false } && booking.TriedAt is not null)
+        {
+            // An earlier try may have worked, and this one is refused only because of that, or for another reason.
+            var earlier = await carrier.AskAsync(account, null, booking.Reference, ct);
+            answer = earlier.Value is { } first ? new CarrierAcceptance(first.Code, first.Fee, first.ArriveOn) : earlier.IsUnknown ? answer : earlier.As<CarrierAcceptance>();
+            if (earlier is { Refusal: not null, IsUnknown: false, IsLockedOut: false })
+            {
+                return await FailAsync(booking, link, earlier, ct);
+            }
+        }
+
+        if (answer is { Refusal: { } why, IsLockedOut: false })
         {
             await desk.RefuseAsync(booking.Id, why, ct);
             return null;
@@ -77,43 +94,64 @@ internal sealed partial class CarrierBookingWorker(IReadDb db, CarrierAccounts a
 
         if (answer.Value is null)
         {
-            return await WarnAsync(booking, link, attempt, ct);
+            return await FailAsync(booking, link, answer, ct);
         }
 
-        await desk.AcceptAsync(booking.Id, answer.Value, ct);
+        if (!await desk.AcceptAsync(booking.Id, answer.Value, ct) && (await carrier.CancelAsync(account, answer.Value.Code, ct)).Value is null)
+        {
+            await desk.WarnOfStrayAsync(booking.Id, answer.Value.Code, ct);
+        }
+
         // Somebody may have stopped it while the carrier was thinking.
         return Soon;
     }
 
-    private async Task<TimeSpan?> StopAsync(CarrierBooking booking, CarrierLink link, ICarrier carrier, CarrierAccount account, int attempt, CancellationToken ct)
+    private async Task<TimeSpan?> StopAsync(CarrierBooking booking, CarrierLink link, ICarrier carrier, CarrierAccount account, CancellationToken ct)
     {
         var code = booking.TrackingCode;
+        if (code is null && booking.TriedAt is null)
+        {
+            // Nobody has asked the carrier yet.
+            await desk.CancelAsync(booking.Id, ct);
+            return null;
+        }
+
         if (code is null)
         {
             // The carrier may have got the request, and only its answer was lost.
             var found = await carrier.AskAsync(account, null, booking.Reference, ct);
-            if (found.Refusal is not null)
+            if (found.IsUnknown)
             {
+                if (clock.GetUtcNow() < booking.TriedAt + UntilUnknownIsSure)
+                {
+                    return TimeSpan.FromSeconds(30);
+                }
+
                 await desk.CancelAsync(booking.Id, ct);
                 return null;
             }
 
-            code = found.Value?.Code;
+            if (found.Value is null)
+            {
+                return await FailAsync(booking, link, found, ct);
+            }
+
+            code = found.Value.Code;
         }
 
-        var answer = code is null ? CarrierAnswer<CarrierDone>.None : await carrier.CancelAsync(account, code, ct);
+        var answer = await carrier.CancelAsync(account, code, ct);
         if (answer.Value is not null)
         {
             await desk.CancelAsync(booking.Id, ct);
             return null;
         }
 
-        if (answer.Refusal is null)
+        if (answer.Refusal is null || answer.IsLockedOut)
         {
-            return await WarnAsync(booking, link, attempt, ct);
+            return await FailAsync(booking, link, answer, ct);
         }
 
-        await desk.GoOnAsync(booking.Id, code!, answer.Refusal, ct);
+        await desk.GoOnAsync(booking.Id, code, answer.Refusal, ct);
         return Soon;
     }
 
@@ -122,28 +160,42 @@ internal sealed partial class CarrierBookingWorker(IReadDb db, CarrierAccounts a
         var answer = await carrier.AskAsync(account, booking.TrackingCode, booking.Reference, ct);
         if (answer.Value is not { } news)
         {
+            await FailAsync(booking, link, answer, ct);
             return BetweenQuestions;
+        }
+
+        if (link.Problem is not null)
+        {
+            await desk.NoticeLinkAsync(link.Id, null, ct);
         }
 
         var written = await desk.WriteAsync(booking.Id, link, news, ct);
         if (!written.IsSuccess)
         {
-            await desk.NoticeAsync(booking.Id, written.Error.Message, ct);
+            await desk.AlarmAsync(booking.Id, written.Error.Message, ct);
             return BetweenQuestions;
         }
 
         return written.Value ? null : news.Stage == CarrierStage.Delivered ? BetweenQuestionsAboutMoney : BetweenQuestions;
     }
 
-    private async Task<TimeSpan?> WarnAsync(CarrierBooking booking, CarrierLink link, int attempt, CancellationToken ct)
+    /// <summary>Nothing is known. The shop hears about it if it goes on, and the next question comes later each time.</summary>
+    private async Task<TimeSpan?> FailAsync<T>(CarrierBooking booking, CarrierLink link, CarrierAnswer<T> answer, CancellationToken ct)
+        where T : class
     {
-        if (attempt >= TriesBeforeWarning)
+        if (answer.IsLockedOut)
         {
-            await desk.NoticeAsync(booking.Id, $"{link.Name} does not answer at the moment. AnyShop keeps asking.", ct);
+            await desk.NoticeLinkAsync(link.Id, answer.Refusal, ct);
         }
 
-        return TimeSpan.FromSeconds(Math.Min(600, 5 * Math.Pow(2, Math.Min(attempt, 10))));
+        var problem = answer.IsLockedOut ? $"{link.Name} does not accept the key of the shop: {answer.Refusal}" : answer.Refusal ?? $"{link.Name} does not answer at the moment. AnyShop keeps asking.";
+        LogNoAnswer(link.Name, booking.Id, answer.Refusal ?? "no answer");
+        var failures = await desk.FailAsync(booking.Id, problem, isSure: answer.Refusal is not null, ct);
+        return TimeSpan.FromSeconds(Math.Min(600, 5 * Math.Pow(2, Math.Min(failures, 10))));
     }
+
+    [LoggerMessage(LogLevel.Warning, "{Carrier} gave no usable answer about the pick-up {BookingId}: {Reason}")]
+    private partial void LogNoAnswer(string carrier, Guid bookingId, string reason);
 
     [LoggerMessage(LogLevel.Error, "The key of the carrier {CarrierId} cannot be opened. Check Secrets:Key")]
     private partial void LogUnreadable(Guid carrierId);

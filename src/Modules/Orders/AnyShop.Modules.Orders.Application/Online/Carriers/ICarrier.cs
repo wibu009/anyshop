@@ -21,7 +21,7 @@ public interface ICarrier
 
     /// <summary>What became of a parcel.</summary>
     /// <param name="code">The code of the carrier, or empty if its answer to the booking got lost.</param>
-    /// <returns>Refused if the carrier does not know it.</returns>
+    /// <returns>Unknown only if the carrier clearly says that it has no such parcel.</returns>
     Task<CarrierAnswer<CarrierNews>> AskAsync(CarrierAccount account, string? code, string reference, CancellationToken ct);
 
     /// <summary>Tells the carrier not to come. Refused if it has the goods already.</summary>
@@ -62,12 +62,22 @@ public sealed record CarrierAccount(CarrierEnvironment Environment, string Token
 
 /// <summary>What a carrier said. Without a value and without a refusal, there was no answer, so nobody knows (rule 6.7).</summary>
 /// <param name="Refusal">Why it does not do it, in the words of the carrier.</param>
-public sealed record CarrierAnswer<T>(T? Value, string? Refusal)
+/// <param name="IsUnknown">It has no such parcel. This is the only refusal that proves something about a parcel.</param>
+/// <param name="IsLockedOut">It does not talk to the shop at all, for example because the key is over. That says nothing about a parcel.</param>
+public sealed record CarrierAnswer<T>(T? Value, string? Refusal, bool IsUnknown = false, bool IsLockedOut = false)
     where T : class
 {
     public static CarrierAnswer<T> None { get; } = new(null, null);
 
-    public static CarrierAnswer<T> Refused(string? why) => new(null, string.IsNullOrWhiteSpace(why) ? "The carrier refused it and gave no reason." : why.Length <= 300 ? why : $"{why[..299]}…");
+    public static CarrierAnswer<T> Unknown { get; } = new(null, "The carrier does not know this parcel.", IsUnknown: true);
+
+    public static CarrierAnswer<T> LockedOut(string? why) => Refused(why ?? "The key is not accepted. It may be over, or it only works from other servers.") with { IsLockedOut = true };
+
+    /// <summary>The same without a value, for another question.</summary>
+    public CarrierAnswer<TOther> As<TOther>()
+        where TOther : class => new(null, Refusal, IsUnknown, IsLockedOut);
+
+    public static CarrierAnswer<T> Refused(string? why) => new(null, string.IsNullOrWhiteSpace(why) ? "The carrier refused it and gave no reason." : why.Length <= 250 ? why : $"{why[..249]}…");
 
     public static implicit operator CarrierAnswer<T>(T value) => new(value, null);
 }
@@ -93,7 +103,8 @@ public sealed record CarrierAcceptance(string Code, decimal? Fee, DateOnly? Arri
 /// <param name="Collects">The cash that the carrier takes from the customer now. People can change it at the carrier.</param>
 /// <param name="IsPaidOut">The carrier says that it paid this cash to the shop.</param>
 /// <param name="Reason">Why it did not work, in the words of the carrier.</param>
-public sealed record CarrierNews(string Code, CarrierStage Stage, DateOnly? ArriveOn, decimal? Collects, bool IsPaidOut, string? Reason);
+/// <param name="Fee">What it charges the shop, if it says it here.</param>
+public sealed record CarrierNews(string Code, CarrierStage Stage, DateOnly? ArriveOn, decimal? Collects, bool IsPaidOut, string? Reason, decimal? Fee = null);
 
 /// <param name="Page">A page of the carrier to print.</param>
 /// <param name="Pdf">Or the label itself.</param>

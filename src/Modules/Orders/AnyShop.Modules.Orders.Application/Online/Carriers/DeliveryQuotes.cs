@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using AnyShop.Common.Application.Data;
 using AnyShop.Modules.Catalog.Contracts;
@@ -16,25 +17,28 @@ internal sealed record DeliveryQuote(Guid CarrierId, string Carrier, decimal Fee
 internal sealed record Destination(string Ward, string Province);
 
 /// <param name="Quote">Empty if no carrier could say anything. Then the settings of the shop count.</param>
-internal sealed record QuoteNote(DeliveryQuote? Quote);
+internal sealed record QuoteNote(DeliveryQuote? Quote, DateTimeOffset At);
 
 /// <summary>
 /// Asks the carriers what a delivery costs. The answer is written down for a while: the customer orders with the fee that was on
 /// the screen, and the transaction that saves the order never waits for a carrier.
 /// </summary>
-internal sealed class DeliveryQuotes(IReadDb db, CarrierAccounts accounts, ITemporaryNotes notes, ISettings settings)
+internal sealed class DeliveryQuotes(IReadDb db, CarrierAccounts accounts, ITemporaryNotes notes, ISettings settings, TimeProvider clock)
 {
     private const string Kind = "delivery-quote";
     private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(30);
 
-    /// <summary>A carrier that does not answer now may answer soon.</summary>
-    private static readonly TimeSpan LifetimeOfNothing = TimeSpan.FromMinutes(2);
+    /// <summary>A carrier that does not answer now may answer soon. An order can still use the fee of the shop that was on the screen.</summary>
+    private static readonly TimeSpan PauseAfterNothing = TimeSpan.FromMinutes(2);
 
     /// <summary>The customer waits for it.</summary>
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(6);
 
     /// <summary>Somebody who tries all addresses of the country must not use up the account of the shop.</summary>
     private const int MostQuestions = 600;
+
+    /// <summary>Many customers of a mobile network can share one address.</summary>
+    private const int MostOfOneAddress = 120;
     private static readonly TimeSpan Window = TimeSpan.FromMinutes(10);
 
     /// <summary>The carriers that the web shop asks.</summary>
@@ -47,30 +51,48 @@ internal sealed class DeliveryQuotes(IReadDb db, CarrierAccounts accounts, ITemp
         await notes.FindLatestAsync(Kind, KeyOf(carriers, to, box, value), ct) is { Text: { } text } ? JsonSerializer.Deserialize<QuoteNote>(text) : null;
 
     /// <summary>The best offer, from the notes or from the carriers. It must run outside a transaction.</summary>
-    public async Task<QuoteNote> AskAsync(IReadOnlyList<CarrierLink> carriers, Destination to, ParcelBox box, decimal value, CancellationToken ct)
+    /// <param name="visitor">The address that asks.</param>
+    /// <returns>Null if this visitor asked too often.</returns>
+    public async Task<QuoteNote?> AskAsync(IReadOnlyList<CarrierLink> carriers, Destination to, ParcelBox box, decimal value, string visitor, CancellationToken ct)
     {
-        if (await FindAsync(carriers, to, box, value, ct) is { } known)
+        if (await FindAsync(carriers, to, box, value, ct) is { } known && (known.Quote is not null || clock.GetUtcNow() - known.At < PauseAfterNothing))
         {
             return known;
         }
 
-        if (!await notes.MayTryAsync("delivery-questions", "shop", MostQuestions, Window, ct))
+        // The address itself is nobody's business.
+        if (!await notes.MayTryAsync("delivery-questions", Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(visitor))), MostOfOneAddress, Window, ct))
         {
-            return new QuoteNote(null);
+            return null;
         }
 
+        if (!await notes.MayTryAsync("delivery-questions", "shop", MostQuestions, Window, ct))
+        {
+            // Everybody can still order, with the fee of the shop.
+            return await WriteAsync(null);
+        }
+
+
         // Nobody has a name yet while looking at the fee.
-        var parcel = new Parcel("quote", new Receiver("Customer", "0987654321", "1", to.Ward, to.Province), box, 0, value, MayOpen: false, Note: null, [new ParcelItem("Goods", "", 1, value)]);
+        var parcel = new Parcel("quote", new Receiver("Customer", "0987654321", "1", to.Ward, to.Province), box, 0, Rounded(value), MayOpen: false, Note: null, [new ParcelItem("Goods", "", 1, Rounded(value))]);
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(Patience);
         var offers = await Task.WhenAll(carriers.Select(async link =>
             accounts.Find(link.Provider) is { } carrier && accounts.Open(link) is { } account && (await carrier.QuoteAsync(account, parcel, limit.Token)).Value is { } quote
                 ? new DeliveryQuote(link.Id, link.Name, quote.Fee, quote.ArriveOn) : null));
         ct.ThrowIfCancellationRequested();
-        var note = new QuoteNote(offers.OfType<DeliveryQuote>().OrderBy(q => q.Fee).ThenBy(q => q.ArriveOn ?? DateOnly.MaxValue).FirstOrDefault());
-        await notes.AddAsync(Kind, KeyOf(carriers, to, box, value), JsonSerializer.Serialize(note), note.Quote is null ? LifetimeOfNothing : Lifetime, most: 5, ct);
-        return note;
+        return await WriteAsync(offers.OfType<DeliveryQuote>().OrderBy(q => q.Fee).ThenBy(q => q.ArriveOn ?? DateOnly.MaxValue).FirstOrDefault());
+
+        async Task<QuoteNote> WriteAsync(DeliveryQuote? quote)
+        {
+            var note = new QuoteNote(quote, clock.GetUtcNow());
+            await notes.AddAsync(Kind, KeyOf(carriers, to, box, value), JsonSerializer.Serialize(note), Lifetime, most: 5, ct);
+            return note;
+        }
     }
+
+    /// <summary>Carts of about the same value share an answer. The insurance hardly changes with it.</summary>
+    private static decimal Rounded(decimal value) => Math.Ceiling(value / 10_000) * 10_000;
 
     /// <summary>The box for these goods, from what they weigh and what the shop usually takes.</summary>
     public async Task<ParcelBox> PackAsync(IEnumerable<(VariantInfo Variant, decimal Quantity)> goods, CancellationToken ct)
@@ -82,7 +104,7 @@ internal sealed class DeliveryQuotes(IReadDb db, CarrierAccounts accounts, ITemp
     }
 
     private static string KeyOf(IReadOnlyList<CarrierLink> carriers, Destination to, ParcelBox box, decimal value) =>
-        Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new { Carriers = carriers.Select(c => c.Id).Order(), to, box, value })));
+        Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new { Carriers = carriers.Select(c => c.Id).Order(), to, box, Value = Rounded(value) })));
 
     private static class Variants
     {

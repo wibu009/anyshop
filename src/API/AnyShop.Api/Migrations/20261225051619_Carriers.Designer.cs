@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace AnyShop.Api.Migrations
 {
     [DbContext(typeof(AnyShopDbContext))]
-    [Migration("20261225044718_Carriers")]
+    [Migration("20261225051619_Carriers")]
     partial class Carriers
     {
         /// <inheritdoc />
@@ -2713,6 +2713,10 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<DateOnly?>("ArriveOn")
+                        .HasColumnType("date")
+                        .HasColumnName("arrive_on");
+
                     b.Property<DateTimeOffset?>("BookedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("booked_at");
@@ -2728,6 +2732,10 @@ namespace AnyShop.Api.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
+
+                    b.Property<int>("Failures")
+                        .HasColumnType("integer")
+                        .HasColumnName("failures");
 
                     b.Property<decimal?>("Fee")
                         .HasPrecision(28, 4)
@@ -2745,6 +2753,10 @@ namespace AnyShop.Api.Migrations
                     b.Property<bool>("MayOpen")
                         .HasColumnType("boolean")
                         .HasColumnName("may_open");
+
+                    b.Property<bool>("NeedsLook")
+                        .HasColumnType("boolean")
+                        .HasColumnName("needs_look");
 
                     b.Property<string>("Note")
                         .HasMaxLength(200)
@@ -2796,6 +2808,10 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("tracking_code");
 
+                    b.Property<DateTimeOffset?>("TriedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("tried_at");
+
                     b.Property<int>("Weight")
                         .HasColumnType("integer")
                         .HasColumnName("weight");
@@ -2828,8 +2844,8 @@ namespace AnyShop.Api.Migrations
 
                     b.HasIndex("OrderId")
                         .IsUnique()
-                        .HasDatabaseName("ix_carrier_bookings_open")
-                        .HasFilter("status IN ('Waiting', 'Booked', 'Cancelling')");
+                        .HasDatabaseName("ix_carrier_bookings_needs_look")
+                        .HasFilter("needs_look");
 
                     b.HasIndex("Reference")
                         .IsUnique()
@@ -2887,6 +2903,11 @@ namespace AnyShop.Api.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)")
                         .HasColumnName("pick_up_text");
+
+                    b.Property<string>("Problem")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("problem");
 
                     b.Property<string>("Provider")
                         .HasMaxLength(20)

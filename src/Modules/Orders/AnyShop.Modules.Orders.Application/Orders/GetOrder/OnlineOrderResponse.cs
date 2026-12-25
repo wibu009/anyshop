@@ -16,8 +16,9 @@ public sealed record OnlineOrderResponse(
 
 /// <summary>What the shop agreed with a connected carrier.</summary>
 /// <param name="Problem">What went wrong, or the words of the carrier.</param>
+/// <param name="NeedsLook">Somebody has to look at it.</param>
 public sealed record BookingResponse(
-    Guid Id, string Carrier, bool IsTest, string Status, string Stage, string? TrackingCode, decimal ToCollect, decimal? Fee, string? Problem, Guid? ShipmentId,
+    Guid Id, string Carrier, bool IsTest, string Status, string Stage, string? TrackingCode, decimal ToCollect, decimal? Fee, string? Problem, bool NeedsLook, Guid? ShipmentId,
     DateTimeOffset? PaidOutAt, DateTimeOffset CreatedAt, ActorResponse Actor);
 
 /// <param name="NeedsPerson">The gateway gives no clear answer, so somebody has to look into its portal.</param>

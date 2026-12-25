@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { BookForm, BookingCard, type Parcel } from './carrier-booking'
 import type { GatewayPayment, OnlineOrder, Shipment } from './types'
 import { useSensitiveAction } from '../account/use-sensitive-action'
@@ -59,6 +59,9 @@ function TransferForm(props: Props) {
       <h3>{t('Money arrived on the bank account')}</h3>
       {notice}
       <p className="muted">{t('Only what you see on the account, even if it is too much or too little.')}</p>
+      {online.isBooked && online.bookings.some((b) => b.toCollect !== '0' && ['Waiting', 'Booked', 'Cancelling'].includes(b.status)) && (
+        <p className="warning">{t('The carrier was told to collect money for this order, and it will. If the customer has paid already, cancel the pick-up and ask the carrier again.')}</p>
+      )}
       <Field label={t('Amount')} error={fieldError(error, 'amount')}>
         <MoneyInput value={amount} onChange={setAmount} required />
       </Field>
@@ -89,6 +92,8 @@ function CourierSelect({ locationId, label, nobody, value, onChange, error }: { 
   )
 }
 
+const noParcel: Parcel = { carriers: [], street: null, ward: null, province: null, weight: 0, isWeightGuessed: false, length: 0, width: 0, height: 0 }
+
 function SendForm(props: Props) {
   const { order, online } = props
   const [carrier, setCarrier] = useState(localStorage.getItem('anyshop.carrier') ?? '')
@@ -97,7 +102,9 @@ function SendForm(props: Props) {
   const [arriveUntil, setArriveUntil] = useState('')
   const { busy, error, unanswered, notice, send } = useOrderRequest('shipment', '/shipments', props)
   // Carriers that AnyShop can ask by itself come first, and the one whose fee the customer paid is the first of them.
-  const parcel = useLoad<Parcel>(`/online-orders/${order.id}/parcel`).data
+  const { data, error: loadError, reload } = useLoad<Parcel>(`/online-orders/${order.id}/parcel`)
+  // Without this answer, people can still send it by hand.
+  const parcel = data ?? (loadError ? { ...noParcel } : undefined)
   const [chosen, setChosen] = useState<string>()
   const carrierId = chosen ?? parcel?.carriers[0]?.id ?? ''
   if (!parcel) return null
@@ -117,6 +124,7 @@ function SendForm(props: Props) {
     return (
       <section className="card">
         <h3>{t('Send it')}</h3>
+        {notice}
         {choice}
         <BookForm key={carrierId} order={order} online={online} parcel={parcel} carrierId={carrierId} onChanged={props.onChanged} />
       </section>
@@ -132,6 +140,14 @@ function SendForm(props: Props) {
       }}
     >
       <h3>{t('Send it')}</h3>
+      {loadError !== undefined && (
+        <p className="warning">
+          {t('Your connected carriers could not be loaded.')}{' '}
+          <button type="button" className="secondary" onClick={() => void reload()}>
+            {t('Try again')}
+          </button>
+        </p>
+      )}
       {choice}
       {notice}
       {online.due !== '0' && <p>{t('The carrier has to collect {due}.', { due: formatMoney(online.due, order.currency) })}</p>}
@@ -485,11 +501,22 @@ function KeepCard({ order, online, onChanged }: Props) {
 }
 
 /** Everything that people do with an order from the web shop. */
-export function OnlineWork(props: Props) {
-  const { order, online, onChanged } = props
+export function OnlineWork(given: Props) {
+  const { order, online } = given
+  // An answer that began before the last change would bring the old order back.
+  const changes = useRef(0)
+  const { onChanged: tell } = given
+  const onChanged = useCallback((next: Order) => (changes.current++, tell(next)), [tell])
+  const props = { ...given, onChanged }
   const user = useUser()
   const { contact } = online
-  const refresh = useCallback(() => void api.get<Order>(`/orders/${order.id}`).then(onChanged, () => undefined), [order.id, onChanged])
+  const refresh = useCallback(() => {
+    const before = changes.current
+    void api.get<Order>(`/orders/${order.id}`).then(
+      (next) => before === changes.current && tell(next),
+      () => undefined,
+    )
+  }, [order.id, tell])
   const isPacked = order.fulfillmentStatus !== 'Unfulfilled'
   const isOpen = order.status === 'Confirmed'
   const waitsForMoney = online.payment !== 'OnReceipt' && online.due !== '0'

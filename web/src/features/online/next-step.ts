@@ -13,6 +13,7 @@ export function nextStep(order: OnlineOrderSummary): [text: string, tone: Tone] 
   if (order.missesGoods) return [t('Goods are missing'), 'bad']
   if (order.isRefundWaiting) return [t('Approve a refund'), 'bad']
   if (order.isBackFromCarrier) return [t('Back from the carrier, look at it'), 'bad']
+  if (order.hasCarrierProblem) return [t('Problem with the carrier'), 'bad']
   if (order.shipment === 'Failed') return [t('Delivery failed'), 'bad']
   // An order that is still going on can owe money as well, but then sending it comes first.
   if (order.owed !== '0' && order.status !== 'Confirmed') return order.onItsWayBack === order.owed ? [t('Refund on its way'), undefined] : [t('Pay money back'), 'bad']

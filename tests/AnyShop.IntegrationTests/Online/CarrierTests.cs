@@ -84,7 +84,8 @@ public sealed class CarrierTests : IAsyncLifetime
         await ConnectAsync("ghn");
         await _shop.SetAsync("web-delivery-fee", 15_000);
         var before = await QuoteAsync(1, ward: null);
-        Assert.Equal((true, true), (before.AsksForPlace, before.NeedsPlace));
+        // Nobody knows the fee yet, so it is not in the total.
+        Assert.Equal((true, true, 80_000m), (before.AsksForPlace, before.NeedsPlace, before.Total));
 
         // Without a weight, a book counts as 300 grams.
         var light = await QuoteAsync(1);
@@ -126,7 +127,7 @@ public sealed class CarrierTests : IAsyncLifetime
         await ConnectAsync("ghn");
         var ghtk = await ConnectAsync("ghtk");
         Assert.Equal("GHN", (await QuoteAsync(1)).Carrier);
-        // From five kilograms on, GHTK costs less.
+        // For heavy goods, GHTK costs less.
         await _shop.Owner.SendAsync(HttpMethod.Put, $"/api/variants/{_book}/weight", new { weight = 12_000 });
         var heavy = await QuoteAsync(1);
         Assert.Equal(("GHTK", 118_400m), (heavy.Carrier, heavy.DeliveryFee));
@@ -139,6 +140,9 @@ public sealed class CarrierTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Created, (await _shop.PlaceAsync(NewOrder(3, 255_000))).Status);
         Simulator.IsAway = true;
         Assert.Equal(15_000m, (await QuoteAsync(4)).DeliveryFee);
+        // Somebody needs a while to type the address, and still pays the fee that was on the screen.
+        _shop.Factory.Clock.Skip(TimeSpan.FromMinutes(20));
+        Assert.Equal(HttpStatusCode.Created, (await _shop.PlaceAsync(NewOrder(4, 335_000))).Status);
     }
 
     [Theory]
@@ -346,7 +350,9 @@ public sealed class CarrierTests : IAsyncLifetime
         var order = await PlaceAsync(1);
         await BookAsync(order, link);
         await _shop.RunOutboxAsync();
-        Assert.Equal(HttpStatusCode.NoContent, (await _shop.PostAsync($"/api/carriers/{link}/remove", new { })).Status);
+        // Somebody has to know what that means for the parcel.
+        Assert.Equal("carrier_busy", (await _shop.PostAsync($"/api/carriers/{link}/remove", new { })).ErrorCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await _shop.PostAsync($"/api/carriers/{link}/remove?evenWithParcels=true", new { })).Status);
         await _shop.RunOutboxAsync();
         Assert.Equal("Cancelled", (await BookingAsync(order)).Status);
         Assert.Equal((false, 0m), await QuoteAsync(1, ward: null) is var q ? (q.AsksForPlace, q.DeliveryFee) : default);
@@ -357,12 +363,185 @@ public sealed class CarrierTests : IAsyncLifetime
         await _shop.CheckBooksAsync();
     }
 
+    [Fact]
+    public async Task Whoever_asks_for_every_address_of_the_country_stops_nobody_else()
+    {
+        await ConnectAsync("ghn");
+        var greedy = 0;
+        for (var i = 1; i <= 125; i++)
+        {
+            var reply = await _shop.Factory.CreateBrowser().SendAsync(HttpMethod.Post, "/api/web-shop/cart",
+                new { lines = new[] { new { variantId = _book, quantity = i } }, delivery = "Delivery", ward = Ward, province = Province, visitor = $"somebody else {i}" });
+            greedy += reply.Status == HttpStatusCode.OK ? 0 : 1;
+        }
+
+        Assert.Equal(5, greedy);
+        // What is known already is still answered, and still enough to order.
+        Assert.Equal(HttpStatusCode.Created, (await _shop.PlaceAsync(NewOrder(1, 100_900))).Status);
+    }
+
+    [Theory]
+    [InlineData("ghn", "cancel", 0)]
+    [InlineData("ghtk", "-1", 0)]
+    [InlineData("ghn", "cancel", 4)]
+    [InlineData("ghtk", "-1", 4)]
+    public async Task Stopping_a_pick_up_while_the_carrier_still_works_on_it_leaves_no_parcel_behind(string provider, string cancelled, int minutes)
+    {
+        var link = await ConnectAsync(provider);
+        var order = await PlaceAsync(1);
+        var id = await BookAsync(order, link);
+        var hold = new TaskCompletionSource();
+        Simulator.Hold = hold.Task;
+        var asking = Task.Run(() => HandleAsync(id));
+        while (!Simulator.Requests.Any(r => r.Path.Contains(provider == "ghn" ? "/create" : "/order/", StringComparison.Ordinal)))
+        {
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        }
+
+        await _shop.PostAsync($"/api/carrier-bookings/{id}/cancel", new { });
+        // Another worker asks, and the carrier does not know the parcel yet. That proves nothing so early.
+        _shop.Factory.Clock.Skip(TimeSpan.FromMinutes(minutes));
+        await _shop.RunOutboxAsync();
+        Assert.Equal(minutes == 0 ? "Cancelling" : "Cancelled", (await BookingAsync(order)).Status);
+        hold.SetResult();
+        await asking;
+        _shop.Factory.Clock.Skip(TimeSpan.FromMinutes(1));
+        await _shop.RunOutboxAsync();
+        Assert.Equal(("Cancelled", cancelled), ((await BookingAsync(order)).Status, Simulator.Find(provider).Status));
+        Assert.Equal((20, 1), await _shop.StockOfAsync(_book));
+        await _shop.CheckBooksAsync();
+    }
+
+    [Theory]
+    [InlineData("ghn", null, "picked")]
+    [InlineData("ghtk", "S1234567", "3")]
+    public async Task A_key_that_is_over_proves_nothing_and_a_new_one_goes_on_with_every_parcel(string provider, string? code, string picked)
+    {
+        var link = await ConnectAsync(provider, code);
+        var (first, second) = (await PlaceAsync(1), await PlaceAsync(1));
+        await BookAsync(first, link);
+        Simulator.LosesNextAnswer = false;
+        await _shop.RunOutboxAsync();
+        Simulator.LosesNextAnswer = true;
+        var lost = await BookAsync(second, link);
+        await _shop.RunOutboxAsync();
+        Simulator.ValidToken = "another-token";
+        await _shop.PostAsync($"/api/carrier-bookings/{lost}/cancel", new { });
+        Simulator.Parcels.Values.Single(p => p.Code == BookingAsync(first).Result.TrackingCode).Status = picked;
+        _shop.Factory.Clock.Skip(TimeSpan.FromMinutes(21));
+        await _shop.RunOutboxAsync();
+        // The parcel exists, so nobody may think that it does not.
+        Assert.Equal("Cancelling", (await BookingAsync(second)).Status);
+        Assert.NotNull((await BookingAsync(first)).Problem);
+        Assert.NotNull((await _shop.GetAsync<List<CarrierResponse>>("/api/carriers")).Single().Problem);
+        Assert.True((await _shop.GetAsync<List<OnlineOrderSummary>>("/api/online-orders?open=true")).All(o => o.HasCarrierProblem));
+
+        await _shop.Owner.ConfirmAsync();
+        Assert.Equal(HttpStatusCode.BadRequest, (await _shop.PostAsync($"/api/carriers/{link}/key", new { token = "wrong", code })).Status);
+        var changed = await _shop.PostAsync($"/api/carriers/{link}/key", new { token = "another-token", code });
+        Assert.True(changed.Status == HttpStatusCode.NoContent, changed.Body);
+        await _shop.RunOutboxAsync();
+        Assert.Equal(("Gone", null, "Cancelled"), ((await BookingAsync(first)).Status, (await BookingAsync(first)).Problem, (await BookingAsync(second)).Status));
+        Assert.Null((await _shop.GetAsync<List<CarrierResponse>>("/api/carriers")).Single().Problem);
+        await _shop.CheckBooksAsync();
+    }
+
+    [Fact]
+    public async Task A_second_try_that_is_refused_finds_the_parcel_of_the_first_one()
+    {
+        var link = await ConnectAsync("ghn");
+        var order = await PlaceAsync(1);
+        Simulator.LosesNextAnswer = true;
+        await BookAsync(order, link);
+        await _shop.RunOutboxAsync();
+        Simulator.RefusedWard = Ward;
+        _shop.Factory.Clock.Skip(TimeSpan.FromMinutes(1));
+        await _shop.RunOutboxAsync();
+        Assert.Equal(("Booked", Simulator.Find("ghn").Code), await BookingAsync(order) is var b ? (b.Status, b.TrackingCode) : default);
+    }
+
+    [Fact]
+    public async Task An_order_is_never_stuck_with_a_carrier_that_does_not_come()
+    {
+        var link = await ConnectAsync("ghtk");
+        var order = await PlaceAsync(1);
+        await BookAsync(order, link);
+        await _shop.RunOutboxAsync();
+        await MoveAsync("ghtk", link, "8");
+        Assert.Equal(("Booked", "Hoãn lấy hàng"), await BookingAsync(order) is var late ? (late.Status, late.Problem) : default);
+        // It says that it does not come any more.
+        await MoveAsync("ghtk", link, "7");
+        Assert.Equal(("Cancelled", "Không lấy được hàng"), await BookingAsync(order) is var vain ? (vain.Status, vain.Problem) : default);
+
+        // Again, and now it neither comes nor cancels.
+        var second = await BookAsync(order, link);
+        await _shop.RunOutboxAsync();
+        Assert.Equal("no_problem", (await _shop.PostAsync($"/api/carrier-bookings/{second}/settle", new { })).ErrorCode);
+        Simulator.Parcels.Values.Single(p => p.Status == "2").Status = "8";
+        await _shop.PostAsync($"/api/carrier-bookings/{second}/cancel", new { });
+        await _shop.RunOutboxAsync();
+        Assert.Equal(("Booked", true), await BookingAsync(order) is var stuck ? (stuck.Status, stuck.NeedsLook) : default);
+        Assert.Equal(HttpStatusCode.OK, (await _shop.PostAsync($"/api/carrier-bookings/{second}/settle", new { })).Status);
+        Assert.Equal(HttpStatusCode.OK, (await _shop.PostAsync($"/api/online-orders/{order.Id}/cancel", new { reason = "Test" })).Status);
+        await _shop.CheckBooksAsync();
+    }
+
+    [Fact]
+    public async Task When_the_carrier_says_something_else_than_the_shop_a_person_decides()
+    {
+        var link = await ConnectAsync("ghn");
+        var (one, two) = (await PlaceAsync(1), await PlaceAsync(1));
+        await BookAsync(one, link);
+        await _shop.RunOutboxAsync();
+        var parcel = Simulator.Find("ghn");
+        await MoveAsync("ghn", link, "picked");
+        await _shop.ReportAsync((await _shop.GetOrderAsync(one.Id)).Online!.Shipments.Single().Id, "Delivered");
+        parcel.Status = "returned";
+        await NotifyAsync(link, parcel, "returned");
+        Assert.Equal(("Gone", true), await BookingAsync(one) is var b ? (b.Status, b.NeedsLook) : default);
+        // The order is completed, and it is still in the list of work.
+        Assert.Contains(await _shop.GetAsync<List<OnlineOrderSummary>>("/api/online-orders?open=true"), o => o.Id == one.Id && o.HasCarrierProblem);
+        await _shop.PostAsync($"/api/carrier-bookings/{(await BookingAsync(one)).Id}/settle", new { });
+        Assert.DoesNotContain(await _shop.GetAsync<List<OnlineOrderSummary>>("/api/online-orders?open=true"), o => o.Id == one.Id);
+
+        // The customer took only a part, so the driver has less money.
+        await BookAsync(two, link);
+        await _shop.RunOutboxAsync();
+        Simulator.Find("ghn").Collects = 50_000;
+        await MoveAsync("ghn", link, "delivered");
+        Assert.Equal((50_000m, true), ((await _shop.GetOrderAsync(two.Id)).Payments.Single().Amount, (await BookingAsync(two)).NeedsLook));
+        await _shop.CheckBooksAsync();
+    }
+
+    [Fact]
+    public async Task Whoever_may_not_read_an_address_cannot_replace_it_and_a_promised_day_stays()
+    {
+        var link = await ConnectAsync("ghn");
+        var order = await PlaceAsync(1);
+        var packer = await _shop.AddStaffAsync([Permission.ManageOnlineOrders]);
+        object With(string? street) => new { id = Guid.NewGuid(), orderId = order.Id, carrierId = link, weight = 300, length = 20, width = 15, height = 10, street, ward = street is null ? null : Ward, province = street is null ? null : Province };
+        Assert.Equal(HttpStatusCode.Forbidden, (await packer.Client.SendAsync(HttpMethod.Post, "/api/carrier-bookings", With("My own house"))).Status);
+        Assert.Equal(HttpStatusCode.OK, (await packer.Client.SendAsync(HttpMethod.Post, "/api/carrier-bookings", With(null))).Status);
+        await _shop.RunOutboxAsync();
+        var promised = Today().AddDays(9);
+        await _shop.PostAsync($"/api/online-orders/{order.Id}/steps", new { id = Guid.NewGuid(), kind = "Delayed", arriveUntil = promised });
+        await MoveAsync("ghn", link, "picked");
+        Assert.Equal(promised, (await _shop.TrackAsync(order)).Arrives!.Until);
+
+        // Two villages of one province differ only by an accent. The carrier must not get the wrong one.
+        var village = NewOrder(1, (await QuoteAsync(1, "Xã Thạnh An")).Total, "Xã Thạnh An");
+        Assert.Equal(HttpStatusCode.Created, (await _shop.PlaceAsync(village)).Status);
+        await BookAsync(village, link);
+        await _shop.RunOutboxAsync();
+        Assert.Equal("Xã Thạnh An", (string)Simulator.Find("ghn").Request["to_ward_name"]!);
+    }
+
     private static string PickUpOf(string provider) => provider == "ghn" ? Simulator.GhnShop : Simulator.GhtkPickUp;
 
-    private async Task<Guid> ConnectAsync(string provider)
+    private async Task<Guid> ConnectAsync(string provider, string? code = null)
     {
         var id = Guid.NewGuid();
-        var reply = await _shop.PostAsync("/api/carriers/connect", new { id, provider, environment = "Practice", token = Simulator.Token, pickUpId = PickUpOf(provider) });
+        var reply = await _shop.PostAsync("/api/carriers/connect", new { id, provider, environment = "Practice", token = Simulator.Token, code, pickUpId = PickUpOf(provider) });
         Assert.True(reply.Status == HttpStatusCode.NoContent, reply.Body);
         return id;
     }

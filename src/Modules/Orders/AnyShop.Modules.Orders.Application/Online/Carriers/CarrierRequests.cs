@@ -27,9 +27,10 @@ public sealed record GetCarriersQuery : IQuery<IReadOnlyList<CarrierResponse>>;
 
 /// <param name="CanRead">False if the key of the server changed. Then no message counts until somebody connects the carrier again.</param>
 /// <param name="Provider">Empty for a carrier that only reports by itself.</param>
+/// <param name="Problem">Why it does not talk to the shop any more.</param>
 /// <param name="PickUp">Where the carrier fetches the goods.</param>
 public sealed record CarrierResponse(
-    Guid Id, string Name, DateTimeOffset CreatedAt, DateTimeOffset? LastMessageAt, bool CanRead, string? Provider, string? Environment, string? PickUp, bool IsForCheckout);
+    Guid Id, string Name, DateTimeOffset CreatedAt, DateTimeOffset? LastMessageAt, bool CanRead, string? Provider, string? Environment, string? PickUp, bool IsForCheckout, string? Problem);
 
 /// <param name="Id">Chosen by the client. It is a part of the address where the carrier sends its messages.</param>
 /// <param name="Name">The same as on the shipments.</param>
@@ -42,9 +43,10 @@ public sealed record AddCarrierCommand(Guid Id, string? Name, string? Secret) : 
 }
 
 /// <summary>Its messages do not count any more. Shipments stay as they are.</summary>
+/// <param name="EvenWithParcels">Nobody follows the parcels any more that are still with this carrier.</param>
 [OwnerOnly]
 [Confirmed]
-public sealed record RemoveCarrierCommand(Guid Id) : ICommand<Guid>, ITransactionalCommand
+public sealed record RemoveCarrierCommand(Guid Id, bool EvenWithParcels = false) : ICommand<Guid>, ITransactionalCommand
 {
     string ITransactionalCommand.LockKey => "carriers";
 }
@@ -68,7 +70,7 @@ internal sealed class GetCarriersQueryHandler(IReadDb db, ISecretBox secrets) : 
     public async Task<Result<IReadOnlyList<CarrierResponse>>> HandleAsync(GetCarriersQuery query, CancellationToken ct) =>
         (await db.Query<CarrierLink>().Where(c => c.RemovedAt == null).OrderBy(c => c.Name).ToListAsync(ct))
             .ConvertAll(c => new CarrierResponse(c.Id, c.Name, c.CreatedAt, c.LastMessageAt, secrets.Open(CarrierSecrets.PurposeOf(c.Id), c.Secret) is not null,
-                c.Provider, c.Environment, c.PickUpText, c.IsForCheckout));
+                c.Provider, c.Environment, c.PickUpText, c.IsForCheckout, c.Problem));
 }
 
 internal sealed class AddCarrierCommandHandler(IOnlineOrderRepository online, IReadDb db, ISecretBox secrets, IAuditLog audit, TimeProvider clock) : ICommandHandler<AddCarrierCommand, Guid>
@@ -111,9 +113,15 @@ internal sealed class RemoveCarrierCommandHandler(IOnlineOrderRepository online,
     {
         if (await online.FindCarrierAsync(command.Id, ct) is { } link)
         {
+            var open = await db.Query<CarrierBooking>().Where(b => b.CarrierId == link.Id && b.ClosedAt == null).Select(b => b.Id).ToListAsync(ct);
+            if (open.Count > 0 && !command.EvenWithParcels)
+            {
+                return Error.Conflict("carrier_busy", $"{link.Name} still has {open.Count} parcels or pick-ups of this shop. Cancel the pick-ups first. If you disconnect now, drivers may still come, and nobody follows these parcels any more.");
+            }
+
             link.Remove(clock.GetUtcNow());
             // Orders that wait for this carrier must not wait forever.
-            foreach (var id in await db.Query<CarrierBooking>().Where(b => b.CarrierId == link.Id && b.ClosedAt == null).Select(b => b.Id).ToListAsync(ct))
+            foreach (var id in open)
             {
                 await outbox.WakeAsync(CarrierWork.Booking, id, ct);
             }

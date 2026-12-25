@@ -34,6 +34,8 @@ public sealed class StolenStaffTests(Shop shop) : IClassFixture<Shop>
             .Where(e => !e.RoutePattern.RawText!.Contains("/mcp") && !e.RoutePattern.RawText.Contains("/web-shop/")
                 // Its signature decides, not an account.
                 && !e.RoutePattern.RawText.EndsWith("/gateways/{key}/notify")
+                // Carriers have no account, and nobody believes this message.
+                && !e.RoutePattern.RawText.EndsWith("/carriers/{id:guid}/events")
                 // Only the key of a worker opens it.
                 && !e.RoutePattern.RawText.Contains("/work/"))
             .Select(e => (Method: e.Metadata.GetRequiredMetadata<HttpMethodMetadata>().HttpMethods[0], Path: "/" + e.RoutePattern.RawText!.TrimStart('/'))).ToList();

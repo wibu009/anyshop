@@ -11,14 +11,48 @@ namespace AnyShop.Modules.Orders.Application.Online.Carriers.Bookings;
 internal sealed class BookingDesk(
     IOnlineOrderRepository online, IOrderRepository orders, OnlineDesk desk, DeliveryReporter reporter, DeliveryDates dates, IUnitOfWork unitOfWork, TimeProvider clock)
 {
-    public Task AcceptAsync(Guid bookingId, CarrierAcceptance answer, CancellationToken ct) => ChangeAsync(bookingId, async (order, booking) =>
+    /// <summary>So many questions without an answer are worth a word to the shop.</summary>
+    private const int FailuresBeforeWarning = 3;
+
+    /// <summary>Writes down that the carrier is asked to come now. After that, only the carrier knows whether it has the parcel.</summary>
+    /// <returns>False if somebody stopped it. Then nobody asks.</returns>
+    public async Task<bool> TryAsync(Guid bookingId, CancellationToken ct)
     {
-        if (booking.IsOpen && booking.TrackingCode is null)
+        var isWanted = false;
+        await ChangeAsync(bookingId, (_, booking) =>
         {
-            booking.Accept(answer.Code, answer.Fee, clock.GetUtcNow());
-            await ExpectAsync(order, answer.ArriveOn, ct);
-        }
-    }, ct);
+            if (booking.Status == CarrierBookingStatus.Waiting)
+            {
+                booking.Try(clock.GetUtcNow());
+                isWanted = true;
+            }
+
+            return Task.CompletedTask;
+        }, ct);
+        return isWanted;
+    }
+
+    /// <returns>False if nobody wants the parcel any more, so somebody has to tell the carrier.</returns>
+    public async Task<bool> AcceptAsync(Guid bookingId, CarrierAcceptance answer, CancellationToken ct)
+    {
+        var isWanted = true;
+        await ChangeAsync(bookingId, async (order, booking) =>
+        {
+            if (booking.IsOpen && booking.TrackingCode is null)
+            {
+                booking.Accept(answer.Code, answer.Fee, clock.GetUtcNow());
+                booking.Expect(answer.ArriveOn);
+                await ExpectAsync(order, answer.ArriveOn, ct);
+            }
+
+            isWanted = booking.ClosedAt is null;
+        }, ct);
+        return isWanted;
+    }
+
+    /// <summary>The carrier has a parcel that the shop gave up, and does not cancel it.</summary>
+    public Task WarnOfStrayAsync(Guid bookingId, string code, CancellationToken ct) =>
+        ChangeAsync(bookingId, (_, booking) => Done(() => booking.Alarm($"The carrier made the parcel {code} after the pick-up was cancelled. Cancel it in the portal of the carrier.")), ct);
 
     public Task RefuseAsync(Guid bookingId, string why, CancellationToken ct) => ChangeAsync(bookingId, (order, booking) =>
     {
@@ -59,15 +93,43 @@ internal sealed class BookingDesk(
         return Task.CompletedTask;
     }, ct);
 
-    public Task NoticeAsync(Guid bookingId, string problem, CancellationToken ct) => ChangeAsync(bookingId, (_, booking) =>
+    /// <param name="problem">Only shown after some failures in a row, because one means nothing.</param>
+    /// <returns>How many questions in a row had no usable answer.</returns>
+    public async Task<int> FailAsync(Guid bookingId, string problem, bool isSure, CancellationToken ct)
+    {
+        var failures = 0;
+        await ChangeAsync(bookingId, (_, booking) => Done(() =>
+        {
+            if (booking.ClosedAt is null)
+            {
+                booking.Fail();
+                if (!booking.NeedsLook && (isSure || booking.Failures >= FailuresBeforeWarning))
+                {
+                    booking.Notice(problem);
+                }
+
+                failures = booking.Failures;
+            }
+        }), ct);
+        return failures;
+    }
+
+    /// <summary>Something that people have to decide.</summary>
+    public Task AlarmAsync(Guid bookingId, string problem, CancellationToken ct) => ChangeAsync(bookingId, (_, booking) => Done(() =>
     {
         if (booking.ClosedAt is null)
         {
-            booking.Notice(problem);
+            booking.Alarm(problem);
         }
+    }), ct);
 
-        return Task.CompletedTask;
-    }, ct);
+    /// <summary>What is wrong with the whole connection is shown where the owner can repair it.</summary>
+    public async Task NoticeLinkAsync(Guid carrierId, string? problem, CancellationToken ct) =>
+        await unitOfWork.InTransactionAsync<bool>("carriers", async () =>
+        {
+            (await online.FindCarrierAsync(carrierId, ct))?.Notice(problem);
+            return true;
+        }, ct);
 
     /// <summary>Nobody can ask the carrier any more, so people take over.</summary>
     public Task GiveUpAsync(Guid bookingId, string problem, CancellationToken ct) => ChangeAsync(bookingId, (order, booking) =>
@@ -79,7 +141,7 @@ internal sealed class BookingDesk(
         }
         else if (booking.ClosedAt is null)
         {
-            booking.Notice(problem);
+            booking.Alarm(problem);
             booking.Close(clock.GetUtcNow());
         }
 
@@ -96,9 +158,12 @@ internal sealed class BookingDesk(
             }
 
             var now = clock.GetUtcNow();
-            if (news.Stage == CarrierStage.Cancelled && booking.ShipmentId is null)
+            booking.Hear();
+            booking.LearnFee(news.Fee);
+            if (news.Stage is CarrierStage.Cancelled or CarrierStage.NotPickedUp && booking.ShipmentId is null)
             {
-                booking.Cancel(booking.Status == CarrierBookingStatus.Cancelling ? null : news.Reason ?? "The carrier cancelled it.", now);
+                booking.Cancel(booking.Status == CarrierBookingStatus.Cancelling ? null
+                    : news.Reason ?? (news.Stage == CarrierStage.Cancelled ? "The carrier cancelled it." : "The carrier could not pick it up, and does not try again."), now);
                 order.Unbook();
                 return true;
             }
@@ -107,9 +172,16 @@ internal sealed class BookingDesk(
             {
                 if (booking.ShipmentId is null)
                 {
-                    await ExpectAsync(order, news.ArriveOn, ct);
-                    // For example why the driver came in vain.
-                    booking.Notice(news.Reason ?? (booking.Status == CarrierBookingStatus.Booked ? booking.Problem : null));
+                    if (booking.Expect(news.ArriveOn))
+                    {
+                        await ExpectAsync(order, news.ArriveOn, ct);
+                    }
+
+                    if (!booking.NeedsLook)
+                    {
+                        // For example why the driver came in vain.
+                        booking.Notice(news.Reason);
+                    }
                 }
 
                 return false;
@@ -128,9 +200,14 @@ internal sealed class BookingDesk(
                 booking.PayOut(now);
             }
 
-            if (shipment.ClosedAt is null)
+            var isClosed = shipment.ClosedAt is not null;
+            if (!isClosed)
             {
-                await ExpectAsync(order, news.ArriveOn, ct);
+                if (booking.Expect(news.ArriveOn))
+                {
+                    await ExpectAsync(order, news.ArriveOn, ct);
+                }
+
                 if (booking.Stage != news.Stage)
                 {
                     var moved = await MoveAsync(order, shipment, news, actor, ct);
@@ -141,9 +218,20 @@ internal sealed class BookingDesk(
                 }
             }
 
+            if (isClosed && booking.Stage != news.Stage && Contradicts(shipment, news.Stage))
+            {
+                booking.Alarm(shipment.Status == ShipmentStatus.Delivered
+                    ? "Somebody in the shop said that this parcel arrived, but the carrier says that the customer does not have it. Look for the goods and the money."
+                    : "Somebody in the shop said that this parcel came back, but the carrier says that the customer has it. Look for the goods and the money.");
+            }
+            else if (!isClosed && news is { Stage: CarrierStage.Delivered, Collects: { } cash } && cash != booking.ToCollect)
+            {
+                booking.Alarm($"The carrier collected {DecimalText.Format(cash)} and not {DecimalText.Format(booking.ToCollect)}. Maybe the customer took only a part of the goods.");
+            }
+
             booking.Reach(news.Stage);
             var isOver = news.Stage is CarrierStage.CameBack or CarrierStage.Lost or CarrierStage.Cancelled || shipment.Status == ShipmentStatus.CameBack
-                || (news.Stage == CarrierStage.Delivered && (booking.ToCollect == 0 || booking.PaidOutAt is not null));
+                || (news.Stage == CarrierStage.Delivered && ((news.Collects ?? booking.ToCollect) == 0 || booking.PaidOutAt is not null));
             if (isOver)
             {
                 booking.Close(now);
@@ -176,8 +264,9 @@ internal sealed class BookingDesk(
         online.Add(shipment);
         await unitOfWork.SaveChangesAsync(ct);
         booking.Leave(shipment.Id);
-        if (order.ArriveUntil is null)
+        if (booking.ArriveOn is null && news.ArriveOn is null)
         {
+            // The carrier says no day, so the days on the way begin now (rule 5.14).
             var days = await dates.ForShipmentAsync(isOwn: false, ct);
             order.Expect(days.From, days.Until);
         }
@@ -224,6 +313,10 @@ internal sealed class BookingDesk(
         void Step(DeliveryStepKind kind) => online.Add(DeliveryStep.Create(Guid.CreateVersion7(), order.Id, kind, place: null, note: null, actor, clock.GetUtcNow()));
     }
 
+    private static bool Contradicts(Shipment shipment, CarrierStage stage) =>
+        shipment.Status == ShipmentStatus.Delivered ? stage is CarrierStage.NotDelivered or CarrierStage.ComingBack or CarrierStage.CameBack or CarrierStage.Lost or CarrierStage.Cancelled
+            : stage == CarrierStage.Delivered;
+
     /// <summary>A day that is over is no promise.</summary>
     private async Task ExpectAsync(Order order, DateOnly? day, CancellationToken ct)
     {
@@ -231,6 +324,12 @@ internal sealed class BookingDesk(
         {
             order.Expect(until, until);
         }
+    }
+
+    private static Task Done(Action change)
+    {
+        change();
+        return Task.CompletedTask;
     }
 
     private Task ChangeAsync(Guid bookingId, Func<Order, CarrierBooking, Task> change, CancellationToken ct) =>

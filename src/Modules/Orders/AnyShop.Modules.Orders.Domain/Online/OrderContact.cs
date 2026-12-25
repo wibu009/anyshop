@@ -48,7 +48,18 @@ public sealed class OrderContact
     public static string Join(string street, string ward, string province) => street + EndOf(ward, province);
 
     /// <summary>Somebody in the shop made the address complete, for example on the phone.</summary>
-    public void CorrectAddress(string street, string ward, string province) => (Address, Ward, Province) = (Join(street, ward, province), ward, province);
+    /// <returns>Whether it is another one. The door on the map belonged to the old one.</returns>
+    public bool CorrectAddress(string street, string ward, string province)
+    {
+        var address = Join(street, ward, province);
+        if (address == Address && ward == Ward && province == Province)
+        {
+            return false;
+        }
+
+        (Address, Ward, Province, Latitude, Longitude) = (address, ward, province, null, null);
+        return true;
+    }
 
     private static string EndOf(string ward, string? province) => $", {ward}, {province}";
 

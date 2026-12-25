@@ -18,7 +18,7 @@ internal sealed class Outbox(AnyShopDbContext db, TimeProvider clock) : IOutbox
     {
         var now = clock.GetUtcNow();
         return db.Set<OutboxMessage>().Where(m => m.Kind == kind && m.SubjectId == subjectId && m.DoneAt == null && m.NextAttemptAt > now)
-            .ExecuteUpdateAsync(update => update.SetProperty(m => m.NextAttemptAt, now), ct);
+            .ExecuteUpdateAsync(update => update.SetProperty(m => m.NextAttemptAt, now).SetProperty(m => m.Attempts, 0), ct);
     }
 }
 
