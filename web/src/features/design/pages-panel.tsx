@@ -76,6 +76,9 @@ function NewPage({ taken, onAdd, onBack }: { taken: string[]; onAdd: (key: strin
 }
 
 /** Moves, copies and removes blocks. The list, the open block and the page itself all use the same. */
+/** Two moves are two steps to undo, however quickly somebody makes them. Only typing and sliders are one step. */
+const once = (what: string) => `${what} ${crypto.randomUUID()}`
+
 export function blockEdits(onChange: Props['onChange'], pageKey: string, onSelect: Props['onSelect']) {
   const setPage = (what: string, edit: (page: Item) => Item) => onChange(`${pageKey} ${what}`, (all) => ({ ...all, [pageKey]: edit(all[pageKey] ?? { title: t('Home'), inMenu: false, blocks: [] }) }))
   const setBlocks = (what: string, edit: (blocks: Item[]) => Item[]) => setPage(what, (p) => ({ ...p, blocks: edit(blocksOf(p)) }))
@@ -83,7 +86,7 @@ export function blockEdits(onChange: Props['onChange'], pageKey: string, onSelec
     setPage,
     setBlocks,
     move(from: number, to: number, selects = true) {
-      setBlocks(`move ${from}`, (all) => {
+      setBlocks(once('move'), (all) => {
         const next = [...all]
         const [item] = next.splice(from, 1)
         next.splice(to, 0, item!)
@@ -92,11 +95,11 @@ export function blockEdits(onChange: Props['onChange'], pageKey: string, onSelec
       onSelect(selects ? to : undefined)
     },
     copy(index: number) {
-      setBlocks('copy', (all) => all.toSpliced(index + 1, 0, structuredClone(all[index]!)))
+      setBlocks(once('copy'), (all) => all.toSpliced(index + 1, 0, structuredClone(all[index]!)))
       onSelect(index + 1)
     },
     remove(index: number) {
-      setBlocks('remove', (all) => all.toSpliced(index, 1))
+      setBlocks(once('remove'), (all) => all.toSpliced(index, 1))
       onSelect(undefined)
     },
   }
@@ -119,7 +122,7 @@ export function PagesPanel({ fields, types, pages, pageKey, presets, selected, v
         taken={Object.keys(pages)}
         onBack={back}
         onAdd={(key, title) => {
-          onChange(t('add page'), (all) => ({ ...all, [key]: { title, blocks: [] } }))
+          onChange(once('add page'), (all) => ({ ...all, [key]: { title, blocks: [] } }))
           back()
           onOpen(key)
         }}
@@ -137,7 +140,7 @@ export function PagesPanel({ fields, types, pages, pageKey, presets, selected, v
             type="button"
             className="secondary"
             onClick={() => {
-              onChange(t('remove page'), (all) => Object.fromEntries(Object.entries(all).filter(([key]) => key !== pageKey)))
+              onChange(once('remove page'), (all) => Object.fromEntries(Object.entries(all).filter(([key]) => key !== pageKey)))
               back()
               onOpen('home')
             }}
@@ -200,7 +203,7 @@ export function PagesPanel({ fields, types, pages, pageKey, presets, selected, v
                       title={say(d.description)}
                       onClick={() => {
                         // A title of its own shows at once where the block is and what to write there.
-                        setBlocks('add', (blocks) => blocks.toSpliced(view.at, 0, { type: d.type, ...(d.fields.some((f) => f.key === 'title') && { title: say(d.name) }) }))
+                        setBlocks(once('add'), (blocks) => blocks.toSpliced(view.at, 0, { type: d.type, ...(d.fields.some((f) => f.key === 'title') && { title: say(d.name) }) }))
                         back()
                         onSelect(view.at)
                       }}
