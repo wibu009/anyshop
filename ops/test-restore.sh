@@ -28,10 +28,11 @@ trap 'exit 1' HUP INT TERM
 
 fail() { echo "FAILED: $1" >&2; exit 1; }
 
-# The exact number of rows and a fingerprint of the content of every table.
+# The exact number of rows and a fingerprint of the content of every table. Only the notes for a few minutes are missing,
+# because a backup leaves them out on purpose.
 fingerprint() {
   psql "$1" -XAtqc "SELECT format('SELECT %L, count(*), coalesce(sum(hashtextextended(t::text, 0)), 0) FROM %I t', table_name, table_name)
-    FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY table_name" > "$work/queries"
+    FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' AND table_name <> 'temporary_notes' ORDER BY table_name" > "$work/queries"
   {
     echo 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;'
     [ -z "${2:-}" ] || echo "SET TRANSACTION SNAPSHOT '$2';"
@@ -80,6 +81,8 @@ fingerprint "$source" "$snapshot" > "$work/before"
 fingerprint "$target" > "$work/after"
 diff "$work/before" "$work/after" || fail "the restored database differs"
 if "$here/restore.sh" "$file" "$target" >/dev/null 2>&1; then fail "a database with content was overwritten"; fi
+
+[ "$(psql "$target" -XAtc "SELECT count(*) FROM temporary_notes")" = 0 ] || fail "the backup has notes that should only live for minutes"
 
 # What a real restore does on top: nobody stays signed in, and no old security change comes back.
 psql "$target" -Xq --set ON_ERROR_STOP=1 --file "$here/after-restore.sql"
