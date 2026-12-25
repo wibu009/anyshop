@@ -2,7 +2,6 @@ using AnyShop.Common.Application;
 using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Data;
 using AnyShop.Common.Application.Messaging;
-using AnyShop.Common.Application.Outbox;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Accounting.Contracts;
@@ -41,7 +40,7 @@ public sealed record TryInvoiceAgainCommand(Guid OrderId, Guid InvoiceId, BuyerI
     string ITransactionalCommand.LockKey => InvoiceLock.Of(OrderId);
 }
 
-/// <summary>Gives an invoice up that the provider refused, for example because somebody wrote it in the portal.</summary>
+/// <summary>Gives an invoice up that the provider refused, for example because somebody wrote it in the portal. Then only somebody who keeps the books can write another one.</summary>
 [Requires(Permission.KeepBooks)]
 public sealed record GiveInvoiceUpCommand(Guid OrderId, Guid InvoiceId) : ICommand<Guid>, ITransactionalCommand
 {
@@ -54,7 +53,7 @@ internal sealed class InvoiceAccess(ISoldGoods goods, ICurrentAccess access)
     public async Task<bool> CanUseAsync(Guid orderId, CancellationToken ct) => await goods.FindOrderAsync(orderId, ct) is { } sold && access.Get().CanUse(sold.LocationId);
 }
 
-internal sealed class WriteInvoiceCommandHandler(InvoiceDesk desk, InvoiceAccess access, ICurrentActor actor) : ICommandHandler<WriteInvoiceCommand, Guid>
+internal sealed class WriteInvoiceCommandHandler(InvoiceDesk desk, IInvoiceRepository invoices, InvoiceAccess access, ICurrentAccess currentAccess, ICurrentActor actor) : ICommandHandler<WriteInvoiceCommand, Guid>
 {
     public async Task<Result<Guid>> HandleAsync(WriteInvoiceCommand command, CancellationToken ct)
     {
@@ -68,6 +67,11 @@ internal sealed class WriteInvoiceCommandHandler(InvoiceDesk desk, InvoiceAccess
         if (!await access.CanUseAsync(command.OrderId, ct))
         {
             return InvoiceErrors.UnknownOrder;
+        }
+
+        if (!currentAccess.Get().Has(Permission.KeepBooks) && (await invoices.ListAsync(command.OrderId, ct)).Any(i => i is { Kind: InvoiceKind.Original, Status: InvoiceStatus.Dropped }))
+        {
+            return InvoiceErrors.GivenUp;
         }
 
         var written = await desk.WriteAsync(command.OrderId, buyer, actor.Get(), ct);
@@ -103,7 +107,8 @@ internal sealed class ReplaceInvoiceCommandHandler(InvoiceDesk desk, IInvoiceRep
             return InvoiceErrors.NotIssued;
         }
 
-        if (all.Any(i => i.Kind == InvoiceKind.Adjustment && i.Status != InvoiceStatus.Dropped))
+        // Also one that was given up, because somebody may have written it in the portal.
+        if (all.Any(i => i.Kind == InvoiceKind.Adjustment))
         {
             return InvoiceErrors.Adjusted;
         }
@@ -114,7 +119,7 @@ internal sealed class ReplaceInvoiceCommandHandler(InvoiceDesk desk, IInvoiceRep
     }
 }
 
-internal sealed class TryInvoiceAgainCommandHandler(InvoiceDesk desk, IInvoiceRepository invoices, InvoiceAccess access, IOutbox outbox) : ICommandHandler<TryInvoiceAgainCommand, Guid>
+internal sealed class TryInvoiceAgainCommandHandler(InvoiceDesk desk, IInvoiceRepository invoices, InvoiceAccess access, ICurrentAccess currentAccess) : ICommandHandler<TryInvoiceAgainCommand, Guid>
 {
     public async Task<Result<Guid>> HandleAsync(TryInvoiceAgainCommand command, CancellationToken ct)
     {
@@ -140,24 +145,17 @@ internal sealed class TryInvoiceAgainCommandHandler(InvoiceDesk desk, IInvoiceRe
             return InvoiceErrors.NotRefused;
         }
 
-        if (invoice.Kind == InvoiceKind.Original)
+        if (invoice.Kind == InvoiceKind.Replacement && !currentAccess.Get().Has(Permission.KeepBooks))
         {
-            // Something may have come back since.
-            var now = await desk.ReadAsync(command.OrderId, buyer ?? invoice.Content.Buyer, ct);
-            if (!now.IsSuccess)
-            {
-                return now.Error;
-            }
-
-            invoice.Again(now.Value.Content, now.Value.Sold.ReturnIds);
-        }
-        else
-        {
-            // An adjustment has the buyer of the invoice that it belongs to.
-            invoice.Again(invoice.Kind == InvoiceKind.Replacement && buyer is not null ? invoice.Content with { Buyer = buyer } : invoice.Content, invoice.CoveredReturnIds);
+            return AccessErrors.NotAllowed;
         }
 
-        outbox.Add(InvoiceWork.Issue, invoice.Id);
+        var again = await desk.AgainAsync(invoice, buyer, ct);
+        if (!again.IsSuccess)
+        {
+            return again.Error;
+        }
+
         return invoice.Id;
     }
 }
@@ -179,6 +177,11 @@ internal sealed class GiveInvoiceUpCommandHandler(IInvoiceRepository invoices, I
         if (invoice.Status != InvoiceStatus.Refused)
         {
             return invoice.Status == InvoiceStatus.Dropped ? invoice.Id : InvoiceErrors.NotRefused;
+        }
+
+        if (invoice.TriedAt is not null)
+        {
+            return InvoiceErrors.MayExist;
         }
 
         invoice.Drop();

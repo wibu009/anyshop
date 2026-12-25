@@ -33,6 +33,8 @@ export interface Invoice {
   tax: string
   total: string
   problem: string | null
+  /** It has the details of a person, and this account may not see them. */
+  isBuyerHidden: boolean
   /** The one that counts now. */
   counts: boolean
   createdAt: string
@@ -59,7 +61,7 @@ export function InvoiceLink({ invoice }: { invoice: Invoice }) {
   return invoice.number ? <a href={`/api/invoices/${invoice.id}/file`}>{invoice.number}</a> : <>—</>
 }
 
-function BuyerForm({ first, label, onSend }: { first?: Buyer; label: string; onSend: (buyer: Record<string, string>) => Promise<void> }) {
+function BuyerForm({ first, label, hint, onSend }: { first?: Buyer; label: string; hint?: string; onSend: (buyer: Record<string, string>) => Promise<void> }) {
   const [values, setValues] = useState({ company: first?.company ?? '', taxCode: first?.taxCode ?? '', address: first?.address ?? '', name: first?.name ?? '', email: first?.email ?? '' })
   const { busy, error, run } = useAction()
   const input = (key: keyof typeof values, maxLength: number) => ({ value: values[key], maxLength, onChange: (e: { target: { value: string } }) => setValues({ ...values, [key]: e.target.value }) })
@@ -85,7 +87,7 @@ function BuyerForm({ first, label, onSend }: { first?: Buyer; label: string; onS
       <Field label={t('Email for the invoice (optional)')} error={fieldError(error, 'email')}>
         <input type="email" {...input('email', 200)} />
       </Field>
-      <p className="muted">{t('Leave everything empty for a customer who wants no invoice.')}</p>
+      <p className="muted">{hint ?? t('Leave everything empty for a customer who wants no invoice.')}</p>
       <button disabled={busy}>{label}</button>
       <ErrorBox error={error} />
     </form>
@@ -93,17 +95,20 @@ function BuyerForm({ first, label, onSend }: { first?: Buyer; label: string; onS
 }
 
 /** What somebody can do about an invoice of an order. */
-function InvoiceWork({ invoice, isAdjusted, onChanged }: { invoice: Invoice; isAdjusted: boolean; onChanged: () => Promise<void> }) {
+function InvoiceWork({ invoice, isFinal, onChanged }: { invoice: Invoice; isFinal: boolean; onChanged: () => Promise<void> }) {
   const [id, setId] = useState(() => crypto.randomUUID())
   const { busy, error, run } = useAction()
-  const keepsBooks = can(useUser(), 'KeepBooks')
+  const user = useUser()
+  const keepsBooks = can(user, 'KeepBooks')
   const path = `/orders/${invoice.orderId}/invoices/${invoice.id}`
+  if (invoice.status === 'Refused' && !can(user, ...(invoice.kind === 'Replacement' ? (['KeepBooks'] as const) : (['Sell', 'KeepBooks'] as const)))) return null
   if (invoice.status === 'Refused')
     return (
       <>
         {invoice.kind !== 'Adjustment' && (
           <BuyerForm
             first={invoice.buyer}
+            hint={invoice.isBuyerHidden ? t('Your role may not see the details of a person here, so enter them again.') : undefined}
             label={t('Try again with these details')}
             onSend={async (buyer) => {
               await api.post<void>(`${path}/again`, { buyer })
@@ -124,7 +129,7 @@ function InvoiceWork({ invoice, isAdjusted, onChanged }: { invoice: Invoice; isA
         <ErrorBox error={error} />
       </>
     )
-  if (!invoice.counts || !keepsBooks || isAdjusted) return null
+  if (!invoice.counts || !keepsBooks || isFinal) return null
   return (
     <details>
       <summary>{t('The buyer is wrong')}</summary>
@@ -148,7 +153,7 @@ export function OrderInvoices({ orderId, hasGoods }: { orderId: string; hasGoods
   const user = useUser()
   if (!data || (!data.isConnected && data.invoices.length === 0)) return <ErrorBox error={error} />
   const isOpen = data.invoices.every((i) => i.status === 'Dropped')
-  const isAdjusted = data.invoices.some((i) => i.kind === 'Adjustment' && i.status !== 'Dropped')
+  const isGivenUp = isOpen && data.invoices.length > 0
   return (
     <section aria-label={t('Electronic invoice')}>
       <h2>{t('Electronic invoice')}</h2>
@@ -165,12 +170,12 @@ export function OrderInvoices({ orderId, hasGoods }: { orderId: string; hasGoods
                 <br />
               </>
             )}
-            {buyerText(invoice.buyer)}, {invoice.kind === 'Adjustment' && '−'}
+            {invoice.isBuyerHidden && !invoice.buyer.company ? t('A person') : buyerText(invoice.buyer)}, {invoice.kind === 'Adjustment' && '−'}
             {formatMoney(invoice.total)}
           </p>
           {invoice.lookupCode && <p className="muted">{t('Code to find it at the provider: {code}', { code: <code>{invoice.lookupCode}</code> })}</p>}
-          {invoice.problem && <p className={invoice.status === 'Refused' ? 'error' : 'warning'}>{say(invoice.problem)}</p>}
-          <InvoiceWork key={invoice.status} invoice={invoice} isAdjusted={isAdjusted} onChanged={reload} />
+          {invoice.problem && invoice.status !== 'Dropped' && <p className={invoice.status === 'Refused' ? 'error' : 'warning'}>{say(invoice.problem)}</p>}
+          <InvoiceWork key={invoice.status} invoice={invoice} isFinal={data.invoices.some((i) => i.kind === 'Adjustment' || (i.refersToId === invoice.id && i.status !== 'Dropped'))} onChanged={reload} />
         </div>
       ))}
       {data.invoices.some((i) => i.status === 'Waiting') && (
@@ -179,8 +184,9 @@ export function OrderInvoices({ orderId, hasGoods }: { orderId: string; hasGoods
         </button>
       )}
       {isOpen && data.isConnected && !hasGoods && <p className="muted">{t('The invoice is written when the customer has the goods.')}</p>}
-      {isOpen && data.isConnected && hasGoods && can(user, 'Sell', 'KeepBooks') && (
+      {isOpen && data.isConnected && hasGoods && (isGivenUp ? can(user, 'KeepBooks') : can(user, 'Sell', 'KeepBooks')) && (
         <BuyerForm
+          hint={isGivenUp ? t('Somebody gave an invoice of this order up. Look in the portal of the provider first, or the customer gets two.') : undefined}
           label={t('Write the invoice')}
           onSend={async (buyer) => {
             await api.post<void>(`/orders/${orderId}/invoices`, { buyer })

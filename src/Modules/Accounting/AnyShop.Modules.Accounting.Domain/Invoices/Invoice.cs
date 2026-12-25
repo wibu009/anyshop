@@ -55,15 +55,23 @@ public sealed class Invoice
     public InvoiceContent Content { get; private set; } = null!;
     public InvoiceStatus Status { get; private set; }
 
-    /// <summary>What went wrong, in the words of the provider.</summary>
+    /// <summary>What went wrong, or what somebody should compare.</summary>
     public string? Problem { get; private set; }
+
+    /// <summary>The problem is in the words of the provider. Otherwise there was no answer at all.</summary>
+    public bool HasReason { get; private set; }
+
+    /// <summary>So many tries in a row had no usable answer.</summary>
     public int Failures { get; private set; }
 
     /// <summary>When the provider was asked to issue it for the last time. As long as it is set, the provider may have an invoice.</summary>
     public DateTimeOffset? TriedAt { get; private set; }
 
-    /// <summary>The kind of form and the series, such as <c>1/001</c> and <c>C26MAA</c>.</summary>
+    /// <summary>The kind of form that the provider was asked for, such as <c>1/001</c>. The account can have another one since.</summary>
     public string? Form { get; private set; }
+
+    /// <summary>For example <c>C26MAA</c>.</summary>
+    public string? Series { get; private set; }
     public string? Number { get; private set; }
 
     /// <summary>With it, the buyer finds the invoice at the provider.</summary>
@@ -99,11 +107,12 @@ public sealed class Invoice
         };
 
     /// <summary>Right before the provider is asked.</summary>
-    public void Try(DateTimeOffset now) => TriedAt = now;
+    public void Try(string form, string series, DateTimeOffset now) => (Form, Series, TriedAt) = (form, series, now);
 
-    public void Issue(string form, string number, string? lookupCode, string? taxOfficeCode, DateTimeOffset now) =>
-        (Status, Form, Number, LookupCode, TaxOfficeCode, IssuedAt, Problem, Failures, Content) =
-            (InvoiceStatus.Issued, form, number, lookupCode, taxOfficeCode, now, null, 0, Content with { Buyer = Content.Buyer with { Email = null } });
+    /// <param name="note">Something that somebody should compare. Nothing can be added later.</param>
+    public void Issue(string number, string? lookupCode, string? taxOfficeCode, string? note, DateTimeOffset now) =>
+        (Status, Number, LookupCode, TaxOfficeCode, IssuedAt, Problem, Failures, Content) =
+            (InvoiceStatus.Issued, number, lookupCode, taxOfficeCode, now, note, 0, Content with { Buyer = Content.Buyer with { Email = null } });
 
     /// <summary>The provider said no, and it has no such invoice. So the next try does not have to wait.</summary>
     public void Refuse(string problem) => (Status, Problem, TriedAt) = (InvoiceStatus.Refused, Cut(problem), null);
@@ -112,17 +121,18 @@ public sealed class Invoice
     public void Stop(string problem) => (Status, Problem) = (InvoiceStatus.Refused, Cut(problem));
 
     /// <summary>The provider did not even look at the last try.</summary>
-    /// <param name="triedAt">The try before.</param>
-    public void TakeBackTry(DateTimeOffset? triedAt) => TriedAt = triedAt;
+    /// <param name="before">How it was before this try.</param>
+    public void TakeBackTry(Invoice before) => (Form, Series, TriedAt) = (before.Form, before.Series, before.TriedAt);
 
     /// <summary>Nobody knows what happened. The shop asks again (rule 10.4).</summary>
-    public void Fail(string problem) => (Failures, Problem) = (Failures + 1, Cut(problem));
+    public void Fail(string problem, bool hasReason) => (Failures, Problem, HasReason) = (Failures + 1, Cut(problem), hasReason);
 
     /// <summary>Somebody repaired what the provider did not like.</summary>
     public void Again(InvoiceContent content, IReadOnlyList<Guid> coveredReturnIds) =>
         (Status, Content, CoveredReturnIds, Problem, Failures) = (InvoiceStatus.Waiting, content, coveredReturnIds, null, 0);
 
-    public void Drop() => Status = InvoiceStatus.Dropped;
+    /// <summary>It never became an invoice, so nothing asks for the details of the buyer to be kept.</summary>
+    public void Drop() => (Status, Content) = (InvoiceStatus.Dropped, Content with { Buyer = InvoiceBuyer.Nobody });
 
     /// <summary>Not the same one, because the new order of an exchange has the ID of the return and an invoice of its own.</summary>
     private static Guid IdFor(Guid returnId) => new(SHA256.HashData([.. "invoice for a return"u8, .. returnId.ToByteArray()]).AsSpan(0, 16));

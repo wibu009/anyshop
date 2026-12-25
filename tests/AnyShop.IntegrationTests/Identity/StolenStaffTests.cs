@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using AnyShop.Common.Application.Access;
 using AnyShop.IntegrationTests.Abstractions;
 using AnyShop.Modules.Catalog.Application.Products;
@@ -47,7 +48,7 @@ public sealed class StolenStaffTests(Shop shop) : IClassFixture<Shop>
 
         foreach (var (method, path) in routes.Where(r => !ForEveryone.Contains($"{r.Method} {r.Path}")))
         {
-            var url = path.Replace("{id:guid}", Guid.NewGuid().ToString()).Replace("{number:int}", "1").Replace("{id:long}", "1").Replace("{key}", "book-shop");
+            var url = Regex.Replace(path, @"\{\w+:guid\}", _ => Guid.NewGuid().ToString()).Replace("{number:int}", "1").Replace("{id:long}", "1").Replace("{key}", "book-shop");
             var reply = await staff.Client.SendAsync(
                 new HttpMethod(method), $"{url}?isOpen=true&code=1&locationId={Guid.NewGuid()}", method == "GET" ? null : new { });
             Assert.True(reply.Status == HttpStatusCode.Forbidden, $"{method} {path} answered {reply.Status}: {reply.Body}");

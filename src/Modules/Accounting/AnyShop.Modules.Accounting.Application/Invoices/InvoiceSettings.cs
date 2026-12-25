@@ -24,6 +24,9 @@ internal static class InvoiceWork
     /// <summary>About an invoice that the provider has to issue.</summary>
     public const string Issue = "invoice";
 
+    /// <summary>About an invoice that was refused, after the account has changed.</summary>
+    public const string Again = "invoice-again";
+
     public static string PurposeOf(Guid accountId) => $"invoice-account:{accountId}";
 }
 

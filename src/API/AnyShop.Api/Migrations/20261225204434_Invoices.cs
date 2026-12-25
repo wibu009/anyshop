@@ -46,9 +46,11 @@ namespace AnyShop.Api.Migrations
                     content = table.Column<string>(type: "jsonb", nullable: false),
                     status = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
                     problem = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
+                    has_reason = table.Column<bool>(type: "boolean", nullable: false),
                     failures = table.Column<int>(type: "integer", nullable: false),
                     tried_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                     form = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: true),
+                    series = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: true),
                     number = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: true),
                     lookup_code = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: true),
                     tax_office_code = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: true),
@@ -76,9 +78,10 @@ namespace AnyShop.Api.Migrations
                 });
 
             migrationBuilder.CreateIndex(
-                name: "ix_invoice_accounts_removed_at",
+                name: "ix_invoice_accounts_provider_environment_user_name",
                 table: "invoice_accounts",
-                column: "removed_at");
+                columns: new[] { "provider", "environment", "user_name" },
+                unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "ix_invoices_account_id",

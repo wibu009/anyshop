@@ -1,5 +1,6 @@
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain.Results;
+using AnyShop.Modules.Accounting.Contracts;
 using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Orders.Domain.Online;
 using AnyShop.Modules.Orders.Domain.Orders;
@@ -14,13 +15,15 @@ internal sealed class RemoveContactCommandHandler(ContactRemover remover) : ICom
 }
 
 /// <summary>Removes what an order says about its customer.</summary>
-internal sealed class ContactRemover(OnlineDesk desk, IOnlineOrderRepository online, ITransferRefunds refunds, ITabRepository tabs, IAuditLog audit, TimeProvider clock)
+internal sealed class ContactRemover(OnlineDesk desk, IOnlineOrderRepository online, ITransferRefunds refunds, ITabRepository tabs, IInvoices invoices, IAuditLog audit, TimeProvider clock)
 {
     private static readonly Error StillOpen = Error.Conflict("order_open", "This order is still open, so the shop needs the details. Finish or cancel it first.");
 
     private static readonly Error TableStillOpen = Error.Conflict("tab_open", "The table of this order has not paid everything yet, so the counter needs its notes. Try again after that.");
 
     private static readonly Error StillOwed = Error.Conflict("refund_open", "The shop still owes this customer money, so it needs the details. Pay it back first.");
+
+    private static readonly Error InvoiceStillOpen = Error.Conflict("invoice_open", "An invoice with the name of this customer is not issued yet. Wait for it, repair it or give it up first.");
 
     public async Task<Result<Guid>> RemoveAsync(Guid orderId, CancellationToken ct)
     {
@@ -44,6 +47,11 @@ internal sealed class ContactRemover(OnlineDesk desk, IOnlineOrderRepository onl
         if (tab is { ClosedAt: null })
         {
             return TableStillOpen;
+        }
+
+        if (await invoices.NeedsBuyerAsync(orderId, ct))
+        {
+            return InvoiceStillOpen;
         }
 
         // A counter sale has none, but maybe the bank account of a refund.

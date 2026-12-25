@@ -29,8 +29,14 @@ public sealed class SimulatedInvoices
     /// <summary>The next invoice is issued, but the shop does not hear about it.</summary>
     public bool LosesNextAnswer { get; set; }
 
-    /// <summary>The next requests wait for this.</summary>
-    public Task? Hold { get; set; }
+    /// <summary>What the search says instead of an answer.</summary>
+    public string? SearchError { get; set; }
+
+    /// <summary>An error of the provider, with the status 500, for every new invoice.</summary>
+    public string? CreateError { get; set; }
+
+    /// <summary>The series that works now. A new year needs a new one.</summary>
+    public string? OnlySeries { get; set; }
 
     public string NextNumber(string series) => $"{series}{Interlocked.Increment(ref _next)}";
 }
@@ -73,9 +79,13 @@ internal static class InvoiceApi
                 ? new JsonArray(new JsonObject { ["templateCode"] = "1/001", ["invoiceSeri"] = "C26MAA" }, new JsonObject { ["templateCode"] = "1/001", ["invoiceSeri"] = "C26MBB" })
                 : new JsonArray(new JsonObject { ["templateCode"] = "2/001", ["invoiceSeri"] = "C26MCC" }),
         }));
-        api.MapPost("/InvoiceWS/createInvoice/{taxCode}", async (string taxCode, JsonObject body, SimulatedInvoices all, HttpContext context) =>
+        api.MapPost("/InvoiceWS/createInvoice/{taxCode}", (string taxCode, JsonObject body, SimulatedInvoices all, HttpContext context) =>
         {
-            await (all.Hold ?? Task.CompletedTask);
+            if (all.CreateError is { } broken)
+            {
+                return Results.Json(new JsonObject { ["code"] = 500, ["message"] = "INTERNAL_SERVER_ERROR", ["data"] = broken }, statusCode: 500);
+            }
+
             var general = body["generalInvoiceInfo"]!;
             var id = (string)general["transactionUuid"]!;
             if (Check(body, taxCode, all) is { } wrong)
@@ -106,6 +116,11 @@ internal static class InvoiceApi
         {
             var form = await context.Request.ReadFormAsync();
             var id = form["transactionUuid"].ToString();
+            if (all.SearchError is { } wrong)
+            {
+                return Refuse(wrong);
+            }
+
             return all.Issued.TryGetValue(id, out var found)
                 ? Results.Json(new JsonObject
                 {
@@ -128,6 +143,11 @@ internal static class InvoiceApi
         if (taxCode != SimulatedInvoices.UserName)
         {
             return "SUPPLIER_TAX_CODE_INVALID";
+        }
+
+        if (all.OnlySeries is { } only && (string?)general["invoiceSeries"] != only)
+        {
+            return "INVOICE_SERIES_INVALID";
         }
 
         if ((string?)body["buyerInfo"]!["buyerTaxCode"] == SimulatedInvoices.UnknownTaxCode)

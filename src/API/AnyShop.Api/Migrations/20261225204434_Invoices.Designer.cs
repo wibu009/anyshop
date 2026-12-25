@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace AnyShop.Api.Migrations
 {
     [DbContext(typeof(AnyShopDbContext))]
-    [Migration("20261225200715_Invoices")]
+    [Migration("20261225204434_Invoices")]
     partial class Invoices
     {
         /// <inheritdoc />
@@ -344,6 +344,10 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("form");
 
+                    b.Property<bool>("HasReason")
+                        .HasColumnType("boolean")
+                        .HasColumnName("has_reason");
+
                     b.Property<DateTimeOffset?>("IssuedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("issued_at");
@@ -386,6 +390,11 @@ namespace AnyShop.Api.Migrations
                     b.Property<Guid?>("ReturnId")
                         .HasColumnType("uuid")
                         .HasColumnName("return_id");
+
+                    b.Property<string>("Series")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("series");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -512,8 +521,9 @@ namespace AnyShop.Api.Migrations
                     b.HasKey("Id")
                         .HasName("pk_invoice_accounts");
 
-                    b.HasIndex("RemovedAt")
-                        .HasDatabaseName("ix_invoice_accounts_removed_at");
+                    b.HasIndex("Provider", "Environment", "UserName")
+                        .IsUnique()
+                        .HasDatabaseName("ix_invoice_accounts_provider_environment_user_name");
 
                     b.ToTable("invoice_accounts", (string)null);
                 });

@@ -155,7 +155,7 @@ function AccountCard({ data, onChanged }: { data: Account; onChanged: () => Prom
 }
 
 interface List {
-  refused: number
+  toRepair: number
   hasMore: boolean
   invoices: Invoice[]
 }
@@ -171,7 +171,7 @@ function InvoiceList() {
     <>
       <h2>{t('All invoices')}</h2>
       <ErrorBox error={error ?? loading.error} />
-      {data && data.refused > 0 && <p className="error">{t('{count} invoices were refused. Open the order to see why.', { count: data.refused })}</p>}
+      {data && data.toRepair > 0 && <p className="error">{t('{count} invoices need somebody who looks at them. The reason is on the page of the order.', { count: data.toRepair })}</p>}
       <Field label={t('Show')}>
         <select value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">{t('Everything')}</option>

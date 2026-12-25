@@ -1760,7 +1760,6 @@
   "Everything came back, so there is nothing to write an invoice for.": "Hàng đã trả lại hết nên không còn gì để lập hóa đơn.",
   "This order has an invoice already, or one that waits for the provider. Look at it first.": "Đơn này đã có hóa đơn, hoặc có hóa đơn đang chờ nhà cung cấp. Hãy xem nó trước.",
   "Only an invoice that counts now can be replaced.": "Chỉ hóa đơn đang có hiệu lực mới thay thế được.",
-  "Goods from this invoice came back, and another invoice took them off. So it cannot be replaced any more. Ask your accountant, and correct it in the portal of the provider.": "Hàng trên hóa đơn này đã bị trả lại và có hóa đơn điều chỉnh giảm, nên không thay thế được nữa. Hãy hỏi kế toán và sửa trên trang của nhà cung cấp.",
   "Only an invoice that the provider refused can be tried again or given up.": "Chỉ hóa đơn bị nhà cung cấp từ chối mới thử lại hoặc bỏ được.",
   "Choose the practice system or the real one.": "Hãy chọn hệ thống thử hoặc hệ thống thật.",
   "This name has letters that no user name has. Copy it again.": "Tên này có ký tự mà tên đăng nhập không có. Hãy chép lại.",
@@ -1779,8 +1778,15 @@
   "Replaces the invoice {0} of the order {1}": "Thay thế hóa đơn {0} của đơn {1}",
   "Gave up an invoice of the order {0} that the provider refused": "Đã bỏ một hóa đơn của đơn {0} mà nhà cung cấp từ chối",
   "The server cannot read the password of this account any more. The owner has to enter it again on the page \"Invoices\".": "Máy chủ không đọc được mật khẩu của tài khoản này nữa. Chủ cửa hàng phải nhập lại ở trang \"Hóa đơn điện tử\".",
-  "The account at the provider was disconnected. Connect it again, or give this invoice up.": "Tài khoản tại nhà cung cấp đã bị ngắt kết nối. Hãy kết nối lại, hoặc bỏ hóa đơn này.",
   "The provider does not accept the password of the shop: {0}": "Nhà cung cấp không chấp nhận mật khẩu của cửa hàng: {0}",
   "The provider does not answer at the moment. AnyShop keeps asking.": "Nhà cung cấp hiện không trả lời. AnyShop vẫn đang hỏi lại.",
-  "It gave no reason.": "Không có lý do nào được đưa ra."
+  "It gave no reason.": "Không có lý do nào được đưa ra.",
+  "Goods from this invoice came back, and another invoice takes them off. So it cannot be replaced any more. Ask your accountant, and correct it in the portal of the provider.": "Hàng trên hóa đơn này đã bị trả lại và có hóa đơn điều chỉnh giảm, nên không thay thế được nữa. Hãy hỏi kế toán và sửa trên trang của nhà cung cấp.",
+  "The account at the provider was disconnected. As soon as the owner connects it again, AnyShop goes on.": "Tài khoản tại nhà cung cấp đã bị ngắt kết nối. Khi chủ cửa hàng kết nối lại, AnyShop sẽ làm tiếp.",
+  "Nobody knows yet whether the provider has this invoice, because an answer got lost. Try it again without a change, so AnyShop can ask.": "Chưa biết nhà cung cấp đã có hóa đơn này chưa, vì một câu trả lời bị mất. Hãy thử lại mà không sửa gì, để AnyShop hỏi lại.",
+  "Somebody gave an invoice of this order up, maybe because it was written in the portal. Only somebody who keeps the books may write another one.": "Đã có người bỏ một hóa đơn của đơn này, có thể vì đã lập nó trên trang của nhà cung cấp. Chỉ người giữ sổ sách mới được lập hóa đơn khác.",
+  "This invoice has the details of a person. Your role may not see them.": "Hóa đơn này có thông tin cá nhân. Vai trò của bạn không được xem.",
+  "The provider had this invoice already, for example because the shop was restored from a backup. Compare the buyer and the amounts with the PDF file.": "Nhà cung cấp đã có hóa đơn này từ trước, ví dụ vì cửa hàng được khôi phục từ bản sao lưu. Hãy so người mua và số tiền với tệp PDF.",
+  "The invoice {0} has another kind of form than the series of the account now. The owner has to choose a series of the same kind until this one is issued.": "Hóa đơn {0} thuộc loại mẫu khác với ký hiệu hiện tại của tài khoản. Chủ cửa hàng phải chọn ký hiệu cùng loại cho đến khi hóa đơn này được phát hành.",
+  "An invoice with the name of this customer is not issued yet. Wait for it, repair it or give it up first.": "Một hóa đơn có tên khách này chưa được phát hành. Hãy chờ, sửa hoặc bỏ nó trước."
 }

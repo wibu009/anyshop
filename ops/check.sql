@@ -127,8 +127,8 @@ BEGIN
                 'orders', 'stock_reservations', 'refund_requests', 'shipments', 'order_contacts',
                 'gateway_setups', 'gateway_payments', 'gateway_refunds', 'offline_tills', 'offline_sales', 'stock_transfers', 'delivery_steps', 'carrier_bookings', 'tabs', 'tab_lines', 'invoices', 'invoice_accounts')
         UNION ALL
-        SELECT 'missing locks on finished records', 17 - count(*) FROM pg_trigger
-            WHERE tgname = 'append_only' AND tgenabled = 'O' AND tgrelid::regclass::text IN (
+        SELECT 'missing locks on finished records', 18 - count(*) FROM pg_trigger
+            WHERE tgname IN ('append_only', 'only_before_issue') AND tgenabled = 'O' AND tgrelid::regclass::text IN ('invoices',
                 'stock_movements', 'payments', 'refunds', 'order_lines', 'returns', 'return_lines', 'audit_entries', 'configuration_versions',
                 'delivery_settlements', 'delivery_settlement_payments', 'money_moves', 'supplier_returns', 'supplier_return_lines', 'customer_payments', 'product_imports', 'tab_rounds', 'tab_removals')
     ) checks WHERE wrong <> 0;

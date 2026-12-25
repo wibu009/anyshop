@@ -15,6 +15,9 @@ public static class InvoiceErrors
     public static readonly Error NothingLeft = Error.Conflict("nothing_to_invoice", "Everything came back, so there is nothing to write an invoice for.");
     public static readonly Error Exists = Error.Conflict("invoice_exists", "This order has an invoice already, or one that waits for the provider. Look at it first.");
     public static readonly Error NotIssued = Error.Conflict("invoice_not_issued", "Only an invoice that counts now can be replaced.");
-    public static readonly Error Adjusted = Error.Conflict("invoice_adjusted", "Goods from this invoice came back, and another invoice took them off. So it cannot be replaced any more. Ask your accountant, and correct it in the portal of the provider.");
+    public static readonly Error Adjusted = Error.Conflict("invoice_adjusted", "Goods from this invoice came back, and another invoice takes them off. So it cannot be replaced any more. Ask your accountant, and correct it in the portal of the provider.");
+    public static readonly Error MayExist = Error.Conflict("invoice_may_exist", "Nobody knows yet whether the provider has this invoice, because an answer got lost. Try it again without a change, so AnyShop can ask.");
+    public static readonly Error GivenUp = Error.Forbidden("Somebody gave an invoice of this order up, maybe because it was written in the portal. Only somebody who keeps the books may write another one.");
+    public static readonly Error BuyerHidden = Error.Forbidden("This invoice has the details of a person. Your role may not see them.");
     public static readonly Error NotRefused = Error.Conflict("invoice_not_refused", "Only an invoice that the provider refused can be tried again or given up.");
 }

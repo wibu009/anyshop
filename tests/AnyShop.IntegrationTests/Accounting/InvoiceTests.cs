@@ -204,7 +204,7 @@ public sealed class InvoiceTests : IAsyncLifetime
         await _shop.RunOutboxAsync();
         var refused = Assert.Single((await InvoicesAsync(order)).Invoices);
         Assert.Equal((InvoiceStatus.Refused, "Mã số thuế người mua không tồn tại"), (refused.Status, refused.Problem));
-        Assert.Equal(1, (await _shop.GetAsync<InvoicesResponse>("/api/invoices?status=Refused")).Refused);
+        Assert.Equal(1, (await _shop.GetAsync<InvoicesResponse>("/api/invoices?status=Refused")).ToRepair);
 
         // A piece came back in the meantime, so the next try is only about the other one.
         await _shop.ReturnPartAsync(order, 1);
@@ -226,6 +226,162 @@ public sealed class InvoiceTests : IAsyncLifetime
         await _shop.RunOutboxAsync();
         Assert.Equal(InvoiceStatus.Issued, Assert.Single((await InvoicesAsync(other)).Invoices).Status);
         Assert.Null((await _shop.GetAsync<InvoiceAccountResponse>("/api/invoices/account")).Account!.Problem);
+    }
+
+    /// <summary>An error of the search is no proof that there is no invoice.</summary>
+    [Fact]
+    public async Task Only_a_clear_answer_leads_to_another_try()
+    {
+        await ConnectAsync();
+        var order = await SellAsync();
+        await WriteAsync(order, Company);
+        Provider.LosesNextAnswer = true;
+        Provider.SearchError = "SYSTEM_BUSY";
+        await _shop.RunOutboxAsync();
+        for (var i = 0; i < 10; i++)
+        {
+            await LaterAsync(minutes: 31);
+        }
+
+        var waiting = Assert.Single((await InvoicesAsync(order)).Invoices);
+        Assert.Equal((InvoiceStatus.Waiting, "SYSTEM_BUSY"), (waiting.Status, waiting.Problem));
+        Assert.Equal(1, (await _shop.GetAsync<InvoicesResponse>("/api/invoices")).ToRepair);
+        Provider.SearchError = null;
+        await LaterAsync(minutes: 31);
+        Assert.Equal("C26MAA1", Assert.Single((await InvoicesAsync(order)).Invoices).Number);
+        Assert.Single(Provider.Issued);
+    }
+
+    /// <summary>The provider is there, but always fails. Somebody has to hear why, and not only that nobody answers.</summary>
+    [Fact]
+    public async Task An_error_that_never_ends_reaches_a_person()
+    {
+        await ConnectAsync();
+        var order = await SellAsync();
+        await WriteAsync(order, null);
+        Provider.CreateError = "NUMBER_RANGE_EMPTY";
+        for (var i = 0; i < 12; i++)
+        {
+            await LaterAsync(minutes: 31);
+        }
+
+        var refused = Assert.Single((await InvoicesAsync(order)).Invoices);
+        Assert.Equal((InvoiceStatus.Refused, "NUMBER_RANGE_EMPTY"), (refused.Status, refused.Problem));
+        await _shop.RunWorkerAsync();
+        Assert.Contains("NUMBER_RANGE_EMPTY", Assert.Single(_shop.Factory.Mailbox.Mails, m => m.Subject.Contains("invoice was refused")).Body);
+        Assert.Equal(HttpStatusCode.NoContent, (await _shop.PostAsync($"/api/orders/{order.Id}/invoices/{refused.Id}/give-up", new { })).Status);
+
+        // Maybe somebody wrote it in the portal, so a cashier does not write another one.
+        var cashier = await _shop.AddStaffAsync([Permission.Sell]);
+        Assert.Equal(HttpStatusCode.Forbidden, (await cashier.Client.SendAsync(HttpMethod.Post, $"/api/orders/{order.Id}/invoices", new { })).Status);
+        Provider.CreateError = null;
+        Assert.Equal(HttpStatusCode.NoContent, (await WriteAsync(order, null)).Status);
+        await LaterAsync(minutes: 31);
+        Assert.Equal([InvoiceStatus.Dropped, InvoiceStatus.Issued], (await InvoicesAsync(order)).Invoices.Select(i => i.Status));
+    }
+
+    /// <summary>The first sales of January, with the series of the year before.</summary>
+    [Fact]
+    public async Task Another_series_repairs_everything_that_was_refused()
+    {
+        await ConnectAsync();
+        var (sold, back) = (await SellAsync(), await SellAsync(2));
+        await WriteAsync(back, Company);
+        await _shop.RunOutboxAsync();
+        Provider.OnlySeries = "C26MBB";
+        await WriteAsync(sold, null);
+        await _shop.ReturnPartAsync(back, 1);
+        await _shop.RunOutboxAsync();
+        Assert.Equal(2, (await _shop.GetAsync<InvoicesResponse>("/api/invoices")).ToRepair);
+        await ConnectAsync("C26MBB");
+        await _shop.RunOutboxAsync();
+        Assert.Equal(0, (await _shop.GetAsync<InvoicesResponse>("/api/invoices")).ToRepair);
+        Assert.StartsWith("C26MBB", Assert.Single((await InvoicesAsync(sold)).Invoices).Number);
+        Assert.StartsWith("C26MBB", (await InvoicesAsync(back)).Invoices[1].Number);
+    }
+
+    /// <summary>The account can change while nobody knows what became of an invoice.</summary>
+    [Fact]
+    public async Task Disconnecting_and_another_form_never_lead_to_a_second_or_a_wrong_invoice()
+    {
+        await ConnectAsync();
+        var order = await SellAsync(2);
+        await WriteAsync(order, Company);
+        Provider.LosesNextAnswer = true;
+        await _shop.RunOutboxAsync();
+        Assert.Equal(HttpStatusCode.NoContent, (await _shop.PostAsync("/api/invoices/account/remove", new { })).Status);
+        await LaterAsync(minutes: 5);
+        var stopped = Assert.Single((await InvoicesAsync(order)).Invoices);
+        Assert.Equal(InvoiceStatus.Refused, stopped.Status);
+        var path = $"/api/orders/{order.Id}/invoices/{stopped.Id}";
+        Assert.Equal("invoice_may_exist", (await _shop.PostAsync($"{path}/give-up", new { })).ErrorCode);
+        Assert.Equal("invoice_may_exist", (await _shop.PostAsync($"{path}/again", new { buyer = new { name = "Somebody else" } })).ErrorCode);
+
+        // The same account again, but now with the form without tax rates.
+        await ConnectAsync("C26MCC", form: "2/001");
+        await LaterAsync(minutes: 5);
+        var issued = Assert.Single((await InvoicesAsync(order)).Invoices);
+        Assert.Equal((InvoiceStatus.Issued, "1/001", "C26MAA1"), (issued.Status, issued.Form, issued.Number));
+        Assert.Equal(1, await _shop.CountAsync("invoice_accounts"));
+
+        // An invoice with tax rates cannot be adjusted on a form without them.
+        await _shop.ReturnPartAsync(order, 1);
+        await _shop.RunOutboxAsync();
+        Assert.Contains("another kind of form", (await InvoicesAsync(order)).Invoices[1].Problem);
+        await ConnectAsync();
+        await _shop.RunOutboxAsync();
+        Assert.Equal(InvoiceStatus.Issued, (await InvoicesAsync(order)).Invoices[1].Status);
+        Assert.Equal(2, Provider.Issued.Count);
+        await _shop.CheckBooksAsync();
+    }
+
+    /// <summary>A shop that pays its tax from the turnover has no tax on its invoices.</summary>
+    [Fact]
+    public async Task A_form_without_tax_rates_shows_what_the_customer_paid()
+    {
+        await TaxBooksAsync();
+        await ConnectAsync("C26MCC", form: "2/001");
+        var order = await SellAsync(3, discount: 1);
+        await WriteAsync(order, null);
+        await _shop.RunOutboxAsync();
+        var sent = Provider.Issued.Values.Single().Request;
+        Assert.Equal((order.Total, 0m, order.Total), ((decimal)sent["summarizeInfo"]!["totalAmountWithoutTax"]!, (decimal)sent["summarizeInfo"]!["totalTaxAmount"]!, (decimal)sent["summarizeInfo"]!["totalAmountWithTax"]!));
+        Assert.Null(sent["itemInfo"]![0]!["taxPercentage"]);
+    }
+
+    /// <summary>The backup is older than the invoice, so the shop does not know it any more.</summary>
+    [Fact]
+    public async Task After_a_restore_the_provider_still_has_the_first_invoice()
+    {
+        await ConnectAsync();
+        var order = await SellAsync();
+        await WriteAsync(order, Company);
+        await _shop.RunOutboxAsync();
+        await _shop.Database.ExecuteAsync("ALTER TABLE invoices DISABLE TRIGGER USER; DELETE FROM invoices; ALTER TABLE invoices ENABLE TRIGGER USER");
+        await WriteAsync(order, null);
+        await _shop.RunOutboxAsync();
+        var invoice = Assert.Single((await InvoicesAsync(order)).Invoices);
+        Assert.Equal((InvoiceStatus.Issued, "C26MAA1"), (invoice.Status, invoice.Number));
+        Assert.Contains("Compare the buyer", invoice.Problem);
+        Assert.Single(Provider.Issued);
+    }
+
+    [Fact]
+    public async Task The_details_of_a_person_stay_with_those_who_may_see_them()
+    {
+        await ConnectAsync();
+        var order = await SellAsync();
+        await WriteAsync(order, new { name = "Lan Nguyen", address = "2 Hai Ba Trung", email = "lan@example.test" });
+        // Whoever wants to be forgotten waits until the invoice does not need the name any more.
+        Assert.Equal("invoice_open", (await _shop.PostAsync($"/api/online-orders/{order.Id}/remove-contact", new { })).ErrorCode);
+        var cashier = await _shop.AddStaffAsync([Permission.Sell]);
+        var seen = await cashier.Client.SendAsync(HttpMethod.Get, $"/api/orders/{order.Id}/invoices");
+        Assert.DoesNotContain("Lan", seen.Body);
+        Assert.DoesNotContain("Trung", seen.Body);
+        await _shop.RunOutboxAsync();
+        var id = (await InvoicesAsync(order)).Invoices[0].Id;
+        Assert.Equal(HttpStatusCode.Forbidden, (await cashier.Client.SendAsync(HttpMethod.Get, $"/api/invoices/{id}/file")).Status);
+        Assert.Equal("Lan Nguyen", (await InvoicesAsync(order)).Invoices[0].Buyer.Name);
     }
 
     /// <summary>The new order of an exchange has the same ID as the return, and still both need an invoice.</summary>
@@ -288,10 +444,10 @@ public sealed class InvoiceTests : IAsyncLifetime
     private static object Account(string password = SimulatedInvoices.Password, string userName = SimulatedInvoices.UserName, string series = "C26MAA", string form = "1/001") =>
         new { id = Guid.NewGuid(), provider = "viettel", environment = "Practice", userName, password, form, series };
 
-    private async Task ConnectAsync(string series = "C26MAA", string password = SimulatedInvoices.Password)
+    private async Task ConnectAsync(string series = "C26MAA", string password = SimulatedInvoices.Password, string form = "1/001")
     {
         await _shop.Owner.ConfirmAsync();
-        var connected = await _shop.PostAsync("/api/invoices/account", Account(password, series: series));
+        var connected = await _shop.PostAsync("/api/invoices/account", Account(password, series: series, form: form));
         Assert.True(connected.Status == HttpStatusCode.NoContent, connected.Body);
     }
 

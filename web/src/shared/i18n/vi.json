@@ -2390,12 +2390,15 @@
   "Whether every sale gets an invoice by itself is in the {link}.": "Việc tự lập hóa đơn cho mọi đơn hàng nằm trong {link}.",
   "Another password or series": "Đổi mật khẩu hoặc ký hiệu",
   "Disconnect the provider? New sales get no invoice, and the ones that wait are not sent.": "Ngắt kết nối nhà cung cấp? Đơn mới sẽ không có hóa đơn, và các hóa đơn đang chờ sẽ không được gửi.",
-  "{count} invoices were refused. Open the order to see why.": "{count} hóa đơn bị từ chối. Mở đơn hàng để xem lý do.",
   "All invoices": "Tất cả hóa đơn",
   "No invoices yet.": "Chưa có hóa đơn nào.",
   "Buyer": "Người mua",
   "Show more": "Xem thêm",
   "A provider signs the invoices and sends them to the tax office. AnyShop tells it what was sold, takes returned goods off with another invoice, and never changes one that is issued. Your accountant should check the first ones.": "Nhà cung cấp ký hóa đơn và gửi cho cơ quan thuế. AnyShop báo cho họ những gì đã bán, lập hóa đơn điều chỉnh khi hàng bị trả lại, và không bao giờ sửa hóa đơn đã phát hành. Kế toán của bạn nên kiểm tra những hóa đơn đầu tiên.",
   "Replaced": "Đã bị thay thế",
-  "Everything": "Tất cả"
+  "Everything": "Tất cả",
+  "Your role may not see the details of a person here, so enter them again.": "Vai trò của bạn không được xem thông tin cá nhân ở đây, nên hãy nhập lại.",
+  "Somebody gave an invoice of this order up. Look in the portal of the provider first, or the customer gets two.": "Đã có người bỏ một hóa đơn của đơn này. Hãy xem trên trang của nhà cung cấp trước, nếu không khách sẽ nhận hai hóa đơn.",
+  "A person": "Một cá nhân",
+  "{count} invoices need somebody who looks at them. The reason is on the page of the order.": "{count} hóa đơn cần có người xem. Lý do nằm trên trang đơn hàng."
 }

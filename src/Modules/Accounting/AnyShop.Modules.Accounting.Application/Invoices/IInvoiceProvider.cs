@@ -13,6 +13,9 @@ public interface IInvoiceProvider
     /// <summary>The forms and series that the shop registered at the tax office. It also shows whether the password is right.</summary>
     Task<ProviderAnswer<IReadOnlyList<InvoiceForm>>> GetFormsAsync(ProviderAccount account, CancellationToken ct);
 
+    /// <summary>Whether an invoice on one form can adjust or replace one on the other.</summary>
+    bool IsSameKind(string form, string other);
+
     /// <summary>Issues an invoice. The same ID again must never make a second one.</summary>
     Task<ProviderAnswer<IssuedInvoice>> IssueAsync(ProviderAccount account, InvoiceOrder order, CancellationToken ct);
 
@@ -62,7 +65,9 @@ public sealed record IssuedInvoice(string Number, string? LookupCode, string? Ta
 /// <param name="Refusal">Why not, in the words of the provider.</param>
 /// <param name="IsLockedOut">It does not accept the password.</param>
 /// <param name="IsUnknown">It has no such invoice.</param>
-public sealed record ProviderAnswer<T>(T? Value, string? Refusal = null, bool IsLockedOut = false, bool IsUnknown = false)
+/// <param name="IsBroken">Something went wrong over there, so the refusal says nothing about the invoice.</param>
+/// <param name="IsKnown">It refuses, because it has an invoice with this ID.</param>
+public sealed record ProviderAnswer<T>(T? Value, string? Refusal = null, bool IsLockedOut = false, bool IsUnknown = false, bool IsBroken = false, bool IsKnown = false)
     where T : class
 {
     public static ProviderAnswer<T> None { get; } = new((T?)null);
@@ -71,6 +76,8 @@ public sealed record ProviderAnswer<T>(T? Value, string? Refusal = null, bool Is
     public static implicit operator ProviderAnswer<T>(T value) => new(value);
 
     public static ProviderAnswer<T> Refused(string? why) => new(null, why ?? "It gave no reason.");
+
+    public static ProviderAnswer<T> Broken(string? why) => new(null, why, IsBroken: true);
 
     public static ProviderAnswer<T> LockedOut(string? why) => new(null, why ?? "It gave no reason.", IsLockedOut: true);
 }

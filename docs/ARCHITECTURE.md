@@ -139,6 +139,7 @@ The rules behind these tables are in [BUSINESS_RULES.md](BUSINESS_RULES.md). Tab
 | `tab_removals` | What came off a tab unpaid: line, quantity, amount, actor | M31 |
 | `tab_lines` | Copied name, extras, note and price, quantity, and how much came off or is paid | M31 |
 | `order_rules` | What the shop's own rules did to an order, copied | M15 |
+| `invoices`, `invoice_accounts` | Electronic invoices, which never change once they are issued, and the account at the provider with its encrypted password | M34 |
 | `gift_cards`, `gift_card_moves` | The hash of the code, and an append-only ledger of the money on each card | M32 |
 | `payments`, `refunds` | Method, amount, status, reference, actor | Yes |
 | `returns`, `return_lines` | Returned quantity, condition and amount, linked to order lines | Yes |

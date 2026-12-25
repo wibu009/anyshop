@@ -9,6 +9,10 @@ public interface IInvoiceRepository
 
     /// <returns>The account that new invoices use.</returns>
     Task<InvoiceAccount?> FindAccountAsync(CancellationToken ct);
+
+    /// <returns>The same account, also if somebody disconnected it.</returns>
+    Task<InvoiceAccount?> FindAccountAsync(string provider, string environment, string userName, CancellationToken ct);
+    Task<bool> AnyRefusedAsync(CancellationToken ct);
     void Add(Invoice invoice);
     void Add(InvoiceAccount account);
 }

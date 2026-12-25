@@ -64,7 +64,7 @@ internal sealed partial class ViettelHttp(HttpClient http, InvoiceOptions option
         }
 
         // Every refusal here is about the name or the password.
-        return (null, reply.Body is not null && reply.Status is >= 400 and < 500 ? reply with { Status = 401 } : reply.Status == 200 ? ViettelReply.None : reply);
+        return (null, reply.Body is not null && reply.Status is >= 400 and < 500 ? reply with { Status = 401 } : reply.Status is 401 or 403 ? reply : ViettelReply.None);
     }
 
     private async Task<ViettelReply> SendAsync(Uri address, HttpContent content, string? token, CancellationToken ct)
@@ -81,7 +81,7 @@ internal sealed partial class ViettelHttp(HttpClient http, InvoiceOptions option
             using var response = await http.SendAsync(request, ct);
             var status = (int)response.StatusCode;
             // 404 and 405 mean that the address changed, and not that the provider refuses something.
-            if (status is 401 or 403 || status is < 500 and not (404 or 405 or 408 or 429))
+            if (status is not (404 or 405 or 408 or 429))
             {
                 return new ViettelReply(status, await ReadAsync(response, ct));
             }
@@ -129,6 +129,9 @@ internal sealed record ViettelReply(int Status, JsonObject? Body)
     public static ViettelReply None { get; } = new(0, null);
 
     public bool IsLockedOut => Status is 401 or 403;
+
+    /// <summary>An error on their side.</summary>
+    public bool IsBroken => Status >= 500;
 
     /// <summary>What it says about a mistake. There are several formats.</summary>
     public string? Problem => Body.Text("description") ?? Body.Text("data") ?? Body.Text("message") ?? Body.Text("error_description") ?? Body.Text("errorCode");

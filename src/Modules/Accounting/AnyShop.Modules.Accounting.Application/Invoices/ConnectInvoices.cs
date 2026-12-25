@@ -25,7 +25,7 @@ public sealed record ConnectedAccount(Guid Id, string Provider, string Name, str
 [OwnerOnly]
 public sealed record FindInvoiceFormsCommand(string? Provider, ProviderEnvironment? Environment, string? UserName, string? Password) : ICommand<IReadOnlyList<InvoiceForm>>;
 
-/// <summary>Connects an account. For the one that is connected already, it changes the password or the series.</summary>
+/// <summary>Connects an account. For one that the shop knows already, it changes the password or the series, and refused invoices are tried again.</summary>
 /// <param name="Id">Chosen by the client, so it can repeat the command safely.</param>
 [OwnerOnly]
 [Confirmed]
@@ -103,7 +103,7 @@ internal sealed class FindInvoiceFormsCommandHandler(ProviderDoor door) : IComma
 }
 
 internal sealed class ConnectInvoicesCommandHandler(
-    ProviderDoor door, IInvoiceRepository invoices, IReadDb db, ISecretBox secrets, IOutbox outbox, IUnitOfWork unitOfWork, IAuditLog audit, TimeProvider clock) : ICommandHandler<ConnectInvoicesCommand, Guid>
+    ProviderDoor door, IInvoiceRepository invoices, IReadDb db, ISecretBox secrets, IOutbox outbox, InvoiceLane lane, IUnitOfWork unitOfWork, IAuditLog audit, TimeProvider clock) : ICommandHandler<ConnectInvoicesCommand, Guid>
 {
     public async Task<Result<Guid>> HandleAsync(ConnectInvoicesCommand command, CancellationToken ct)
     {
@@ -122,21 +122,32 @@ internal sealed class ConnectInvoicesCommandHandler(
 
         return await unitOfWork.InTransactionAsync<Guid>(InvoiceLock.Account, async () =>
         {
-            if (await invoices.FindAccountAsync(ct) is { } current)
+            var known = await invoices.FindAccountAsync(provider.Info.Key, account.Environment.ToString(), account.UserName, ct);
+            if (await invoices.FindAccountAsync(ct) is { } current && current != known)
             {
-                if (current.Provider != provider.Info.Key || current.Environment != account.Environment.ToString() || current.UserName != account.UserName)
+                return InvoiceErrors.Connected;
+            }
+
+            if (known is not null)
+            {
+                // Also one that was disconnected: its invoices can go on.
+                known.Change(form.Form, form.Series, secrets.Close(InvoiceWork.PurposeOf(known.Id), account.Password));
+                foreach (var open in await db.Query<Invoice>().Where(i => i.AccountId == known.Id && (i.Status == InvoiceStatus.Waiting || i.Status == InvoiceStatus.Refused)).Select(i => new { i.Id, i.Status }).ToListAsync(ct))
                 {
-                    return InvoiceErrors.Connected;
+                    if (open.Status == InvoiceStatus.Waiting)
+                    {
+                        await outbox.WakeAsync(InvoiceWork.Issue, open.Id, ct);
+                    }
+                    else
+                    {
+                        // Most likely, the series of the last year or a used-up range was the reason.
+                        outbox.Add(InvoiceWork.Again, open.Id);
+                    }
                 }
 
-                current.Change(form.Form, form.Series, secrets.Close(InvoiceWork.PurposeOf(current.Id), account.Password));
-                foreach (var id in await db.Query<Invoice>().Where(i => i.AccountId == current.Id && i.Status == InvoiceStatus.Waiting).Select(i => i.Id).ToListAsync(ct))
-                {
-                    await outbox.WakeAsync(InvoiceWork.Issue, id, ct);
-                }
-
-                audit.Record(new AuditEvent("invoices.changed", "InvoiceAccount", current.Id.ToString(), $"Changed the account for electronic invoices at {provider.Info.Name}: series {form.Series}"));
-                return current.Id;
+                lane.Open();
+                audit.Record(new AuditEvent("invoices.changed", "InvoiceAccount", known.Id.ToString(), $"Changed the account for electronic invoices at {provider.Info.Name}: series {form.Series}"));
+                return known.Id;
             }
 
             if (command.Id == Guid.Empty || await db.Query<InvoiceAccount>().AnyAsync(a => a.Id == command.Id, ct))

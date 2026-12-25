@@ -4,6 +4,7 @@ using AnyShop.Common.Domain;
 using AnyShop.Modules.Accounting.Contracts;
 using AnyShop.Modules.Accounting.Domain.Invoices;
 using AnyShop.Modules.Configuration.Contracts;
+using AnyShop.Modules.Identity.Contracts;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -76,13 +77,38 @@ internal sealed class ReturnInvoiceWorker(IInvoiceRepository invoices, ISoldGood
     }
 }
 
+/// <summary>The account has another series or password now, so what was refused gets another try.</summary>
+internal sealed class AgainInvoiceWorker(IReadDb db, IInvoiceRepository invoices, InvoiceDesk desk, IUnitOfWork unitOfWork) : IOutboxHandler
+{
+    public string Kind => InvoiceWork.Again;
+
+    public async Task<TimeSpan?> HandleAsync(Guid subjectId, int attempt, CancellationToken ct)
+    {
+        var orderId = await db.Query<Invoice>().Where(i => i.Id == subjectId).Select(i => i.OrderId).SingleAsync(ct);
+        await unitOfWork.InTransactionAsync<bool>(InvoiceLock.Of(orderId), async () =>
+        {
+            if (await invoices.FindAsync(subjectId, ct) is not { Status: InvoiceStatus.Refused } invoice)
+            {
+                return true;
+            }
+
+            var again = await desk.AgainAsync(invoice, buyer: null, ct);
+            return again.IsSuccess ? true : again.Error;
+        }, ct);
+        return null;
+    }
+}
+
 /// <summary>
 /// Asks the provider to issue an invoice, always outside a transaction. If its answer gets lost, the shop first asks what
 /// became of the invoice, so there is never a second one.
 /// </summary>
 internal sealed partial class IssueInvoiceWorker(
-    IReadDb db, IInvoiceRepository invoices, InvoiceAccounts accounts, IUnitOfWork unitOfWork, TimeProvider clock, ILogger<IssueInvoiceWorker> logger) : IOutboxHandler
+    IReadDb db, IInvoiceRepository invoices, InvoiceAccounts accounts, InvoiceLane lane, IOutbox outbox, IOwnerMessages owner, IUnitOfWork unitOfWork, TimeProvider clock,
+    ILogger<IssueInvoiceWorker> logger) : IOutboxHandler
 {
+    private const string WasThere = "The provider had this invoice already, for example because the shop was restored from a backup. Compare the buyer and the amounts with the PDF file.";
+
     /// <summary>A request that is still on its way can make an invoice later. Longer than two requests may take.</summary>
     private static readonly TimeSpan UntilUnknownIsSure = TimeSpan.FromMinutes(3);
     private static readonly TimeSpan UntilSomebodyRepairsIt = TimeSpan.FromMinutes(30);
@@ -91,17 +117,45 @@ internal sealed partial class IssueInvoiceWorker(
 
     public async Task<TimeSpan?> HandleAsync(Guid subjectId, int attempt, CancellationToken ct)
     {
-        if (await db.Query<Invoice>().SingleOrDefaultAsync(i => i.Id == subjectId, ct) is not { Status: InvoiceStatus.Waiting } invoice)
+        if (lane.TryEnter() is { } wait)
+        {
+            return wait;
+        }
+
+        try
+        {
+            return await IssueAsync(subjectId, ct);
+        }
+        finally
+        {
+            lane.Leave();
+        }
+    }
+
+    private async Task<TimeSpan?> IssueAsync(Guid id, CancellationToken ct)
+    {
+        if (await db.Query<Invoice>().SingleOrDefaultAsync(i => i.Id == id, ct) is not { Status: InvoiceStatus.Waiting } invoice)
         {
             return null;
         }
 
         var link = await db.Query<InvoiceAccount>().SingleAsync(a => a.Id == invoice.AccountId, ct);
+        if (link.RemovedAt is not null)
+        {
+            await ChangeAsync(invoice, i => i.Stop("The account at the provider was disconnected. As soon as the owner connects it again, AnyShop goes on."), ct);
+            return null;
+        }
+
         if (accounts.Find(link.Provider) is not { } provider || accounts.Open(link) is not { } account)
         {
-            await FailAsync(invoice, link.RemovedAt is null ? "The server cannot read the password of this account any more. The owner has to enter it again on the page \"Invoices\"."
-                : "The account at the provider was disconnected. Connect it again, or give this invoice up.", isSure: link.RemovedAt is not null, ct);
-            return link.RemovedAt is null ? UntilSomebodyRepairsIt : null;
+            await ChangeAsync(invoice, i => i.Fail("The server cannot read the password of this account any more. The owner has to enter it again on the page \"Invoices\".", hasReason: false), ct);
+            return UntilSomebodyRepairsIt;
+        }
+
+        if (link.Problem is not null && await db.Query<Invoice>().AnyAsync(i => i.AccountId == link.Id && i.Status == InvoiceStatus.Waiting && i.CreatedAt < invoice.CreatedAt, ct))
+        {
+            // One of them is enough to see whether the password works again. Many wrong ones could lock the account.
+            return UntilSomebodyRepairsIt;
         }
 
         if (invoice.TriedAt is { } triedAt)
@@ -109,18 +163,23 @@ internal sealed partial class IssueInvoiceWorker(
             var earlier = await provider.FindAsync(account, invoice.Id, ct);
             if (earlier.Value is { } found)
             {
-                await IssueAsync(invoice, link, found, ct);
-                return null;
+                return await FinishAsync(invoice, link, found, note: null, ct);
             }
 
             if (!earlier.IsUnknown)
             {
-                return await NoAnswerAsync(invoice, link, earlier.Refusal, earlier.IsLockedOut, ct);
+                return await FailAsync(invoice, link, earlier.Refusal, earlier.IsLockedOut, ct);
             }
 
             if (clock.GetUtcNow() - triedAt < UntilUnknownIsSure)
             {
                 return UntilUnknownIsSure;
+            }
+
+            if (invoice is { HasReason: true, Failures: >= InvoiceReader.ManyFailures })
+            {
+                // It always fails with a reason, and the provider does not have it. Somebody has to look at it.
+                return await RefuseAsync(invoice, link, invoice.Problem!, ct);
             }
         }
 
@@ -129,9 +188,14 @@ internal sealed partial class IssueInvoiceWorker(
         {
             var first = await db.Query<Invoice>().SingleAsync(i => i.Id == firstId, ct);
             refersTo = new InvoiceReference(first.Form!, first.Number!, first.IssuedAt!.Value);
+            if (!provider.IsSameKind(first.Form!, link.Form))
+            {
+                await ChangeAsync(invoice, i => i.Stop($"The invoice {first.Number} has another kind of form than the series of the account now. The owner has to choose a series of the same kind until this one is issued."), ct);
+                return null;
+            }
         }
 
-        if (!await ChangeAsync(invoice, i => i.Try(clock.GetUtcNow()), ct))
+        if (!await ChangeAsync(invoice, i => i.Try(link.Form, link.Series, clock.GetUtcNow()), ct))
         {
             return null;
         }
@@ -139,87 +203,103 @@ internal sealed partial class IssueInvoiceWorker(
         var answer = await provider.IssueAsync(account, new InvoiceOrder(invoice.Id, new InvoiceForm(link.Form, link.Series), invoice.Kind, invoice.Content, refersTo), ct);
         if (answer.Value is { } issued)
         {
-            await IssueAsync(invoice, link, issued, ct);
-            return null;
-        }
-
-        if (answer is { Refusal: { } why, IsLockedOut: false })
-        {
-            // An earlier try may have worked, and this one is refused only because of that.
-            var earlier = await provider.FindAsync(account, invoice.Id, ct);
-            if (earlier.Value is { } found)
-            {
-                await IssueAsync(invoice, link, found, ct);
-                return null;
-            }
-
-            if (earlier.IsUnknown)
-            {
-                await ChangeAsync(invoice, i => i.Refuse(why), ct);
-                LogRefused(invoice.Id, link.Provider);
-                return null;
-            }
-
-            return await NoAnswerAsync(invoice, link, earlier.Refusal, earlier.IsLockedOut, ct);
+            return await FinishAsync(invoice, link, issued, note: null, ct);
         }
 
         if (answer.IsLockedOut)
         {
-            await ChangeAsync(invoice, i => i.TakeBackTry(invoice.TriedAt), ct);
+            await ChangeAsync(invoice, i => i.TakeBackTry(invoice), ct);
+            return await FailAsync(invoice, link, answer.Refusal, isLockedOut: true, ct);
         }
 
-        return await NoAnswerAsync(invoice, link, answer.Refusal, answer.IsLockedOut, ct);
+        if (answer.Refusal is null || answer.IsBroken)
+        {
+            return await FailAsync(invoice, link, answer.Refusal, isLockedOut: false, ct);
+        }
+
+        // An earlier try may have worked, and this one is refused only because of that.
+        var there = await provider.FindAsync(account, invoice.Id, ct);
+        if (there.Value is { } known)
+        {
+            return await FinishAsync(invoice, link, known, invoice.TriedAt is null ? WasThere : null, ct);
+        }
+
+        return there.IsUnknown && !answer.IsKnown ? await RefuseAsync(invoice, link, answer.Refusal, ct) : await FailAsync(invoice, link, there.Refusal ?? answer.Refusal, there.IsLockedOut, ct);
     }
 
-    private async Task IssueAsync(Invoice invoice, InvoiceAccount link, IssuedInvoice issued, CancellationToken ct)
+    private async Task<TimeSpan?> FinishAsync(Invoice invoice, InvoiceAccount link, IssuedInvoice issued, string? note, CancellationToken ct)
     {
-        await ChangeAsync(invoice, i => i.Issue(link.Form, issued.Number, issued.LookupCode, issued.TaxOfficeCode, issued.IssuedAt ?? clock.GetUtcNow()), ct);
+        await ChangeAsync(invoice, i => i.Issue(issued.Number, issued.LookupCode, issued.TaxOfficeCode, note, issued.IssuedAt ?? clock.GetUtcNow()), ct);
         if (link.Problem is not null)
         {
-            await NoticeAsync(null, ct);
+            await NoticeAsync(link.Id, null, ct);
         }
+
+        return null;
     }
 
-    private async Task<TimeSpan?> NoAnswerAsync(Invoice invoice, InvoiceAccount link, string? refusal, bool isLockedOut, CancellationToken ct)
+    private async Task<TimeSpan?> RefuseAsync(Invoice invoice, InvoiceAccount link, string why, CancellationToken ct)
+    {
+        await ChangeAsync(invoice, async i =>
+        {
+            if (!await invoices.AnyRefusedAsync(ct))
+            {
+                // One message is enough. The page shows the others.
+                await owner.TellAsync("An electronic invoice was refused", $"The provider refused the invoice of order {i.OrderNumber}: {why} The sale is not affected. The page \"Invoices\" shows all that were refused.", ct);
+            }
+
+            i.Refuse(why);
+        }, ct);
+        LogRefused(invoice.Id, link.Provider);
+        return null;
+    }
+
+    /// <summary>Nobody knows what happened, or the provider cannot do it now. The shop asks again (rule 10.4).</summary>
+    /// <param name="refusal">In the words of the provider, or null without an answer.</param>
+    private async Task<TimeSpan?> FailAsync(Invoice invoice, InvoiceAccount link, string? refusal, bool isLockedOut, CancellationToken ct)
     {
         if (isLockedOut)
         {
-            await NoticeAsync(refusal, ct);
+            await NoticeAsync(link.Id, refusal, ct);
+        }
+        else if (refusal is null)
+        {
+            lane.Close();
         }
 
-        await FailAsync(invoice, isLockedOut ? $"The provider does not accept the password of the shop: {refusal}" : refusal ?? "The provider does not answer at the moment. AnyShop keeps asking.", isSure: false, ct);
+        await ChangeAsync(invoice, i => i.Fail(isLockedOut ? $"The provider does not accept the password of the shop: {refusal}" : refusal ?? "The provider does not answer at the moment. AnyShop keeps asking.",
+            hasReason: refusal is not null && !isLockedOut), ct);
         LogNoAnswer(invoice.Id, link.Provider, invoice.Failures + 1);
         return isLockedOut ? UntilSomebodyRepairsIt : TimeSpan.FromSeconds(Math.Min(1800, 15 * Math.Pow(2, Math.Min(invoice.Failures, 10))));
     }
 
-    /// <param name="isSure">Nobody tries it again until somebody says so.</param>
-    private Task FailAsync(Invoice invoice, string problem, bool isSure, CancellationToken ct) => ChangeAsync(invoice, i =>
+    private Task<bool> ChangeAsync(Invoice invoice, Action<Invoice> change, CancellationToken ct) => ChangeAsync(invoice, i =>
     {
-        if (isSure)
-        {
-            i.Stop(problem);
-        }
-        else
-        {
-            i.Fail(problem);
-        }
+        change(i);
+        return Task.CompletedTask;
     }, ct);
 
     /// <returns>False if it does not wait any more.</returns>
-    private async Task<bool> ChangeAsync(Invoice invoice, Action<Invoice> change, CancellationToken ct) => (await unitOfWork.InTransactionAsync<bool>(InvoiceLock.Of(invoice.OrderId), async () =>
+    private async Task<bool> ChangeAsync(Invoice invoice, Func<Invoice, Task> change, CancellationToken ct) => (await unitOfWork.InTransactionAsync<bool>(InvoiceLock.Of(invoice.OrderId), async () =>
     {
         if (await invoices.FindAsync(invoice.Id, ct) is not { Status: InvoiceStatus.Waiting } current)
         {
             return false;
         }
 
-        change(current);
+        await change(current);
         return true;
     }, ct)).Value;
 
-    private Task NoticeAsync(string? problem, CancellationToken ct) => unitOfWork.InTransactionAsync<bool>(InvoiceLock.Account, async () =>
+    /// <param name="problem">Null if the password works again. Then nobody has to wait any more.</param>
+    private Task NoticeAsync(Guid accountId, string? problem, CancellationToken ct) => unitOfWork.InTransactionAsync<bool>(InvoiceLock.Account, async () =>
     {
         (await invoices.FindAccountAsync(ct))?.Notice(problem);
+        foreach (var id in problem is null ? await db.Query<Invoice>().Where(i => i.AccountId == accountId && i.Status == InvoiceStatus.Waiting).Select(i => i.Id).ToListAsync(ct) : [])
+        {
+            await outbox.WakeAsync(InvoiceWork.Issue, id, ct);
+        }
+
         return true;
     }, ct);
 

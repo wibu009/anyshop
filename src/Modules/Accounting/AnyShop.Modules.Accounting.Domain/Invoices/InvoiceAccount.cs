@@ -33,8 +33,8 @@ public sealed class InvoiceAccount
     public static InvoiceAccount Connect(Guid id, string provider, string environment, string userName, string form, string series, string secret, DateTimeOffset now) =>
         new() { Id = id, Provider = provider, Environment = environment, UserName = userName, Form = form, Series = series, Secret = secret, CreatedAt = now };
 
-    /// <summary>Another password or another series of the same account.</summary>
-    public void Change(string form, string series, string secret) => (Form, Series, Secret, Problem) = (form, series, secret, null);
+    /// <summary>Another password or another series of the same account. It also connects it again.</summary>
+    public void Change(string form, string series, string secret) => (Form, Series, Secret, Problem, RemovedAt) = (form, series, secret, null, null);
 
     public void Notice(string? problem) => Problem = problem is { Length: > 300 } ? problem[..300] : problem;
 

@@ -11,6 +11,12 @@ public sealed partial record InvoiceBuyer(string? Name, string? Company, string?
 {
     public static InvoiceBuyer Nobody { get; } = new(null, null, null, null, null);
 
+    /// <summary>It says something about a person, and not only about a company.</summary>
+    public bool IsPersonal => Name is not null || Email is not null || (Company is null && !IsNobody);
+
+    /// <summary>What people see who may not see contact details.</summary>
+    public InvoiceBuyer Masked() => !IsPersonal ? this : Company is null ? Nobody : this with { Name = null, Email = null };
+
     public bool IsNobody => Name is null && Company is null && TaxCode is null;
 
     public static InvoiceBuyer Read(InputChecks checks, string? name, string? company, string? taxCode, string? address, string? email)

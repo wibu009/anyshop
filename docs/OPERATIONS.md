@@ -73,10 +73,12 @@ A carrier with a format of its own needs a small service in between that transla
 
 - The server must be allowed to call `api-vinvoice.viettel.vn`. The address can be changed with `Invoices__Viettel`.
 - `outbox_messages` with the kind `invoice` shows what waits. AnyShop asks for the invoice before it tries again, so a lost answer never makes a second one.
-- If an invoice was refused, the page and the order say why. Repair it there, or write it in the portal and give it up here.
+- If an invoice was refused, the owner gets one message, and the page and the order say why. Repair it there, or write it in the portal and give it up here.
+- Every year needs a new series. Choose it on the page **Invoices**, and everything that was refused is tried again by itself.
+- Disconnecting stops everything that waits. The same account can be connected again later, and then it goes on.
 - Goods whose product type has no tax rate are sent as "not subject to value added tax" (`-2`). A form that begins with 2 has no tax rates at all.
 
-**This was only tested against a simulator.** The official document of the web service could not be opened while it was built (December 2026), so the format follows a public client and guides. Before the first real invoice, compare these with the document of Viettel: the kinds in `getInvoiceTemplates`, the answer to a `transactionUuid` that was used already, the signs of the amounts on an adjustment (`isIncreaseItem`), and the codes for goods without tax. Begin with a test account, and let an accountant look at an invoice, an adjustment and a replacement.
+**This was only tested against a simulator.** The official document of the web service could not be opened while it was built (December 2026), so the format follows a public client and guides. Before the first real invoice, compare these with the document of Viettel: the kinds in `getInvoiceTemplates`, the answers to a `transactionUuid` that was used already and to one that nobody knows (`searchInvoiceByTransactionUuid`), the signs of the amounts on an adjustment (`isIncreaseItem`), and the codes for goods without tax. Begin with a test account, and let an accountant look at an invoice, an adjustment and a replacement.
 
 The law changed on 1 July 2026: Decree 254/2026/NĐ-CP and Circular 91/2026/TT-BTC take the place of Decrees 123/2020 and 70/2025. What AnyShop does follows summaries of them, and nobody with a license has checked it. AnyShop does not write one invoice for all small sales of a day.
 

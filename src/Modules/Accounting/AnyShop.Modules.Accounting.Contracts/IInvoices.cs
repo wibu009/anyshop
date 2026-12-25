@@ -8,6 +8,9 @@ public interface IInvoices
 
     /// <summary>Goods that somebody bought came back.</summary>
     void CameBack(Guid returnId);
+
+    /// <summary>Whether an invoice with the details of a person still waits for the provider or for a repair.</summary>
+    Task<bool> NeedsBuyerAsync(Guid orderId, CancellationToken ct);
 }
 
 /// <summary>What was sold, for the module that writes invoices.</summary>

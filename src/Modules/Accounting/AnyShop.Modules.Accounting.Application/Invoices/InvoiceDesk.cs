@@ -54,6 +54,41 @@ internal sealed class InvoiceDesk(IInvoiceRepository invoices, ISoldGoods goods,
         return sold.Lines.Count == 0 ? InvoiceErrors.NothingLeft : (sold, new InvoiceContent(buyer, LinesOf(sold)));
     }
 
+    /// <summary>Tries an invoice again that the provider refused.</summary>
+    /// <param name="buyer">Null to keep the buyer.</param>
+    public async Task<Result> AgainAsync(Invoice invoice, InvoiceBuyer? buyer, CancellationToken ct)
+    {
+        if (invoice.TriedAt is not null)
+        {
+            // The provider may have it already, and with what was on it then.
+            if (buyer is not null && buyer != invoice.Content.Buyer)
+            {
+                return InvoiceErrors.MayExist;
+            }
+
+            invoice.Again(invoice.Content, invoice.CoveredReturnIds);
+        }
+        else if (invoice.Kind == InvoiceKind.Original)
+        {
+            // Something may have come back since.
+            var now = await ReadAsync(invoice.OrderId, buyer ?? invoice.Content.Buyer, ct);
+            if (!now.IsSuccess)
+            {
+                return now.Error;
+            }
+
+            invoice.Again(now.Value.Content, now.Value.Sold.ReturnIds);
+        }
+        else
+        {
+            // An adjustment has the buyer of the invoice that it belongs to.
+            invoice.Again(invoice.Kind == InvoiceKind.Replacement && buyer is not null ? invoice.Content with { Buyer = buyer } : invoice.Content, invoice.CoveredReturnIds);
+        }
+
+        outbox.Add(InvoiceWork.Issue, invoice.Id);
+        return Result.Success;
+    }
+
     public Invoice Send(Invoice invoice)
     {
         invoices.Add(invoice);
@@ -80,9 +115,12 @@ internal sealed class InvoiceAccounts(IEnumerable<IInvoiceProvider> providers, I
         ? new ProviderAccount(Enum.Parse<ProviderEnvironment>(account.Environment), account.UserName, password) : null;
 }
 
-internal sealed class InvoiceSignals(IOutbox outbox) : IInvoices
+internal sealed class InvoiceSignals(IOutbox outbox, IInvoiceRepository invoices) : IInvoices
 {
     public void Sold(Guid orderId) => outbox.Add(InvoiceWork.Sale, orderId);
 
     public void CameBack(Guid returnId) => outbox.Add(InvoiceWork.Return, returnId);
+
+    public async Task<bool> NeedsBuyerAsync(Guid orderId, CancellationToken ct) =>
+        (await invoices.ListAsync(orderId, ct)).Any(i => i.Status is InvoiceStatus.Waiting or InvoiceStatus.Refused && i.Content.Buyer.IsPersonal);
 }

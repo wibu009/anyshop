@@ -18,6 +18,7 @@ internal sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
         builder.Property(i => i.CoveredReturnIds).HasJsonColumn();
         builder.Property(i => i.Problem).HasMaxLength(Invoice.MostLetters);
         builder.Property(i => i.Form).HasMaxLength(20);
+        builder.Property(i => i.Series).HasMaxLength(20);
         builder.Property(i => i.Number).HasMaxLength(50);
         builder.Property(i => i.LookupCode).HasMaxLength(100);
         builder.Property(i => i.TaxOfficeCode).HasMaxLength(100);
@@ -47,7 +48,7 @@ internal sealed class InvoiceAccountConfiguration : IEntityTypeConfiguration<Inv
         builder.Property(a => a.Series).HasMaxLength(20);
         builder.Property(a => a.Secret).HasMaxLength(1000);
         builder.Property(a => a.Problem).HasMaxLength(300);
-        builder.HasIndex(a => a.RemovedAt);
+        builder.HasIndex(a => new { a.Provider, a.Environment, a.UserName }).IsUnique();
     }
 }
 
@@ -58,6 +59,11 @@ internal sealed class InvoiceRepository(AnyShopDbContext db) : IInvoiceRepositor
     public async Task<IReadOnlyList<Invoice>> ListAsync(Guid orderId, CancellationToken ct) => await db.Set<Invoice>().Where(i => i.OrderId == orderId).OrderBy(i => i.CreatedAt).ThenBy(i => i.Id).ToListAsync(ct);
 
     public Task<InvoiceAccount?> FindAccountAsync(CancellationToken ct) => db.Set<InvoiceAccount>().SingleOrDefaultAsync(a => a.RemovedAt == null, ct);
+
+    public Task<InvoiceAccount?> FindAccountAsync(string provider, string environment, string userName, CancellationToken ct) =>
+        db.Set<InvoiceAccount>().SingleOrDefaultAsync(a => a.Provider == provider && a.Environment == environment && a.UserName == userName, ct);
+
+    public Task<bool> AnyRefusedAsync(CancellationToken ct) => db.Set<Invoice>().AnyAsync(i => i.Status == InvoiceStatus.Refused, ct);
 
     public void Add(Invoice invoice) => db.Add(invoice);
 

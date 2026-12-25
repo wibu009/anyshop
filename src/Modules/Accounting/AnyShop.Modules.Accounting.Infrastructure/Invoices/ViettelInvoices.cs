@@ -16,6 +16,8 @@ internal sealed class ViettelInvoices(ViettelHttp http) : IInvoiceProvider
 
     /// <summary>The code for goods without a tax rate: they are not subject to the value added tax.</summary>
     private const int NoTax = -2;
+    /// <summary>How the provider may say that it has no such invoice.</summary>
+    private static readonly string[] NotFound = ["NOT_FOUND", "không tìm thấy", "không tồn tại"];
     private const string NobodyWantsIt = "Khách lẻ không lấy hóa đơn";
     private const string Delivery = "Phí giao hàng";
     private const string CashOrBank = "TM/CK";
@@ -37,7 +39,7 @@ internal sealed class ViettelInvoices(ViettelHttp http) : IInvoiceProvider
                 return ProviderAnswer<IReadOnlyList<InvoiceForm>>.LockedOut(reply.Problem);
             }
 
-            if (reply.Body is null)
+            if (reply.Body is null || reply.IsBroken)
             {
                 return ProviderAnswer<IReadOnlyList<InvoiceForm>>.None;
             }
@@ -49,6 +51,8 @@ internal sealed class ViettelInvoices(ViettelHttp http) : IInvoiceProvider
         return new ProviderAnswer<IReadOnlyList<InvoiceForm>>([.. forms.Distinct()]);
     }
 
+    public bool IsSameKind(string form, string other) => form[0] == other[0];
+
     public async Task<ProviderAnswer<IssuedInvoice>> IssueAsync(ProviderAccount account, InvoiceOrder order, CancellationToken ct)
     {
         var reply = await http.PostAsync(account, $"InvoiceWS/createInvoice/{Uri.EscapeDataString(TaxCodeOf(account))}", Write(order), ct);
@@ -59,7 +63,7 @@ internal sealed class ViettelInvoices(ViettelHttp http) : IInvoiceProvider
     public async Task<ProviderAnswer<IssuedInvoice>> FindAsync(ProviderAccount account, Guid id, CancellationToken ct)
     {
         var reply = await http.PostFormAsync(account, "InvoiceWS/searchInvoiceByTransactionUuid", new Dictionary<string, string> { ["supplierTaxCode"] = TaxCodeOf(account), ["transactionUuid"] = id.ToString() }, ct);
-        if (reply.IsLockedOut || reply.Body is null)
+        if (reply.Body is null || reply.IsLockedOut || reply.IsBroken)
         {
             return Refuse<IssuedInvoice>(reply);
         }
@@ -70,9 +74,18 @@ internal sealed class ViettelInvoices(ViettelHttp http) : IInvoiceProvider
             JsonObject one => one,
             _ => null,
         };
+        if (found is null)
+        {
+            // Every other mistake must not look like this, or the shop would write a second invoice.
+            var isSure = reply.Body["result"] is JsonArray && reply.Body.Text("errorCode") is null;
+            return isSure || NotFound.Any(w => reply.Problem?.Contains(w, StringComparison.OrdinalIgnoreCase) == true || reply.Body.Text("errorCode")?.Contains(w, StringComparison.OrdinalIgnoreCase) == true)
+                ? ProviderAnswer<IssuedInvoice>.Unknown : ProviderAnswer<IssuedInvoice>.Refused(reply.Problem);
+        }
+
+        // Without a number, it is not ready yet.
         return found.Text("invoiceNo") is { } number
             ? new IssuedInvoice(number, found.Text("reservationCode"), found.Text("codeOfTax"), found.Number("issueDate") is > 0 and var time ? DateTimeOffset.FromUnixTimeMilliseconds((long)time) : null)
-            : ProviderAnswer<IssuedInvoice>.Unknown;
+            : ProviderAnswer<IssuedInvoice>.None;
     }
 
     public async Task<ProviderAnswer<byte[]>> GetFileAsync(ProviderAccount account, string form, string number, CancellationToken ct)
@@ -90,7 +103,8 @@ internal sealed class ViettelInvoices(ViettelHttp http) : IInvoiceProvider
     }
 
     private static ProviderAnswer<T> Refuse<T>(ViettelReply reply)
-        where T : class => reply.IsLockedOut ? ProviderAnswer<T>.LockedOut(reply.Problem) : reply.Body is null ? ProviderAnswer<T>.None : ProviderAnswer<T>.Refused(reply.Problem);
+        where T : class => reply.IsLockedOut ? ProviderAnswer<T>.LockedOut(reply.Problem) : reply.IsBroken ? ProviderAnswer<T>.Broken(reply.Problem)
+        : reply.Body is null ? ProviderAnswer<T>.None : ProviderAnswer<T>.Refused(reply.Problem) with { IsKnown = reply.Problem?.Replace("_", "", StringComparison.Ordinal).Contains("transactionUuid", StringComparison.OrdinalIgnoreCase) == true };
 
     /// <summary>A user name can have a part behind the tax code, such as <c>0100109106-215_shop</c>.</summary>
     private static string TaxCodeOf(ProviderAccount account) => account.UserName.Split('_', '@')[0];
