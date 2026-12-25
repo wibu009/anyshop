@@ -147,17 +147,18 @@ public sealed class StaffOrderTests : IAsyncLifetime
     {
         var book = await _shop.AddBookAsync(price: 100_000, stock: 9);
         await _shop.SetAsync("max-discount-percent", 50);
-        await _shop.SetAsync("discount-reason-required", 0);
+        await _shop.SetAsync("discount-reason-required", false);
         var quiet = Write(90_000, book, 1, discount: new { percent = 10 });
         Assert.Equal(HttpStatusCode.Created, (await _shop.PostAsync("/api/online-orders", quiet.Body)).Status);
         // The answer got lost, and meanwhile the shop wants reasons. The order is saved, so the page has to hear that.
-        await _shop.SetAsync("discount-reason-required", 1);
+        await _shop.SetAsync("discount-reason-required", true);
         Assert.Equal(HttpStatusCode.OK, (await _shop.PostAsync("/api/online-orders", quiet.Body)).Status);
         Assert.Contains("discountReason", (await _shop.PostAsync("/api/online-orders", Write(90_000, book, 1, discount: new { percent = 10 }).Body)).Body, StringComparison.Ordinal);
 
         var order = Write(90_000, book, 1, discount: new { percent = 10 }, reason: "Regular, Ms Lan from 12 Hang Bac");
         await _shop.PostAsync("/api/online-orders", order.Body);
         await _shop.PostAsync($"/api/online-orders/{order.Id}/cancel", new { reason = "Ms Lan called" });
+        await _shop.Owner.ConfirmAsync();
         var removed = await _shop.PostAsync($"/api/online-orders/{order.Id}/remove-contact", new { });
         Assert.True(removed.Status == HttpStatusCode.OK, removed.Body);
         Assert.DoesNotContain("Lan", (await _shop.Owner.SendAsync(HttpMethod.Get, $"/api/orders/{order.Id}")).Body, StringComparison.Ordinal);
