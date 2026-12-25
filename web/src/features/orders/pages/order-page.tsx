@@ -1,4 +1,4 @@
-import { formatPrice, formatQuantity } from '../../../shared/lib/units'
+import { describeParts, formatPrice, formatQuantity } from '../../../shared/lib/units'
 import { useState } from 'react'
 import { ReturnForm } from '../return-form'
 import { OrderInvoices } from '../../accounting/invoices'
@@ -195,6 +195,7 @@ export function OrderPage({ id }: { id: string }) {
                 <td>
                   {line.productName}
                   <div className="muted">{[line.options, line.serial && t('Serial number: {serial}', { serial: line.serial })].filter(Boolean).join(', ')}</div>
+                  {line.parts.length > 0 && <div className="muted">{t('With {parts}', { parts: describeParts(line.parts) })}</div>}
                   {line.note && <div>“{line.note}”</div>}
                 </td>
                 <td>{line.sku}</td>

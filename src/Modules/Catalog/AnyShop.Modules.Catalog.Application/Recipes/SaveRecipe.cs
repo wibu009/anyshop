@@ -61,7 +61,7 @@ internal sealed class SaveRecipeCommandHandler(IRecipeRepository recipes, IProdu
         // Sales lock what they sell and all of its ingredients, so none of them sees half of a recipe.
         var made = type is null ? [command.VariantId!.Value] : await products.GetVariantIdsAsync([type.Key], ct);
         var locked = (await products.LockVariantsAsync([.. made.Concat(items.Select(i => i.IngredientId)).Distinct()], ct)).ToDictionary(v => v.Id);
-        if (command.VariantId is { } variantId && (!locked.TryGetValue(variantId, out var variant) || variant.Product.Type.TrackingMode != TrackingMode.None))
+        if (command.VariantId is { } variantId && (!locked.TryGetValue(variantId, out var variant) || variant.Product.Type.TrackingMode is not (TrackingMode.None or TrackingMode.Bundle)))
         {
             return RecipeErrors.NotMade;
         }
@@ -100,7 +100,7 @@ internal static class RecipeErrors
 {
     public static readonly Error ExtraNotFound = Error.NotFound("This extra does not exist any more.");
 
-    public static readonly Error NotMade = Error.Conflict("not_made", "Only something that is made to order has a recipe.");
+    public static readonly Error NotMade = Error.Conflict("not_made", "Only a bundle or something that is made to order has parts.");
 
     public static readonly Error Changed = Error.Conflict("recipe_changed", "Somebody changed the recipe in this moment. Try again.");
 

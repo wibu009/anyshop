@@ -50,6 +50,6 @@ internal sealed class OnlineOrderReader(
             bookings.ConvertAll(b => new BookingResponse(b.Booking.Id, b.Link.Name, b.Link.Environment != nameof(CarrierEnvironment.Live), b.Booking.Status.ToString(), b.Booking.Stage.ToString(), b.Booking.TrackingCode,
                 b.Booking.ToCollect, b.Booking.Fee, b.Booking.Problem, b.Booking.NeedsLook, b.Booking.ShipmentId, b.Booking.PaidOutAt, b.Booking.CreatedAt, names[b.Booking.Actor])), order.IsBooked, order.Source!.Value.ToString(),
             await db.Query<CustomerMessage>().Where(m => m.OrderId == order.Id).OrderBy(m => m.CreatedAt).ThenBy(m => m.Id)
-                .Select(m => new MessageResponse(m.Id, m.News.ToString(), m.Status.ToString(), m.Problem, m.CreatedAt, m.ClosedAt)).ToListAsync(ct));
+                .Select(m => new MessageResponse(m.Id, m.News.ToString(), m.Status.ToString(), m.Problem, m.CreatedAt, m.ClosedAt)).ToListAsync(ct), order.Deposit, order.IsDepositPaid, order.WaitsFor);
     }
 }

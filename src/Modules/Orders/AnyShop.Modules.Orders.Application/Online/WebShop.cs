@@ -38,6 +38,9 @@ public static class WebShop
 
     public static readonly NumberSetting ParcelHeight = new("web-parcel-height", Group, "Height of a parcel", "In centimeters.", 10, 1, 200);
 
+    public static readonly NumberSetting Deposit = new("web-deposit", Group, "Deposit in percent",
+        "Customers can pay this part of the total in advance, and the rest when they get the goods. For goods that are not there yet, they have to pay at least this much. 0 turns it off.", 0, 0, 90);
+
     public static readonly NumberSetting HoursToPay = new("web-hours-to-pay", Group, "Hours to pay",
         "An order that is paid by bank transfer keeps its goods this long. After that it is cancelled.", 24, 1, 720);
 
@@ -65,6 +68,6 @@ public static class WebShop
         + "Enter the address of another server with {z}, {x} and {y} in it, or nothing for a map without streets.", "https://tile.openstreetmap.org/{z}/{x}/{y}.png", 300);
 
     internal static readonly IReadOnlyList<SettingDefinition> Settings =
-        [Delivery, Pickup, PayOnReceipt, PayByTransfer, PayOnline, DeliveryFee, FreeDeliveryFrom, CarrierFee, PieceWeight, ParcelLength, ParcelWidth, ParcelHeight, HoursToPay, MinutesToPay, HoursToConfirm,
+        [Delivery, Pickup, PayOnReceipt, PayByTransfer, PayOnline, DeliveryFee, FreeDeliveryFrom, CarrierFee, PieceWeight, ParcelLength, ParcelWidth, ParcelHeight, Deposit, HoursToPay, MinutesToPay, HoursToConfirm,
             DaysToPrepare, FewestDaysOnTheWay, MostDaysOnTheWay, WorksOnSundays, MapTiles];
 }

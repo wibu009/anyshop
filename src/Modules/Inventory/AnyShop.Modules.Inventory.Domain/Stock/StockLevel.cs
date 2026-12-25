@@ -40,9 +40,10 @@ public sealed class StockLevel
     /// <summary>The goods are gone, whatever the books say (rule 8.2).</summary>
     public void RemoveInAnyCase(decimal quantity) => OnHand -= quantity;
 
-    public bool TryReserve(decimal quantity, decimal expired = 0)
+    /// <param name="beyond">How many orders can hold in all before the goods are there.</param>
+    public bool TryReserve(decimal quantity, decimal expired = 0, decimal beyond = 0)
     {
-        if (Available - expired < quantity)
+        if (Available - expired + beyond < quantity)
         {
             return false;
         }

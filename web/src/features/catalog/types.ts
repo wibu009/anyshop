@@ -76,6 +76,9 @@ export interface Product {
   /** Its address in the web shop. */
   slug: string | null
   categoryId: string | null
+  /** How many of each variant customers can order before the goods are there. */
+  preorderMost: Decimal | null
+  expectedOn: string | null
 }
 
 /** A shelf on which people look for products. */

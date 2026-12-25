@@ -52,6 +52,6 @@ internal sealed class GetOnlineOrdersQueryHandler(IReadDb db, ITransferRefunds r
             seesContacts ? x.Phone : Mask.Phone(x.Phone), x.Order.Currency, x.Order.Total, x.Order.CreatedAt, x.Order.PayBefore,
             waiting.Contains(x.Order.Id), x.Order.ConfirmBefore, x.Order.Owed, x.Shipment?.ToString(),
             onItsWay.GetValueOrDefault(x.Order.Id), held.Contains(x.Order.Id), missing.Contains(x.Order.Id),
-            x.Expected.IsLate, x.Expected.Days?.Until, x.Expected.IsReady, x.Order.IsWaitingForMoney, x.Order.IsBooked, x.Order.IsOnTheWay && back.Contains(x.Order.Id), troubled.Contains(x.Order.Id), x.Order.Source!.Value.ToString()));
+            x.Expected.IsLate, x.Expected.Days?.Until, x.Expected.IsReady, x.Order.IsWaitingForMoney, x.Order.IsBooked, x.Order.IsOnTheWay && back.Contains(x.Order.Id), troubled.Contains(x.Order.Id), x.Order.Source!.Value.ToString(), x.Order.WaitsFor));
     }
 }

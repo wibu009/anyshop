@@ -8,6 +8,7 @@ using AnyShop.Modules.Catalog.Contracts;
 using AnyShop.Modules.Catalog.Domain.Categories;
 using AnyShop.Modules.Catalog.Domain.ProductTypes;
 using AnyShop.Modules.Catalog.Domain.Products;
+using AnyShop.Modules.Catalog.Domain.Recipes;
 using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Catalog.Application;
@@ -55,6 +56,14 @@ internal sealed class CatalogService(IProductRepository products, IReadDb db, Sa
 
     public async Task<IReadOnlyList<Guid>> GetWithoutStockAsync(IReadOnlyCollection<Guid>? ids, CancellationToken ct) =>
         await db.Query<Variant>().Where(v => v.Product.Type.TrackingMode == TrackingMode.None && (ids == null || ids.Contains(v.Id))).Select(v => v.Id).ToListAsync(ct);
+
+    public async Task<IReadOnlyDictionary<Guid, Preorder>> GetPreordersAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct) =>
+        await db.Query<Variant>().Where(v => ids.Contains(v.Id) && v.Product.PreorderMost != null).Select(v => new { v.Id, v.Product.PreorderMost, v.Product.ExpectedOn })
+            .ToDictionaryAsync(v => v.Id, v => new Preorder(v.PreorderMost!.Value, v.ExpectedOn!.Value), ct);
+
+    public async Task<ILookup<Guid, (Guid PartId, decimal Amount)>> GetBundlesAsync(IReadOnlyCollection<Guid>? ids, CancellationToken ct) =>
+        (await db.Query<RecipeItem>().Where(r => r.VariantId != null && (ids == null || ids.Contains(r.VariantId.Value)) && db.Query<Variant>().Any(v => v.Id == r.VariantId && v.Product.Type.TrackingMode == TrackingMode.Bundle))
+            .Select(r => new { r.VariantId, r.IngredientId, r.Amount }).ToListAsync(ct)).ToLookup(r => r.VariantId!.Value, r => (r.IngredientId, r.Amount));
 
     public async Task<IReadOnlyList<MenuProduct>> GetMenuAsync(CancellationToken ct)
     {
@@ -114,8 +123,8 @@ internal sealed class CatalogService(IProductRepository products, IReadDb db, Sa
         return new VariantInfo(v.Id, v.Product.Name, v.Sku, v.Price, v.AverageCost, type.DescribeOptions(v.OptionValues), type.TaxRate,
             type.TrackingMode == TrackingMode.Serial, v.IsArchived, v.Product.IsOnline)
         {
-            HasStock = type.TrackingMode != TrackingMode.None, HasBatches = type.TrackingMode == TrackingMode.Batch, Extras = type.DescribeExtras(), IsIngredient = type.IsIngredient, Recipe = madeOf?.Of(v) ?? [],
-            ExtraRecipes = madeOf?.OfExtras(v) ?? new Dictionary<string, IReadOnlyList<IngredientInfo>>(), ProductId = v.Product.Id, Kind = type.Key, Unit = type.Unit,
+            HasStock = type.TrackingMode is not (TrackingMode.None or TrackingMode.Bundle), IsBundle = type.TrackingMode == TrackingMode.Bundle, HasBatches = type.TrackingMode == TrackingMode.Batch, Extras = type.DescribeExtras(), IsIngredient = type.IsIngredient, Recipe = madeOf?.Of(v) ?? [],
+            ExtraRecipes = madeOf?.OfExtras(v) ?? new Dictionary<string, IReadOnlyList<IngredientInfo>>(), PreorderMost = v.Product.PreorderMost ?? 0, ExpectedOn = v.Product.ExpectedOn, ProductId = v.Product.Id, Kind = type.Key, Unit = type.Unit,
             Weight = v.Weight ?? (type.Unit == UnitOfMeasure.Kilogram ? 1000 : null), CounterPrice = sale.AtCounter(v.Price, type.Key, v.Product.Id), WebPrice = sale.InWebShop(v.Price, type.Key, v.Product.Id),
         };
     }

@@ -59,7 +59,7 @@ export function ProductCard({ product }: { product: ProductSummary }) {
   const { theme } = useShop().front
   const second = theme.hover === 'swap' ? product.imageIds[1] : undefined
   return (
-    <article className="product-card" data-sold-out={!product.isInStock}>
+    <article className="product-card" data-sold-out={!product.isInStock && !product.isPreorder}>
       <Link
         href={`/product/${product.slug}`}
         onClick={(e) => {
@@ -74,7 +74,7 @@ export function ProductCard({ product }: { product: ProductSummary }) {
               <ProductPicture id={second} name={product.name} />
             </span>
           )}
-          {!product.isInStock && <span className="badge">{t('Sold out')}</span>}
+          {!product.isInStock && <span className="badge">{product.isPreorder ? t('Order in advance') : t('Sold out')}</span>}
           {product.isInStock && product.regularPrice && percentOff(product.price, product.regularPrice) > 0 && <span className="badge sale">−{percentOff(product.price, product.regularPrice)}%</span>}
         </span>
         <span className="card-text">

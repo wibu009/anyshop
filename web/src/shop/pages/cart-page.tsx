@@ -10,7 +10,7 @@ import { useQuote } from '../use-quote'
 import { useTitle } from '../use-title'
 import { lineKey } from '../../shared/lib/extras'
 import { subtractAmount } from '../../shared/lib/amounts'
-import { formatMoney } from '../../shared/lib/format'
+import { formatDate, formatMoney } from '../../shared/lib/format'
 import { CodeField } from '../../shared/ui/code-field'
 import { ErrorBox } from '../../shared/ui/error-box'
 import { t } from '../../shared/i18n/t'
@@ -88,6 +88,7 @@ function Line({ item, line, quote }: { item: CartItem; line?: CartQuote['lines']
         <Link href={`/product/${item.slug}`}>{item.name}</Link>
         {item.options && <p className="muted">{item.options}</p>}
         {item.note && <p className="muted">“{item.note}”</p>}
+        {line?.expectedOn && <p className="muted">{t('Not there yet. It should come on {day}.', { day: formatDate(line.expectedOn) })}</p>}
         {line && (line.productName ? <p>{formatPrice(line.unitPrice, line.unit, quote!.currency)}</p> : <p className="error">{t('Not sold here any more')}</p>)}
       </div>
       <div className="cart-amount">

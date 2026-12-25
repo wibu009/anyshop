@@ -25,21 +25,21 @@ internal sealed class RecipeBook(IReadDb db)
             return LoadedRecipes.None;
         }
 
-        var costs = locked.ToDictionary(v => v.Id, v => v.AverageCost);
-        var missing = items.Select(i => i.IngredientId).Where(id => !costs.ContainsKey(id)).Distinct().ToList();
-        foreach (var v in await db.Query<Variant>().Where(v => missing.Contains(v.Id)).Select(v => new { v.Id, v.AverageCost }).ToListAsync(ct))
+        var known = locked.ToDictionary(v => v.Id);
+        var missing = items.Select(i => i.IngredientId).Where(id => !known.ContainsKey(id)).Distinct().ToList();
+        foreach (var v in await db.Query<Variant>().Include(v => v.Product).ThenInclude(p => p.Type).Where(v => missing.Contains(v.Id)).ToListAsync(ct))
         {
-            costs[v.Id] = v.AverageCost;
+            known[v.Id] = v;
         }
 
-        return new LoadedRecipes(items, costs);
+        return new LoadedRecipes(items, known);
     }
 }
 
 /// <summary>What some variants are made of, with what it costs now.</summary>
-internal sealed class LoadedRecipes(IReadOnlyList<RecipeItem> items, IReadOnlyDictionary<Guid, decimal> costs)
+internal sealed class LoadedRecipes(IReadOnlyList<RecipeItem> items, IReadOnlyDictionary<Guid, Variant> goods)
 {
-    public static readonly LoadedRecipes None = new([], new Dictionary<Guid, decimal>());
+    public static readonly LoadedRecipes None = new([], new Dictionary<Guid, Variant>());
 
     public IEnumerable<Guid> IngredientIds => items.Select(i => i.IngredientId);
 
@@ -49,5 +49,10 @@ internal sealed class LoadedRecipes(IReadOnlyList<RecipeItem> items, IReadOnlyDi
     public IReadOnlyDictionary<string, IReadOnlyList<IngredientInfo>> OfExtras(Variant variant) =>
         items.Where(i => i.ProductTypeId == variant.Product.ProductTypeId).GroupBy(i => i.ExtraId!).ToDictionary(g => g.Key, g => (IReadOnlyList<IngredientInfo>)[.. g.Select(ToInfo)]);
 
-    private IngredientInfo ToInfo(RecipeItem item) => new(item.IngredientId, item.Amount, costs[item.IngredientId]);
+    private IngredientInfo ToInfo(RecipeItem item)
+    {
+        var goodsOf = goods[item.IngredientId];
+        var options = goodsOf.Product.Type.DescribeOptions(goodsOf.OptionValues);
+        return new IngredientInfo(item.IngredientId, item.Amount, goodsOf.AverageCost, options.Length > 0 ? $"{goodsOf.Product.Name} ({options})" : goodsOf.Product.Name);
+    }
 }

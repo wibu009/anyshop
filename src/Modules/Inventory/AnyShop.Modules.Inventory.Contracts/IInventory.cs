@@ -66,7 +66,8 @@ public interface IInventory
     Task<IReadOnlyList<UnitInfo>> FindFreeUnitsAsync(Guid locationId, Guid variantId, int count, CancellationToken ct);
 
     /// <summary>Holds goods for an online order. Refused if there is not enough left (rules 3.4 and 5.3).</summary>
-    Task<Result> ReserveAsync(Guid orderId, Guid locationId, IReadOnlyCollection<StockLine> lines, CancellationToken ct);
+    /// <returns>The variants that the order waits for, because the goods are not there yet (rule 5.26).</returns>
+    Task<Result<IReadOnlyCollection<Guid>>> ReserveAsync(Guid orderId, Guid locationId, IReadOnlyCollection<StockLine> lines, CancellationToken ct);
 
     /// <summary>Gives up what an order still holds. Safe to repeat.</summary>
     Task ReleaseAsync(Guid orderId, CancellationToken ct);

@@ -12,21 +12,24 @@ internal sealed class DeliveryDates(ISettings settings, TimeProvider clock)
     public async Task<DateOnly> GetTodayAsync(CancellationToken ct) => (await BusinessCalendar.LoadAsync(settings, ct)).DayOf(clock.GetUtcNow());
 
     /// <summary>For goods that the shop still has to prepare.</summary>
-    public async Task<ExpectedDays> ForOrderAsync(DeliveryMethod delivery, CancellationToken ct)
+    /// <param name="goodsCome">When they come into the shop, if they are not there yet.</param>
+    public async Task<ExpectedDays> ForOrderAsync(DeliveryMethod delivery, CancellationToken ct, DateOnly? goodsCome = null)
     {
-        var ready = await AfterAsync(await GetTodayAsync(ct), WebShop.DaysToPrepare, ct);
+        var ready = await AfterAsync(await StartAsync(goodsCome, ct), WebShop.DaysToPrepare, ct);
         return delivery == DeliveryMethod.Pickup ? new ExpectedDays(ready, ready) : await OnTheWayAsync(ready, ct);
     }
 
     /// <summary>For goods that the shop still has to prepare, and a carrier that knows its own days.</summary>
     /// <param name="arriveOn">When they would arrive if they left today.</param>
-    public async Task<ExpectedDays> ForCarrierAsync(DateOnly arriveOn, CancellationToken ct)
+    public async Task<ExpectedDays> ForCarrierAsync(DateOnly arriveOn, CancellationToken ct, DateOnly? goodsCome = null)
     {
         var today = await GetTodayAsync(ct);
-        var ready = await AfterAsync(today, WebShop.DaysToPrepare, ct);
+        var ready = await AfterAsync(await StartAsync(goodsCome, ct), WebShop.DaysToPrepare, ct);
         var day = arriveOn.AddDays(ready.DayNumber - today.DayNumber);
         return day < ready ? new ExpectedDays(ready, ready) : new ExpectedDays(day, day);
     }
+
+    private async Task<DateOnly> StartAsync(DateOnly? goodsCome, CancellationToken ct) => await GetTodayAsync(ct) is var today && goodsCome > today ? goodsCome.Value : today;
 
     /// <summary>For goods that leave now.</summary>
     /// <param name="isOwn">Somebody of the shop brings them, which happens on the same day.</param>

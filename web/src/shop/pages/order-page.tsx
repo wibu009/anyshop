@@ -9,7 +9,7 @@ import type { Stage, TrackedOrder } from '../types'
 import { useTitle } from '../use-title'
 import { api, ApiError } from '../../shared/api/client'
 import { useAction } from '../../shared/hooks/use-action'
-import { formatMoney, formatTime } from '../../shared/lib/format'
+import { formatMoney, formatTime, formatDate } from '../../shared/lib/format'
 import { ErrorBox } from '../../shared/ui/error-box'
 import { t } from '../../shared/i18n/t'
 
@@ -25,7 +25,7 @@ const messages: Record<Stage, [title: string, text: string]> = {
 
 function steps(order: TrackedOrder) {
   const all = [
-    ...(order.payment !== 'OnReceipt' ? [['WaitingForPayment', t('Pay')]] : []),
+    ...(order.payment !== 'OnReceipt' || order.deposit !== '0' ? [['WaitingForPayment', t('Pay')]] : []),
     ['Preparing', t('Get ready')],
     order.delivery === 'Delivery' ? ['OnTheWay', t('Deliver')] : ['Ready', t('Pick up')],
     ['Done', t('Done')],
@@ -68,7 +68,7 @@ function PayOnline({ order, token, onChecked }: { order: TrackedOrder; token: st
   if (!online) return null
   return (
     <section className="panel transfer">
-      <h2>{t('Pay {amountDue}', { amountDue: formatMoney(order.amountDue, order.currency) })}</h2>
+      <h2>{t('Pay {amountDue}', { amountDue: formatMoney(order.dueNow, order.currency) })}</h2>
       {online.problem !== null && <p className="notice">{t('The last try to pay did not work. {problem}', { problem: online.problem })}</p>}
       {online.isBeingChecked && (
         <p>
@@ -129,6 +129,8 @@ export function OrderPage({ token }: { token: string }) {
       <p className="eyebrow">{t('Order {number}', { number: order.number })}</p>
       <h1>{title}</h1>
       <p className="lead">{order.stage === 'Cancelled' ? order.cancelReason : text}</p>
+      {order.waitsFor && ['WaitingForPayment', 'Preparing'].includes(order.stage) && <p className="notice">{t('Some of the goods are not in the shop yet. They should come on {day}.', { day: formatDate(order.waitsFor) })}</p>}
+      {order.stage === 'WaitingForPayment' && order.payment === 'OnReceipt' && <p>{t('Please bring the deposit of {deposit} to the shop.', { deposit: formatMoney(order.deposit, order.currency) })}</p>}
       {order.stage !== 'Cancelled' && (
         <ol className="steps">
           {steps(order).map((step) => (
@@ -190,9 +192,15 @@ export function OrderPage({ token }: { token: string }) {
                 <dd>{money(order.amountRefunded)}</dd>
               </div>
             )}
+            {order.dueNow !== '0' && order.dueNow !== order.amountDue && (
+              <div>
+                <dt>{t('To pay now')}</dt>
+                <dd>{money(order.dueNow)}</dd>
+              </div>
+            )}
             {order.amountDue !== '0' && (
               <div>
-                <dt>{t('Still to pay')}</dt>
+                <dt>{order.deposit !== '0' ? t('To pay in all') : t('Still to pay')}</dt>
                 <dd>{money(order.amountDue)}</dd>
               </div>
             )}

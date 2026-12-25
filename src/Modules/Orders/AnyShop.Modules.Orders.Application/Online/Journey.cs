@@ -16,7 +16,7 @@ internal static class Journey
     {
         var all = new List<JourneyStep> { new("Ordered", null, null, order.CreatedAt) };
         // Cash on delivery is paid when the goods arrive, which the customer knows.
-        if (order.PaymentChoice != PaymentChoice.OnReceipt && PaidAt(order, payments) is { } paid)
+        if (order.InAdvance > 0 && PaidAt(order, payments) is { } paid)
         {
             all.Add(new JourneyStep("Paid", null, null, paid));
         }
@@ -44,14 +44,14 @@ internal static class Journey
         return [.. all.OrderBy(s => s.At)];
     }
 
-    /// <summary>When all of the money was there. A part of it does not count, because the shop still waits then.</summary>
+    /// <summary>When everything was there that the customer pays in advance. Less does not count, because the shop still waits then.</summary>
     private static DateTimeOffset? PaidAt(Order order, IEnumerable<PaymentInfo> payments)
     {
         var sum = 0m;
         foreach (var payment in payments.OrderBy(p => p.CreatedAt))
         {
             sum += payment.Amount;
-            if (sum >= order.Total)
+            if (sum >= order.InAdvance)
             {
                 return payment.CreatedAt;
             }

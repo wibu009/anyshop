@@ -46,6 +46,12 @@ internal sealed class ChangeProductCommandHandler(IProductRepository products, I
             return ProductErrors.IngredientOnline;
         }
 
+        var offered = product.OfferBefore(command.PreorderMost, command.ExpectedOn);
+        if (!offered.IsSuccess)
+        {
+            return offered.Error;
+        }
+
         product.Change(name, description, command.IsOnline, images);
         product.PutInto(command.CategoryId);
         return ProductResponse.From(product, access.Get());

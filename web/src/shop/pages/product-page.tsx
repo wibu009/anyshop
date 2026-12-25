@@ -15,7 +15,7 @@ import { plain, useTitle } from '../use-title'
 import { ApiError } from '../../shared/api/client'
 import { useLoad } from '../../shared/hooks/use-load'
 import { describeExtras, missingExtras, priceWith } from '../../shared/lib/extras'
-import { formatNumber } from '../../shared/lib/format'
+import { formatDate, formatNumber } from '../../shared/lib/format'
 import { ExtrasFields } from '../../shared/ui/extras-fields'
 import { t } from '../../shared/i18n/t'
 
@@ -24,6 +24,12 @@ const few = 3
 function Stock({ variant, unit }: { variant: ProductVariant; unit: Unit }) {
   const { theme } = useShop().front
   const left = Number(variant.available)
+  if (variant.expectedOn)
+    return (
+      <p className="stock preorder">
+        {t('You can order it now. It should come on {day}.', { day: formatDate(variant.expectedOn) })}
+      </p>
+    )
   if (left === 0) return <p className="stock none">{t('Sold out')}</p>
   return <p className="stock">{theme.showStock === true && variant.isLimited && left <= few ? t('Only {left} left', { left: formatQuantity(variant.available, unit) }) : t('In stock')}</p>
 }
@@ -101,6 +107,18 @@ function BuyForm({ product }: { product: Product }) {
         <ExtrasFields groups={product.extras} chosen={extras} onChange={setExtras} note={product.takesNote ? { value: note, onChange: setNote } : undefined} />
       )}
       {/* What is made for the customer is not in stock, it is just there. */}
+      {variant && variant.parts.length > 0 && (
+        <div className="parts">
+          <strong>{t('In the box')}</strong>
+          <ul>
+            {variant.parts.map((part) => (
+              <li key={part.name}>
+                {formatQuantity(part.amount)} × {part.name}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {variant && (!product.takesNote || variant.isLimited) && <Stock variant={variant} unit={product.unit} />}
       {!variant && missing.length === 0 && <p className="stock none">{t('This combination does not exist. Choose another one.')}</p>}
       <div className="buy-row">
@@ -111,7 +129,7 @@ function BuyForm({ product }: { product: Product }) {
           </label>
         )}
         <button className="button" disabled={!variant || most === 0 || toChoose !== ''}>
-          {toChoose ? t('Choose {missing}', { missing: toChoose }) : most === 0 ? t('Sold out') : t('Add to cart')}
+          {toChoose ? t('Choose {missing}', { missing: toChoose }) : most === 0 ? t('Sold out') : variant?.expectedOn ? t('Order in advance') : t('Add to cart')}
         </button>
       </div>
       <p className="added" role="status" key={added}>

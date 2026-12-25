@@ -106,11 +106,12 @@ internal sealed class GetShopProductsQueryHandler(IReadDb db, IWebShop shop, IAv
             }).ToListAsync(ct);
         // Only what is on this page, because a big shop has many thousands of products.
         var available = await availability.GetAsync([.. page.SelectMany(p => p.Variants).Select(v => v.Id)], ct);
+        var preorders = await availability.GetPreordersAsync([.. page.SelectMany(p => p.Variants).Select(v => v.Id).Where(id => !available.ContainsKey(id))], ct);
         return new ShopProductsResponse(total, (order is null ? page : [.. page.OrderBy(p => order.IndexOf(p.Id))]).ConvertAll(p =>
         {
             var (regular, prices) = (p.Variants.Min(v => v.Price), p.Variants.ConvertAll(v => sale.InWebShop(v.Price, p.Key, p.Id)));
             return new ShopProductSummary(p.Slug!, p.Name, p.Kind, prices.Min(), prices.Max(), regular > prices.Min() ? regular : null,
-                p.Variants.Any(v => available.ContainsKey(v.Id)), p.Variants.Count == 1 && !p.Extras.Any(e => e.Required) ? p.Variants[0].Id : null, p.ImageIds, p.Unit);
+                p.Variants.Any(v => available.ContainsKey(v.Id)), p.Variants.Count == 1 && !p.Extras.Any(e => e.Required) ? p.Variants[0].Id : null, p.ImageIds, p.Unit, p.Variants.All(v => !available.ContainsKey(v.Id)) && p.Variants.Any(v => preorders.ContainsKey(v.Id)));
         }));
     }
 }

@@ -37,8 +37,9 @@ internal sealed class CartQuoter(
 
         var most = await seller.GetMostPiecesAsync(staff, ct);
         var inStock = await availability.GetAsync(ids, ct);
+        var preorders = await availability.GetPreordersAsync(ids, ct);
         var available = ids.ToDictionary(id => id, id => OnlineSeller.IsForSale(variants.Value[id], staff)
-            ? Math.Clamp(inStock.GetValueOrDefault(id), 0, most) : 0);
+            ? Math.Clamp(inStock.GetValueOrDefault(id) + (preorders.GetValueOrDefault(id)?.Most ?? 0), 0, most) : 0);
 
         var hasTriedTooMuch = staff is null && !await guesses.MayTryAsync(query.Visitor, query.Code, ct);
         var coupon = hasTriedTooMuch ? null : CouponAsk.Of(query.Code, string.IsNullOrWhiteSpace(staffPhone) ? null : OrderContact.KeyOf(staffPhone), isNamedLater: true);
@@ -99,22 +100,31 @@ internal sealed class CartQuoter(
                 : l.Left == 0 ? $"\"{l.Variant.Label}\" is sold out." : $"You can order at most {DecimalText.Format(l.Left)} of \"{l.Variant.Label}\".").Distinct()
             .Concat(unclear.Distinct())
             .Concat(sale.Rules.Refusal is { } refusal ? [refusal.Then.Text!] : []);
+        var awaited = query.Lines!.GroupBy(l => l.VariantId).Where(g => g.Sum(l => l.Quantity) > inStock.GetValueOrDefault(g.Key) && preorders.ContainsKey(g.Key)).ToDictionary(g => g.Key, g => preorders[g.Key].ExpectedOn);
+        DateOnly? goodsCome = awaited.Count > 0 ? awaited.Values.Max() : null;
+        var deposit = staff is null && !needsPlace ? await seller.GetDepositAsync(goods + fee, ct) : 0;
+        var choices = await seller.GetPaymentChoicesAsync(staff, ct);
+        if (goodsCome is not null && deposit > 0)
+        {
+            choices = [.. choices.Where(c => c != PaymentChoice.OnReceipt)];
+        }
+
         return new CartResponse(currency.Code,
             [.. query.Lines!.Select((line, i) => Show(line, i, [.. sale.Lines.Skip(parts.Take(i).Sum(p => p.Count)).Take(parts[i].Count)]))],
             goods, sale.Lines.Sum(l => l.TaxAmount), includeTax, fee, goods + fee,
             // Without a fee, there is nothing to save.
             freeFrom > 0 && !sale.Rules.HasFreeDelivery && (carriers.Count > 0 || await settings.GetAsync(WebShop.DeliveryFee, ct) > 0) ? freeFrom : null,
-            await seller.GetDeliveryMethodsAsync(staff, ct), await seller.GetPaymentChoicesAsync(staff, ct), await settings.GetAsync(WebShop.HoursToPay, ct), [.. problems],
+            await seller.GetDeliveryMethodsAsync(staff, ct), choices, await settings.GetAsync(WebShop.HoursToPay, ct), [.. problems],
             await gateway.FindNameAsync(ct), RuleResponse.From(sale.Rules),
-            quote?.ArriveOn is { } day ? await dates.ForCarrierAsync(day, ct) : await dates.ForOrderAsync(query.Delivery ?? DeliveryMethod.Delivery, ct),
+            quote?.ArriveOn is { } day ? await dates.ForCarrierAsync(day, ct, goodsCome) : await dates.ForOrderAsync(query.Delivery ?? DeliveryMethod.Delivery, ct, goodsCome),
             (staff is not null || await settings.GetAsync(WebShop.Pickup, ct)) && await inventory.GetPlaceAsync(location.Value, ct) is var place ? new PickupPlace(place.Name, place.Address) : null,
             carriers.Count > 0, needsPlace, quote?.Carrier, isFree,
-            hasTriedTooMuch ? RuleErrors.TooManyCodes.Message : sale.Rules.CouponProblem?.Message);
+            hasTriedTooMuch ? RuleErrors.TooManyCodes.Message : sale.Rules.CouponProblem?.Message, deposit);
 
         // In the order of the cart. What the other lines take of the same product is not left for this one.
         CartLineResponse Show(CartLine line, int position, IReadOnlyList<OrderLine> lines) => new(line.VariantId, IsSold(line.VariantId) ? lines[0].ProductName : "", IsSold(line.VariantId) ? lines[0].Options : "",
             line.Quantity!.Value, Math.Max(0, available[line.VariantId] - query.Lines!.Where((l, i) => i != position && l.VariantId == line.VariantId).Sum(l => l.Quantity!.Value)),
-            lines[0].UnitPrice, lines.Sum(l => l.LineTotal), lines[0].NewNote, IsSold(line.VariantId) ? variants.Value[line.VariantId].Unit : UnitOfMeasure.Piece);
+            lines[0].UnitPrice, lines.Sum(l => l.LineTotal), lines[0].NewNote, IsSold(line.VariantId) ? variants.Value[line.VariantId].Unit : UnitOfMeasure.Piece, awaited.TryGetValue(line.VariantId, out var day) ? day : null);
 
         bool IsSold(Guid id) => OnlineSeller.IsForSale(variants.Value[id], staff);
     }

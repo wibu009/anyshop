@@ -29,6 +29,13 @@ public interface ICatalog
     /// <summary>Which of these variants are made when somebody orders them. Null means all variants.</summary>
     Task<IReadOnlyList<Guid>> GetWithoutStockAsync(IReadOnlyCollection<Guid>? ids, CancellationToken ct);
 
+    /// <summary>What customers can order before the goods are there (rule 5.26).</summary>
+    Task<IReadOnlyDictionary<Guid, Preorder>> GetPreordersAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct);
+
+    /// <summary>The bundles among these variants, with their parts (rule 2.17). One without parts is missing.</summary>
+    /// <param name="ids">Null for all.</param>
+    Task<ILookup<Guid, (Guid PartId, decimal Amount)>> GetBundlesAsync(IReadOnlyCollection<Guid>? ids, CancellationToken ct);
+
     /// <summary>Changes the moving average cost. The variant must be locked. The caller saves the change.</summary>
     Task SetAverageCostAsync(Guid variantId, decimal averageCost, CancellationToken ct);
 

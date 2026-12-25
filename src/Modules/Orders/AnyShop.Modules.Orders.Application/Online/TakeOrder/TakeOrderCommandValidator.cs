@@ -17,6 +17,7 @@ internal sealed class TakeOrderCommandValidator(Currency currency) : IValidator<
         checks.That(command.Payment is not null, "payment", "Choose how the customer pays.");
         checks.That(command.Source is not null and not OrderSource.Web && Enum.IsDefined(command.Source.Value), "source", "Choose where the order came from.");
         checks.That(command.ExpectedTotal is not null, "expectedTotal", "The total shown to the customer is required.");
+        currency.CheckUnitAmount(checks, command.Deposit ?? 0, "deposit", "The deposit");
         CouponAsk.Check(checks, command.Code);
         checks.That(TrackingToken.IsValid(command.TrackingToken), "trackingToken", "The secret for the link needs 32 random bytes.");
         Discount.Check(checks, command.Discount, "discount", currency);

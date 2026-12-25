@@ -4,6 +4,7 @@ using AnyShop.Common.Application.Data;
 using AnyShop.Common.Application.Idempotency;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
+using AnyShop.Modules.Orders.Application.CounterSales;
 using AnyShop.Modules.Orders.Application.Customers;
 using AnyShop.Modules.Catalog.Contracts;
 using AnyShop.Modules.Identity.Contracts;
@@ -111,7 +112,7 @@ internal sealed class ReturnDesk(
         await points.RecordReturnAsync(order, goodsReturn.Id, ct);
         var sold = order.Lines.ToDictionary(l => l.Id);
         var variants = await catalog.LockVariantsAsync(
-            [.. goodsReturn.Lines.Select(l => sold[l.OrderLineId].VariantId).Concat(alsoLock).Distinct()], ct);
+            [.. goodsReturn.Lines.SelectMany(l => sold[l.OrderLineId].GetParts().Select(p => p.VariantId).Prepend(sold[l.OrderLineId].VariantId)).Concat(alsoLock).Distinct()], ct);
         if (!variants.IsSuccess)
         {
             return variants.Error;
@@ -120,12 +121,8 @@ internal sealed class ReturnDesk(
         var earlier = await db.Query<Return>().Where(r => r.OrderId == order.Id && r.Id != goodsReturn.Id).Select(r => r.Id).ToListAsync(ct);
         var stocked = await inventory.TakeBackAsync(goodsReturn.Id, order.Id, earlier, goodsReturn.LocationId,
         [
-            .. goodsReturn.Lines.Select(l =>
-            {
-                var line = sold[l.OrderLineId];
-                return new TakenBackLine(
-                    new StockLine(variants.Value[line.VariantId], l.Quantity, line.UnitCost, line.UnitId), l.Condition == ReturnCondition.Resellable, l.Condition == ReturnCondition.Lost);
-            }),
+            .. goodsReturn.Lines.SelectMany(l => Ingredients.GoodsOf(sold[l.OrderLineId], l.Quantity, variants.Value)
+                .Select(goods => new TakenBackLine(goods, l.Condition == ReturnCondition.Resellable, l.Condition == ReturnCondition.Lost))),
         ], ct);
         return stocked.IsSuccess ? goodsReturn : stocked.Error;
     }

@@ -3,7 +3,7 @@ using AnyShop.Modules.Orders.Domain.Pricing;
 
 namespace AnyShop.Modules.Orders.Domain.Orders;
 
-/// <summary>Copies everything it needs from the product at the time of sale (rule 5.6). Never edited.</summary>
+/// <summary>Copies everything it needs from the product at the time of sale (rule 5.6). Never edited, except for a cost that nobody could know yet.</summary>
 public sealed class OrderLine
 {
     private OrderLine()
@@ -25,6 +25,9 @@ public sealed class OrderLine
 
     /// <summary>What one piece is made of. The unit cost contains it already.</summary>
     public IReadOnlyList<LineIngredient> Ingredients { get; private set; } = [];
+
+    /// <summary>What is in a bundle. These are goods like all others: they are held, sold and brought back (rule 2.17).</summary>
+    public IEnumerable<LineIngredient> GetParts() => Ingredients.Where(i => i.Part is not null);
 
     /// <summary>Only while the order is made. Afterwards, the order has it: see <see cref="Order.NoteOf"/>.</summary>
     public string? NewNote { get; private set; }
@@ -53,6 +56,9 @@ public sealed class OrderLine
 
     /// <summary>What one piece cost when it was sold (rule 4.3).</summary>
     public decimal UnitCost { get; private set; }
+
+    /// <summary>The goods were not there when the customer ordered, so nobody knew their cost until now (rule 5.26).</summary>
+    internal void KnowCost(decimal unitCost) => UnitCost = unitCost;
 
     /// <param name="price">After all discounts.</param>
     internal static OrderLine Create(

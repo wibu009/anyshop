@@ -355,8 +355,10 @@ A customer writes a message or calls, and somebody of the shop makes the order.
 
 ## Milestone 37: Bundles, deposits and pre-orders
 
-- [ ] Bundles that take their parts out of stock
-- [ ] Orders with a deposit, and orders for goods that are not there yet
+- [x] Bundles that take their parts out of stock
+- [x] Orders with a deposit, and orders for goods that are not there yet
+
+**Acceptance check:** a gift box with a book and two pens is sold at the counter and in the web shop. The parts leave the stock, the box is sold out with its last part, and a return brings the parts back. A customer orders a book that comes next week and pays 30 percent. The goods arrive, the first order gets them, and the customer pays the rest at the counter.
 
 ## Milestone 38: Warranty and repairs
 

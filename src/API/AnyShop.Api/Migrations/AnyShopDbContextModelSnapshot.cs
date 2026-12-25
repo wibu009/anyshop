@@ -756,6 +756,10 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("character varying(5000)")
                         .HasColumnName("description");
 
+                    b.Property<DateOnly?>("ExpectedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("expected_on");
+
                     b.PrimitiveCollection<string[]>("Facets")
                         .IsRequired()
                         .HasColumnType("text[]")
@@ -775,6 +779,11 @@ namespace AnyShop.Api.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
                         .HasColumnName("name");
+
+                    b.Property<decimal?>("PreorderMost")
+                        .HasPrecision(28, 4)
+                        .HasColumnType("numeric(28,4)")
+                        .HasColumnName("preorder_most");
 
                     b.Property<Guid>("ProductTypeId")
                         .HasColumnType("uuid")
@@ -3862,6 +3871,11 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("numeric(28,4)")
                         .HasColumnName("delivery_fee");
 
+                    b.Property<decimal>("Deposit")
+                        .HasPrecision(28, 4)
+                        .HasColumnType("numeric(28,4)")
+                        .HasColumnName("deposit");
+
                     b.Property<string>("DiscountReason")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
@@ -3900,6 +3914,10 @@ namespace AnyShop.Api.Migrations
                     b.Property<bool>("IsBooked")
                         .HasColumnType("boolean")
                         .HasColumnName("is_booked");
+
+                    b.Property<bool>("IsDepositPaid")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deposit_paid");
 
                     b.Property<bool>("IsOnTheWay")
                         .HasColumnType("boolean")
@@ -3993,6 +4011,10 @@ namespace AnyShop.Api.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
                         .HasColumnName("tracking_hash");
+
+                    b.Property<DateOnly?>("WaitsFor")
+                        .HasColumnType("date")
+                        .HasColumnName("waits_for");
 
                     b.ComplexProperty(typeof(Dictionary<string, object>), "Actor", "AnyShop.Modules.Orders.Domain.Orders.Order.Actor#Actor", b1 =>
                         {

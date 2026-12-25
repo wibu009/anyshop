@@ -1,4 +1,5 @@
 import type { OnlineOrderSummary } from './types'
+import { formatDate } from '../../shared/lib/format'
 import { t } from '../../shared/i18n/t'
 
 type Tone = 'wait' | 'good' | 'bad' | undefined
@@ -10,6 +11,7 @@ export const isToPack = (order: OnlineOrderSummary) =>
 /** What someone in the shop has to do next, in a few words. */
 export function nextStep(order: OnlineOrderSummary): [text: string, tone: Tone] {
   if (order.isMoneyHeld) return [t('Money held by the gateway'), 'bad']
+  if (order.missesGoods && order.waitsFor) return order.isWaitingForMoney ? [t('Wait for the money'), 'wait'] : [t('Waits for goods, {day}', { day: formatDate(order.waitsFor) }), undefined]
   if (order.missesGoods) return [t('Goods are missing'), 'bad']
   if (order.isRefundWaiting) return [t('Approve a refund'), 'bad']
   if (order.isBackFromCarrier) return [t('Back from the carrier, look at it'), 'bad']

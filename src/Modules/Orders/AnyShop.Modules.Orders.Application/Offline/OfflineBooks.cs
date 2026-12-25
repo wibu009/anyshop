@@ -105,7 +105,7 @@ internal sealed class OfflineBooks(
         problems.AddRange(await inventory.IssueForOfflineSaleAsync(order.Id, order.LocationId,
             [
                 .. order.Lines.Where(l => l.UnitId is not null || !variants.Value[l.VariantId].HasSerials)
-                    .Select(l => new StockLine(variants.Value[l.VariantId], l.Quantity, l.UnitCost, l.UnitId) { GoneSince = soldAt }),
+                    .SelectMany(l => Ingredients.GoodsOf(l, l.Quantity, variants.Value)).Select(l => l with { GoneSince = soldAt }),
             ], ct));
         await inventory.UseIngredientsAsync(order.Id, order.LocationId, [.. Ingredients.Of(order, variants.Value).Select(l => l with { GoneSince = soldAt })], ct);
         if (sale.Total > 0)

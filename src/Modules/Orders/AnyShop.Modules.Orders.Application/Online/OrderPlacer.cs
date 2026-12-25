@@ -6,6 +6,7 @@ using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Catalog.Contracts;
 using AnyShop.Modules.Configuration.Contracts;
 using AnyShop.Modules.Inventory.Contracts;
+using AnyShop.Modules.Orders.Application.CounterSales;
 using AnyShop.Modules.Orders.Application.Online.Carriers;
 using AnyShop.Modules.Orders.Application.Online.Messages;
 using AnyShop.Modules.Orders.Application.Rules;
@@ -113,15 +114,21 @@ internal sealed class OrderPlacer(
         }
 
         var fee = await seller.GetDeliveryFeeAsync(delivery, lines.Value, quote, ct);
+        var deposit = request.Deposit ?? 0;
+        if (deposit > 0 && request.Staff is null && deposit != await seller.GetDepositAsync(goods + fee, ct))
+        {
+            return WebShopErrors.DepositChanged;
+        }
+
         var days = quote?.ArriveOn is { } day ? await dates.ForCarrierAsync(day, ct) : await dates.ForOrderAsync(delivery, ct);
         var terms = new OnlineTerms(delivery, payment, fee,
             await settings.GetAsync(OrderSettings.PricesIncludeTax, ct),
             // Nobody can pay a free order, so it waits for nothing.
-            goods + fee > 0 ? await seller.GetTimeToPayAsync(payment, request.Staff, ct) is { } time ? now + time : null : null,
+            goods + fee > 0 ? await seller.GetTimeToPayAsync(payment, deposit > 0, request.Staff, ct) is { } time ? now + time : null : null,
             hoursToConfirm > 0 ? now.AddHours(hoursToConfirm) : null,
             (int)await settings.GetAsync(OrderSettings.ReturnDays, ct), TrackingToken.Hash(request.TrackingToken), days.From, days.Until, quote?.CarrierId, request.Source,
             request.Staff?.Discount is null ? null : request.DiscountReason, contact.Email is not null,
-            contact.Email is not null && secrets.IsReady ? secrets.Close(CustomerMessenger.Purpose, request.TrackingToken) : null);
+            contact.Email is not null && secrets.IsReady ? secrets.Close(CustomerMessenger.Purpose, request.TrackingToken) : null, deposit);
         var order = Order.PlaceOnline(request.Id, await orders.NextNumberAsync("W", ct), location.Value, currency, lines.Value.Lines, terms, request.Actor, request.Fingerprint, now);
         order.Remember(lines.Value.Rules.Applied);
         if (order.Total != request.ExpectedTotal)
@@ -129,17 +136,41 @@ internal sealed class OrderPlacer(
             return OrderErrors.TotalChanged(order.Total, request.ExpectedTotal, currency.Code);
         }
 
+        if (deposit >= order.Total && deposit > 0)
+        {
+            return Error.InvalidField("deposit", "The deposit has to be less than the total.");
+        }
+
         orders.Add(order);
         online.Add(OrderContact.Create(order.Id, contact));
         await unitOfWork.SaveChangesAsync(ct);
         var reserved = await inventory.ReserveAsync(order.Id, order.LocationId,
-            [.. order.Lines.Select(l => new StockLine(variants.Value[l.VariantId], l.Quantity, l.UnitCost, l.UnitId))], ct);
-        return reserved.IsSuccess ? SaveOutcome.Created : reserved.Error;
+            // The parts of a bundle have to be there (rule 2.17).
+            [.. Ingredients.GoodsOf(order, variants.Value).Select(l => order.Lines.Any(o => o.VariantId == l.Variant.Id) ? l with { Beyond = l.Variant.PreorderMost } : l)], ct);
+        if (!reserved.IsSuccess)
+        {
+            return reserved.Error;
+        }
+
+        if (reserved.Value.Max(id => variants.Value[id].ExpectedOn) is { } goodsCome)
+        {
+            if (request.Staff is null && order.InAdvance == 0 && await settings.GetAsync(WebShop.Deposit, ct) > 0)
+            {
+                return WebShopErrors.NeedsDeposit;
+            }
+
+            order.WaitFor(goodsCome);
+            var later = quote?.ArriveOn is { } arrival ? await dates.ForCarrierAsync(arrival, ct, goodsCome) : await dates.ForOrderAsync(delivery, ct, goodsCome);
+            order.Expect(later.From, later.Until);
+        }
+
+        return SaveOutcome.Created;
     }
 }
 
+/// <param name="Deposit">What the customer pays in advance, if it is not everything.</param>
 /// <param name="Visitor">The network of a customer, who can only try some codes.</param>
 /// <param name="Staff">Empty if the customer orders without help.</param>
 internal sealed record OrderRequest(
     Guid Id, IReadOnlyList<CartLine> Lines, DeliveryMethod Delivery, PaymentChoice Payment, ContactDetails Contact, string TrackingToken, decimal ExpectedTotal,
-    IReadOnlyCollection<ConfirmedRule>? ConfirmedRules, string Fingerprint, Actor Actor, OrderSource Source = OrderSource.Web, StaffSale? Staff = null, string? DiscountReason = null, string? Code = null, string? Visitor = null);
+    IReadOnlyCollection<ConfirmedRule>? ConfirmedRules, string Fingerprint, Actor Actor, OrderSource Source = OrderSource.Web, StaffSale? Staff = null, string? DiscountReason = null, string? Code = null, string? Visitor = null, decimal? Deposit = null);

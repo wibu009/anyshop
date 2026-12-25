@@ -41,7 +41,7 @@ internal sealed class ProductTypesSection(IProductTypeRepository types, IProduct
           "type": "object",
           "properties": {
             "name": { "type": "string", "maxLength": 100, "description": "Shown to people. Unique among product types." },
-            "trackingMode": { "enum": ["Quantity", "Batch", "Serial", "None"], "description": "Quantity counts pieces, or whatever unit says. Batch does the same and also keeps the batch and the expiry date of everything that arrives, such as for food and medicine: what expires first is sold first, and nothing expired is sold. Serial gives every piece its own serial number, such as a phone. None is for what is made when somebody orders it, such as a coffee, and for services: it has no stock and is never sold out. Cannot change once there was stock or a sale without stock." },
+            "trackingMode": { "enum": ["Quantity", "Batch", "Serial", "None", "Bundle"], "description": "Quantity counts pieces, or whatever unit says. Batch does the same and also keeps the batch and the expiry date of everything that arrives, such as for food and medicine: what expires first is sold first, and nothing expired is sold. Serial gives every piece its own serial number, such as a phone. None is for what is made when somebody orders it, such as a coffee, and for services: it has no stock and is never sold out. Cannot change once there was stock or a sale without stock." },
             "unit": { "enum": ["Piece", "Kilogram", "Meter", "Liter"], "description": "What the prices, costs and quantities are about. Everything but Piece is sold with up to three decimals, such as 0.35 kilograms, and needs the trackingMode Quantity or Batch and no extras. Piece if missing. Cannot change once there was stock or a sale." },
             "taxRate": { "type": "number", "minimum": 0, "maximum": 100, "description": "The tax percentage. The setting prices-include-tax says whether prices contain it. 0 if missing." },
             "isIngredient": { "type": "boolean", "description": "Only used to make other things, such as milk for coffee. Nobody sells it. Its stock is counted in grams, milliliters or pieces, so trackingMode is Quantity or Batch. The recipes are not a part of the configuration." },
@@ -324,6 +324,7 @@ internal sealed class ProductTypesSection(IProductTypeRepository types, IProduct
         TrackingMode.Serial => "Serial number",
         TrackingMode.Batch => "Batches with expiry dates",
         TrackingMode.None => "Made to order",
+        TrackingMode.Bundle => "Its parts",
         _ => "Pieces",
     };
 
@@ -338,7 +339,7 @@ internal sealed class ProductTypesSection(IProductTypeRepository types, IProduct
                 problems.Add(new ConfigurationProblem(Name, type.Key, "trackingMode",
                     $"Products of \"{type.Name}\" already had stock, so the way it is counted cannot change from {DescribeMode(type.TrackingMode)} to {DescribeMode(definition.TrackingMode)}."));
             }
-            else if (type.TrackingMode == TrackingMode.None && await saleHistory.AnyAsync(variants, ct))
+            else if (type.TrackingMode is TrackingMode.None or TrackingMode.Bundle && await saleHistory.AnyAsync(variants, ct))
             {
                 // They left no trace in the stock. A return or an open order would then move goods that never were there.
                 problems.Add(new ConfigurationProblem(Name, type.Key, "trackingMode",

@@ -33,6 +33,12 @@ public sealed class Product
     /// <summary>The web shop shows it. The counter sells everything.</summary>
     public bool IsOnline { get; private set; }
 
+    /// <summary>How many of each variant customers can order before the goods are there (rule 5.26). Empty for none.</summary>
+    public decimal? PreorderMost { get; private set; }
+
+    /// <summary>When the goods should come.</summary>
+    public DateOnly? ExpectedOn { get; private set; }
+
     /// <summary>The pictures, the main one first.</summary>
     public IReadOnlyList<Guid> ImageIds { get; private set; } = [];
 
@@ -111,6 +117,28 @@ public sealed class Product
     {
         (Name, Description, IsOnline, ImageIds) = (name, description, isOnline, imageIds);
         UpdateSearch();
+    }
+
+    public Result OfferBefore(decimal? most, DateOnly? expectedOn)
+    {
+        var checks = new InputChecks();
+        checks.That(most is null == expectedOn is null, "expectedOn", "Orders before the goods are there need the most pieces and the day on which they should come.");
+        checks.That(expectedOn is null or { Year: >= 2000 and <= 2200 }, "expectedOn", "This is not a day on which goods come.");
+        if (most is not null)
+        {
+            Quantity.Check(checks, most, "preorderMost");
+            checks.That(Type.Unit != UnitOfMeasure.Piece || Quantity.IsWhole(most.Value), "preorderMost", "This is counted by pieces, so the quantity is a whole number, without dots or commas.");
+            // A piece with a serial number is chosen when somebody orders it, and there is none yet.
+            checks.That(Type.TrackingMode is TrackingMode.Quantity or TrackingMode.Batch && !Type.IsIngredient, "preorderMost", "Only goods that are counted by quantity can be ordered before they are there.");
+        }
+
+        if (checks.Error is { } error)
+        {
+            return error;
+        }
+
+        (PreorderMost, ExpectedOn) = (most, expectedOn);
+        return Result.Success;
     }
 
     public void PutInto(Guid? categoryId) => CategoryId = categoryId;

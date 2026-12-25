@@ -106,7 +106,9 @@ internal sealed class InventoryService(
             .Where(r => r.UnitId != null
                 ? db.Query<StockUnit>().Any(u => u.Id == r.UnitId && (u.Status != UnitStatus.Reserved || u.OrderId != r.OrderId))
                 : db.Query<StockLevel>().Any(l => l.VariantId == r.VariantId && l.LocationId == r.LocationId
-                    && l.OnHand - db.Query<StockBatch>().Where(b => b.VariantId == l.VariantId && b.LocationId == l.LocationId && b.ExpiresOn < today).Sum(b => b.OnHand) < l.Reserved))
+                    && l.OnHand - db.Query<StockBatch>().Where(b => b.VariantId == l.VariantId && b.LocationId == l.LocationId && b.ExpiresOn < today).Sum(b => b.OnHand)
+                        // Whoever ordered first gets the goods first.
+                        < db.Query<StockReservation>().Where(o => o.ClosedAt == null && o.VariantId == r.VariantId && o.LocationId == r.LocationId && o.Id.CompareTo(r.Id) <= 0).Sum(o => o.Quantity)))
             .Select(r => r.OrderId).Distinct().ToListAsync(ct);
     }
 
@@ -120,7 +122,7 @@ internal sealed class InventoryService(
             .Where(u => !db.Query<StockReservation>().Any(r => r.UnitId == u.Id && r.ClosedAt == null))
             .OrderBy(u => u.Id).Take(count).ToListAsync(ct)).Select(ToInfo)];
 
-    public async Task<Result> ReserveAsync(Guid orderId, Guid locationId, IReadOnlyCollection<StockLine> lines, CancellationToken ct)
+    public async Task<Result<IReadOnlyCollection<Guid>>> ReserveAsync(Guid orderId, Guid locationId, IReadOnlyCollection<StockLine> lines, CancellationToken ct)
     {
         var reserved = await reservations.ReserveAsync(orderId, locationId, lines, ct);
         if (reserved.IsSuccess)

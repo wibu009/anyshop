@@ -124,7 +124,7 @@ internal sealed class CounterSeller(
         orders.Add(order);
         await unitOfWork.SaveChangesAsync(ct);
         var issued = await inventory.IssueForSaleAsync(order.Id, order.LocationId,
-            [.. order.Lines.Select(l => new StockLine(variants[l.VariantId], l.Quantity, l.UnitCost, l.UnitId) { GoneSince = goneSince })], ct);
+            Ingredients.GoodsOf(order, variants, goneSince), ct);
         if (issued.IsSuccess)
         {
             await inventory.UseIngredientsAsync(order.Id, order.LocationId, Ingredients.Of(order, variants), ct);

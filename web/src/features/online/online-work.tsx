@@ -1,3 +1,4 @@
+import { isAmount } from '../../shared/lib/amount'
 import { sourceNames } from './sources'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { BookForm, BookingCard, type Parcel } from './carrier-booking'
@@ -14,7 +15,7 @@ import { api } from '../../shared/api/client'
 import { useAction } from '../../shared/hooks/use-action'
 import { useSafeSubmit } from '../../shared/hooks/use-safe-submit'
 import { say } from '../../shared/i18n/say'
-import { formatMoney, formatTime } from '../../shared/lib/format'
+import { currencyDecimals, formatMoney, formatTime, formatDate } from '../../shared/lib/format'
 import { ActorName } from '../../shared/ui/actor-name'
 import { ErrorBox } from '../../shared/ui/error-box'
 import { Field, fieldError } from '../../shared/ui/field'
@@ -31,7 +32,7 @@ function Conditions({ order, conditions, onChange }: { order: Order; conditions:
   const catalog = useCatalog()
   return order.lines.map((line) => {
     const name = [line.productName, line.options, line.serial].filter(Boolean).join(', ')
-    const isMade = catalog.find(line.variantId)?.hasStock === false
+    const isMade = catalog.find(line.variantId)?.hasStock === false && line.parts.length === 0
     return (
       <Field key={line.id} label={name}>
         <select value={conditions[line.id] ?? 'Resellable'} onChange={(e) => onChange(line.id, e.target.value)}>
@@ -66,7 +67,7 @@ function useOrderRequest<TBody extends object>(name: keyof typeof requestNames, 
 
 function TransferForm(props: Props) {
   const { order, online } = props
-  const [amount, setAmount] = useState(online.due === '0' ? '' : online.due)
+  const [amount, setAmount] = useState(online.due === '0' ? '' : online.deposit !== '0' && !online.isDepositPaid ? online.deposit : online.due)
   const [reference, setReference] = useState('')
   const { busy, error, unanswered, notice, send } = useOrderRequest('transfer', '/bank-transfers', props)
   return (
@@ -350,6 +351,32 @@ function HandOverForm({ order, online, onChanged }: Props) {
   )
 }
 
+/** A deposit, or everything, while the goods are still here. */
+function MoneyForm({ order, online, onChanged }: Props) {
+  const [amount, setAmount] = useState(online.deposit !== '0' && !online.isDepositPaid ? online.deposit : online.due)
+  const { busy, error, run } = useAction()
+  const shift = useShift(order.locationId, error)
+  const payment = useCounterPayment(isAmount(amount, currencyDecimals()) && amount !== '0' ? amount : undefined, true)
+  return (
+    <form
+      className="card"
+      onKeyDown={keepEnter}
+      onSubmit={(e) => {
+        e.preventDefault()
+        void run(async () => onChanged(await api.post<Order>(`/online-orders/${order.id}/money`, { amount, expectedDue: online.due, ...(shift.id && { cashShiftId: shift.id }), ...payment.body })))
+      }}
+    >
+      <Field label={t('What the customer pays now')} error={fieldError(error, 'amount')}>
+        <MoneyInput value={amount} onChange={setAmount} required />
+      </Field>
+      <ShiftSelect shift={shift} />
+      <CounterPayment payment={payment} currency={order.currency} error={error} />
+      <button disabled={busy || !payment.isReady}>{takeText(payment, t('Take the cash'), t('The money arrived'), t('Everything is paid'))}</button>
+      <ErrorBox error={error} />
+    </form>
+  )
+}
+
 function ShipmentCard(props: Props & { shipment: Shipment }) {
   const { order, shipment, onChanged } = props
   const user = useUser()
@@ -561,7 +588,7 @@ export function OnlineWork(given: Props) {
   }, [order.id, tell])
   const isPacked = order.fulfillmentStatus !== 'Unfulfilled'
   const isOpen = order.status === 'Confirmed'
-  const waitsForMoney = online.payment !== 'OnReceipt' && online.due !== '0'
+  const waitsForMoney = online.deposit !== '0' ? !online.isDepositPaid : online.payment !== 'OnReceipt' && online.due !== '0'
   const manages = can(user, 'ManageOnlineOrders')
   // Money goes back the way it came. After a refusal, it can go to a bank account.
   const canUseBank = !online.gatewayPayments.some((p) => p.refundable !== '0' && !online.gatewayRefunds.some((r) => r.paymentId === p.id && r.status === 'Refused'))
@@ -615,6 +642,23 @@ export function OnlineWork(given: Props) {
             </dd>
           </>
         )}
+        {online.deposit !== '0' && (
+          <>
+            <dt>{t('Deposit')}</dt>
+            <dd>
+              {formatMoney(online.deposit, order.currency)}{' '}
+              <span className="state" data-tone={online.isDepositPaid ? 'good' : 'wait'}>
+                {online.isDepositPaid ? t('Paid') : t('Not paid yet')}
+              </span>
+            </dd>
+          </>
+        )}
+        {online.waitsFor && isOpen && !isPacked && (
+          <>
+            <dt>{t('Goods should come')}</dt>
+            <dd>{formatDate(online.waitsFor)}</dd>
+          </>
+        )}
         {online.cancelReason && (
           <>
             <dt>{t('Cancelled because')}</dt>
@@ -629,6 +673,12 @@ export function OnlineWork(given: Props) {
           <BookingCard key={booking.id} order={order} booking={booking} onChanged={onChanged} onRefresh={refresh} />
         ))}
         {isOpen && !isPacked && !online.isBooked && !waitsForMoney && manages && (online.delivery === 'Delivery' ? <SendForm {...props} /> : <HandOverForm {...props} />)}
+        {isOpen && !isPacked && !online.isBooked && online.due !== '0' && manages && (
+          <details open={waitsForMoney && online.payment === 'OnReceipt'}>
+            <summary>{t('The customer pays something now')}</summary>
+            <MoneyForm key={online.due} {...props} />
+          </details>
+        )}
         {online.shipments.map((shipment) => (
           <ShipmentCard key={shipment.id} {...props} shipment={shipment} />
         ))}
