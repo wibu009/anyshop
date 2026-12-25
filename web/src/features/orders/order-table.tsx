@@ -1,3 +1,4 @@
+import { sourceNames } from '../online/sources'
 import type { OrderSummary } from './types'
 import { formatMoney, formatTime } from '../../shared/lib/format'
 import { ActorName } from '../../shared/ui/actor-name'
@@ -26,7 +27,7 @@ export function OrderTable({ orders }: { orders: OrderSummary[] }) {
                 <a href={`#/orders/${order.id}`}>{order.number}</a>
               </td>
               <td>{formatTime(order.createdAt)}</td>
-              <td>{order.channel === 'Online' ? t('Web shop') : t('Counter')}</td>
+              <td>{order.source ? sourceNames[order.source] : t('Counter')}</td>
               <td>
                 <span className="state" data-tone={order.status === 'Completed' ? 'good' : order.status === 'Cancelled' ? undefined : 'wait'}>
                   {say(order.status)}

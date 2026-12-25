@@ -54,7 +54,7 @@ internal sealed class ContactRemover(OnlineDesk desk, IOnlineOrderRepository onl
             step.Forget();
         }
 
-        order.Value.ForgetCancelReason();
+        order.Value.ForgetReasons();
         await refunds.ForgetCustomerAsync(orderId, ct);
         audit.Record(new AuditEvent("contact.removed", "Order", orderId.ToString(), $"Removed the personal details of order {order.Value.Number}"));
         return orderId;

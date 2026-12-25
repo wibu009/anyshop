@@ -1,3 +1,4 @@
+using AnyShop.Common.Application.Idempotency;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Presentation.Endpoints;
 using AnyShop.Common.Presentation.Results;
@@ -16,7 +17,10 @@ using AnyShop.Modules.Orders.Application.Online.RemoveContact;
 using AnyShop.Modules.Orders.Application.Online.ReportDelivery;
 using AnyShop.Modules.Orders.Application.Online.RequestRefund;
 using AnyShop.Modules.Orders.Application.Online.SendOrder;
+using AnyShop.Modules.Orders.Application.Online.QuoteCart;
 using AnyShop.Modules.Orders.Application.Online.SettleDeliveryCash;
+using AnyShop.Modules.Orders.Application.Online.TakeOrder;
+using AnyShop.Modules.Orders.Application.Orders.GetOrder;
 using AnyShop.Modules.Orders.Application.Returns;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
@@ -31,6 +35,11 @@ internal sealed class OnlineOrderEndpoints : IEndpoint
         api.MapGet("/online-orders", async (
             bool? open, Guid? before, IQueryHandler<GetOnlineOrdersQuery, IReadOnlyList<OnlineOrderSummary>> handler, CancellationToken ct) =>
             (await handler.HandleAsync(new GetOnlineOrdersQuery(open ?? false, before), ct)).ToOk());
+        api.MapPost("/online-orders/quote", async (QuoteOrderQuery query, IQueryHandler<QuoteOrderQuery, CartResponse> handler, CancellationToken ct) =>
+            (await handler.HandleAsync(query, ct)).ToOk());
+        api.MapPost("/online-orders", async (
+            TakeOrderCommand command, ICommandHandler<TakeOrderCommand, SaveOutcome> handler, IQueryHandler<GetOrderQuery, OrderResponse> orders, CancellationToken ct) =>
+            await (await handler.HandleAsync(command, ct)).ToSavedAsync(() => orders.HandleAsync(new GetOrderQuery(command.Id), ct), $"/api/orders/{command.Id}"));
         api.MapPost("/online-orders/{id:guid}/cancel", (Guid id, ReasonBody body, Answer<CancelOrderCommand> answer, CancellationToken ct) =>
             answer.AfterAsync(new CancelOrderCommand(id, body.Reason), ct));
         api.MapPost("/online-orders/{id:guid}/hand-over", (Guid id, HandOverBody body, Answer<HandOverOrderCommand> answer, CancellationToken ct) =>

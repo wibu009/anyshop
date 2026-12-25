@@ -3289,6 +3289,11 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("returnable_until");
 
+                    b.Property<string>("Source")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("source");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)

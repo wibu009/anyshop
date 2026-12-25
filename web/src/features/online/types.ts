@@ -4,6 +4,7 @@ import type { Actor, Decimal } from '../../shared/api/types'
 export type PaymentChoice = 'OnReceipt' | 'BankTransfer' | 'Online'
 
 export interface OnlineOrderSummary {
+  source: string
   id: string
   number: string
   status: string
@@ -84,6 +85,7 @@ export interface RefundRequest {
 
 /** The part of an order that only orders from the web shop have. */
 export interface OnlineOrder {
+  source: string
   delivery: 'Delivery' | 'Pickup'
   payment: PaymentChoice
   deliveryFee: Decimal

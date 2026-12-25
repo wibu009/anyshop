@@ -7,6 +7,8 @@ internal static class WebShopErrors
 {
     public static readonly Error Closed = Error.NotFound("This web shop is closed at the moment.");
 
+    public static readonly Error NoLocation = Error.Conflict("no_location", "No location sends orders yet. Choose one on the page \"Web shop\".");
+
     public static readonly Error TooManyOpen = Error.Conflict(
         "too_many_open_orders", "This phone number already has several open orders. Wait until they are done, or call the shop.");
 

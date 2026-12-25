@@ -28,6 +28,7 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Property(o => o.Currency).HasMaxLength(3);
         builder.Property(o => o.Delivery).HasConversion<string>().HasMaxLength(20);
         builder.Property(o => o.PaymentChoice).HasConversion<string>().HasMaxLength(20);
+        builder.Property(o => o.Source).HasConversion<string>().HasMaxLength(20);
         builder.Property(o => o.TrackingHash).HasMaxLength(64);
         builder.HasIndex(o => o.TrackingHash).IsUnique();
         builder.Property(o => o.FoundTrackingHash).HasMaxLength(64);

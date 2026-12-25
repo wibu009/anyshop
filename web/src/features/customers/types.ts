@@ -25,7 +25,7 @@ export interface CustomerHistory {
   isMasked: boolean
   isRemoved: boolean
   orderCount: number
-  orders: { id: string; number: string; channel: 'Counter' | 'Online'; status: string; currency: string; total: Decimal; due: Decimal; createdAt: string }[]
+  orders: { id: string; number: string; channel: 'Counter' | 'Online'; source: string | null; status: string; currency: string; total: Decimal; due: Decimal; createdAt: string }[]
   payments: { id: string; amount: Decimal; createdAt: string; actor: Actor }[]
 }
 

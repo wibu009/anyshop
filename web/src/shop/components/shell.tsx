@@ -13,7 +13,7 @@ import { BrightnessButton, LanguageChoice } from './comfort'
 function Brand() {
   const { front } = useShop()
   return (
-    <Link className="brand" href="/">
+    <Link className="brand" href={front.isOnlyForOrders ? '/track' : '/'}>
       {front.theme.logo ? <Picture id={front.theme.logo} text={front.logoText || shopName()} /> : shopName()}
     </Link>
   )
@@ -101,7 +101,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <a className="skip" href="#content" onClick={(e) => (e.preventDefault(), main.current?.focus())}>
         {t('Go to the content')}
       </a>
-      {!front.isOpen && (
+      {!front.isOpen && !front.isOnlyForOrders && (
         <p className="preview-note">
           {t('The web shop is closed. Only you see it, because you are signed in. {link}', { link: <a href="/admin/#/web-shop">{t('Open it')}</a> })}
         </p>
@@ -109,14 +109,14 @@ export function Shell({ children }: { children: ReactNode }) {
       {theme.announcement && <p className="announcement">{String(theme.announcement)}</p>}
       <header className="shop-header" data-layout={theme.header} data-sticky={theme.stickyHeader}>
         <div className="inner">
-          <MenuDialog />
+          {!front.isOnlyForOrders && <MenuDialog />}
           <Brand />
-          <MenuLinks />
+          {!front.isOnlyForOrders && <MenuLinks />}
           <div className="tools">
-            <SearchForm />
+            {!front.isOnlyForOrders && <SearchForm />}
             {theme.textTools === true && <TextTools />}
             <BrightnessButton />
-            <CartLink />
+            {!front.isOnlyForOrders && <CartLink />}
           </div>
         </div>
       </header>
@@ -130,7 +130,7 @@ export function Shell({ children }: { children: ReactNode }) {
             <RichText text={String(theme.footerNote ?? '')} />
           </div>
           <nav aria-label={t('Footer')}>
-            <Link href="/products">{t('Products')}</Link>
+            {!front.isOnlyForOrders && <Link href="/products">{t('Products')}</Link>}
             {front.pages
               .filter((p) => p.inFooter && p.key !== 'home')
               .map((p) => (

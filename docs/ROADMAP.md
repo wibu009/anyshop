@@ -274,9 +274,77 @@ The goal is one thin, working path. It may look plain.
 
 **Acceptance check:** against a simulator that answers like the carrier's documentation, a customer sees the carrier's own fee and day, the shop sends the order with one click, and every report of the carrier shows up for both, also if a message arrives twice or an answer gets lost.
 
+## Milestone 27: Orders that the staff take
+
+A customer writes a message or calls, and somebody of the shop makes the order.
+
+- [x] Staff make an order for delivery or pickup, with the same prices, fees, days, reservation and carriers as the web shop
+- [x] Where the order came from, such as a call or a message, and who took it
+- [x] A link for the customer to follow and pay the order
+
+**Acceptance check:** somebody writes down an order for a customer who sent a message, and the customer follows it with the link, also while the web shop is closed.
+
+## Milestone 28: Messages to customers
+
+- [ ] An email when an order is placed, paid, sent, delivered, cancelled or refunded, in the language of the shop
+- [ ] The owner chooses which messages go out. A lost connection never sends one twice or stops a sale
+
+## Milestone 29: Coupons, points and gift cards
+
+- [ ] Coupons with a time, a limit and conditions, at the counter and in the web shop
+- [ ] Points that a customer earns and spends, and that a return takes back
+- [ ] Gift cards as money that the shop owes, never as a discount
+
+## Milestone 30: Found and shared
+
+- [ ] Title, description and picture of every page for search engines and shared links, and a site map
+
+## Milestone 31: Electronic invoices
+
+- [ ] A connector for a provider, with a simulator. Corrections refer to the original (rule 10.3)
+
+## Milestone 32: Sale by weight and length
+
+- [ ] Quantities with decimals per product, in stock, sales, returns, reports and labels of a scale
+
+## Milestone 33: Batches and expiry dates
+
+- [ ] Goods with a batch and a date, what expires first is sold first, and nothing expired is sold
+
+## Milestone 34: Bundles, deposits and pre-orders
+
+- [ ] Bundles that take their parts out of stock
+- [ ] Orders with a deposit, and orders for goods that are not there yet
+
+## Milestone 35: Warranty and repairs
+
+- [ ] Warranty by product and serial number, and repairs from intake to handover
+
+## Milestone 36: Groups and wholesale prices
+
+- [ ] Customer groups, prices per group and quantity, and prices per location
+
+## Milestone 37: Accounts of customers
+
+- [ ] Sign-in for customers, with their orders, addresses, wish list and points
+- [ ] Reviews by people who bought the product, approved by the shop
+
+## Milestone 38: Marketplaces
+
+- [ ] Shopee and TikTok Shop: products, stock and orders, with simulators
+
+## Milestone 39: Commission and working hours
+
+- [ ] Commission by sale, and clocking in and out
+
+## Milestone 40: Languages, card terminals and bad debts
+
+- [ ] Names, descriptions and pages in several languages
+- [ ] Cards at a terminal of the bank, as a way to pay at the counter
+- [ ] Writing off a debt that nobody will pay
+
 ## Later
 
-- Messages by email in the language of the shop. They are English now.
-- Names and descriptions of products, and pages of the web shop, in several languages.
-- Cards at a terminal of the bank, as a way to pay at the counter.
-- Remaining core features, then toggles and plugins from `FEATURES.md`
+- Remaining toggles and plugins from `FEATURES.md`
+
+Not planned: tables and kitchens of restaurants, appointments, and hotels. They need other software.

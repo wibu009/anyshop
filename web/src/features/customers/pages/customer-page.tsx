@@ -1,3 +1,4 @@
+import { sourceNames } from '../../online/sources'
 import { CustomerForm } from '../customer-form'
 import type { CustomerHistory } from '../types'
 import { useSensitiveAction } from '../../account/use-sensitive-action'
@@ -79,7 +80,7 @@ export function CustomerPage({ id }: { id: string }) {
                     <a href={`#/orders/${o.id}`}>{o.number}</a>
                   </td>
                   <td>{formatTime(o.createdAt)}</td>
-                  <td>{o.channel === 'Online' ? t('Web shop') : t('Counter')}</td>
+                  <td>{o.source ? sourceNames[o.source] : t('Counter')}</td>
                   <td>{say(o.status)}</td>
                   <td className="number">{formatMoney(o.total, o.currency)}</td>
                   <td className="number">{o.due === '0' ? '—' : formatMoney(o.due, o.currency)}</td>
@@ -90,7 +91,7 @@ export function CustomerPage({ id }: { id: string }) {
         </div>
       )}
       {data.orderCount > data.orders.length && <p className="muted">{t('These are the newest of {count} orders.', { count: data.orderCount })}</p>}
-      {!data.isRemoved && <p className="muted">{t('Orders from the web shop are here because of the phone number, which nobody checks there.')}</p>}
+      {!data.isRemoved && <p className="muted">{t('Online orders are here because of the phone number, which nobody checks.')}</p>}
       {data.payments.length > 0 && (
         <>
           <h2>{t('Paid later')}</h2>

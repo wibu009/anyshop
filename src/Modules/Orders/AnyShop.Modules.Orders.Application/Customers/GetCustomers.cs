@@ -46,7 +46,7 @@ public sealed record GetCustomerQuery(Guid Id) : IQuery<CustomerHistory>;
 /// <param name="Payments">For goods that this person took earlier.</param>
 public sealed record CustomerHistory(CustomerResponse Customer, bool IsMasked, bool IsRemoved, int OrderCount, IReadOnlyList<CustomerOrder> Orders, IReadOnlyList<CustomerPaymentResponse> Payments);
 
-public sealed record CustomerOrder(Guid Id, string Number, string Channel, string Status, string Currency, decimal Total, decimal Due, DateTimeOffset CreatedAt);
+public sealed record CustomerOrder(Guid Id, string Number, string Channel, string? Source, string Status, string Currency, decimal Total, decimal Due, DateTimeOffset CreatedAt);
 
 public sealed record CustomerPaymentResponse(Guid Id, decimal Amount, DateTimeOffset CreatedAt, ActorResponse Actor);
 
@@ -152,7 +152,7 @@ internal sealed class GetCustomerQueryHandler(IReadDb db, IActorNames actorNames
             // Whoever orders in the web shop types a phone number that nobody checks. So this only shows what fits, and never makes a debt.
             .Where(o => o.CustomerId == customer.Id || (!isRemoved && db.Query<OrderContact>().Any(c => c.OrderId == o.Id && c.PhoneKey == customer.PhoneKey)));
         var page = await orders.OrderByDescending(o => o.CreatedAt).ThenByDescending(o => o.Id).Take(Most)
-            .Select(o => new CustomerOrder(o.Id, o.Number, o.Channel.ToString(), o.Status.ToString(), o.Currency, o.Total, o.Due, o.CreatedAt)).ToListAsync(ct);
+            .Select(o => new CustomerOrder(o.Id, o.Number, o.Channel.ToString(), o.Source == null ? null : o.Source.Value.ToString(), o.Status.ToString(), o.Currency, o.Total, o.Due, o.CreatedAt)).ToListAsync(ct);
         var payments = await db.Query<CustomerPayment>().Where(p => p.CustomerId == customer.Id).OrderByDescending(p => p.CreatedAt).Take(Most).ToListAsync(ct);
         var names = await actorNames.LoadAsync(payments.Select(p => p.Actor), ct);
         var unpaid = db.Query<Order>().Where(o => o.CustomerId == customer.Id && o.Due > 0);

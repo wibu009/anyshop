@@ -5,11 +5,10 @@ import { pictureUrl } from '../design/pictures'
 import { formatMoney } from '../../shared/lib/format'
 import { t } from '../../shared/i18n/t'
 
-const most = 24
 const plain = (text: string) => text.toLowerCase().replaceAll('đ', 'd').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 
 /** For products without a barcode: find them with a few letters, and tap. */
-export function ProductTiles({ items, cart, onChoose }: { items: SellItem[]; cart?: Cart; onChoose: (item: SellItem) => void }) {
+export function ProductTiles({ items, cart, onChoose, most = 24 }: { items: SellItem[]; cart?: Cart; onChoose: (item: SellItem) => void; most?: number }) {
   const [text, setText] = useState('')
   const [categoryId, setCategoryId] = useState('')
   // A till without a connection has none, and then shows everything.
