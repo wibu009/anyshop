@@ -1,3 +1,6 @@
+using AnyShop.Common.Domain;
+using AnyShop.Common.Domain.Results;
+
 namespace AnyShop.Modules.Catalog.Contracts;
 
 /// <param name="Options">For people, for example <c>Size: M, Color: Red</c>. Empty if the product has no options.</param>
@@ -31,12 +34,20 @@ public sealed record VariantInfo(
     /// <summary>It is made for the customer, who can say how.</summary>
     public bool TakesNote => !HasStock || Extras.Count > 0;
 
+    /// <summary>What the quantities, the price and the cost are about.</summary>
+    public UnitOfMeasure Unit { get; init; }
+
+    /// <param name="quantity">What somebody sent, not what the database keeps with its decimals.</param>
+    /// <returns>What is wrong with half a piece, or null.</returns>
+    public Error? CheckQuantity(decimal? quantity) => Unit != UnitOfMeasure.Piece || quantity is null || Quantity.IsWhole(quantity.Value) ? null
+        : Error.InvalidField("lines", $"\"{Label}\" is counted by pieces, so its quantity is a whole number, without dots or commas.");
+
     public Guid ProductId { get; init; }
 
     /// <summary>The key of the product type.</summary>
     public string Kind { get; init; } = "";
 
-    /// <summary>What one piece weighs, in grams. Empty if nobody knows it.</summary>
+    /// <summary>What one piece weighs, or one kilogram, meter or liter, in grams. Empty if nobody knows it.</summary>
     public int? Weight { get; init; }
 
     /// <summary>What one piece costs at the counter. Lower than the normal price during a sale (rule 2.7).</summary>

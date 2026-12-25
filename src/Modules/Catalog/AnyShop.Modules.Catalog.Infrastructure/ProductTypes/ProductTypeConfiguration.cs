@@ -15,6 +15,7 @@ internal sealed class ProductTypeConfiguration : IEntityTypeConfiguration<Produc
         builder.HasIndex(t => t.Key).IsUnique();
         builder.Property(t => t.Name).HasMaxLength(100);
         builder.Property(t => t.TrackingMode).HasConversion<string>().HasMaxLength(20);
+        builder.Property(t => t.Unit).HasConversion<string>().HasMaxLength(20);
         builder.Property(t => t.TaxRate).HasPrecision(5, 2);
         builder.Property(t => t.Attributes).HasJsonColumn();
         builder.Property(t => t.Options).HasJsonColumn();

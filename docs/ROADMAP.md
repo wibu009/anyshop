@@ -343,7 +343,9 @@ A customer writes a message or calls, and somebody of the shop makes the order.
 
 ## Milestone 35: Sale by weight and length
 
-- [ ] Quantities with decimals per product, in stock, sales, returns, reports and labels of a scale
+- [x] Quantities with decimals per product, in stock, sales, returns, reports and labels of a scale
+
+**Acceptance check:** 0.35 kg of something is received, sold with the label of a scale, bought in the web shop, taken back in part and counted. Stock, money and books agree to the gram, and nobody can sell half a book.
 
 ## Milestone 36: Batches and expiry dates
 

@@ -12,6 +12,6 @@ internal sealed class GetProductTypesQueryHandler(IReadDb db)
     public async Task<Result<IReadOnlyList<ProductTypeResponse>>> HandleAsync(GetProductTypesQuery query, CancellationToken ct) =>
         await db.Query<ProductType>()
             .OrderBy(t => t.Name)
-            .Select(t => new ProductTypeResponse(t.Id, t.Key, t.Name, t.TrackingMode.ToString(), t.Attributes, t.IsArchived, t.TaxRate, t.Options, t.Extras, t.IsIngredient))
+            .Select(t => new ProductTypeResponse(t.Id, t.Key, t.Name, t.TrackingMode.ToString(), t.Attributes, t.IsArchived, t.TaxRate, t.Options, t.Extras, t.IsIngredient, t.Unit))
             .ToListAsync(ct);
 }

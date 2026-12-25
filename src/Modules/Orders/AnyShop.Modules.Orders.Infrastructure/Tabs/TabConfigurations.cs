@@ -37,6 +37,7 @@ internal sealed class TabConfigurations : IEntityTypeConfiguration<Tab>, IEntity
         builder.Property(l => l.ProductName).HasMaxLength(200);
         builder.Property(l => l.Sku).HasMaxLength(64);
         builder.Property(l => l.Note).HasMaxLength(200);
+        builder.Property(l => l.Unit).HasConversion<string>().HasMaxLength(20);
         builder.Property(l => l.Extras).HasJsonColumn();
         builder.Ignore(l => l.Open);
     }

@@ -1,16 +1,17 @@
+import { formatQuantity, readQuantity, writeQuantity } from '../../../shared/lib/units'
 import { useRef, useState } from 'react'
 import type { Count, CountLine } from '../types'
 import { useCatalog } from '../../catalog/use-catalog'
 import { api } from '../../../shared/api/client'
 import { useAction } from '../../../shared/hooks/use-action'
 import { useLoad } from '../../../shared/hooks/use-load'
-import { formatNumber, formatTime } from '../../../shared/lib/format'
+import { formatTime } from '../../../shared/lib/format'
 import { splitValues } from '../../../shared/lib/lines'
 import { ErrorBox } from '../../../shared/ui/error-box'
 import { t } from '../../../shared/i18n/t'
 import { say } from '../../../shared/i18n/say'
 
-const saved = (line: CountLine) => (line.countedSerials?.length === 0 ? '0' : line.countedSerials?.join('\n')) ?? line.counted ?? ''
+const saved = (line: CountLine) => (line.countedSerials?.length === 0 ? '0' : line.countedSerials?.join('\n')) ?? writeQuantity(line.counted ?? '')
 
 export function CountPage({ id }: { id: string }) {
   const count = useLoad<Count>(`/stock-counts/${id}`)
@@ -36,7 +37,7 @@ export function CountPage({ id }: { id: string }) {
     const { variantId, expectedSerials } = line
     const text = entered[variantId]!.trim()
     // An empty field means that nobody counted it. No piece at all is written as 0.
-    const value = !text ? {} : expectedSerials ? { serials: text === '0' ? [] : splitValues(text) } : { counted: text }
+    const value = !text ? {} : expectedSerials ? { serials: text === '0' ? [] : splitValues(text) } : { counted: readQuantity(text) }
     const queue = saving.current
     queue.last = queue.last.then(async () => {
       try {
@@ -93,22 +94,22 @@ export function CountPage({ id }: { id: string }) {
                   <td>{item?.name}</td>
                   <td>{item?.sku}</td>
                   <td className="number">
-                    {formatNumber(line.expected)}
+                    {formatQuantity(line.expected)}
                     {line.expectedSerials && <div className="muted">{line.expectedSerials.join(', ')}</div>}
                   </td>
                   <td>
                     {!isOpen ? (
-                      (line.countedSerials?.join(', ') ?? (line.counted ? formatNumber(line.counted) : t('Not counted')))
+                      (line.countedSerials?.join(', ') ?? (line.counted ? formatQuantity(line.counted) : t('Not counted')))
                     ) : line.expectedSerials ? (
                       <textarea rows={3} placeholder={t('Serial numbers, or 0 for none')} {...field} />
                     ) : (
-                      <input inputMode="numeric" {...field} />
+                      <input inputMode="decimal" {...field} />
                     )}
                     {isOpen && field.value.trim() !== '' && (
                       <div className="muted">{isUnsaved(line) ? t('Not saved yet') : t('Saved')}</div>
                     )}
                   </td>
-                  {!isOpen && <td className="number">{line.difference && formatNumber(line.difference)}</td>}
+                  {!isOpen && <td className="number">{line.difference && formatQuantity(line.difference)}</td>}
                 </tr>
               )
             })}

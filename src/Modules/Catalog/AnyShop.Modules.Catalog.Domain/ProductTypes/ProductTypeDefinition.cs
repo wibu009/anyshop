@@ -5,10 +5,11 @@ namespace AnyShop.Modules.Catalog.Domain.ProductTypes;
 
 /// <summary>What the configuration says about a product type. Always valid.</summary>
 /// <param name="IsIngredient">Only used to make other things (rule 2.15). Nobody sells it.</param>
+/// <param name="Unit">What the quantities and the prices are about, for example a kilogram.</param>
 /// <param name="TaxRate">A percentage. A setting of the shop says whether prices contain it (rule 1.4).</param>
 public sealed record ProductTypeDefinition(
     string Name, TrackingMode TrackingMode, decimal TaxRate, IReadOnlyList<AttributeDefinition> Attributes,
-    IReadOnlyList<OptionDefinition> Options, IReadOnlyList<ExtraGroup> Extras, bool IsIngredient = false)
+    IReadOnlyList<OptionDefinition> Options, IReadOnlyList<ExtraGroup> Extras, bool IsIngredient = false, UnitOfMeasure Unit = UnitOfMeasure.Piece)
 {
     private const int MaxAttributes = 50;
     private const int MaxOptions = 3;
@@ -19,7 +20,7 @@ public sealed record ProductTypeDefinition(
 
     public static Result<ProductTypeDefinition> Create(
         string? name, TrackingMode? trackingMode, decimal? taxRate, IReadOnlyList<NewAttribute>? attributes, IReadOnlyList<NewOption>? options,
-        IReadOnlyList<NewExtraGroup>? extras, bool isIngredient, Currency currency)
+        IReadOnlyList<NewExtraGroup>? extras, bool isIngredient, UnitOfMeasure? unit, Currency currency)
     {
         var checks = new InputChecks();
         var typeName = checks.Text(name, "name", "Name", 100);
@@ -50,13 +51,17 @@ public sealed record ProductTypeDefinition(
             extraGroups.Add(DefineExtras(checks, $"extras.{index}", input, extraGroups, currency));
         }
 
-        checks.That(!isIngredient || (trackingMode ?? TrackingMode.Quantity) == TrackingMode.Quantity, "isIngredient", "Ingredients are counted by pieces, such as grams or milliliters.");
+        checks.That(!isIngredient || (trackingMode ?? TrackingMode.Quantity) == TrackingMode.Quantity, "isIngredient", "Ingredients are counted by quantity, such as grams or milliliters.");
         checks.That(!isIngredient || newExtras.Count == 0, "extras", "Nobody sells an ingredient, so it has no extras.");
+
+        checks.That(unit is null || Enum.IsDefined(unit.Value), "unit", $"Choose what it is sold by: {string.Join(", ", Enum.GetNames<UnitOfMeasure>())}.");
+        checks.That((unit ?? UnitOfMeasure.Piece) == UnitOfMeasure.Piece || (trackingMode ?? TrackingMode.Quantity) == TrackingMode.Quantity, "unit", "Only goods that are counted by quantity can be sold by weight, length or volume.");
+        checks.That((unit ?? UnitOfMeasure.Piece) == UnitOfMeasure.Piece || newExtras.Count == 0, "extras", "Extras belong to one piece, so goods that are sold by weight, length or volume have none.");
 
         return checks.Error is { } error
             ? error
             : new ProductTypeDefinition(
-                typeName, trackingMode ?? TrackingMode.Quantity, taxRate ?? 0, attributeDefinitions, optionDefinitions, extraGroups, isIngredient);
+                typeName, trackingMode ?? TrackingMode.Quantity, taxRate ?? 0, attributeDefinitions, optionDefinitions, extraGroups, isIngredient, unit ?? UnitOfMeasure.Piece);
     }
 
     private static AttributeDefinition DefineAttribute(

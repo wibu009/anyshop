@@ -1,3 +1,4 @@
+import { readQuantity } from '../../../shared/lib/units'
 import { useState } from 'react'
 import { LocationSelect } from '../location-select'
 import type { Location } from '../types'
@@ -46,7 +47,7 @@ export function WriteOffPage() {
         onSubmit={(e) => {
           e.preventDefault()
           setSaved(false)
-          const line = hasSerials ? { variantId, serial: amount } : { variantId, quantity: amount }
+          const line = hasSerials ? { variantId, serial: amount } : { variantId, quantity: readQuantity(amount) }
           void writeOff.submit({ locationId, reason, note, lines: [line] }, done)
         }}
       >
@@ -69,7 +70,7 @@ export function WriteOffPage() {
           </select>
         </Field>
         <Field label={hasSerials ? t('Serial number') : t('Quantity')} error={fieldError(writeOff.error, hasSerials ? 'lines.0.serial' : 'lines.0.quantity')}>
-          <input value={amount} onChange={(e) => setAmount(e.target.value)} required inputMode={hasSerials ? 'text' : 'numeric'} />
+          <input value={amount} onChange={(e) => setAmount(e.target.value)} required inputMode={hasSerials ? 'text' : 'decimal'} />
         </Field>
         <Field label={t('What happened')} error={fieldError(writeOff.error, 'reason')}>
           <select value={reason} onChange={(e) => setReason(e.target.value)}>

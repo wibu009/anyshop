@@ -1,3 +1,4 @@
+import { roundQuantity, type Unit } from '../shared/lib/units'
 import { useSyncExternalStore } from 'react'
 import { lineKey } from '../shared/lib/extras'
 import { local, readStored, store } from '../shared/lib/storage'
@@ -10,6 +11,8 @@ export interface CartItem {
   options: string
   imageId: string | null
   quantity: number
+  /** Missing in carts from before there were units. */
+  unit?: Unit
   extras?: string[]
   note?: string
 }
@@ -50,7 +53,7 @@ export function addToCart(item: CartItem) {
   const existing = items.find((i) => lineKey(i) === lineKey(item))
   save(
     existing
-      ? items.map((i) => (i === existing ? { ...item, quantity: i.quantity + item.quantity } : i))
+      ? items.map((i) => (i === existing ? { ...item, quantity: roundQuantity(i.quantity + item.quantity) } : i))
       : [...items, item],
   )
 }
@@ -66,6 +69,6 @@ export const toLines = (cart: CartItem[]) =>
 export const removeOrdered = (lines: { variantId: string; quantity: number; extras?: string[]; note?: string }[]) =>
   save(
     items
-      .map((i) => ({ ...i, quantity: i.quantity - (lines.find((l) => lineKey(l) === lineKey(i))?.quantity ?? 0) }))
+      .map((i) => ({ ...i, quantity: roundQuantity(i.quantity - (lines.find((l) => lineKey(l) === lineKey(i))?.quantity ?? 0)) }))
       .filter((i) => i.quantity > 0),
   )

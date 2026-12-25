@@ -21,7 +21,7 @@ internal sealed class SoldGoods(IReadDb db) : ISoldGoods
         var lines = order.Lines.OrderBy(l => l.Position).Select(l =>
         {
             var tax = l.TaxAmount - back[l.Id].Sum(b => b.TaxAmount);
-            return new SoldLine(NameOf(l), l.Sku, l.Quantity - back[l.Id].Sum(b => b.Quantity), l.LineTotal - back[l.Id].Sum(b => b.Amount) - tax, l.TaxRate, tax);
+            return new SoldLine(NameOf(l), l.Sku, l.Quantity - back[l.Id].Sum(b => b.Quantity), l.LineTotal - back[l.Id].Sum(b => b.Amount) - tax, l.TaxRate, tax, l.Unit);
         }).Where(l => l.Quantity > 0).ToList();
         if (order.DeliveryFee > 0)
         {
@@ -42,7 +42,7 @@ internal sealed class SoldGoods(IReadDb db) : ISoldGoods
         var order = await db.Query<Order>().Include(o => o.Lines).SingleAsync(o => o.Id == back.OrderId, ct);
         var sold = order.Lines.ToDictionary(l => l.Id);
         return new SoldOrder(order.Id, order.Number, order.LocationId, order.HandedOverAt, [.. back.Lines.Select(b => (Back: b, Line: sold[b.OrderLineId])).OrderBy(x => x.Line.Position)
-            .Select(x => new SoldLine(NameOf(x.Line), x.Line.Sku, x.Back.Quantity, x.Back.Amount - x.Back.TaxAmount, x.Line.TaxRate, x.Back.TaxAmount))], [returnId]);
+            .Select(x => new SoldLine(NameOf(x.Line), x.Line.Sku, x.Back.Quantity, x.Back.Amount - x.Back.TaxAmount, x.Line.TaxRate, x.Back.TaxAmount, x.Line.Unit))], [returnId]);
     }
 
     private static string NameOf(OrderLine line) => line.Options.Length == 0 ? line.ProductName : $"{line.ProductName} ({line.Options})";

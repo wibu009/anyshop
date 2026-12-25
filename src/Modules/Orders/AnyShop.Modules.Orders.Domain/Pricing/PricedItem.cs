@@ -10,6 +10,9 @@ public sealed record PricedItem(
     Guid VariantId, string ProductName, string Options, string Sku, Guid? UnitId, string? Serial, decimal Quantity, decimal UnitPrice,
     decimal UnitCost, decimal TaxRate, Discount? Discount)
 {
+    /// <summary>What the quantity and the price are about.</summary>
+    public UnitOfMeasure Unit { get; init; }
+
     /// <summary>What the rules of the shop take off the whole line. Discounts of the cashier come after it.</summary>
     public decimal RuleDiscount { get; init; }
 

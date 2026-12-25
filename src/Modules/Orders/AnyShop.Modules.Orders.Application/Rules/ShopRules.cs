@@ -54,7 +54,7 @@ internal sealed partial class ShopRules(IConfigurationReader configuration, ISet
         var (all, moment) = (await GetAsync(ct), await GetMomentAsync(place, at ?? clock.GetUtcNow(), ct));
         var (own, problem) = coupon is null ? (null, null) : await FindAsync(all, coupon, moment, ct);
         var outcome = RuleBook.Apply([.. all.Where(r => r.Coupon is null || r == own)],
-            [.. items.Select(i => new RuleLine(variants[i.VariantId].Kind, variants[i.VariantId].ProductId, i.Quantity, i.UnitPrice))], moment, currency);
+            [.. items.Select(i => new RuleLine(variants[i.VariantId].Kind, variants[i.VariantId].ProductId, i.Quantity, i.UnitPrice, variants[i.VariantId].Unit != UnitOfMeasure.Piece))], moment, currency);
         if (own is not null && outcome.Applied.All(a => a.Rule != own))
         {
             problem = RuleErrors.CouponDoesNothing(own);

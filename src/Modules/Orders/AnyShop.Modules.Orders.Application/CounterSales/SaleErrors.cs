@@ -5,6 +5,9 @@ namespace AnyShop.Modules.Orders.Application.CounterSales;
 
 internal static class SaleErrors
 {
+    public static Error NotByWeight(string product) =>
+        Error.Conflict("not_by_weight", $"This is the label of a scale, but \"{product}\" is not sold by the kilogram.");
+
     public static readonly Error NothingFound = Error.NotFound("No product in stock or on sale has this code.");
 
     public static Error IsIngredient(VariantInfo variant) =>

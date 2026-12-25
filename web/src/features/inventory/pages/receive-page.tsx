@@ -1,3 +1,4 @@
+import { formatQuantity, isDivided, readQuantity, signOf } from '../../../shared/lib/units'
 import { useState } from 'react'
 import { LocationSelect } from '../location-select'
 import type { Location, Supplier } from '../types'
@@ -61,7 +62,7 @@ export function ReceivePage() {
   const done = () => {
     setSaved(true)
     setTurn((n) => n + 1)
-    setArrived(rows.map((row) => `${row.variantId}~${catalog.find(row.variantId)?.hasSerials ? splitValues(row.serials).length : Math.min(9999, Math.ceil(Number(row.quantity) || 0))}`).join(','))
+    setArrived(rows.map((row) => `${row.variantId}~${catalog.find(row.variantId)?.hasSerials ? splitValues(row.serials).length : Math.min(9999, Math.ceil(Number(readQuantity(row.quantity)) || 0))}`).join(','))
     setReference('')
     // The products stay chosen, because the next delivery is often the same.
     setRows((all) => all.map((row) => ({ ...emptyRow(row.id), variantId: row.variantId })))
@@ -76,7 +77,7 @@ export function ReceivePage() {
             unitCost: row.unitCost,
             ...(row.price && { price: row.price }),
           }
-        : { variantId: row.variantId, quantity: row.quantity, ...(catalog.find(row.variantId)?.isIngredient ? { totalCost: row.unitCost } : { unitCost: row.unitCost }) },
+        : { variantId: row.variantId, quantity: readQuantity(row.quantity), ...(catalog.find(row.variantId)?.isIngredient ? { totalCost: row.unitCost } : { unitCost: row.unitCost }) },
     )
     void receipt.submit({ locationId, supplierId: supplierId || null, supplierReference: reference || null, ...(paidFrom && { paidFrom }), ...(paidFrom === 'Drawer' && { cashShiftId: drawer }), lines }, done)
   }
@@ -160,12 +161,13 @@ export function ReceivePage() {
                     value={row.quantity}
                     onChange={(e) => change(row.id, { quantity: e.target.value })}
                     required
-                    inputMode="numeric"
+                    inputMode="decimal"
+                    placeholder={isDivided(item?.unit) ? formatQuantity('0', item?.unit) : undefined}
                   />
                 </Field>
               )}
               {/* Nobody knows what a gram of sugar costs, but everybody knows what the bag did. */}
-              <Field label={item?.isIngredient ? t('Cost of all of it') : t('Cost per piece')} error={fieldError(receipt.error, `lines.${index}.${item?.isIngredient ? 'totalCost' : 'unitCost'}`)}>
+              <Field label={item?.isIngredient ? t('Cost of all of it') : isDivided(item?.unit) ? t('Cost per {unit}', { unit: signOf(item?.unit) }) : t('Cost per piece')} error={fieldError(receipt.error, `lines.${index}.${item?.isIngredient ? 'totalCost' : 'unitCost'}`)}>
                 <MoneyInput value={row.unitCost} onChange={(unitCost) => change(row.id, { unitCost })} required />
               </Field>
               {item?.hasSerials && can(user, 'ManageProducts') && (

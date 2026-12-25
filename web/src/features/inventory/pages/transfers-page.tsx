@@ -1,3 +1,4 @@
+import { formatQuantity, readQuantity, roundQuantity, writeQuantity } from '../../../shared/lib/units'
 import { useState } from 'react'
 import { LocationSelect } from '../location-select'
 import type { Location, Piece, StockLevel, Transfer } from '../types'
@@ -8,7 +9,7 @@ import { useAction } from '../../../shared/hooks/use-action'
 import { useLoad } from '../../../shared/hooks/use-load'
 import { usePages } from '../../../shared/hooks/use-pages'
 import { useSafeSubmit } from '../../../shared/hooks/use-safe-submit'
-import { formatNumber, formatTime } from '../../../shared/lib/format'
+import { formatTime } from '../../../shared/lib/format'
 import { ActorName } from '../../../shared/ui/actor-name'
 import { ErrorBox } from '../../../shared/ui/error-box'
 import { Field, fieldError } from '../../../shared/ui/field'
@@ -78,7 +79,7 @@ function SendForm({ onSent }: { onSent: () => void }) {
         onSubmit={(e) => {
           e.preventDefault()
           void sending.submit(
-            { fromId, toId, note, lines: lines.map(({ variantId, amount }) => (catalog.find(variantId)?.hasSerials ? { variantId, serial: amount } : { variantId, quantity: amount })) },
+            { fromId, toId, note, lines: lines.map(({ variantId, amount }) => (catalog.find(variantId)?.hasSerials ? { variantId, serial: amount } : { variantId, quantity: readQuantity(amount) })) },
             done,
           )
         }}
@@ -133,13 +134,13 @@ function SendForm({ onSent }: { onSent: () => void }) {
                 <li key={index}>
                   <span>
                     {item?.name}
-                    <small className="muted">{t('{onHand} in stock', { onHand: formatNumber(String(Number(level?.onHand ?? '0') - Number(level?.reserved ?? '0'))) })}</small>
+                    <small className="muted">{t('{onHand} in stock', { onHand: formatQuantity(String(roundQuantity(Number(level?.onHand ?? '0') - Number(level?.reserved ?? '0'))), item?.unit) })}</small>
                   </span>
                   <input
                     aria-label={item?.hasSerials ? t('Serial number of {name}', { name: item.name }) : t('Quantity of {name}', { name: item?.name ?? '' })}
                     value={line.amount}
                     onChange={(e) => change(index, e.target.value)}
-                    inputMode={item?.hasSerials ? 'text' : 'numeric'}
+                    inputMode={item?.hasSerials ? 'text' : 'decimal'}
                     required
                   />
                   <button type="button" className="plain" aria-label={t('Remove {name}', { name: item?.name ?? '' })} onClick={() => setLines(lines.filter((_, i) => i !== index))}>
@@ -161,13 +162,14 @@ function SendForm({ onSent }: { onSent: () => void }) {
 }
 
 function TransferCard({ transfer, onChanged }: { transfer: Transfer; onChanged: () => void }) {
-  const [arrived, setArrived] = useState(() => Object.fromEntries(transfer.lines.map((l) => [l.id, l.quantity])))
+  const [arrived, setArrived] = useState(() => Object.fromEntries(transfer.lines.map((l) => [l.id, writeQuantity(l.quantity)])))
   const { busy, error, run } = useAction()
-  const isShort = transfer.lines.some((l) => Number(arrived[l.id] || '0') < Number(l.quantity))
+  // What is no number is asked as well. The server refuses it then.
+  const isShort = transfer.lines.some((l) => !(Number(readQuantity(arrived[l.id] || '0')) >= Number(l.quantity)))
   const receive = (cameBack: boolean) => {
     if (isShort && !confirm(t('Something is missing. It is written off as lost. Go on?'))) return
     void run(async () => {
-      await api.post(`/stock-transfers/${transfer.id}/receive`, { cameBack, arrived: transfer.lines.map((l) => ({ lineId: l.id, quantity: arrived[l.id] || '0' })) })
+      await api.post(`/stock-transfers/${transfer.id}/receive`, { cameBack, arrived: transfer.lines.map((l) => ({ lineId: l.id, quantity: readQuantity(arrived[l.id] || '0') })) })
       onChanged()
     })
   }
@@ -186,10 +188,10 @@ function TransferCard({ transfer, onChanged }: { transfer: Transfer; onChanged: 
           <li key={line.id}>
             <span>
               {line.name}
-              <small className="muted">{line.serial ?? t('{quantity} sent', { quantity: formatNumber(line.quantity) })}</small>
+              <small className="muted">{line.serial ?? t('{quantity} sent', { quantity: formatQuantity(line.quantity) })}</small>
             </span>
             {canDo && !line.serial && (
-              <input aria-label={t('How many of {name} arrived', { name: line.name })} value={arrived[line.id]} inputMode="numeric" onChange={(e) => setArrived({ ...arrived, [line.id]: e.target.value })} />
+              <input aria-label={t('How many of {name} arrived', { name: line.name })} value={arrived[line.id]} inputMode="decimal" onChange={(e) => setArrived({ ...arrived, [line.id]: e.target.value })} />
             )}
             {canDo && line.serial && (
               <label>
@@ -244,10 +246,10 @@ function Finished() {
                   <td>
                     {x.from} → {x.to}
                   </td>
-                  <td>{x.lines.map((l) => (l.serial ? `${l.name}, ${l.serial}` : `${formatNumber(l.quantity)} × ${l.name}`)).join('; ')}</td>
+                  <td>{x.lines.map((l) => (l.serial ? `${l.name}, ${l.serial}` : `${formatQuantity(l.quantity)} × ${l.name}`)).join('; ')}</td>
                   <td>
                     {x.cameBack ? t('Came back#goods') : t('Arrived')}
-                    {lost.length > 0 && <div className="muted">{t('Lost: {goods}', { goods: lost.map((l) => `${formatNumber(String(Number(l.quantity) - Number(l.arrived ?? '0')))} × ${l.name}`).join('; ') })}</div>}
+                    {lost.length > 0 && <div className="muted">{t('Lost: {goods}', { goods: lost.map((l) => `${formatQuantity(String(roundQuantity(Number(l.quantity) - Number(l.arrived ?? '0'))))} × ${l.name}`).join('; ') })}</div>}
                   </td>
                 </tr>
               )

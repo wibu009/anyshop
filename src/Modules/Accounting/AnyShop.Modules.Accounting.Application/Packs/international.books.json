@@ -261,15 +261,19 @@
           "value": "sku"
         },
         {
-          "title": "Pieces in",
+          "title": "Unit",
+          "value": "unit"
+        },
+        {
+          "title": "Quantity in",
           "value": "quantityIn"
         },
         {
-          "title": "Pieces out",
+          "title": "Quantity out",
           "value": "quantityOut"
         },
         {
-          "title": "Pieces at the end",
+          "title": "Quantity at the end",
           "value": "quantityBalance"
         },
         {

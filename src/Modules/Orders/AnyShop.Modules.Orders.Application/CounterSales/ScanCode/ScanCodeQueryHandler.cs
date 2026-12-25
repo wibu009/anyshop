@@ -2,11 +2,12 @@ using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Catalog.Contracts;
+using AnyShop.Modules.Configuration.Contracts;
 using AnyShop.Modules.Inventory.Contracts;
 
 namespace AnyShop.Modules.Orders.Application.CounterSales.ScanCode;
 
-internal sealed class ScanCodeQueryHandler(ICatalog catalog, IInventory inventory) : IQueryHandler<ScanCodeQuery, ScanResponse>
+internal sealed class ScanCodeQueryHandler(ICatalog catalog, IInventory inventory, ISettings settings) : IQueryHandler<ScanCodeQuery, ScanResponse>
 {
     public async Task<Result<ScanResponse>> HandleAsync(ScanCodeQuery query, CancellationToken ct)
     {
@@ -23,15 +24,24 @@ internal sealed class ScanCodeQueryHandler(ICatalog catalog, IInventory inventor
             return location.Error;
         }
 
-        if (await catalog.FindByCodeAsync(code, ct) is { } variant)
+        // A product with exactly this barcode is always right.
+        var variant = await catalog.FindByCodeAsync(code, ct);
+        var label = variant is null ? ScaleLabel.Read(code, await settings.GetAsync(OrderSettings.ScaleLabels, ct)) : null;
+        variant ??= label is null ? null : await catalog.FindByCodeAsync(label.Product, ct);
+        if (variant is not null)
         {
             if (variant.IsIngredient)
             {
                 return SaleErrors.IsIngredient(variant);
             }
 
+            if (label is not null && variant.Unit != UnitOfMeasure.Kilogram)
+            {
+                return SaleErrors.NotByWeight(variant.Label);
+            }
+
             return new ScanResponse(
-                variant.Id, variant.ProductName, variant.Options, variant.Sku, variant.CounterPrice, Serial: null, variant.HasSerials);
+                variant.Id, variant.ProductName, variant.Options, variant.Sku, variant.CounterPrice, Serial: null, variant.HasSerials, label?.Kilograms);
         }
 
         if (await inventory.FindUnitAsync(query.LocationId, code, ct) is not { } unit)

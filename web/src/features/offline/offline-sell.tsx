@@ -1,3 +1,5 @@
+import { isDivided, type Unit } from '../../shared/lib/units'
+import { readScaleLabel } from '../orders/scale-label'
 import { useMemo, useState } from 'react'
 import { priceSale, PricingError, type Priced } from './pricing'
 import { applyRules, momentOf } from './rules'
@@ -28,12 +30,14 @@ const clean = (code: string) => code.trim().toUpperCase()
 const mostPieces = 1_000_000
 
 /** What the server would refuse must not be sold here either: once the customer has left, nobody can correct it. */
-function check(lines: OfflineLine[]) {
+function check(lines: OfflineLine[], unitOf: (variantId: string) => Unit | undefined) {
   if (lines.length > 200) throw new PricingError(t('A sale can have at most 200 products.'))
   const serials = new Set<string>()
   for (const line of lines) {
     if (line.serial === undefined) {
-      if (!/^[1-9]\d*$/.test(line.quantity ?? '') || Number(line.quantity) > mostPieces) throw new PricingError(t('A quantity must be a whole number, without dots or commas.'))
+      const isRight = isDivided(unitOf(line.variantId)) ? /^\d+(\.\d{1,3})?$/ : /^\d+$/
+      if (!isRight.test(line.quantity ?? '') || !(Number(line.quantity) > 0) || Number(line.quantity) > mostPieces)
+        throw new PricingError(isDivided(unitOf(line.variantId)) ? t('A quantity has at most three decimals and is more than 0.') : t('A quantity must be a whole number, without dots or commas.'))
     } else {
       if (line.serial.length > 64) throw new PricingError(t('This is not a serial number.'))
       const piece = `${line.variantId} ${line.serial}`
@@ -51,7 +55,7 @@ function usePriceList({ list, shop }: Remembered, sales: WaitingSale[]) {
   return useMemo(() => {
     const items: SellItem[] = list.items.map((item) => ({
       id: item.id, name: [item.productName, item.options].filter(Boolean).join(', '), sku: item.sku, price: item.price, hasSerials: item.hasSerials,
-      hasStock: item.hasStock ?? true, extras: item.extras ?? [],
+      unit: item.unit ?? 'Piece', hasStock: item.hasStock ?? true, extras: item.extras ?? [],
       isArchived: item.isArchived, product: { name: item.productName, imageIds: [] },
     }))
     const byId = new Map(items.map((item) => [item.id, item]))
@@ -59,8 +63,13 @@ function usePriceList({ list, shop }: Remembered, sales: WaitingSale[]) {
     const sold = new Set(sales.flatMap((s) => s.sale.lines.map((l) => `${l.variantId} ${l.serial}`)))
     const pieces = list.pieces.filter((p) => !sold.has(`${p.variantId} ${p.serial}`))
     const scan = (code: string) => {
-      const item = list.items.find((i) => i.barcode === code.trim() && !i.isArchived) ?? list.items.find((i) => i.sku === clean(code))
+      const byCode = (wanted: string) => list.items.find((i) => i.barcode === wanted.trim() && !i.isArchived) ?? list.items.find((i) => i.sku === clean(wanted))
+      const item = byCode(code)
       if (item) return { variantId: item.id, serial: null }
+      const label = readScaleLabel(code.trim(), list.scaleLabels)
+      const weighed = label && byCode(label.product)
+      if (weighed && weighed.unit !== 'Kilogram') throw new Error(t('This is the label of a scale, but “{name}” is not sold by the kilogram.', { name: weighed.productName }))
+      if (weighed) return { variantId: weighed.id, serial: null, quantity: label.quantity }
       const found = pieces.filter((p) => p.serial === clean(code))
       if (found.length !== 1) throw new Error(t('The saved price list does not have this code.'))
       return { variantId: found[0]!.variantId, serial: found[0]!.serial }
@@ -77,7 +86,7 @@ function usePriceList({ list, shop }: Remembered, sales: WaitingSale[]) {
         const own = serial && list.pieces.find((p) => p.variantId === line.variantId && p.serial === serial)?.price
         return { ...line, ...(serial ? { serial } : { quantity: line.quantity?.trim() }), unitPrice: priceWith(own || item.price, item.extras ?? [], line.extras), taxRate: item.taxRate }
       })
-      if (lines) check(lines)
+      if (lines) check(lines, (id) => details.get(id)?.unit)
       if (!isPercent(readCart(cart)?.discount?.percent)) throw new PricingError(t('A discount can have at most 2 decimal places.'))
       return lines
     }
@@ -85,7 +94,7 @@ function usePriceList({ list, shop }: Remembered, sales: WaitingSale[]) {
     const rule = (lines: OfflineLine[]) => {
       const { discounts, applied } = applyRules(list.rules ?? [], lines.map((l) => {
         const item = details.get(l.variantId)!
-        return { kind: item.kind, product: item.productId, quantity: l.quantity ?? '1', unitPrice: l.unitPrice }
+        return { kind: item.kind, product: item.productId, quantity: l.quantity ?? '1', unitPrice: l.unitPrice, isDivided: isDivided(item.unit) }
       }), momentOf(new Date(), list.dayStartHour ?? 0), shop.currencyDecimals)
       return { rules: applied, lines: lines.map((l, i): OfflineLine => (discounts[i] === '0' ? l : { ...l, ruleDiscount: discounts[i] })) }
     }
@@ -166,7 +175,7 @@ export function OfflineSell({ remembered, onLeave }: { remembered: Remembered; o
           returnableUntil: list.returnEnds.find((end) => soldAt < new Date(end.soldBefore))?.until ?? null,
           lines: quote.lines.map((l, i) => {
             const item = prices.details.get(l.variantId)!
-            return { ...l, id: String(i), productName: item.productName, options: [item.options, describeExtras(item.extras ?? [], sale.lines[i]!.extras)].filter(Boolean).join(', '), note: sale.lines[i]!.note, orderDiscount: '0' }
+            return { ...l, id: String(i), unit: item.unit, productName: item.productName, options: [item.options, describeExtras(item.extras ?? [], sale.lines[i]!.extras)].filter(Boolean).join(', '), note: sale.lines[i]!.note, orderDiscount: '0' }
           }),
           rules: quote.rules,
           payments: [

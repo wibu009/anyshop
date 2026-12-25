@@ -101,7 +101,7 @@ internal sealed class GetShopProductsQueryHandler(IReadDb db, IWebShop shop, IAv
         var page = await shown
             .Select(p => new
             {
-                p.Id, p.Slug, p.Name, p.Type.Key, Kind = p.Type.Name, p.ImageIds, p.Type.Extras,
+                p.Id, p.Slug, p.Name, p.Type.Key, Kind = p.Type.Name, p.ImageIds, p.Type.Extras, p.Type.Unit,
                 Variants = p.Variants.Where(v => !v.IsArchived).Select(v => new { v.Id, v.Price }).ToList(),
             }).ToListAsync(ct);
         // Only what is on this page, because a big shop has many thousands of products.
@@ -110,7 +110,7 @@ internal sealed class GetShopProductsQueryHandler(IReadDb db, IWebShop shop, IAv
         {
             var (regular, prices) = (p.Variants.Min(v => v.Price), p.Variants.ConvertAll(v => sale.InWebShop(v.Price, p.Key, p.Id)));
             return new ShopProductSummary(p.Slug!, p.Name, p.Kind, prices.Min(), prices.Max(), regular > prices.Min() ? regular : null,
-                p.Variants.Any(v => available.ContainsKey(v.Id)), p.Variants.Count == 1 && !p.Extras.Any(e => e.Required) ? p.Variants[0].Id : null, p.ImageIds);
+                p.Variants.Any(v => available.ContainsKey(v.Id)), p.Variants.Count == 1 && !p.Extras.Any(e => e.Required) ? p.Variants[0].Id : null, p.ImageIds, p.Unit);
         }));
     }
 }

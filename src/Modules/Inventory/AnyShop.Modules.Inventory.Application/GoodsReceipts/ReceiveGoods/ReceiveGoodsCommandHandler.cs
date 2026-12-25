@@ -59,6 +59,11 @@ internal sealed class GoodsReceiver(
             return variants.Error;
         }
 
+        if (lines.Select(l => variants.Value[l.VariantId].CheckQuantity(l.Quantity)).FirstOrDefault(p => p is not null) is { } divided)
+        {
+            return divided;
+        }
+
         var stockLines = new List<StockLine>();
         foreach (var line in lines)
         {

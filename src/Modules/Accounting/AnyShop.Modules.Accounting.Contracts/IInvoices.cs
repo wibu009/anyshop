@@ -1,3 +1,5 @@
+using AnyShop.Common.Domain;
+
 namespace AnyShop.Modules.Accounting.Contracts;
 
 /// <summary>Whoever sells tells what happened, in the same transaction. What follows from it is the work of the invoices (rule 10.11).</summary>
@@ -29,4 +31,4 @@ public sealed record SoldOrder(Guid OrderId, string Number, Guid LocationId, Dat
 
 /// <param name="Sku">Null for the delivery.</param>
 /// <param name="Net">Without tax, after all discounts.</param>
-public sealed record SoldLine(string Name, string? Sku, decimal Quantity, decimal Net, decimal TaxRate, decimal Tax);
+public sealed record SoldLine(string Name, string? Sku, decimal Quantity, decimal Net, decimal TaxRate, decimal Tax, UnitOfMeasure Unit = UnitOfMeasure.Piece);

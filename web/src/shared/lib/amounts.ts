@@ -9,6 +9,14 @@ export function addAmounts(amounts: string[]) {
   return digits === 0 ? text : `${text.slice(0, -digits)}.${text.slice(-digits)}`
 }
 
+/** What a part or many of something cost, rounded like the server does it for a line. */
+export function multiplyAmount(price: string, quantity: string, decimals: number) {
+  const [[whole = '0', fraction = ''], [count = '0', part = '']] = [price.split('.'), quantity.split('.')]
+  const [digits, scale] = [BigInt(whole + fraction) * BigInt(count + part) * 10n ** BigInt(decimals), 10n ** BigInt(fraction.length + part.length)]
+  const text = String((digits * 2n + scale) / (scale * 2n)).padStart(decimals + 1, '0')
+  return decimals === 0 ? text : `${text.slice(0, -decimals)}.${text.slice(-decimals)}`
+}
+
 /** The same for amounts that can be negative, such as a day on which more came back than was sold. */
 export function addSigned(amounts: string[]) {
   const [plus, minus] = [addAmounts(amounts.filter((a) => !a.startsWith('-'))), addAmounts(amounts.filter((a) => a.startsWith('-')).map((a) => a.slice(1)))]

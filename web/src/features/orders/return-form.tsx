@@ -1,3 +1,4 @@
+import { formatQuantity, readQuantity, writeQuantity } from '../../shared/lib/units'
 import { useEffect, useMemo, useState } from 'react'
 import { emptyCart, readCart, type Cart } from './cart'
 import { CartEditor } from './cart-editor'
@@ -87,6 +88,7 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
   const [quoteError, setQuoteError] = useState<unknown>()
   const content = useMemo(() => (isExchange ? readCart(cart) : undefined), [cart, isExchange])
   const lastError = goodsReturn.error ?? exchange.error
+  const returnedLines = useMemo(() => chosen.map((l) => ({ ...l, quantity: readQuantity(l.quantity) })), [chosen])
   const shift = useShift(locationId, lastError)
 
   // The server calculates what the customer gets back or has to pay.
@@ -98,7 +100,7 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
     const fail = (e: unknown) => current && setQuoteError(e)
     if (chosen.length > 0 && chosen.every((l) => l.quantity.trim())) {
       if (content) {
-        const body = { orderId: order.id, returnedLines: chosen, ...content, locationId }
+        const body = { orderId: order.id, returnedLines, ...content, locationId }
         api.post<ExchangeQuote & { toGiftCards: CardShare[] }>('/exchanges/quote', body).then((q) => {
           if (!current) return
           setQuote(q)
@@ -106,7 +108,7 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
         }, fail)
       } else if (!isExchange) {
         api
-          .post<{ amount: string; lessDue: string; toGiftCards: CardShare[] }>('/returns/quote', { orderId: order.id, lines: chosen })
+          .post<{ amount: string; lessDue: string; toGiftCards: CardShare[] }>('/returns/quote', { orderId: order.id, lines: returnedLines })
           .then((q) => {
             if (!current) return
             setRefund(q.amount)
@@ -118,7 +120,7 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
     return () => {
       current = false
     }
-  }, [chosen, content, isExchange, order.id, locationId, lastError])
+  }, [chosen, returnedLines, content, isExchange, order.id, locationId, lastError])
 
   const reset = () => {
     setChosen([])
@@ -148,12 +150,12 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
   const settle = () => {
     const late = { orderId: order.id, allowLate: isLate && allowLate, ...place }
     const shared = { ...late, ...(shift.id && { cashShiftId: shift.id }) }
-    if (!isExchange) return goodsReturn.submit({ ...(refundLater ? { ...late, refundLater } : shared), lines: chosen, expectedRefund: refund }, returned)
+    if (!isExchange) return goodsReturn.submit({ ...(refundLater ? { ...late, refundLater } : shared), lines: returnedLines, expectedRefund: refund }, returned)
     if (!content || !quote) return undefined
     return exchange.submit(
       {
         ...shared,
-        returnedLines: chosen,
+        returnedLines,
         ...content,
         ...(cart.discountReason && { discountReason: cart.discountReason }),
         expectedDifference: quote.difference,
@@ -195,7 +197,7 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
                       onChange={(e) =>
                         setChosen((all) =>
                           e.target.checked
-                            ? [...all, { orderLineId: line.id, quantity: line.returnableQuantity, condition: 'Resellable' }]
+                            ? [...all, { orderLineId: line.id, quantity: writeQuantity(line.returnableQuantity), condition: 'Resellable' }]
                             : all.filter((l) => l.orderLineId !== line.id),
                         )
                       }
@@ -203,10 +205,10 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
                   </label>
                   {row && (
                     <>
-                      <Field label={t('How many, up to {returnableQuantity}', { returnableQuantity: formatNumber(line.returnableQuantity) })}>
+                      <Field label={t('How many, up to {returnableQuantity}', { returnableQuantity: formatQuantity(line.returnableQuantity, line.unit) })}>
                         <input
                           value={row.quantity}
-                          inputMode="numeric"
+                          inputMode="decimal"
                           readOnly={line.serial !== null}
                           onChange={(e) => change(line.id, { quantity: e.target.value })}
                         />

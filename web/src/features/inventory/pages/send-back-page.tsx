@@ -1,3 +1,4 @@
+import { readQuantity } from '../../../shared/lib/units'
 import { useState } from 'react'
 import { LocationSelect } from '../location-select'
 import type { Location, Supplier } from '../types'
@@ -48,7 +49,7 @@ export function SendBackPage() {
         onSubmit={(e) => {
           e.preventDefault()
           setSaved(false)
-          const lines = rows.map((r) => ({ variantId: r.variantId, ...(catalog.find(r.variantId)?.hasSerials ? { serial: r.what } : { quantity: r.what }) }))
+          const lines = rows.map((r) => ({ variantId: r.variantId, ...(catalog.find(r.variantId)?.hasSerials ? { serial: r.what } : { quantity: readQuantity(r.what) }) }))
           void parcel.submit({ supplierId, locationId, lines, ...(credit && { credit }), ...(note.trim() && { note }) }, done)
         }}
       >
@@ -78,7 +79,7 @@ export function SendBackPage() {
                 </select>
               </Field>
               <Field label={hasSerials ? t('Serial number') : t('Quantity')} error={fieldError(error, `lines.${index}.${hasSerials ? 'serial' : 'quantity'}`)}>
-                <input value={row.what} onChange={(e) => change(row.id, { what: e.target.value })} required inputMode={hasSerials ? 'text' : 'numeric'} />
+                <input value={row.what} onChange={(e) => change(row.id, { what: e.target.value })} required inputMode={hasSerials ? 'text' : 'decimal'} />
               </Field>
               {rows.length > 1 && (
                 <button type="button" className="secondary" onClick={() => setRows((all) => all.filter((r) => r.id !== row.id))}>

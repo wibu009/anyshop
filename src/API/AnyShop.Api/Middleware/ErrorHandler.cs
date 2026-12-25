@@ -15,7 +15,7 @@ internal sealed class ErrorHandler(ILogger<ErrorHandler> logger) : IExceptionHan
         var problem = exception switch
         {
             BadHttpRequestException { InnerException: JsonException } => ApiResults.Problem(
-                StatusCodes.Status400BadRequest, "invalid_input", "A field has a value of the wrong kind."),
+                StatusCodes.Status400BadRequest, "invalid_input", "A field has a value of the wrong kind. Write numbers without a sign for thousands, such as 1500 or 0.35."),
             BadHttpRequestException e => ApiResults.Problem(e.StatusCode, "invalid_request", "The request could not be read."),
             _ => ApiResults.Problem(StatusCodes.Status500InternalServerError, "unexpected",
                 "Something went wrong on the server. Nothing was saved unless you see it in the lists."),

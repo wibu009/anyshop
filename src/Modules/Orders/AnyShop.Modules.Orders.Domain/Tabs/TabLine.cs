@@ -27,6 +27,7 @@ public sealed class TabLine
     /// <summary>With the prices of the extras, without tax if the shop adds it.</summary>
     public decimal UnitPrice { get; private set; }
     public decimal Quantity { get; private set; }
+    public UnitOfMeasure Unit { get; private set; }
 
     /// <summary>What was taken off again.</summary>
     public decimal Cancelled { get; private set; }
@@ -38,7 +39,7 @@ public sealed class TabLine
     public static TabLine Create(PricedItem item) => new()
     {
         Id = Guid.CreateVersion7(), VariantId = item.VariantId, ProductName = item.ProductName, Options = item.Options, Sku = item.Sku, Extras = item.Extras, Note = item.Note,
-        UnitPrice = item.UnitPrice, Quantity = item.Quantity,
+        UnitPrice = item.UnitPrice, Quantity = item.Quantity, Unit = item.Unit,
     };
 
     /// <summary>For the sale that pays it. The cost and the tax are the ones of the sale, as for every order.</summary>

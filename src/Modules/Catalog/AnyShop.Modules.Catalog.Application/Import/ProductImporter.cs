@@ -620,7 +620,7 @@ internal sealed class ProductImporter(IProductRepository products, IProductTypeR
         }
 
         var pieces = type.TrackingMode == TrackingMode.Serial ? serials.Split([';', ',', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) : null;
-        var quantity = pieces?.Length ?? line.NumberOf(ImportFields.Stock, currency);
+        var quantity = pieces?.Length ?? line.QuantityOf(type, currency);
         if (pieces is { Length: 0 })
         {
             work.Fail(line, ImportFields.Serials, Error.InvalidField("serials", "Every piece of this product has its own serial number. Write all of them, with semicolons."));
@@ -639,8 +639,15 @@ internal sealed class ProductImporter(IProductRepository products, IProductTypeR
             return;
         }
 
+        if (quantity is null)
+        {
+            work.Fail(line, ImportFields.Stock, Error.InvalidField("stock", "Nobody can tell which number this is. Write 1500 or 1.5 instead."));
+            return;
+        }
+
         var checks = new InputChecks();
         Quantity.Check(checks, quantity == 0 ? 1 : quantity, "stock");
+        checks.That(type.Unit != UnitOfMeasure.Piece || pieces is not null || line.IsWhole(ImportFields.Stock, quantity.Value), "stock", "This is counted by pieces, so its stock is a whole number, without dots or commas.");
         if (checks.Error is { } wrong)
         {
             work.Fail(line, ImportFields.Stock, wrong);
@@ -695,6 +702,19 @@ internal sealed class ProductImporter(IProductRepository products, IProductTypeR
         {
             var column = Fields.Index().Where(f => f.Item == field).Select(f => f.Index).FirstOrDefault(-1);
             return column >= 0 && Cells.IsNumber(column) ? decimal.Parse(At(column), CultureInfo.InvariantCulture) : ImportFields.ReadNumber(this[field], currency);
+        }
+
+        public decimal? QuantityOf(ProductType type, Currency currency)
+        {
+            var column = Fields.Index().Where(f => f.Item == ImportFields.Stock).Select(f => f.Index).FirstOrDefault(-1);
+            return type.Unit == UnitOfMeasure.Piece || (column >= 0 && Cells.IsNumber(column)) ? NumberOf(ImportFields.Stock, currency) : ImportFields.ReadDivided(this[ImportFields.Stock], currency);
+        }
+
+        /// <summary>A cell with the number 5.0 is five, but the text 5.000 can be five thousand.</summary>
+        public bool IsWhole(string field, decimal number)
+        {
+            var column = Fields.Index().Where(f => f.Item == field).Select(f => f.Index).FirstOrDefault(-1);
+            return column >= 0 && Cells.IsNumber(column) ? decimal.IsInteger(number) : Quantity.IsWhole(number);
         }
 
         /// <summary>A column that counts and has more text than one cell can have.</summary>

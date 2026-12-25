@@ -1,5 +1,6 @@
 using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Messaging;
+using AnyShop.Common.Domain;
 
 namespace AnyShop.Modules.Catalog.Application.Shop.GetShopProducts;
 
@@ -29,4 +30,4 @@ public sealed record ShopProductsResponse(int Total, IReadOnlyList<ShopProductSu
 /// <param name="RegularPrice">What the cheapest variant costs without the sale. Empty if it is not cheaper now.</param>
 /// <param name="VariantId">Only if there is nothing to choose, so the product can go into the cart at once.</param>
 public sealed record ShopProductSummary(
-    string Slug, string Name, string Kind, decimal Price, decimal PriceTo, decimal? RegularPrice, bool IsInStock, Guid? VariantId, IReadOnlyList<Guid> ImageIds);
+    string Slug, string Name, string Kind, decimal Price, decimal PriceTo, decimal? RegularPrice, bool IsInStock, Guid? VariantId, IReadOnlyList<Guid> ImageIds, UnitOfMeasure Unit);

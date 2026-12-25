@@ -7,6 +7,7 @@ import { useAction } from '../../shared/hooks/use-action'
 import { useLoad } from '../../shared/hooks/use-load'
 import { extrasOf } from '../../shared/lib/extras'
 import { formatMoney } from '../../shared/lib/format'
+import { isDivided, readQuantity, signOf, writeQuantity } from '../../shared/lib/units'
 import { ErrorBox } from '../../shared/ui/error-box'
 import { Field, fieldError } from '../../shared/ui/field'
 import { t } from '../../shared/i18n/t'
@@ -29,17 +30,18 @@ function RecipeEditor({ name, target, saved, ingredients, others, onSaved }: {
   others: { name: string; items: Recipe['items'] }[]
   onSaved: () => Promise<void>
 }) {
-  const toRows = (items: Recipe['items']) => items.map((item, id): Row => ({ id, ingredientId: item.ingredientId, amount: item.amount }))
+  const toRows = (items: Recipe['items']) => items.map((item, id): Row => ({ id, ingredientId: item.ingredientId, amount: writeQuantity(item.amount) }))
   const [rows, setRows] = useState(() => toRows(saved))
   const [isSaved, setIsSaved] = useState(false)
   const { busy, error, run } = useAction()
   const user = useUser()
+  const unitOf = (row: Row) => ingredients.find((i) => i.id === row.ingredientId)?.unit
   const change = (next: Row[]) => {
     setIsSaved(false)
     setRows(next)
   }
   // Only to look at. The server calculates what counts.
-  const cost = rows.reduce((sum, row) => sum + Number(ingredients.find((i) => i.id === row.ingredientId)?.averageCost ?? 0) * (Number(row.amount) || 0), 0)
+  const cost = rows.reduce((sum, row) => sum + Number(ingredients.find((i) => i.id === row.ingredientId)?.averageCost ?? 0) * (Number(readQuantity(row.amount)) || 0), 0)
   return (
     <form
       className="card wide"
@@ -69,8 +71,8 @@ function RecipeEditor({ name, target, saved, ingredients, others, onSaved }: {
                 ))}
             </select>
           </Field>
-          <Field label={t('Amount for one')} error={fieldError(error, `items.${index}.amount`)}>
-            <input inputMode="numeric" required value={row.amount} onChange={(e) => change(rows.map((r) => (r === row ? { ...r, amount: e.target.value } : r)))} />
+          <Field label={isDivided(unitOf(row)) ? t('Amount for one, in {unit}', { unit: signOf(unitOf(row)) }) : t('Amount for one')} error={fieldError(error, `items.${index}.amount`)}>
+            <input inputMode="decimal" required value={row.amount} onChange={(e) => change(rows.map((r) => (r === row ? { ...r, amount: e.target.value } : r)))} />
           </Field>
           <button type="button" className="secondary" onClick={() => change(rows.filter((r) => r !== row))}>
             {t('Remove')}

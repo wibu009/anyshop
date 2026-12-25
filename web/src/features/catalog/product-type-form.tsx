@@ -1,3 +1,4 @@
+import { isDivided, type Unit } from '../../shared/lib/units'
 import { useState, type ReactNode } from 'react'
 import type { AttributeKind, ProductTypeItem } from './types'
 import { toKey } from '../../shared/lib/key'
@@ -65,6 +66,7 @@ export function ProductTypeForm(props: {
   const { initial, retiredKeys = [], busy, submitLabel, onSubmit, children } = props
   const [name, setName] = useState(initial?.name ?? '')
   const [trackingMode, setTrackingMode] = useState(initial?.trackingMode ?? 'Quantity')
+  const [unit, setUnit] = useState<Unit>(initial?.unit ?? 'Piece')
   const [isIngredient, setIsIngredient] = useState(initial?.isIngredient ?? false)
   const [taxRate, setTaxRate] = useState(String(initial?.taxRate ?? 0))
   const [options, setOptions] = useState<OptionRow[]>(
@@ -101,6 +103,7 @@ export function ProductTypeForm(props: {
       name,
       trackingMode,
       taxRate: Number(taxRate),
+      ...(isDivided(unit) && trackingMode === 'Quantity' && { unit }),
       ...(isIngredient && trackingMode === 'Quantity' && { isIngredient }),
       attributes: withKeys(rows, retiredKeys, 'attribute').map((row) => {
         const choices = row.kind === 'Choice' ? row.choices.split('\n').filter((c) => c.trim()) : undefined
@@ -132,11 +135,21 @@ export function ProductTypeForm(props: {
       </Field>
       <Field label={t('Stock is counted by')}>
         <select value={trackingMode} onChange={(e) => setTrackingMode(e.target.value)}>
-          <option value="Quantity">{t('Number of pieces')}</option>
+          <option value="Quantity">{t('Its quantity')}</option>
           <option value="Serial">{t('Serial number of every piece, such as phones')}</option>
           <option value="None">{t('Nothing: it is made when somebody orders it, such as a coffee')}</option>
         </select>
       </Field>
+      {trackingMode === 'Quantity' && (
+        <Field label={t('Sold by')}>
+          <select value={unit} onChange={(e) => setUnit(e.target.value as Unit)}>
+            <option value="Piece">{t('The piece')}</option>
+            <option value="Kilogram">{t('The kilogram, such as fruit')}</option>
+            <option value="Meter">{t('The meter, such as fabric')}</option>
+            <option value="Liter">{t('The liter, such as oil')}</option>
+          </select>
+        </Field>
+      )}
       {trackingMode === 'Quantity' && (
         <label className="check">
           <input type="checkbox" checked={isIngredient} onChange={(e) => setIsIngredient(e.target.checked)} />{' '}

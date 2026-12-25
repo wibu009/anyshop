@@ -63,7 +63,7 @@ internal sealed class GetStockToReviewQueryHandler(IReadDb db, ICatalog catalog,
                 var variant = variants.Value[level.VariantId];
                 return new ProductToReview(level.VariantId, level.LocationId, variant.Label, variant.Sku, x.Name, level.OnHand, level.Reserved,
                     Math.Max(0, sold.GetValueOrDefault(key)), first.GetValueOrDefault(key).First, first.GetValueOrDefault(key).Last, last.GetValueOrDefault(key),
-                    onItsWay.GetValueOrDefault(key));
+                    onItsWay.GetValueOrDefault(key), variant.Unit);
             }),
         ], ids.Count == PageSize ? ids[^1] : null);
     }

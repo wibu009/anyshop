@@ -22,8 +22,8 @@ internal sealed class ReceiveTransferCommandHandler(
     {
         var checks = new InputChecks();
         var inputs = checks.Items(command.Arrived ?? [], "arrived");
-        checks.That(inputs.DistinctBy(l => l.LineId).Count() == inputs.Count && inputs.All(l => l.Quantity is >= 0 && decimal.IsInteger(l.Quantity.Value)), "arrived",
-            "Enter how many of each product arrived, as a whole number.");
+        checks.That(inputs.DistinctBy(l => l.LineId).Count() == inputs.Count && inputs.All(l => l.Quantity is >= 0 && Quantity.IsFine(l.Quantity.Value)), "arrived",
+            "Enter how much of each product arrived, with at most three decimals.");
         if (checks.Error is { } error)
         {
             return error;
@@ -57,6 +57,11 @@ internal sealed class ReceiveTransferCommandHandler(
         if (!variants.IsSuccess)
         {
             return variants.Error;
+        }
+
+        if (transfer.Lines.Where(l => arrived.ContainsKey(l.Id)).Select(l => variants.Value[l.VariantId].CheckQuantity(arrived[l.Id])).FirstOrDefault(p => p is not null) is { } divided)
+        {
+            return divided;
         }
 
         var units = await keeper.GetUnitsAsync(transfer.Lines.Select(l => new StockLine(variants.Value[l.VariantId], l.Quantity, 0, l.UnitId)), ct);

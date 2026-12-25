@@ -1,10 +1,11 @@
+import { formatQuantity } from '../../../shared/lib/units'
 import { can, useUser } from '../../account/user-context'
 import { useCatalog } from '../../catalog/use-catalog'
 import { locationName } from '../location-select'
 import type { Location, Movement } from '../types'
 import { useLoad } from '../../../shared/hooks/use-load'
 import { usePages } from '../../../shared/hooks/use-pages'
-import { formatMoney, formatNumber, formatTime } from '../../../shared/lib/format'
+import { formatMoney, formatTime } from '../../../shared/lib/format'
 import { ActorName } from '../../../shared/ui/actor-name'
 import { ErrorBox } from '../../../shared/ui/error-box'
 import { OlderButton } from '../../../shared/ui/older-button'
@@ -53,7 +54,7 @@ export function LedgerPage() {
                 </td>
                 <td className="number">
                   {m.quantity.startsWith('-') ? '' : '+'}
-                  {formatNumber(m.quantity)}
+                  {formatQuantity(m.quantity)}
                 </td>
                 <td className="number">{m.unitCost ? formatMoney(m.unitCost) : '—'}</td>
                 <td>

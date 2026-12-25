@@ -242,7 +242,7 @@ public sealed class DraftTests : IAsyncLifetime
         Assert.Equal(
             [
                 ("Name", "Comic", "Comic"),
-                ("Stock is counted by", "Pieces", "Pieces"),
+                ("Stock is counted by", "Pieces", "Pieces"), ("Sold by", "The piece", "The piece"),
                 ("Tax rate", "0%", "0%"),
                 ("Attribute pages", "Pages: Number, optional", "Archived: existing products keep their value, new ones do not have it"),
                 ("Attribute cover", "Cover: Choice, required, choices: Hard / Soft", "Archived: existing products keep their value, new ones do not have it"),

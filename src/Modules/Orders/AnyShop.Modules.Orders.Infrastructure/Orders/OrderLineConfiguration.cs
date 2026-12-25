@@ -17,6 +17,7 @@ internal sealed class OrderLineConfiguration : IEntityTypeConfiguration<OrderLin
         builder.Ignore(l => l.NewNote);
         builder.Property(l => l.Sku).HasMaxLength(64);
         builder.Property(l => l.Serial).HasMaxLength(64);
+        builder.Property(l => l.Unit).HasConversion<string>().HasMaxLength(20);
         builder.Property(l => l.TaxRate).HasPrecision(5, 2);
         builder.Property(l => l.UnitCost).HasUnitCostPrecision();
     }

@@ -96,7 +96,7 @@ internal sealed class InvoiceDesk(IInvoiceRepository invoices, ISoldGoods goods,
         return invoice;
     }
 
-    public static IReadOnlyList<InvoiceLine> LinesOf(SoldOrder sold) => [.. sold.Lines.Select(l => new InvoiceLine(l.Name, l.Sku, l.Quantity, l.Net, l.TaxRate, l.Tax))];
+    public static IReadOnlyList<InvoiceLine> LinesOf(SoldOrder sold) => [.. sold.Lines.Select(l => new InvoiceLine(l.Name, l.Sku, l.Quantity, l.Net, l.TaxRate, l.Tax, l.Unit))];
 
     /// <summary>The invoice that counts: the last one that replaced another, or the first one.</summary>
     /// <param name="all">The oldest first.</param>

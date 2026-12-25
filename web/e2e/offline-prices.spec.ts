@@ -1,3 +1,7 @@
+import { readScaleLabel } from '../src/features/orders/scale-label'
+import { multiplyAmount } from '../src/shared/lib/amounts'
+import { setShopFormat } from '../src/shared/lib/format'
+import { readQuantity, writeQuantity } from '../src/shared/lib/units'
 import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { priceSale, PricingError, type PricedLine } from '../src/features/offline/pricing'
@@ -34,6 +38,27 @@ test('a till applies the rules of the shop like the server', () => {
     const result = applyRules(rules, lines, moment, currencyDecimals)
     expect({ discounts: result.discounts, applied: result.applied.map(({ key, amount }) => ({ key, amount })) }).toEqual({ discounts, applied })
   }
+})
+
+test('a till reads the label of a scale like the server', () => {
+  const cases = JSON.parse(readFileSync(new URL('../../tests/scale-labels.json', import.meta.url), 'utf8')) as { code: string; prefix: string; product: string | null; quantity: string | null }[]
+  expect(cases.length).toBeGreaterThan(10)
+  for (const { code, prefix, product, quantity } of cases) expect(readScaleLabel(code, prefix), code).toEqual(product ? { product, quantity } : undefined)
+})
+
+test('a quantity is read as what somebody meant, or not at all', () => {
+  const shop = { currency: 'VND', currencyDecimals: 0, numberFormat: '1.234,56' }
+  const read = (format: string, typed: string) => {
+    setShopFormat({ ...shop, numberFormat: format } as Parameters<typeof setShopFormat>[0])
+    return readQuantity(typed)
+  }
+  for (const [format, typed, expected] of [
+    ['1.234,56', '0,355', '0.355'], ['1.234,56', '0.355', '0.355'], ['1.234,56', ' 2,5 ', '2.5'], ['1.234,56', '1500', '1500'], ['1.234,56', '1.500', '1 500'], ['1.234,56', '1.500,5', '1 500,5'],
+    ['1,234.56', '1.500', '1.500'], ['1,234.56', '1,500', '1 500'], ['1,234.56', '12,000,000', '12 000 000'], ['1,234.56', '2,5', '2.5'], ['1 234,56', '1,500', '1.500'],
+  ] as const) expect(read(format, typed), `${typed} in ${format}`).toBe(expected)
+  setShopFormat(shop as Parameters<typeof setShopFormat>[0])
+  expect(writeQuantity('1.234')).toBe('1,234')
+  expect([multiplyAmount('450000', '0.355', 0), multiplyAmount('45001', '0.355', 0), multiplyAmount('9.99', '1.5', 2), multiplyAmount('0.05', '0.1', 2)]).toEqual(['159750', '15975', '14.99', '0.01'])
 })
 
 test('a till refuses the same mistakes as the server', () => {

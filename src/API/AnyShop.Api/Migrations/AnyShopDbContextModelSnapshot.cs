@@ -719,6 +719,12 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("tracking_mode");
 
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("unit");
+
                     b.HasKey("Id")
                         .HasName("pk_product_types");
 
@@ -4072,6 +4078,12 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("numeric(5,2)")
                         .HasColumnName("tax_rate");
 
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("unit");
+
                     b.Property<decimal>("UnitCost")
                         .HasPrecision(28, 6)
                         .HasColumnType("numeric(28,6)")
@@ -4470,6 +4482,12 @@ namespace AnyShop.Api.Migrations
                     b.Property<Guid>("TabId")
                         .HasColumnType("uuid")
                         .HasColumnName("tab_id");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("unit");
 
                     b.Property<decimal>("UnitPrice")
                         .HasPrecision(28, 4)

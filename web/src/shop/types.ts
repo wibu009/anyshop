@@ -1,3 +1,4 @@
+import type { Unit } from '../shared/lib/units'
 import type { ExtraGroup } from '../shared/lib/extras'
 import type { JourneyStep } from '../shared/lib/journey'
 import type { Decimal } from '../shared/api/types'
@@ -73,6 +74,7 @@ export interface ProductSummary {
   /** What the cheapest variant costs without the sale. */
   regularPrice: Decimal | null
   isInStock: boolean
+  unit: Unit
   /** Only if there is nothing to choose. */
   variantId: string | null
   imageIds: string[]
@@ -119,6 +121,7 @@ export interface Product {
   facts: { name: string; value: string }[]
   options: { key: string; name: string; values: string[] }[]
   variants: ProductVariant[]
+  unit: Unit
   extras: ExtraGroup[]
   /** It is made for the customer, who can say how. */
   takesNote: boolean
@@ -133,6 +136,7 @@ export interface CartQuote {
     productName: string
     options: string
     quantity: Decimal
+    unit: Unit
     available: Decimal
     unitPrice: Decimal
     lineTotal: Decimal
@@ -189,7 +193,7 @@ export interface TrackedOrder {
   contactPhone: string
   transfer: { bankName: string; accountNumber: string; holder: string; amount: Decimal; message: string; qrText: string | null } | null
   shipment: { carrier: string; trackingCode: string | null; sentAt: string } | null
-  lines: { productName: string; options: string; serial: string | null; quantity: Decimal; unitPrice: Decimal; lineTotal: Decimal; note: string | null }[]
+  lines: { productName: string; options: string; serial: string | null; quantity: Decimal; unit: Unit; unitPrice: Decimal; lineTotal: Decimal; note: string | null }[]
   /** Only while the customer can still pay online. */
   online: { gateway: string | null; isBeingChecked: boolean; problem: string | null } | null
   /** The days on which the goods should arrive, or be ready to be picked up. */

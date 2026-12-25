@@ -9,7 +9,8 @@ import type { Piece, StockLevel } from '../inventory/types'
 import { api } from '../../shared/api/client'
 import { useLoad } from '../../shared/hooks/use-load'
 import { describeExtras } from '../../shared/lib/extras'
-import { formatMoney, formatNumber } from '../../shared/lib/format'
+import { formatMoney } from '../../shared/lib/format'
+import { formatPrice, formatQuantity, isDivided } from '../../shared/lib/units'
 import { ExtrasFields } from '../../shared/ui/extras-fields'
 import { Field } from '../../shared/ui/field'
 import { t } from '../../shared/i18n/t'
@@ -57,7 +58,7 @@ export interface CartProps {
   catalog: { items: SellItem[]; find: (variantId: string) => SellItem | undefined; reload?: () => Promise<void> }
   locationId: string
   /** Without a connection, the till finds products and pieces by itself. */
-  offline?: { scan: (code: string) => Pick<Scan, 'variantId' | 'serial'>; piecesOf: (variantId: string) => OfferedPiece[] }
+  offline?: { scan: (code: string) => Pick<Scan, 'variantId' | 'serial' | 'quantity'>; piecesOf: (variantId: string) => OfferedPiece[] }
 }
 
 interface PickerProps extends CartProps {
@@ -99,7 +100,7 @@ export function CartPicker({ cart, onChange, onScanning, catalog, levels, locati
       const found = offline ? offline.scan(scanned) : await api.get<Scan>(`/counter-sales/scan?locationId=${locationId}&code=${encodeURIComponent(scanned)}`)
       const item = await findItem(found.variantId)
       if (!item) throw new Error(t('This product is new. Reload the page and scan it again.'))
-      onChange((now) => addToCart(now, item, found.serial ?? ''))
+      onChange((now) => addToCart(now, item, found.serial ?? '', found.quantity ?? ''))
     } catch (e) {
       setFailed((all) => [...all, `${scanned}: ${e instanceof Error ? e.message : t('Something went wrong.')}`])
     }
@@ -152,10 +153,10 @@ export function CartPicker({ cart, onChange, onScanning, catalog, levels, locati
             <option value="">{t('Choose…')}</option>
             {catalog.items
               .filter((v) => !v.isIngredient)
-              .filter((v) => v.hasSerials || v.extras.length > 0 || !cart.lines.some((l) => l.variantId === v.id))
+              .filter((v) => v.hasSerials || isDivided(v.unit) || v.extras.length > 0 || !cart.lines.some((l) => l.variantId === v.id))
               .map((v) => (
                 <option key={v.id} value={v.id}>
-                  {v.name} ({v.sku}){levels && v.hasStock && t(', {id} in stock', { id: formatNumber(onHand(v.id)) })}
+                  {v.name} ({v.sku}){levels && v.hasStock && t(', {id} in stock', { id: formatQuantity(onHand(v.id), v.unit) })}
                 </option>
               ))}
           </select>
@@ -196,7 +197,8 @@ export function CartLines({ cart, onChange, catalog, locationId, quote, offline,
     // Only inside the slip. On a phone, the page must not jump away from the products.
     const [slip, last] = [list.current?.closest('.slip-scroll'), list.current?.lastElementChild]
     if (slip && last) slip.scrollTop += last.getBoundingClientRect().top - slip.getBoundingClientRect().top
-  }, [newest])
+    // The payment needs more room as soon as the prices are there.
+  }, [newest, quote?.lines.length])
   if (cart.lines.length === 0) return null
   return (
     <>
@@ -216,7 +218,7 @@ export function CartLines({ cart, onChange, catalog, locationId, quote, offline,
               {image ? <img src={pictureUrl(image)} alt="" /> : <span className="letters" aria-hidden="true">{item?.product.name.slice(0, 2)}</span>}
               <div className="cart-name">
                 <strong>{item?.name}</strong>
-                {quoted && <small className="muted">{formatMoney(quoted.unitPrice)}</small>}
+                {quoted && <small className="muted">{formatPrice(quoted.unitPrice, item?.unit)}</small>}
               </div>
               <span className="cart-amount">{quoted ? formatMoney(quoted.lineTotal) : '…'}</span>
               <button
@@ -241,8 +243,12 @@ export function CartLines({ cart, onChange, catalog, locationId, quote, offline,
                     </button>
                     <input
                       aria-label={t('Quantity of {name}', { name })}
+                      data-quantity=""
                       value={line.quantity}
                       inputMode="decimal"
+                      // Only a new line of something that is weighed has none.
+                      autoFocus={line.quantity === ''}
+                      placeholder={isDivided(item?.unit) ? formatQuantity('0', item?.unit) : undefined}
                       onChange={(e) => change(line.id, { quantity: e.target.value })}
                     />
                     <button type="button" className="plain" aria-label={t('One more of {name}', { name })} disabled={!isWhole} onClick={() => change(line.id, { quantity: step(line.quantity, 1) })}>

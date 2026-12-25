@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
+using AnyShop.Common.Domain;
 using AnyShop.Modules.Accounting.Application.Invoices;
 using AnyShop.Modules.Accounting.Domain.Invoices;
 
@@ -131,6 +132,11 @@ internal sealed class ViettelInvoices(ViettelHttp http) : IInvoiceProvider
                     // After all discounts, so quantity times price is the amount.
                     ["unitPrice"] = Clean(Math.Round(amounts[i] / l.Quantity, 6)), ["quantity"] = Clean(l.Quantity), ["itemTotalAmountWithoutTax"] = Clean(amounts[i]), ["itemDiscount"] = 0,
                 };
+                if (UnitOf(l.Unit) is { } unit)
+                {
+                    item["unitName"] = unit;
+                }
+
                 if (hasRates)
                 {
                     (item["taxPercentage"], item["taxAmount"]) = (Rate(l.TaxRate), Clean(l.Tax));
@@ -209,6 +215,14 @@ internal sealed class ViettelInvoices(ViettelHttp http) : IInvoiceProvider
             ["buyerName"] = buyer.Name, ["buyerLegalName"] = buyer.Company, ["buyerTaxCode"] = buyer.TaxCode, ["buyerAddressLine"] = buyer.Address, ["buyerEmail"] = buyer.Email,
         };
     }
+
+    private static string? UnitOf(UnitOfMeasure unit) => unit switch
+    {
+        UnitOfMeasure.Kilogram => "kg",
+        UnitOfMeasure.Meter => "m",
+        UnitOfMeasure.Liter => "lít",
+        _ => null,
+    };
 
     private static decimal Rate(decimal rate) => rate == 0 ? NoTax : Clean(rate);
 

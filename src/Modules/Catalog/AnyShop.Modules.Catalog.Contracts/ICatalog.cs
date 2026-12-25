@@ -32,7 +32,7 @@ public interface ICatalog
     /// <summary>Changes the moving average cost. The variant must be locked. The caller saves the change.</summary>
     Task SetAverageCostAsync(Guid variantId, decimal averageCost, CancellationToken ct);
 
-    /// <summary>What guests can order at a table: everything that customers may see, except pieces with a serial number.</summary>
+    /// <summary>What guests can order at a table: everything that customers may see, except pieces with a serial number and what somebody has to weigh first.</summary>
     Task<IReadOnlyList<MenuProduct>> GetMenuAsync(CancellationToken ct);
 }
 

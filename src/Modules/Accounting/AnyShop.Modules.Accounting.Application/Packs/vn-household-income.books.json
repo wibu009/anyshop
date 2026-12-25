@@ -92,6 +92,10 @@
           "value": "sku"
         },
         {
+          "title": "Đơn vị tính",
+          "value": "unit"
+        },
+        {
           "title": "Nhập: số lượng",
           "value": "quantityIn"
         },
@@ -315,6 +319,7 @@
     "SupplierReturn": "Xuất trả nhà cung cấp",
     "Transfer": "Chuyển giữa các tài khoản",
     "Supplier": "Nhà cung cấp",
-    "Owner": "Chủ hộ"
+    "Owner": "Chủ hộ",
+    "piece": "cái"
   }
 }

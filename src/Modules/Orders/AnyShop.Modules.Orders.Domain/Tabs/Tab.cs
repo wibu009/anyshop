@@ -72,6 +72,11 @@ public sealed class Tab
             return TabErrors.Changed(Name);
         }
 
+        if (line.Unit == UnitOfMeasure.Piece && !Quantity.IsWhole(quantity))
+        {
+            return Error.InvalidField("quantity", "This is counted by pieces, so the quantity is a whole number, without dots or commas.");
+        }
+
         line.Cancel(quantity);
         _removals.Add(TabRemoval.Create(line, quantity, actor, now));
         CloseIfDone(now);

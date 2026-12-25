@@ -1,3 +1,4 @@
+import { formatPrice, formatQuantity } from '../../shared/lib/units'
 import type { Order, OrderLine, Payment } from './types'
 import { methods } from '../payments/methods'
 import { formatMoney, formatNumber, formatTime, shopName } from '../../shared/lib/format'
@@ -16,7 +17,7 @@ export type ReceiptOrder = Pick<Order, 'number' | 'currency' | 'total' | 'create
   due?: Order['due']
   table?: Order['table']
   points?: Order['points']
-  lines: Pick<OrderLine, 'id' | 'productName' | 'options' | 'serial' | 'quantity' | 'unitPrice' | 'discount' | 'orderDiscount' | 'lineTotal' | 'note'>[]
+  lines: Pick<OrderLine, 'id' | 'productName' | 'options' | 'serial' | 'quantity' | 'unit' | 'unitPrice' | 'discount' | 'orderDiscount' | 'lineTotal' | 'note'>[]
   payments: Pick<Payment, 'id' | 'method' | 'amount' | 'cashReceived' | 'change'>[]
 }
 
@@ -49,7 +50,7 @@ export function Receipt({ order, texts }: { order: ReceiptOrder; texts: ReceiptT
                 {line.note && <div>{line.note}</div>}
                 {line.serial && <div>S/N {line.serial}</div>}
                 <div>
-                  {formatNumber(line.quantity)} × {formatMoney(line.unitPrice)}
+                  {formatQuantity(line.quantity, line.unit)} × {formatPrice(line.unitPrice, line.unit)}
                 </div>
                 {line.discount !== '0' && <div>{t('Discount −{discount}', { discount: formatMoney(line.discount) })}</div>}
                 {line.orderDiscount !== '0' && <div>{t('Part of the order discount −{orderDiscount}', { orderDiscount: formatMoney(line.orderDiscount) })}</div>}

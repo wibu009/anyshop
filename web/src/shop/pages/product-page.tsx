@@ -1,3 +1,5 @@
+import { AmountField } from '../components/amount-field'
+import { formatQuantity, isDivided, signOf, type Unit } from '../../shared/lib/units'
 import { useState } from 'react'
 import { NotFound } from './not-found'
 import { addToCart } from '../cart'
@@ -19,11 +21,11 @@ import { t } from '../../shared/i18n/t'
 
 const few = 3
 
-function Stock({ variant }: { variant: ProductVariant }) {
+function Stock({ variant, unit }: { variant: ProductVariant; unit: Unit }) {
   const { theme } = useShop().front
   const left = Number(variant.available)
   if (left === 0) return <p className="stock none">{t('Sold out')}</p>
-  return <p className="stock">{theme.showStock === true && variant.isLimited && left <= few ? t('Only {left} left', { left }) : t('In stock')}</p>
+  return <p className="stock">{theme.showStock === true && variant.isLimited && left <= few ? t('Only {left} left', { left: formatQuantity(variant.available, unit) }) : t('In stock')}</p>
 }
 
 function BuyForm({ product }: { product: Product }) {
@@ -58,6 +60,7 @@ function BuyForm({ product }: { product: Product }) {
           options: [...options.map((o) => variant.options[o.key]), describeExtras(product.extras, extras)].filter(Boolean).join(', '),
           imageId: product.imageIds[0] ?? null,
           quantity: Math.min(quantity, most),
+          unit: product.unit,
           extras,
           note: note.trim(),
         })
@@ -66,9 +69,9 @@ function BuyForm({ product }: { product: Product }) {
     >
       <p className="big-price">
         {variant ? (
-          <PriceRange price={priceWith(variant.price, product.extras, extras)} priceTo={priceWith(variant.price, product.extras, extras)} regularPrice={variant.regularPrice && priceWith(variant.regularPrice, product.extras, extras)} />
+          <PriceRange price={priceWith(variant.price, product.extras, extras)} priceTo={priceWith(variant.price, product.extras, extras)} regularPrice={variant.regularPrice && priceWith(variant.regularPrice, product.extras, extras)} unit={product.unit} />
         ) : (
-          <PriceRange price={prices[0] ?? '0'} priceTo={prices.at(-1) ?? '0'} />
+          <PriceRange price={prices[0] ?? '0'} priceTo={prices.at(-1) ?? '0'} unit={product.unit} />
         )}
       </p>
       {options.map((option) => (
@@ -98,19 +101,13 @@ function BuyForm({ product }: { product: Product }) {
         <ExtrasFields groups={product.extras} chosen={extras} onChange={setExtras} note={product.takesNote ? { value: note, onChange: setNote } : undefined} />
       )}
       {/* What is made for the customer is not in stock, it is just there. */}
-      {variant && (!product.takesNote || variant.isLimited) && <Stock variant={variant} />}
+      {variant && (!product.takesNote || variant.isLimited) && <Stock variant={variant} unit={product.unit} />}
       {!variant && missing.length === 0 && <p className="stock none">{t('This combination does not exist. Choose another one.')}</p>}
       <div className="buy-row">
-        {most > 1 && (
+        {(most > 1 || (most > 0 && isDivided(product.unit))) && (
           <label className="amount">
-            <span>{t('Quantity')}</span>
-            <select value={quantity} onChange={(e) => setQuantity(Number(e.target.value))}>
-              {Array.from({ length: most }, (_, i) => (
-                <option key={i} value={i + 1}>
-                  {i + 1}
-                </option>
-              ))}
-            </select>
+            <span>{isDivided(product.unit) ? t('Quantity in {unit}', { unit: signOf(product.unit) }) : t('Quantity')}</span>
+            <AmountField unit={product.unit} value={Math.min(quantity, most)} most={most} onChange={setQuantity} />
           </label>
         )}
         <button className="button" disabled={!variant || most === 0 || toChoose !== ''}>
@@ -146,7 +143,7 @@ export function ProductPage({ slug }: { slug: string }) {
           <p className="eyebrow">{hint.kind}</p>
           <h1>{hint.name}</h1>
           <p className="big-price">
-            <PriceRange price={hint.price} priceTo={hint.priceTo} regularPrice={hint.regularPrice} />
+            <PriceRange price={hint.price} priceTo={hint.priceTo} regularPrice={hint.regularPrice} unit={hint.unit} />
           </p>
         </div>
       </div>

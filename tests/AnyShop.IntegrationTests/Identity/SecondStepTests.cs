@@ -50,6 +50,8 @@ public sealed class SecondStepTests : IAsyncLifetime
         // A clock that is a little wrong is no reason to stay outside, but an old code is.
         _shop.Factory.Clock.Skip(TimeSpan.FromSeconds(120));
         Assert.Equal(HttpStatusCode.BadRequest, (await SignInAsync(staff, app.Code(later: -2))).Reply.Status);
+        // On a busy machine a code of the last half minute would be too old before the server reads it.
+        _shop.Factory.Clock.SkipToNext(TimeSpan.FromSeconds(30));
         Assert.Equal(HttpStatusCode.NoContent, (await SignInAsync(staff, app.Code(later: -1))).Reply.Status);
         Assert.Equal(HttpStatusCode.NoContent, (await SignInAsync(staff, app.Code(later: 1))).Reply.Status);
         Assert.Equal(0, await _shop.CountAsync("authenticators", $"sealed_key LIKE '%{app.Code()}%' OR recovery_code_hashes::text LIKE '%-%'"));

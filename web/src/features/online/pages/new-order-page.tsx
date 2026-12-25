@@ -1,3 +1,4 @@
+import { isDivided, readQuantity } from '../../../shared/lib/units'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { sourceNames } from '../sources'
 import type { PaymentChoice } from '../types'
@@ -119,7 +120,7 @@ export function NewOrderPage() {
   const asked = useMemo(
     () =>
       lines.length > 0 && lines.every((l) => l.quantity.trim())
-        ? { lines, delivery, ...(delivery === 'Delivery' && ward && { ward, province }), ...(discount.trim() && { discount: readDiscount(discount) }), ...(code && { code, ...(contact.phone.trim() && { phone: contact.phone }) }) }
+        ? { lines: lines.map((l) => ({ ...l, quantity: readQuantity(l.quantity) })), delivery, ...(delivery === 'Delivery' && ward && { ward, province }), ...(discount.trim() && { discount: readDiscount(discount) }), ...(code && { code, ...(contact.phone.trim() && { phone: contact.phone }) }) }
         : undefined,
     [lines, delivery, ward, province, discount, code, code && contact.phone],
   )
@@ -156,10 +157,12 @@ export function NewOrderPage() {
   const change = (line: Line, patch: Partial<Line>) => setLines((all) => all.map((l) => (l === line ? { ...l, ...patch } : l)))
   const isPlain = (l: Line, variantId: string) => l.variantId === variantId && !l.extras?.length && !l.note?.trim()
   const add = (variantId: string) => {
+    // What is weighed has to be typed.
+    const isTyped = isDivided(catalog.find(variantId)?.unit)
     setLines((all) =>
-      all.some((l) => isPlain(l, variantId))
+      all.some((l) => isPlain(l, variantId)) && !isTyped
         ? all.map((l) => (isPlain(l, variantId) ? { ...l, quantity: /^\d+$/.test(l.quantity) ? String(Number(l.quantity) + 1) : '1' } : l))
-        : [...all, { variantId, quantity: '1' }],
+        : [...all, { variantId, quantity: isTyped ? '' : '1' }],
     )
   }
 

@@ -55,7 +55,7 @@ internal sealed class TryRuleQueryHandler(IReadDb db, ICatalog catalog, ShopRule
         foreach (var order in orders)
         {
             var place = order.Channel == OrderChannel.Online ? RulePlace.Web : RulePlace.Counter;
-            List<RuleLine> lines = [.. order.Lines.OrderBy(l => l.Position).Select(l => new RuleLine(variants.Value[l.VariantId].Kind, variants.Value[l.VariantId].ProductId, l.Quantity, l.UnitPrice))];
+            List<RuleLine> lines = [.. order.Lines.OrderBy(l => l.Position).Select(l => new RuleLine(variants.Value[l.VariantId].Kind, variants.Value[l.VariantId].ProductId, l.Quantity, l.UnitPrice, l.Unit != UnitOfMeasure.Piece))];
             var moment = await shopRules.GetMomentAsync(place, order.CreatedAt, ct);
             var outcome = RuleBook.Apply([.. others, rule], lines, moment, currency);
             if (outcome.Applied.Any(a => a.Rule == rule))
