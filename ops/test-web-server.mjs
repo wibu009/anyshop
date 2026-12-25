@@ -51,7 +51,7 @@ const isPlain = (r) => r.status === 200 && r.body.includes('id="root"') && !r.he
 try {
   for (let i = 0; ; i++) {
     if (await get('/').then(() => true, () => false)) break
-    if (i === 50) throw new Error('Caddy did not start.')
+    if (server.exitCode !== null || i === 50) throw new Error('Caddy did not start.')
     await new Promise((done) => setTimeout(done, 200))
   }
 
@@ -86,7 +86,7 @@ try {
   app.close()
   app.closeAllConnections()
   server.kill()
-  await once(server, 'exit')
+  if (server.exitCode === null) await once(server, 'exit')
   rmSync(home, { recursive: true, force: true })
 }
 process.exit(failures ? 1 : 0)
