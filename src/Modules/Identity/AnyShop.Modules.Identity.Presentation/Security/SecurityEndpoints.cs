@@ -8,6 +8,7 @@ using AnyShop.Modules.Identity.Application.Security.ChangeNotificationEmail;
 using AnyShop.Modules.Identity.Application.Security.ChangePayoutAccount;
 using AnyShop.Modules.Identity.Application.Security.ChangeRefundLimit;
 using AnyShop.Modules.Identity.Application.Security.GetSecurity;
+using AnyShop.Modules.Identity.Application.Security.StopShop;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 
@@ -19,6 +20,10 @@ internal sealed class SecurityEndpoints : IEndpoint
     {
         api.MapGet("/security", async (IQueryHandler<GetSecurityQuery, SecurityResponse> handler, CancellationToken ct) =>
             (await handler.HandleAsync(new GetSecurityQuery(), ct)).ToOk());
+        api.MapPost("/security/stop", async (ICommandHandler<StopShopCommand, DateTimeOffset> handler, CancellationToken ct) =>
+            (await handler.HandleAsync(new StopShopCommand(), ct)).ToNoContent());
+        api.MapPost("/security/resume", async (ICommandHandler<ResumeShopCommand, bool> handler, CancellationToken ct) =>
+            (await handler.HandleAsync(new ResumeShopCommand(), ct)).ToNoContent());
         api.MapPut("/security/daily-refund-limit", async (
             ChangeRefundLimitCommand command, ICommandHandler<ChangeRefundLimitCommand, ChangeOutcome> handler, CancellationToken ct) =>
             (await handler.HandleAsync(command, ct)).ToOk());

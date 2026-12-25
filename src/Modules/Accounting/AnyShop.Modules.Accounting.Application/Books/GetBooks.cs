@@ -48,6 +48,7 @@ public sealed record LateChange(string Name, decimal Then, decimal Now);
 
 /// <summary>The same as a file for a spreadsheet, with every row.</summary>
 [Requires(Permission.KeepBooks)]
+[PausedInEmergency]
 public sealed record DownloadBooksCommand(string? Pack, DateOnly? From, DateOnly? To) : ICommand<BookFile>;
 
 public sealed record BookFile(string Name, byte[] Content);

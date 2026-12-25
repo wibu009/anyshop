@@ -1,3 +1,4 @@
+using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Data;
 using AnyShop.Common.Domain;
 using AnyShop.Modules.Identity.Application.Abstractions;
@@ -12,10 +13,15 @@ namespace AnyShop.Modules.Identity.Application.Security;
 
 internal sealed partial class SecurityWorker(
     ISecurityRepository security, ISessionRepository sessions, INotificationQueue queue, SensitiveChanges changes, SecurityMessages messages, IMessageChannel channel,
-    IAuditLog audit, IUnitOfWork unitOfWork, SecurityLinks links, AuditCopier copier, TimeProvider clock, ILogger<SecurityWorker> logger) : ISecurityWorker
+    IAuditLog audit, IUnitOfWork unitOfWork, SecurityLinks links, AuditCopier copier, IEmergency emergency, UnusualWork unusual, TimeProvider clock, ILogger<SecurityWorker> logger) : ISecurityWorker
 {
     public async Task ApplyDueChangesAsync(CancellationToken ct)
     {
+        if (await emergency.IsStoppedAsync(ct))
+        {
+            return;
+        }
+
         foreach (var id in await security.GetDueChangeIdsAsync(clock.GetUtcNow(), ct))
         {
             await unitOfWork.InTransactionAsync<bool>("account-security", async () =>
@@ -36,6 +42,8 @@ internal sealed partial class SecurityWorker(
     }
 
     public Task<bool> CopyAuditLogAsync(CancellationToken ct) => copier.SendNextAsync(ct);
+
+    public Task LookForUnusualAsync(CancellationToken ct) => unusual.LookAsync(ct);
 
     public Task ForgetOldSessionsAsync(CancellationToken ct) => sessions.ForgetAsync(clock.GetUtcNow() - Session.Remembered, ct);
 

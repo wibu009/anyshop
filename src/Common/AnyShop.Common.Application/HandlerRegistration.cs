@@ -70,7 +70,7 @@ public static class HandlerRegistration
             }
 
             handler = new AccessBehavior.Command<TCommand, TResponse>(
-                handler, provider.GetRequiredService<ICurrentAccess>(), provider.GetRequiredService<TimeProvider>());
+                handler, provider.GetRequiredService<ICurrentAccess>(), provider.GetRequiredService<IEmergency>(), provider.GetRequiredService<TimeProvider>());
 
             return new LoggingBehavior<TCommand, TResponse>(
                 handler, provider.GetRequiredService<ILogger<LoggingBehavior<TCommand, TResponse>>>());

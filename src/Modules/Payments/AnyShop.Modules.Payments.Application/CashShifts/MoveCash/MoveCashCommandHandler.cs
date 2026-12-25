@@ -10,7 +10,7 @@ using AnyShop.Modules.Payments.Domain.CashShifts;
 namespace AnyShop.Modules.Payments.Application.CashShifts.MoveCash;
 
 internal sealed class MoveCashCommandHandler(
-    ICashShiftRepository shifts, ICurrentAccess access, ICurrentActor currentActor, IAuditLog audit, Currency currency, TimeProvider clock)
+    ICashShiftRepository shifts, IEmergency emergency, ICurrentAccess access, ICurrentActor currentActor, IAuditLog audit, Currency currency, TimeProvider clock)
     : ICommandHandler<MoveCashCommand, SaveOutcome>
 {
     public async Task<Result<SaveOutcome>> HandleAsync(MoveCashCommand command, CancellationToken ct)
@@ -31,6 +31,12 @@ internal sealed class MoveCashCommandHandler(
         if (await shifts.FindMovementAsync(command.Id, ct) is { } existing)
         {
             return RequestFingerprint.Compare(existing.Fingerprint, fingerprint);
+        }
+
+        if (command.Kind == CashMovementKind.Removed && await emergency.IsStoppedAsync(ct))
+        {
+            // Change for the customers can still go in.
+            return AccessErrors.Stopped;
         }
 
         if (await shifts.LockAsync(command.CashShiftId, ct) is not { } shift || !access.Get().CanUse(shift.LocationId))

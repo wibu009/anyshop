@@ -1,7 +1,7 @@
 import { DifferenceList, ProblemList } from '../difference-list'
 import type { Version } from '../types'
+import { useSensitiveAction } from '../../account/use-sensitive-action'
 import { api } from '../../../shared/api/client'
-import { useAction } from '../../../shared/hooks/use-action'
 import { useLoad } from '../../../shared/hooks/use-load'
 import { formatTime } from '../../../shared/lib/format'
 import { ActorName } from '../../../shared/ui/actor-name'
@@ -10,7 +10,7 @@ import { t } from '../../../shared/i18n/t'
 
 export function VersionPage({ number }: { number: string }) {
   const { data: version, error } = useLoad<Version>(`/configuration/versions/${number}`)
-  const { busy, error: actionError, run } = useAction()
+  const { busy, error: actionError, run, dialog } = useSensitiveAction()
   if (!version) return <ErrorBox error={error} />
 
   const { currentVersion } = version
@@ -48,6 +48,7 @@ export function VersionPage({ number }: { number: string }) {
             </button>
           </p>
           <ErrorBox error={actionError} />
+          {dialog}
         </>
       )}
     </>

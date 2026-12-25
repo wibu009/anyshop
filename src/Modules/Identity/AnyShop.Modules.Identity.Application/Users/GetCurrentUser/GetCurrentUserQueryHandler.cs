@@ -5,6 +5,7 @@ using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Identity.Domain.Authenticators;
 using AnyShop.Modules.Identity.Domain.Roles;
+using AnyShop.Modules.Identity.Domain.Security;
 using AnyShop.Modules.Identity.Domain.Users;
 using Microsoft.EntityFrameworkCore;
 
@@ -20,6 +21,7 @@ internal sealed class GetCurrentUserQueryHandler(IReadDb db, ICurrentAccess curr
         var app = await db.Query<Authenticator>().SingleOrDefaultAsync(a => a.UserId == user.Id, ct);
         return new UserResponse(user.Id, user.Email, user.Name, user.Type.ToString(), user.IsOwner, role,
             [.. access.Permissions.Select(p => p.ToString())], access.LocationIds, access.HasPasskey, user.MustChangePassword,
-            app is null ? null : new AuthenticatorResponse(app.AddedAt, app.RecoveryCodeHashes.Count), access.MissesSecondStep);
+            app is null ? null : new AuthenticatorResponse(app.AddedAt, app.RecoveryCodeHashes.Count), access.MissesSecondStep,
+            await db.Query<ShopSecurity>().Select(s => s.StoppedAt).SingleOrDefaultAsync(ct));
     }
 }

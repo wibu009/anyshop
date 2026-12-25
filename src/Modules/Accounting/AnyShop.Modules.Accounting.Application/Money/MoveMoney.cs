@@ -22,6 +22,7 @@ namespace AnyShop.Modules.Accounting.Application.Money;
 /// <param name="PaidFrom">Only for suppliers.</param>
 /// <param name="CashShiftId">The drawer, if cash moves.</param>
 [Requires(Permission.KeepBooks, Permission.PaySuppliers)]
+[PausedInEmergency]
 public sealed record MoveMoneyCommand(
     Guid Id, DateOnly? Day, MoneyMoveKind? Kind, decimal? Amount, decimal? Fee = null, PaidFrom? PaidFrom = null, Guid? SupplierId = null, Guid? CashShiftId = null,
     string? Text = null, string? Document = null) : ICommand<SaveOutcome>, ITransactionalCommand
@@ -32,6 +33,7 @@ public sealed record MoveMoneyCommand(
 /// <summary>Writes the opposite of an entry that was a mistake.</summary>
 /// <param name="CashShiftId">An open drawer, if cash has to go back.</param>
 [Requires(Permission.KeepBooks, Permission.PaySuppliers)]
+[PausedInEmergency]
 public sealed record ReverseMoveCommand(Guid Id, Guid MoveId, string? Reason, Guid? CashShiftId = null) : ICommand<SaveOutcome>, ITransactionalCommand
 {
     string ITransactionalCommand.LockKey => BookLock.Key;

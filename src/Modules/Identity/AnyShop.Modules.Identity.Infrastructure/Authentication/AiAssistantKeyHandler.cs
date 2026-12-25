@@ -12,7 +12,7 @@ namespace AnyShop.Modules.Identity.Infrastructure.Authentication;
 
 /// <summary>Accepts <c>Authorization: Bearer &lt;key&gt;</c>. Checks the key on every request, so revoking it works at once.</summary>
 internal sealed class AiAssistantKeyHandler(
-    IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder, IReadDb db, TimeProvider clock)
+    IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder, IReadDb db, IEmergency emergency, TimeProvider clock)
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
     private const string Bearer = "Bearer ";
@@ -23,6 +23,11 @@ internal sealed class AiAssistantKeyHandler(
         if (!header.StartsWith(Bearer, StringComparison.OrdinalIgnoreCase))
         {
             return AuthenticateResult.NoResult();
+        }
+
+        if (await emergency.IsStoppedAsync(Context.RequestAborted))
+        {
+            return AuthenticateResult.Fail("The owner has stopped the shop.");
         }
 
         var hash = AssistantKeys.Hash(header[Bearer.Length..].Trim());

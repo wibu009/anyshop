@@ -20,6 +20,11 @@ internal sealed class GetAuditLogQueryHandler(IReadDb db, IActorNames actorNames
             entries = entries.Where(e => e.Id < before);
         }
 
+        if (query.Account is { } account)
+        {
+            entries = entries.Where(e => e.Actor.Id == account);
+        }
+
         var page = await entries.OrderByDescending(e => e.Id).Take(PageSize)
             .Select(e => new
             {

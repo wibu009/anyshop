@@ -22,7 +22,7 @@ public sealed record SaveCustomerCommand(Guid Id, string? Name, string? Phone, s
     string ITransactionalCommand.LockKey => "customers";
 }
 
-internal sealed class SaveCustomerCommandHandler(ICustomerRepository customers, IReadDb db, ICurrentAccess access, IAuditLog audit, Currency currency, TimeProvider clock) : ICommandHandler<SaveCustomerCommand, Guid>
+internal sealed class SaveCustomerCommandHandler(ICustomerRepository customers, IReadDb db, IEmergency emergency, ICurrentAccess access, IAuditLog audit, Currency currency, TimeProvider clock) : ICommandHandler<SaveCustomerCommand, Guid>
 {
     public async Task<Result<Guid>> HandleAsync(SaveCustomerCommand command, CancellationToken ct)
     {
@@ -60,6 +60,12 @@ internal sealed class SaveCustomerCommandHandler(ICustomerRepository customers, 
         if (!mayManage && (existing is not null || limit > 0 || note is not null))
         {
             return AccessErrors.NotAllowed;
+        }
+
+        if (limit > oldLimit && await emergency.IsStoppedAsync(ct))
+        {
+            // Goods on credit are money that leaves the shop.
+            return AccessErrors.Stopped;
         }
 
         if (await db.Query<Customer>().AnyAsync(c => c.PhoneKey == key && c.RemovedAt == null && c.Id != command.Id, ct))

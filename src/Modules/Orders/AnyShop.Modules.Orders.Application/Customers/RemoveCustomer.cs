@@ -10,6 +10,7 @@ namespace AnyShop.Modules.Orders.Application.Customers;
 /// <summary>Somebody wants to be forgotten. Name, phone number and address go everywhere, and the orders and amounts stay (rule 10.2).</summary>
 [Requires(Permission.ViewContacts)]
 [Confirmed]
+[PausedInEmergency]
 public sealed record RemoveCustomerCommand(Guid CustomerId) : ICommand<Guid>, ITransactionalCommand
 {
     string ITransactionalCommand.LockKey => $"customer:{CustomerId}";

@@ -6,6 +6,7 @@ import { HomePage } from './pages/home-page'
 import { AuthenticatorSection } from '../features/account/authenticator-section'
 import { PasskeySection } from '../features/account/passkey-section'
 import { NewPasswordForm } from '../features/account/new-password-form'
+import { AccountWorkPage } from '../features/account/pages/account-work-page'
 import { AccountPage } from '../features/account/pages/account-page'
 import { BooksPage } from '../features/accounting/pages/books-page'
 import { ExpensesPage } from '../features/accounting/pages/expenses-page'
@@ -140,11 +141,11 @@ function Page({ path, onAccountChanged }: { path: string[]; onAccountChanged: ()
     case 'account':
       return <AccountPage onChanged={onAccountChanged} />
     case 'staff':
-      return <StaffPage />
+      return id ? <AccountWorkPage key={id} id={id} /> : <StaffPage />
     case 'roles':
       return <RolesPage />
     case 'security':
-      return <SecurityPage />
+      return <SecurityPage onAccountChanged={onAccountChanged} />
     case 'audit-log':
       return <AuditLogPage />
     case 'rules':
@@ -427,6 +428,12 @@ export function App() {
               {user.isOwner && user.type === 'Human' && !user.hasPasskey && path[0] === 'home' && (
                 <p className="warning">
                   {t('Your account has only a password, so whoever learns it owns the shop. {link}.', { link: <a href="#/account">{t('Add a passkey')}</a> })}
+                </p>
+              )}
+              {user.stoppedAt && path[0] !== 'security' && (
+                <p className="warning" role="status">
+                  {t('The owner has stopped refunds, prices and settings, because something may be wrong. Selling goes on.')}{' '}
+                  {user.isOwner && user.type === 'Human' && <a href="#/security">{t('What to do now')}</a>}
                 </p>
               )}
               <TillContext value={till}>

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { deviceName } from './device-name'
 import type { Session } from './types'
 import { api } from '../../shared/api/client'
 import { useAction } from '../../shared/hooks/use-action'
@@ -6,11 +7,6 @@ import { useLoad } from '../../shared/hooks/use-load'
 import { formatTime } from '../../shared/lib/format'
 import { ErrorBox } from '../../shared/ui/error-box'
 import { t } from '../../shared/i18n/t'
-
-const nameOf = (device: string) => {
-  const [browser, system] = device.split(' on ')
-  return system ? t('{browser} on {system}', { browser, system }) : device === 'Unknown browser' ? t('Unknown browser') : device
-}
 
 /** Where the account is signed in. Ending a session needs no confirmation, because it has to be quick. */
 export function DevicesSection() {
@@ -36,7 +32,7 @@ export function DevicesSection() {
           <tbody>
             {sessions.data?.map((s) => (
               <tr key={s.id}>
-                <td>{nameOf(s.device)}</td>
+                <td>{deviceName(s.device)}</td>
                 <td>{s.address}</td>
                 <td>{formatTime(s.createdAt)}</td>
                 <td>{s.isCurrent ? t('This device') : formatTime(s.lastUsedAt)}</td>
@@ -45,7 +41,7 @@ export function DevicesSection() {
                     <button
                       type="button"
                       className="secondary"
-                      aria-label={t('Sign out on {device}', { device: nameOf(s.device) })}
+                      aria-label={t('Sign out on {device}', { device: deviceName(s.device) })}
                       disabled={busy}
                       onClick={() =>
                         void run(async () => {

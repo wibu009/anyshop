@@ -15,7 +15,12 @@ internal static class AccessBehavior
             ?? throw new InvalidOperationException($"{typeof(TRequest).Name} does not say who may use it. Add an access attribute.");
 
         public static readonly ConfirmedAttribute? Confirmed = typeof(TRequest).GetCustomAttribute<ConfirmedAttribute>();
+
+        public static readonly PausedInEmergencyAttribute? Pause = typeof(TRequest).GetCustomAttribute<PausedInEmergencyAttribute>();
     }
+
+    private static Error? CheckAccess<TRequest>(ICurrentAccess currentAccess) =>
+        Rules<TRequest>.Access is PublicAttribute ? null : Rules<TRequest>.Access.Check(currentAccess.Get());
 
     private static Error? Check<TRequest>(ICurrentAccess currentAccess, TimeProvider clock)
     {
@@ -29,11 +34,15 @@ internal static class AccessBehavior
     }
 
     internal sealed class Command<TCommand, TResponse>(
-        ICommandHandler<TCommand, TResponse> inner, ICurrentAccess access, TimeProvider clock) : ICommandHandler<TCommand, TResponse>
+        ICommandHandler<TCommand, TResponse> inner, ICurrentAccess access, IEmergency emergency, TimeProvider clock) : ICommandHandler<TCommand, TResponse>
         where TCommand : ICommand<TResponse>
     {
         public async Task<Result<TResponse>> HandleAsync(TCommand command, CancellationToken ct) =>
-            Check<TCommand>(access, clock) is { } error ? error : await inner.HandleAsync(command, ct);
+            // The emergency comes first: nobody should confirm a change that is refused anyway.
+            CheckAccess<TCommand>(access) is { } refused ? refused
+            : Rules<TCommand>.Pause is { } pause && await emergency.IsStoppedAsync(ct) && pause.Check(access.Get(), clock.GetUtcNow()) is { } paused ? paused
+            : Check<TCommand>(access, clock) is { } error ? error
+            : await inner.HandleAsync(command, ct);
     }
 
     internal sealed class Query<TQuery, TResponse>(

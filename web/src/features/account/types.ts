@@ -36,6 +36,8 @@ export interface User {
   authenticator: { addedAt: string; recoveryCodesLeft: number } | null
   /** The role asks for a passkey or an authenticator app, and there is none yet. */
   mustAddSecondStep: boolean
+  /** Since when refunds and settings wait, because the owner stopped the shop. */
+  stoppedAt: string | null
 }
 
 export interface Session {
@@ -145,4 +147,14 @@ export interface Security {
   messages: { id: string; subject: string; body: string; createdAt: string; sentAt: string | null }[]
   /** null if the audit log is only in the shop. */
   auditCopy: { host: string; sentAt: string | null; failingSince: string | null } | null
+}
+
+/** What one account did in some days. */
+export interface AccountWork {
+  id: string
+  name: string
+  email: string
+  isDisabled: boolean
+  figures: { name: string; count: number; amount: Decimal | null }[]
+  sessions: { id: string; device: string; address: string | null; createdAt: string; lastUsedAt: string; isOpen: boolean }[]
 }

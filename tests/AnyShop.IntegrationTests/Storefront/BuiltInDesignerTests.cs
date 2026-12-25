@@ -189,6 +189,33 @@ public sealed class BuiltInDesignerTests : IAsyncLifetime
     }
 
     /// <summary>The provider thinks for minutes. Nobody waits for that after a cancel.</summary>
+    /// <summary>A thief may have written the wish, and every question costs money. When the shop goes on, the wish is still there.</summary>
+    [Fact]
+    public async Task While_the_owner_has_stopped_the_shop_no_AI_works_and_no_wish_is_lost()
+    {
+        _ai.Next(Text("yes"));
+        await SetUpAsync("OpenAi", null);
+        var draft = await WishAsync();
+        _ai.Requests.Clear();
+        _ai.Next(Call("read_design", new { }), Call("finish", new { answer = "Done." }));
+        _ai.During = async now =>
+        {
+            if (now == 1)
+            {
+                Assert.Equal(HttpStatusCode.NoContent, (await _shop.Owner.SendAsync(HttpMethod.Post, "/api/security/stop")).Status);
+            }
+        };
+        Assert.True(await WorkAsync());
+        var asked = _ai.Requests.Count;
+        Assert.False(await WorkAsync());
+        Assert.Equal((asked, "Waiting"), (_ai.Requests.Count, (await ActivityAsync(draft)).Wishes.Single().Status));
+
+        await _shop.Owner.ConfirmAsync();
+        Assert.Equal(HttpStatusCode.NoContent, (await _shop.Owner.SendAsync(HttpMethod.Post, "/api/security/resume")).Status);
+        Assert.True(await WorkAsync());
+        Assert.Equal("Done.", (await ActivityAsync(draft)).Wishes.Single().Answer);
+    }
+
     [Fact]
     public async Task Cancelling_also_ends_an_answer_that_is_on_its_way()
     {

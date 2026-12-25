@@ -1,3 +1,4 @@
+using AnyShop.Common.Application.Access;
 using AnyShop.Modules.Identity.Application.Security;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,6 +12,7 @@ internal sealed partial class SecurityWorkerService(IServiceScopeFactory scopes,
 {
     private static readonly TimeSpan Pause = TimeSpan.FromSeconds(5);
 
+    private static readonly TimeSpan BetweenLooks = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan BetweenCleanings = TimeSpan.FromHours(1);
 
     protected override Task ExecuteAsync(CancellationToken stoppingToken) => Task.WhenAll(
@@ -20,6 +22,9 @@ internal sealed partial class SecurityWorkerService(IServiceScopeFactory scopes,
             await TryAsync(SendMessagesAsync, stoppingToken);
             await TryAsync(ApplyChangesAsync, stoppingToken);
         }, stoppingToken),
+        // On its own, because a slow mail server must not keep this server from knowing that the shop is stopped.
+        RepeatAsync(Pause, () => TryAsync(LookAtEmergencyAsync, stoppingToken), stoppingToken),
+        RepeatAsync(BetweenLooks, () => TryAsync(LookForUnusualAsync, stoppingToken), stoppingToken),
         RepeatAsync(BetweenCleanings, () => TryAsync(ForgetOldSessionsAsync, stoppingToken), stoppingToken));
 
     private static async Task RepeatAsync(TimeSpan pause, Func<Task> work, CancellationToken ct)
@@ -65,6 +70,18 @@ internal sealed partial class SecurityWorkerService(IServiceScopeFactory scopes,
     {
         await using var scope = scopes.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<ISecurityWorker>().ForgetOldSessionsAsync(ct);
+    }
+
+    private async Task LookAtEmergencyAsync(CancellationToken ct)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<IEmergency>().IsStoppedAsync(ct);
+    }
+
+    private async Task LookForUnusualAsync(CancellationToken ct)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<ISecurityWorker>().LookForUnusualAsync(ct);
     }
 
     private async Task SendMessagesAsync(CancellationToken ct)

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { EmergencyStop } from '../emergency-stop'
 import { OutcomeNotice } from '../outcome-notice'
 import { PayoutForm } from '../payout-form'
 import type { ChangeOutcome, Security } from '../types'
@@ -14,7 +15,7 @@ import { MoneyInput } from '../../../shared/ui/money-input'
 import { t } from '../../../shared/i18n/t'
 import { say } from '../../../shared/i18n/say'
 
-export function SecurityPage() {
+export function SecurityPage({ onAccountChanged }: { onAccountChanged: () => Promise<void> }) {
   const user = useUser()
   const { data: security, error: loadError, reload } = useLoad<Security>('/security')
   const { busy, error, run, dialog } = useSensitiveAction()
@@ -38,6 +39,8 @@ export function SecurityPage() {
   return (
     <>
       <h1>{t('Security')}</h1>
+      <EmergencyStop onChanged={async () => void (await Promise.all([onAccountChanged(), reload()]))} />
+      <h2>{t('Settings that a thief would change')}</h2>
       <p className="muted">
         {t('These settings are what a thief would change first. A change needs your passkey, and once the shop has made its first sale, it waits 24 hours from the moment you get the message about it. A link in the message stops the change, even if you cannot sign in any more.')}
       </p>
@@ -130,6 +133,10 @@ export function SecurityPage() {
         error={error}
         onSave={(account) => change('/security/payout-account', account)}
       />
+
+      <p>
+        <a href={`#/staff/${user.id}`}>{t('What your own account did')}</a>
+      </p>
 
       <h2>{t('Copy of the audit log')}</h2>
       {security.auditCopy ? (

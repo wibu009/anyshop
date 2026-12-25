@@ -18,6 +18,7 @@ namespace AnyShop.Modules.Accounting.Application.Expenses;
 /// <param name="Total">With tax.</param>
 /// <param name="CashShiftId">Takes the cash out of this drawer now. Without it, somebody did that already.</param>
 [Requires(Permission.KeepBooks)]
+[PausedInEmergency]
 public sealed record WriteExpenseCommand(
     Guid Id, DateOnly? Day, ExpenseKind? Kind, string? Text, string? Partner, string? Document, decimal? Total, decimal? TaxRate, PaidFrom? PaidFrom, Guid? CashShiftId = null) : ICommand<SaveOutcome>, ITransactionalCommand
 {
@@ -26,6 +27,7 @@ public sealed record WriteExpenseCommand(
 
 /// <summary>Writes the opposite of an expense that was a mistake.</summary>
 [Requires(Permission.KeepBooks)]
+[PausedInEmergency]
 public sealed record ReverseExpenseCommand(Guid Id, Guid ExpenseId, string? Reason, Guid? CashShiftId = null) : ICommand<SaveOutcome>, ITransactionalCommand
 {
     string ITransactionalCommand.LockKey => BookLock.Key;

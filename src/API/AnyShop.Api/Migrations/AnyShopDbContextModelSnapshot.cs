@@ -1305,6 +1305,10 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("text")
                         .HasColumnName("payout_holder");
 
+                    b.Property<DateTimeOffset?>("StoppedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("stopped_at");
+
                     b.HasKey("Id")
                         .HasName("pk_shop_security");
 

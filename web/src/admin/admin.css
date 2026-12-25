@@ -82,6 +82,9 @@ main.alone.wide { max-width: 40rem; margin-top: 8vh; }
 main.alone .card { padding: 1.5rem; }
 main.alone .card button { width: 100%; margin-top: .25rem; }
 
+/* A few periods to choose from */
+.choices { display: flex; flex-wrap: wrap; gap: .5rem; max-width: none; }
+
 /* The second step */
 .scan { display: block; width: 13rem; max-width: 100%; border-radius: var(--round); }
 .setup-key { overflow-wrap: anywhere; }
@@ -119,6 +122,8 @@ button, .button { display: inline-flex; align-items: center; justify-content: ce
 button:hover:not(:disabled), .button:hover { background: color-mix(in oklab, var(--accent) 84%, var(--on-accent)); }
 button.secondary, .button.secondary { background: var(--surface); color: var(--ink); border-color: var(--edge); }
 button.secondary:hover:not(:disabled) { background: var(--sunk); }
+button.danger { background: var(--bad); border-color: var(--bad); color: var(--surface); }
+button.danger:hover:not(:disabled) { background: color-mix(in oklab, var(--bad) 84%, var(--ink)); }
 button.plain { background: none; border-color: transparent; color: var(--accent); padding-inline: .5rem; }
 button.plain:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 8%, transparent); }
 button:disabled { opacity: .5; cursor: default; }
@@ -128,7 +133,7 @@ button:disabled { opacity: .5; cursor: default; }
 .success { background: var(--good-back); color: var(--good); }
 :is(.error, .warning, .success) a { color: inherit; }
 .error ul { margin: 0; padding-left: 1.2rem; }
-.warning p:first-child { margin-top: 0; }
+.warning > :is(p, h2):first-child { margin-top: 0; }
 .total { font-size: 1.25rem; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -.015em; }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: .4rem 1.5rem; }
 dt { color: var(--soft); }

@@ -56,6 +56,15 @@ public sealed class PendingChange
         }
     }
 
+    /// <summary>After an emergency, the owner gets the whole time once more to find what a thief asked for.</summary>
+    public void WaitAgain(DateTimeOffset now)
+    {
+        if (Status == ChangeStatus.Waiting && EffectiveAt < now + Delay)
+        {
+            EffectiveAt = now + Delay;
+        }
+    }
+
     public void Apply(DateTimeOffset now) => Close(ChangeStatus.Applied, now);
 
     public Result Cancel(DateTimeOffset now)

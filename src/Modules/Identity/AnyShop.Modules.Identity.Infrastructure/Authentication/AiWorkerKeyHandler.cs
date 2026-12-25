@@ -17,7 +17,7 @@ namespace AnyShop.Modules.Identity.Infrastructure.Authentication;
 /// key is right.
 /// </summary>
 internal sealed class AiWorkerKeyHandler(
-    IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder, IReadDb db, IWorkerGate gate)
+    IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder, IReadDb db, IEmergency emergency, IWorkerGate gate)
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
     private const string Bearer = "Bearer ";
@@ -28,6 +28,11 @@ internal sealed class AiWorkerKeyHandler(
         if (!header.StartsWith(Bearer, StringComparison.OrdinalIgnoreCase))
         {
             return AuthenticateResult.NoResult();
+        }
+
+        if (await emergency.IsStoppedAsync(Context.RequestAborted))
+        {
+            return AuthenticateResult.Fail("The owner has stopped the shop.");
         }
 
         var hash = AssistantKeys.Hash(header[Bearer.Length..].Trim());

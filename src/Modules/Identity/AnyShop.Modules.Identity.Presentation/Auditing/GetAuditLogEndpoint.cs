@@ -11,6 +11,6 @@ internal sealed class GetAuditLogEndpoint : IEndpoint
 {
     public void Map(IEndpointRouteBuilder api) =>
         api.MapGet("/audit-log", async (
-            long? before, IQueryHandler<GetAuditLogQuery, IReadOnlyList<AuditEntryResponse>> handler, CancellationToken ct) =>
-            (await handler.HandleAsync(new GetAuditLogQuery(before), ct)).ToOk());
+            long? before, Guid? account, IQueryHandler<GetAuditLogQuery, IReadOnlyList<AuditEntryResponse>> handler, CancellationToken ct) =>
+            (await handler.HandleAsync(new GetAuditLogQuery(before, account), ct)).ToOk());
 }

@@ -3,6 +3,7 @@ import { OptionFields } from '../option-fields'
 import { ShopWindowForm } from '../shop-window-form'
 import type { Variant } from '../types'
 import { useCatalog, type CatalogItem } from '../use-catalog'
+import { useSensitiveAction } from '../../account/use-sensitive-action'
 import { can, useUser } from '../../account/user-context'
 import { PieceList } from '../../inventory/piece-list'
 import { api } from '../../../shared/api/client'
@@ -19,7 +20,8 @@ function VariantRow({ item, onSaved }: { item: CatalogItem; onSaved: () => Promi
   const [price, setPrice] = useState('')
   const [barcode, setBarcode] = useState('')
   const canEdit = can(useUser(), 'ManageProducts')
-  const { busy, error, run } = useAction()
+  // While the shop is stopped, the owner proves that it is them, and can still put a price right.
+  const { busy, error, run, dialog } = useSensitiveAction()
   // What the fields showed at first. Only a field that a person changed is sent, so an old page never undoes the
   // work of someone else.
   const [shown, setShown] = useState({ price: '', barcode: '', weight: '' })
@@ -56,6 +58,7 @@ function VariantRow({ item, onSaved }: { item: CatalogItem; onSaved: () => Promi
         {Object.values(item.options).join(', ') || '—'}
         {item.isArchived && <div className="muted">{t('Archived: sold out, not bought in')}</div>}
         <ErrorBox error={error} />
+        {dialog}
       </td>
       <td>{item.sku}</td>
       <td>

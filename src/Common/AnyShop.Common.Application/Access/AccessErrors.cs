@@ -14,6 +14,9 @@ public static class AccessErrors
     public static readonly Error ConfirmationNeeded = new(
         "confirmation_needed", "Confirm first that it is you.", ErrorType.Forbidden);
 
+    public static readonly Error Stopped = Error.Conflict(
+        "shop_stopped", "The owner has stopped refunds, prices and settings, because something may be wrong. Selling goes on.");
+
     public static readonly Error PasskeyMissing = new(
         "passkey_missing", "This change needs a passkey. Add one to your account first.", ErrorType.Forbidden);
 }

@@ -159,7 +159,9 @@ export function StaffPage() {
           <tbody>
             {staff.data?.map((s) => (
               <tr key={s.id}>
-                <td>{s.name}</td>
+                <td>
+                  <a href={`#/staff/${s.id}`} title={t('What {name} did', { name: s.name })}>{s.name}</a>
+                </td>
                 <td>{s.email}</td>
                 <td>{roles.data?.roles.find((r) => r.id === s.roleId)?.name}</td>
                 <td>
