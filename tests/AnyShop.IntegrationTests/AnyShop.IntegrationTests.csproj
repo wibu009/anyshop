@@ -13,6 +13,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/API/AnyShop.Api/AnyShop.Api.csproj" />
+    <ProjectReference Include="../AnyShop.CarrierSimulator/AnyShop.CarrierSimulator.csproj" />
     <ProjectReference Include="../AnyShop.VnpaySimulator/AnyShop.VnpaySimulator.csproj" />
   </ItemGroup>
 </Project>

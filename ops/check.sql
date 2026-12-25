@@ -82,13 +82,19 @@ BEGIN
             WHERE s.expected <> (SELECT coalesce(sum(p.amount), 0) FROM delivery_settlement_payments x JOIN payments p ON p.id = x.payment_id
                 WHERE x.settlement_id = s.id)
         UNION ALL
+        SELECT 'orders that wait for a carrier without a pick-up, or the other way round', count(*) FROM orders o
+            WHERE o.is_booked <> EXISTS (SELECT 1 FROM carrier_bookings b WHERE b.order_id = o.id AND b.status IN ('Waiting', 'Booked', 'Cancelling'))
+        UNION ALL
+        SELECT 'pick-ups that do not match their shipment', count(*) FROM carrier_bookings b LEFT JOIN shipments s ON s.id = b.shipment_id
+            WHERE (b.status = 'Gone') <> (b.shipment_id IS NOT NULL) OR s.order_id <> b.order_id OR s.to_collect <> b.to_collect
+        UNION ALL
         SELECT 'offline sales that are recorded without an order', count(*) FROM offline_sales s
             WHERE (s.status = 'Recorded') <> EXISTS (SELECT 1 FROM orders o WHERE o.id = s.id)
         UNION ALL
-        SELECT 'missing locks on records that stay', 12 - count(*) FROM pg_trigger
+        SELECT 'missing locks on records that stay', 13 - count(*) FROM pg_trigger
             WHERE tgname = 'no_delete' AND tgenabled = 'O' AND tgrelid::regclass::text IN (
                 'orders', 'stock_reservations', 'refund_requests', 'shipments', 'order_contacts',
-                'gateway_setups', 'gateway_payments', 'gateway_refunds', 'offline_tills', 'offline_sales', 'stock_transfers', 'delivery_steps')
+                'gateway_setups', 'gateway_payments', 'gateway_refunds', 'offline_tills', 'offline_sales', 'stock_transfers', 'delivery_steps', 'carrier_bookings')
         UNION ALL
         SELECT 'missing locks on finished records', 15 - count(*) FROM pg_trigger
             WHERE tgname = 'append_only' AND tgenabled = 'O' AND tgrelid::regclass::text IN (

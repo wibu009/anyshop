@@ -1,3 +1,4 @@
+using AnyShop.Common.Application.Outbox;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -197,6 +198,16 @@ public sealed class Shop : IAsyncLifetime
         await using (var scope = Factory.Services.CreateAsyncScope())
         {
             await scope.ServiceProvider.GetRequiredService<ISecurityWorker>().ApplyDueChangesAsync(CancellationToken.None);
+        }
+    }
+
+    /// <summary>Does the calls to the outside that are due.</summary>
+    public async Task RunOutboxAsync()
+    {
+        for (var hasMore = true; hasMore;)
+        {
+            await using var scope = Factory.Services.CreateAsyncScope();
+            hasMore = await scope.ServiceProvider.GetRequiredService<IOutboxProcessor>().ProcessNextAsync(CancellationToken.None);
         }
     }
 

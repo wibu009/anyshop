@@ -1,6 +1,7 @@
 using AnyShop.Common.Presentation.Endpoints;
 using AnyShop.Modules.Orders.Application;
 using AnyShop.Modules.Orders.Application.Online;
+using AnyShop.Modules.Orders.Application.Online.Carriers;
 using AnyShop.Modules.Orders.Domain.Customers;
 using AnyShop.Modules.Orders.Domain.Offline;
 using AnyShop.Modules.Orders.Domain.Online;
@@ -9,6 +10,7 @@ using AnyShop.Modules.Orders.Domain.Returns;
 using AnyShop.Modules.Orders.Infrastructure.Customers;
 using AnyShop.Modules.Orders.Infrastructure.Offline;
 using AnyShop.Modules.Orders.Infrastructure.Online;
+using AnyShop.Modules.Orders.Infrastructure.Online.Carriers;
 using AnyShop.Modules.Orders.Infrastructure.Orders;
 using AnyShop.Modules.Orders.Infrastructure.Returns;
 using AnyShop.Modules.Orders.Presentation.Online;
@@ -18,8 +20,17 @@ namespace AnyShop.Modules.Orders.Infrastructure;
 
 public static class OrdersModule
 {
-    public static IServiceCollection AddOrdersModule(this IServiceCollection services, Uri webUrl) =>
-        services
+    public static IServiceCollection AddOrdersModule(this IServiceCollection services, Uri webUrl, CarrierOptions carriers)
+    {
+        services.AddHttpClient<CarrierHttp>(http => (http.Timeout, http.MaxResponseContentBufferSize) = (TimeSpan.FromSeconds(20), CarrierHttp.MostBytes))
+            // An address that is not in the configuration of the server is never called, also not by a redirect.
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
+        return services
+            .AddSingleton(carriers)
+            .AddSingleton(new CarrierRules(carriers.Simulator is not null))
+            .AddSingleton<GhnPlaces>()
+            .AddScoped<ICarrier, GhnCarrier>()
+            .AddScoped<ICarrier, GhtkCarrier>()
             .AddSingleton(new WebLinks(webUrl))
             .AddOrdersApplication()
             .AddEndpoints(Presentation.AssemblyReference.Assembly)
@@ -30,4 +41,5 @@ public static class OrdersModule
             .AddScoped<IOfflineRepository, OfflineRepository>()
             .AddScoped(typeof(Answer<>))
             .AddHostedService<OrderWorkerService>();
+    }
 }

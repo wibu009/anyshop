@@ -5,6 +5,7 @@ using AnyShop.Modules.Configuration.Contracts;
 using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Inventory.Contracts;
 using AnyShop.Modules.Orders.Application.CounterSales;
+using AnyShop.Modules.Orders.Application.Online.Carriers;
 using AnyShop.Modules.Orders.Application.Rules;
 using AnyShop.Modules.Orders.Domain.Online;
 using AnyShop.Modules.Orders.Domain.Orders;
@@ -73,17 +74,14 @@ internal sealed class OnlineSeller(IInventory inventory, ShopRules rules, ISetti
         return lines.IsSuccess ? new PricedSale(lines.Value, outcome) : lines.Error;
     }
 
-    public async Task<decimal> GetDeliveryFeeAsync(DeliveryMethod? delivery, PricedSale sale, CancellationToken ct)
-    {
-        if (sale.Rules.HasFreeDelivery)
-        {
-            return 0;
-        }
+    /// <summary>Wherever it goes.</summary>
+    public async Task<bool> IsDeliveryFreeAsync(PricedSale sale, CancellationToken ct) =>
+        sale.Rules.HasFreeDelivery || (await settings.GetAsync(WebShop.FreeDeliveryFrom, ct) is > 0 and var freeFrom && sale.Lines.Sum(l => l.LineTotal) >= freeFrom);
 
-        var goodsTotal = sale.Lines.Sum(l => l.LineTotal);
-        var freeFrom = await settings.GetAsync(WebShop.FreeDeliveryFrom, ct);
-        return delivery != DeliveryMethod.Delivery || (freeFrom > 0 && goodsTotal >= freeFrom) ? 0 : await settings.GetAsync(WebShop.DeliveryFee, ct);
-    }
+    /// <param name="quote">What a carrier asks for it, if the shop is connected to one.</param>
+    public async Task<decimal> GetDeliveryFeeAsync(DeliveryMethod? delivery, PricedSale sale, DeliveryQuote? quote, CancellationToken ct) =>
+        delivery != DeliveryMethod.Delivery || await IsDeliveryFreeAsync(sale, ct) ? 0
+            : quote is not null && await settings.GetAsync(WebShop.CarrierFee, ct) ? quote.Fee : await settings.GetAsync(WebShop.DeliveryFee, ct);
 
     public async Task<IReadOnlyList<DeliveryMethod>> GetDeliveryMethodsAsync(CancellationToken ct) =>
     [

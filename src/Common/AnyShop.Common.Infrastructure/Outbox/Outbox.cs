@@ -13,6 +13,13 @@ internal sealed class Outbox(AnyShopDbContext db, TimeProvider clock) : IOutbox
         {
             Id = Guid.CreateVersion7(), Kind = kind, SubjectId = subjectId, CreatedAt = clock.GetUtcNow(), NextAttemptAt = notBefore ?? clock.GetUtcNow(),
         });
+
+    public Task WakeAsync(string kind, Guid subjectId, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
+        return db.Set<OutboxMessage>().Where(m => m.Kind == kind && m.SubjectId == subjectId && m.DoneAt == null && m.NextAttemptAt > now)
+            .ExecuteUpdateAsync(update => update.SetProperty(m => m.NextAttemptAt, now).SetProperty(m => m.Attempts, 0), ct);
+    }
 }
 
 /// <summary>
@@ -55,7 +62,8 @@ internal sealed partial class OutboxProcessor(AnyShopDbContext db, IServiceScope
         }
 
         var finished = clock.GetUtcNow();
-        await db.Set<OutboxMessage>().Where(m => m.Id == message.Id).ExecuteUpdateAsync(update => update
+        // If somebody woke it up in the meantime, there is news that this attempt may have missed. Then it runs again.
+        await db.Set<OutboxMessage>().Where(m => m.Id == message.Id && m.NextAttemptAt == message.NextAttemptAt).ExecuteUpdateAsync(update => update
             .SetProperty(m => m.DoneAt, pause == null ? finished : null)
             .SetProperty(m => m.NextAttemptAt, finished + (pause ?? TimeSpan.Zero))
             .SetProperty(m => m.LastError, error), ct);

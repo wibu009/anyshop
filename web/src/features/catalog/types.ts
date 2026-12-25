@@ -49,6 +49,8 @@ export interface Variant {
   averageCost: Decimal | null
   options: Record<string, string>
   barcode: string | null
+  /** Grams of one piece with its box, for the fee of a carrier. */
+  weight: number | null
   isArchived: boolean
 }
 

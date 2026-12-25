@@ -11,6 +11,9 @@ public static class OnlineOrderErrors
 
     public static readonly Error Closed = Error.Conflict("order_closed", "This order is already finished or cancelled.");
 
+    public static readonly Error IsBooked = Error.Conflict(
+        "carrier_booked", "A carrier comes for these goods. Cancel the pick-up first, so nobody waits for a parcel that does not exist.");
+
     public static readonly Error NotPaid = Error.Conflict(
         "not_paid", "The customer chose to pay in advance, and the money is not complete yet. Record the payment first.");
 

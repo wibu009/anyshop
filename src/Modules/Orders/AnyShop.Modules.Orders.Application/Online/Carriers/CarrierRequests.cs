@@ -6,11 +6,13 @@ using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Data;
 using AnyShop.Common.Application.Idempotency;
 using AnyShop.Common.Application.Messaging;
+using AnyShop.Common.Application.Outbox;
 using AnyShop.Common.Application.Secrets;
 using AnyShop.Common.Application;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Common.Domain;
 using AnyShop.Modules.Identity.Contracts;
+using AnyShop.Modules.Orders.Application.Online.Carriers.Bookings;
 using AnyShop.Modules.Orders.Application.Online.ReportDelivery;
 using AnyShop.Modules.Orders.Application.Online.SendOrder;
 using AnyShop.Modules.Orders.Domain.Online;
@@ -24,7 +26,11 @@ namespace AnyShop.Modules.Orders.Application.Online.Carriers;
 public sealed record GetCarriersQuery : IQuery<IReadOnlyList<CarrierResponse>>;
 
 /// <param name="CanRead">False if the key of the server changed. Then no message counts until somebody connects the carrier again.</param>
-public sealed record CarrierResponse(Guid Id, string Name, DateTimeOffset CreatedAt, DateTimeOffset? LastMessageAt, bool CanRead);
+/// <param name="Provider">Empty for a carrier that only reports by itself.</param>
+/// <param name="Problem">Why it does not talk to the shop any more.</param>
+/// <param name="PickUp">Where the carrier fetches the goods.</param>
+public sealed record CarrierResponse(
+    Guid Id, string Name, DateTimeOffset CreatedAt, DateTimeOffset? LastMessageAt, bool CanRead, string? Provider, string? Environment, string? PickUp, bool IsForCheckout, string? Problem);
 
 /// <param name="Id">Chosen by the client. It is a part of the address where the carrier sends its messages.</param>
 /// <param name="Name">The same as on the shipments.</param>
@@ -37,9 +43,10 @@ public sealed record AddCarrierCommand(Guid Id, string? Name, string? Secret) : 
 }
 
 /// <summary>Its messages do not count any more. Shipments stay as they are.</summary>
+/// <param name="EvenWithParcels">Nobody follows the parcels any more that are still with this carrier.</param>
 [OwnerOnly]
 [Confirmed]
-public sealed record RemoveCarrierCommand(Guid Id) : ICommand<Guid>, ITransactionalCommand
+public sealed record RemoveCarrierCommand(Guid Id, bool EvenWithParcels = false) : ICommand<Guid>, ITransactionalCommand
 {
     string ITransactionalCommand.LockKey => "carriers";
 }
@@ -62,18 +69,17 @@ internal sealed class GetCarriersQueryHandler(IReadDb db, ISecretBox secrets) : 
 {
     public async Task<Result<IReadOnlyList<CarrierResponse>>> HandleAsync(GetCarriersQuery query, CancellationToken ct) =>
         (await db.Query<CarrierLink>().Where(c => c.RemovedAt == null).OrderBy(c => c.Name).ToListAsync(ct))
-            .ConvertAll(c => new CarrierResponse(c.Id, c.Name, c.CreatedAt, c.LastMessageAt, secrets.Open(CarrierSecrets.PurposeOf(c.Id), c.Secret) is not null));
+            .ConvertAll(c => new CarrierResponse(c.Id, c.Name, c.CreatedAt, c.LastMessageAt, secrets.Open(CarrierSecrets.PurposeOf(c.Id), c.Secret) is not null,
+                c.Provider, c.Environment, c.PickUpText, c.IsForCheckout, c.Problem));
 }
 
 internal sealed class AddCarrierCommandHandler(IOnlineOrderRepository online, IReadDb db, ISecretBox secrets, IAuditLog audit, TimeProvider clock) : ICommandHandler<AddCarrierCommand, Guid>
 {
-    private static readonly Error NoKey = Error.Conflict("no_secret_key", "The server has no key for secrets yet, so it cannot keep this one. docs/OPERATIONS.md says how to set it.");
-
     public async Task<Result<Guid>> HandleAsync(AddCarrierCommand command, CancellationToken ct)
     {
         if (!secrets.IsReady)
         {
-            return NoKey;
+            return CarrierErrors.NoKey;
         }
 
         var link = CarrierLink.Create(command.Id, command.Name, command.Secret, secret => secrets.Close(CarrierSecrets.PurposeOf(command.Id), secret), clock.GetUtcNow());
@@ -101,13 +107,25 @@ internal sealed class AddCarrierCommandHandler(IOnlineOrderRepository online, IR
     }
 }
 
-internal sealed class RemoveCarrierCommandHandler(IOnlineOrderRepository online, IAuditLog audit, TimeProvider clock) : ICommandHandler<RemoveCarrierCommand, Guid>
+internal sealed class RemoveCarrierCommandHandler(IOnlineOrderRepository online, IReadDb db, IOutbox outbox, IAuditLog audit, TimeProvider clock) : ICommandHandler<RemoveCarrierCommand, Guid>
 {
     public async Task<Result<Guid>> HandleAsync(RemoveCarrierCommand command, CancellationToken ct)
     {
         if (await online.FindCarrierAsync(command.Id, ct) is { } link)
         {
+            var open = await db.Query<CarrierBooking>().Where(b => b.CarrierId == link.Id && b.ClosedAt == null).Select(b => b.Id).ToListAsync(ct);
+            if (open.Count > 0 && !command.EvenWithParcels)
+            {
+                return Error.Conflict("carrier_busy", $"{link.Name} still has {open.Count} parcels or pick-ups of this shop. Cancel the pick-ups first. If you disconnect now, drivers may still come, and nobody follows these parcels any more.");
+            }
+
             link.Remove(clock.GetUtcNow());
+            // Orders that wait for this carrier must not wait forever.
+            foreach (var id in open)
+            {
+                await outbox.WakeAsync(CarrierWork.Booking, id, ct);
+            }
+
             audit.Record(new AuditEvent("carrier.removed", "Carrier", command.Id.ToString(), $"Disconnected the carrier \"{link.Name}\""));
         }
 
@@ -144,7 +162,7 @@ internal sealed class ReceiveCarrierMessageCommandHandler(
     public async Task<Result<bool>> HandleAsync(ReceiveCarrierMessageCommand command, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
-        if (await online.FindCarrierAsync(command.CarrierId, ct) is not { } link || !IsSigned(link, command, now))
+        if (await online.FindCarrierAsync(command.CarrierId, ct) is not { Provider: null } link || !IsSigned(link, command, now))
         {
             return NotSigned;
         }

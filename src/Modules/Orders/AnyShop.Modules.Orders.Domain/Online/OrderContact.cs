@@ -18,6 +18,10 @@ public sealed class OrderContact
     public string PhoneKey { get; private set; } = null!;
     public string? Email { get; private set; }
     public string? Address { get; private set; }
+
+    /// <summary>The end of the address, as the lists of the country write it. Carriers need it exactly.</summary>
+    public string? Ward { get; private set; }
+    public string? Province { get; private set; }
     public string? Note { get; private set; }
 
     /// <summary>The door on the map, if the customer showed it. Both or none.</summary>
@@ -29,7 +33,7 @@ public sealed class OrderContact
         new()
         {
             OrderId = orderId, Name = details.Name, Phone = details.Phone, PhoneKey = KeyOf(details.Phone), Email = details.Email,
-            Address = details.Address, Note = details.Note,
+            Address = details.Address, Note = details.Note, Ward = details.Ward, Province = details.Province,
         };
 
     public static string KeyOf(string? phone)
@@ -38,8 +42,29 @@ public sealed class OrderContact
         return digits.Length <= 9 ? digits : digits[^9..];
     }
 
+    /// <summary>The address without its ward and province.</summary>
+    public string? Street => Address is not null && Ward is not null && Address.EndsWith(EndOf(Ward, Province), StringComparison.Ordinal) ? Address[..^EndOf(Ward, Province).Length] : Address;
+
+    public static string Join(string street, string ward, string province) => street + EndOf(ward, province);
+
+    /// <summary>Somebody in the shop made the address complete, for example on the phone.</summary>
+    /// <returns>Whether it is another one. The door on the map belonged to the old one.</returns>
+    public bool CorrectAddress(string street, string ward, string province)
+    {
+        var address = Join(street, ward, province);
+        if (address == Address && ward == Ward && province == Province)
+        {
+            return false;
+        }
+
+        (Address, Ward, Province, Latitude, Longitude) = (address, ward, province, null, null);
+        return true;
+    }
+
+    private static string EndOf(string ward, string? province) => $", {ward}, {province}";
+
     public void ShowDoor(double latitude, double longitude) => (Latitude, Longitude) = (latitude, longitude);
 
     public void Remove(DateTimeOffset now) =>
-        (Name, Phone, PhoneKey, Email, Address, Note, Latitude, Longitude, RemovedAt) = ("Removed", "", "", null, null, null, null, null, RemovedAt ?? now);
+        (Name, Phone, PhoneKey, Email, Address, Ward, Province, Note, Latitude, Longitude, RemovedAt) = ("Removed", "", "", null, null, null, null, null, null, null, RemovedAt ?? now);
 }

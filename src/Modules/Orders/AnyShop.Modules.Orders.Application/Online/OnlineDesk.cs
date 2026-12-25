@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using AnyShop.Common.Application.Access;
+using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Catalog.Contracts;
 using AnyShop.Modules.Inventory.Contracts;
@@ -44,6 +45,18 @@ internal sealed class OnlineDesk(
         return access.Get().CanUse(order.LocationId) || (alsoCourier && shipment.CourierId == access.Get().Actor.Id) ? (order, shipment) : OnlineOrderErrors.ShipmentNotFound;
     }
 
+    /// <summary>Locks the order of a booking, and then loads the booking.</summary>
+    public async Task<Result<(Order Order, CarrierBooking Booking)>> LockBookingAsync(Guid bookingId, CancellationToken ct)
+    {
+        if (await online.FindBookingAsync(bookingId, ct) is not { } booking || await orders.LockAsync(booking.OrderId, ct) is not { } order || !access.Get().CanUse(order.LocationId))
+        {
+            return OnlineOrderErrors.ShipmentNotFound;
+        }
+
+        await online.ReloadAsync(booking, ct);
+        return (order, booking);
+    }
+
     /// <summary>Cancels the order and makes its goods available again. The order must be locked.</summary>
     public async Task<Result> CancelAsync(Order order, string reason, CancellationToken ct)
     {
@@ -65,12 +78,13 @@ internal sealed class OnlineDesk(
     }
 
     /// <summary>Takes the reserved goods out of stock (rule 5.3). The order must be locked.</summary>
-    public async Task<Result> TakeOutAsync(Order order, CancellationToken ct)
+    /// <param name="actor">A carrier that says it has them, if nobody of the shop did.</param>
+    public async Task<Result> TakeOutAsync(Order order, CancellationToken ct, Actor? actor = null)
     {
         var variants = await LockVariantsAsync(order, ct);
         return variants.IsSuccess
             ? await inventory.IssueReservedAsync(order.Id, order.LocationId,
-                [.. order.Lines.Select(l => new StockLine(variants.Value[l.VariantId], l.Quantity, l.UnitCost, l.UnitId))], ct)
+                [.. order.Lines.Select(l => new StockLine(variants.Value[l.VariantId], l.Quantity, l.UnitCost, l.UnitId))], ct, actor)
             : variants.Error;
     }
 

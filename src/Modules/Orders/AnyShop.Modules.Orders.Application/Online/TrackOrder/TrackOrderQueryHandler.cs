@@ -64,7 +64,7 @@ internal sealed class TrackOrderQueryHandler(IReadDb db, IPayments payments, IGa
 
     /// <summary>A customer can stop an order that nobody paid or packed yet. Everything else needs the shop.</summary>
     internal static bool CanCancel(Order order, decimal paid) =>
-        order.Status == OrderStatus.Confirmed && order.FulfillmentStatus == FulfillmentStatus.Unfulfilled && paid == 0;
+        order.Status == OrderStatus.Confirmed && order.FulfillmentStatus == FulfillmentStatus.Unfulfilled && !order.IsBooked && paid == 0;
 
     /// <summary>Banks often drop punctuation, so there is none.</summary>
     private static string Message(Order order) => order.Number.Replace("-", "");

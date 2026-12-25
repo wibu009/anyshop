@@ -67,5 +67,10 @@ export const api = {
   post: <T>(path: string, body?: unknown, timeout?: number) => request<T>('POST', path, body, timeout),
   /** Large books take a while. */
   file: (path: string, body: unknown) => request<Blob>('POST', path, body, 180_000, true),
+  /** Something to look at in a tab of its own: a file, or a page of somebody else. */
+  open: async (path: string) => {
+    const file = await request<Blob>('GET', path, undefined, patience, true)
+    return file.type.startsWith('application/json') ? (JSON.parse(await file.text()) as { page: string }).page : URL.createObjectURL(file)
+  },
   put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),
 }

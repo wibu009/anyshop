@@ -18,10 +18,13 @@ public sealed record GetOnlineOrdersQuery(bool OpenOnly, Guid? Before) : IQuery<
 /// <param name="IsLate">The goods should be with the customer already.</param>
 /// <param name="IsReady">Packed, and the customer picks it up.</param>
 /// <param name="IsWaitingForMoney">Nobody has to prepare it before all of the money is there.</param>
+/// <param name="HasCarrierProblem">Something went wrong at the carrier that people have to decide.</param>
+/// <param name="IsBooked">A carrier comes for the goods.</param>
+/// <param name="IsBackFromCarrier">The carrier says that it brought the goods back. Somebody has to look at them.</param>
 /// <param name="IsRefundWaiting">Someone asked for a refund, and it is not approved yet.</param>
 public sealed record OnlineOrderSummary(
     Guid Id, string Number, string Status, string PaymentStatus, string FulfillmentStatus, bool IsOnTheWay, string Delivery, string Payment,
     string Customer, string Phone, string Currency, decimal Total, DateTimeOffset CreatedAt, DateTimeOffset? PayBefore, bool IsRefundWaiting,
     DateTimeOffset? ConfirmBefore, decimal Owed, string? Shipment, decimal OnItsWayBack,
     bool IsMoneyHeld, bool MissesGoods, bool IsLate, DateOnly? ArriveUntil, bool IsReady,
-    bool IsWaitingForMoney);
+    bool IsWaitingForMoney, bool IsBooked, bool IsBackFromCarrier, bool HasCarrierProblem);

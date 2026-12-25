@@ -95,6 +95,8 @@ export function DeliveryCashPage() {
                     </td>
                     <td>
                       {p.courier ? <ActorName actor={p.courier} /> : p.carrier} {p.trackingCode && <span className="muted">{p.trackingCode}</span>}
+                      {p.paidOutAt && <div className="state" data-tone="good">{t('It says it paid this out {time}', { time: formatTime(p.paidOutAt) })}</div>}
+                      {p.carrierFee && <div className="muted">{t('Its fee: {amount}', { amount: formatMoney(p.carrierFee, p.currency) })}</div>}
                     </td>
                     <td>{formatTime(p.collectedAt)}</td>
                     <td className="number">{formatMoney(p.amount, p.currency)}</td>

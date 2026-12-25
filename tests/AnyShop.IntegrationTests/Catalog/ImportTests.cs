@@ -87,14 +87,25 @@ public sealed partial class ImportTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task What_a_piece_weighs_comes_from_the_file_and_an_attribute_with_this_name_stays_one()
+    {
+        const string File = "Type;Name;SKU;Price;Fabric;Size;Color;Weight;Weight (g)\nTee;Heavy shirt;HEAVY;90000;cotton;S;Red;180;";
+        await ImportOkAsync(File + "250\n");
+        var product = (await ProductsAsync()).Single(p => p.Name == "Heavy shirt");
+        Assert.Equal((250, "180"), (product.Variants.Single().Weight, product.Attributes["weight"]!.ToString()));
+        Assert.Contains(await PreviewAsync(File + "300\n") is var changed ? changed.Effects : [], e => e is { What: "Weight", Before: "250", After: "300" });
+        Assert.Equal("Weight (g)", Assert.Single((await PreviewAsync(File + "2.5\n")).Problems).Heading);
+    }
+
+    [Fact]
     public async Task An_export_comes_back_with_changes()
     {
         await ImportOkAsync("Type,Name,SKU,Price,Fabric,Size,Description\nTee,Basic,B1,100000,Cotton,S,\"Soft, and \"\"light\"\"\"\nTee,Basic,B1,110000,Cotton,M,\nTee,Other,O1,90000,Linen,,");
         var export = await _shop.Owner.GetByteArrayAsync("/api/products/export");
         var rows = SheetReader.Read(export, 100)!;
-        Assert.Equal(["Type", "Name", "SKU", "Barcode", "Price", "Category", "Description", "In the web shop"], rows[0].Take(8));
+        Assert.Equal(["Type", "Name", "SKU", "Barcode", "Price", "Weight (g)", "Category", "Description", "In the web shop"], rows[0].Take(9));
         Assert.Superset(new HashSet<string> { "Size", "Color", "Fabric", "Washable", "Weight" }, rows[0].ToHashSet());
-        Assert.Equal(["Tee", "Basic", "B1", "", "100000", "", "Soft, and \"light\"", "yes"], rows[1].Take(8));
+        Assert.Equal(["Tee", "Basic", "B1", "", "100000", "", "", "Soft, and \"light\"", "yes"], rows[1].Take(9));
         Assert.Equal(("S", "Cotton"), (rows[1][rows[0].ToList().IndexOf("Size")], rows[1][rows[0].ToList().IndexOf("Fabric")]));
         var same = await PreviewAsync(export);
         Assert.Equal((0, 2, 0), (same.EffectCount, same.Unchanged, same.ProblemCount));

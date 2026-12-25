@@ -14,6 +14,9 @@ public static class ImportFields
     public const string Variant = "variant";
     public const string Barcode = "barcode";
     public const string Price = "price";
+
+    /// <summary>Grams of one piece with its box.</summary>
+    public const string Weight = "weight";
     public const string Category = "category";
     public const string Description = "description";
     public const string Online = "online";
@@ -29,7 +32,7 @@ public static class ImportFields
     internal static readonly IReadOnlyList<(string Field, string Heading, string[] Others)> All =
     [
         (Type, "Type", ["PRODUCTTYPE", "KIND"]), (Name, "Name", ["PRODUCT", "PRODUCTNAME", "TITLE"]), (Sku, "SKU", ["CODE", "PRODUCTCODE", "HANDLE"]), (Variant, "Variant SKU", []),
-        (Barcode, "Barcode", ["EAN", "GTIN", "UPC", "VARIANTBARCODE"]), (Price, "Price", ["SELLINGPRICE", "VARIANTPRICE", "RETAILPRICE"]), (Category, "Category", ["PRODUCTCATEGORY", "GROUP"]),
+        (Barcode, "Barcode", ["EAN", "GTIN", "UPC", "VARIANTBARCODE"]), (Price, "Price", ["SELLINGPRICE", "VARIANTPRICE", "RETAILPRICE"]), (Weight, "Weight (g)", ["WEIGHT", "GRAMS", "VARIANTGRAMS"]), (Category, "Category", ["PRODUCTCATEGORY", "GROUP"]),
         (Description, "Description", ["BODY", "DETAILS"]), (Online, "In the web shop", ["ONLINE", "PUBLISHED"]), (Stock, "Stock", ["QUANTITY", "QTY", "ONHAND", "VARIANTINVENTORYQTY"]),
         (Cost, "Cost", ["UNITCOST", "COSTPERITEM", "PURCHASEPRICE"]), (Serials, "Serial numbers", ["SERIALS", "SERIAL", "IMEI"]),
     ];
@@ -41,10 +44,11 @@ public static class ImportFields
         var codes = headings.Select(PlainLetters.ToCode).ToList();
         // "Title" is the name of the product, unless there is a column "Name" already. Then it is something of the shop itself.
         var exact = All.Where(f => codes.Contains(PlainLetters.ToCode(f.Heading))).Select(f => f.Field).ToHashSet();
+        // "Weight" can also be an attribute that the shop made itself, for example of coffee. Then it stays that.
         var used = new HashSet<string>();
         return codes.Select(code =>
         {
-            var field = All.FirstOrDefault(f => PlainLetters.ToCode(f.Heading) == code || (f.Others.Contains(code) && !exact.Contains(f.Field))).Field;
+            var field = All.FirstOrDefault(f => PlainLetters.ToCode(f.Heading) == code || (f.Others.Contains(code) && !exact.Contains(f.Field) && !(f.Field == Weight && own.Contains(code)))).Field;
             return field is not null && used.Add(field) ? field : code.Length > 0 && own.Contains(code) ? Own : Nothing;
         }).ToList();
     }

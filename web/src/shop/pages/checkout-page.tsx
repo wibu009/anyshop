@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Totals } from './cart-page'
 import { removeOrdered, useCart } from '../cart'
 import { forgetPending, newToken, pendingOrder, sendOrder, startPayment } from '../orders'
@@ -11,6 +11,7 @@ import { readStored, session, store } from '../../shared/lib/storage'
 import { useAction } from '../../shared/hooks/use-action'
 import { ErrorBox } from '../../shared/ui/error-box'
 import { Field, fieldError } from '../../shared/ui/field'
+import { PlaceFields, type Place } from '../../shared/ui/place-fields'
 import { t } from '../../shared/i18n/t'
 import { describeDays } from '../../shared/lib/journey'
 
@@ -34,7 +35,7 @@ function Choice(props: { name: string; value: string; checked: boolean; label: s
 }
 
 const contactKey = 'anyshop.contact'
-const noContact = { name: '', phone: '', email: '', address: '', note: '' }
+const noContact = { name: '', phone: '', email: '', address: '', ward: '', province: '', note: '' }
 
 export function CheckoutPage() {
   const items = useCart()
@@ -43,9 +44,12 @@ export function CheckoutPage() {
   const [contact, setContact] = useState(() => ({ ...noContact, ...readStored<typeof noContact>(session, contactKey) }))
   const [confirmed, setConfirmed] = useState<string[]>([])
   const [pending, setPending] = useState(pendingOrder)
-  const { quote, error: quoteError, reload } = useQuote(items, delivery)
+  const place = { province: contact.province, ward: contact.ward }
+  const { quote, isCurrent, error: quoteError, reload } = useQuote(items, delivery, delivery === 'Delivery' ? place : undefined)
   const { busy, error, run, setError } = useAction()
   useTitle(t('Order'))
+
+  const choosePlace = useCallback((place: Place) => setContact((all) => ({ ...all, ...place })), [])
 
   // Someone who goes back to the cart does not have to type everything again. It is gone when the tab is closed.
   useEffect(() => store(session, contactKey, contact), [contact])
@@ -111,7 +115,7 @@ export function CheckoutPage() {
 
   const set = (field: keyof typeof contact) => (e: { target: { value: string } }) => setContact((all) => ({ ...all, [field]: e.target.value }))
   const toConfirm = quote?.rules.filter((rule) => rule.do === 'Confirm') ?? []
-  const canOrder = quote && toConfirm.every((rule) => confirmed.includes(rule.key + rule.text)) && quote.problems.length === 0 && quote.deliveryMethods.length > 0 && quote.paymentChoices.length > 0
+  const canOrder = quote && isCurrent && !quote.needsPlace && toConfirm.every((rule) => confirmed.includes(rule.key + rule.text)) && quote.problems.length === 0 && quote.deliveryMethods.length > 0 && quote.paymentChoices.length > 0
   return (
     <div className="inner checkout-page">
       <h1>{t('Your order')}</h1>
@@ -126,7 +130,7 @@ export function CheckoutPage() {
             lines: items.map((i) => ({ variantId: i.variantId, quantity: i.quantity })),
             delivery,
             payment,
-            contact: Object.fromEntries(Object.entries(contact).filter(([key, value]) => value.trim() && (key !== 'address' || delivery === 'Delivery'))),
+            contact: Object.fromEntries(Object.entries(contact).filter(([key, value]) => value.trim() && (!['address', 'ward', 'province'].includes(key) || (delivery === 'Delivery' && (key === 'address' || quote.asksForPlace))))),
             expectedTotal: quote.total,
             ...(toConfirm.length > 0 && { confirmedRules: toConfirm.map(({ key, text }) => ({ key, text })) }),
           }
@@ -152,9 +156,12 @@ export function CheckoutPage() {
               <input value={contact.email} onChange={set('email')} type="email" autoComplete="email" maxLength={254} />
             </Field>
             {delivery === 'Delivery' && (
-              <Field label={t('Address')} error={fieldError(error, 'contact.address')}>
-                <textarea value={contact.address} onChange={set('address')} autoComplete="street-address" required maxLength={500} rows={3} />
-              </Field>
+              <>
+                {quote?.asksForPlace && <PlaceFields place={place} onChange={choosePlace} error={fieldError(error, 'contact.ward')} />}
+                <Field label={quote?.asksForPlace ? t('Number and street') : t('Address')} error={fieldError(error, 'contact.address')}>
+                  <textarea value={contact.address} onChange={set('address')} autoComplete="street-address" required maxLength={quote?.asksForPlace ? 300 : 500} rows={quote?.asksForPlace ? 2 : 3} />
+                </Field>
+              </>
             )}
             <Field label={t('Note for the shop (optional)')} error={fieldError(error, 'contact.note')}>
               <textarea value={contact.note} onChange={set('note')} maxLength={500} rows={2} />
@@ -177,10 +184,11 @@ export function CheckoutPage() {
               </li>
             ))}
           </ul>
-          {quote && (
-            <p className="arrives">
+          {quote && !quote.needsPlace && (
+            <p className="arrives" aria-busy={!isCurrent}>
               <span>{delivery === 'Pickup' ? t('Ready to be picked up') : payment === 'OnReceipt' ? t('Arrives') : t('Arrives, if you pay today')}</span>
               <strong>{describeDays(quote.arrives)}</strong>
+              {quote.carrier && <span className="muted">{t('with {carrier}', { carrier: quote.carrier })}</span>}
             </p>
           )}
           {quote && <Totals quote={quote} showDelivery isPickup={delivery === 'Pickup'} />}
@@ -199,6 +207,11 @@ export function CheckoutPage() {
             {busy ? t('Sending…') : t('Order now')}
           </button>
           <ErrorBox error={error ?? quoteError} />
+          {quoteError !== undefined && !isCurrent && (
+            <button type="button" className="button second" onClick={reload}>
+              {t('Try again')}
+            </button>
+          )}
           <p className="muted">{t('The shop only uses your details for this order.')}</p>
         </aside>
       </form>

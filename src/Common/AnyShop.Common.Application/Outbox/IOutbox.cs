@@ -9,4 +9,7 @@ public interface IOutbox
     /// <param name="kind">Which <see cref="IOutboxHandler"/> does it.</param>
     /// <param name="subjectId">What it is about. The details stay in the table of the module.</param>
     void Add(string kind, Guid subjectId, DateTimeOffset? notBefore = null);
+
+    /// <summary>Does work that is already waiting for its next attempt now, because there is news. Nothing if it is finished.</summary>
+    Task WakeAsync(string kind, Guid subjectId, CancellationToken ct);
 }

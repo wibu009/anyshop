@@ -242,6 +242,7 @@ internal sealed class ProductImporter(IProductRepository products, IProductTypeR
             var variant = product.FindVariant(values)!;
             TakeSku(work, line, variant);
             SetBarcode(work, line, variant, isNew: true);
+            SetWeight(work, line, variant, isNew: true);
             TakeStock(work, line, type, variant, isNew: true);
         }
 
@@ -309,6 +310,7 @@ internal sealed class ProductImporter(IProductRepository products, IProductTypeR
             }
 
             SetBarcode(work, line, variant, isNew);
+            SetWeight(work, line, variant, isNew);
             TakeStock(work, line, type, variant, isNew);
         }
 
@@ -560,6 +562,28 @@ internal sealed class ProductImporter(IProductRepository products, IProductTypeR
             }
 
             work.Barcodes.Add((line, variant, barcode!));
+        }
+    }
+
+    private void SetWeight(Work work, Line line, Variant variant, bool isNew)
+    {
+        if (line[ImportFields.Weight].Length == 0)
+        {
+            return;
+        }
+
+        if (line.NumberOf(ImportFields.Weight, currency) is not { } grams || grams != decimal.Truncate(grams) || grams is <= 0 or > Variant.MaxWeight)
+        {
+            work.Fail(line, ImportFields.Weight, Error.InvalidField("weight", "The weight is a whole number of grams, at most 1000000."));
+        }
+        else if (grams != variant.Weight)
+        {
+            if (!isNew)
+            {
+                Note(work, line, variant.Product, variant, "Weight", variant.Weight?.ToString(CultureInfo.InvariantCulture), DecimalText.Format(grams));
+            }
+
+            variant.ChangeWeight((int)grams);
         }
     }
 

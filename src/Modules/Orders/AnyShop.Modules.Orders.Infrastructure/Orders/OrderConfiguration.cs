@@ -1,5 +1,6 @@
 using AnyShop.Common.Infrastructure.Data;
 using AnyShop.Modules.Orders.Domain.Customers;
+using AnyShop.Modules.Orders.Domain.Online;
 using AnyShop.Modules.Orders.Domain.Orders;
 using AnyShop.Modules.Orders.Domain.Returns;
 using Microsoft.EntityFrameworkCore;
@@ -32,6 +33,7 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Property(o => o.FoundTrackingHash).HasMaxLength(64);
         builder.HasIndex(o => o.FoundTrackingHash).IsUnique();
         builder.HasIndex(o => o.CustomerId).HasFilter("customer_id IS NOT NULL");
+        builder.HasOne<CarrierLink>().WithMany().HasForeignKey(o => o.CarrierId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Customer>().WithMany().HasForeignKey(o => o.CustomerId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(o => o.Owed).HasFilter("owed > 0");
         builder.HasIndex(o => o.ConfirmBefore).HasFilter("confirm_before IS NOT NULL");

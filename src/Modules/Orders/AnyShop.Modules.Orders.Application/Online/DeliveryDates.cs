@@ -18,6 +18,16 @@ internal sealed class DeliveryDates(ISettings settings, TimeProvider clock)
         return delivery == DeliveryMethod.Pickup ? new ExpectedDays(ready, ready) : await OnTheWayAsync(ready, ct);
     }
 
+    /// <summary>For goods that the shop still has to prepare, and a carrier that knows its own days.</summary>
+    /// <param name="arriveOn">When they would arrive if they left today.</param>
+    public async Task<ExpectedDays> ForCarrierAsync(DateOnly arriveOn, CancellationToken ct)
+    {
+        var today = await GetTodayAsync(ct);
+        var ready = await AfterAsync(today, WebShop.DaysToPrepare, ct);
+        var day = arriveOn.AddDays(ready.DayNumber - today.DayNumber);
+        return day < ready ? new ExpectedDays(ready, ready) : new ExpectedDays(day, day);
+    }
+
     /// <summary>For goods that leave now.</summary>
     /// <param name="isOwn">Somebody of the shop brings them, which happens on the same day.</param>
     public async Task<ExpectedDays> ForShipmentAsync(bool isOwn, CancellationToken ct)

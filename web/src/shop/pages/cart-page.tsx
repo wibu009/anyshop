@@ -52,7 +52,7 @@ export function Totals({ quote, showDelivery, isPickup }: { quote: CartQuote; sh
         {showDelivery && (
           <div>
             <dt>{t('Delivery')}</dt>
-            <dd>{quote.deliveryFee === '0' ? t('Free') : money(quote.deliveryFee)}</dd>
+            <dd>{quote.isDeliveryFree || (quote.deliveryFee === '0' && !quote.needsPlace) ? t('Free') : quote.needsPlace ? t('After you choose the ward') : money(quote.deliveryFee)}</dd>
           </div>
         )}
         <div className="sum">

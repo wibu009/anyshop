@@ -2,7 +2,7 @@
 
 A configurable shop template built on .NET. Deploy it once, then set up any kind of shop from the UI: books, clothes, phones and more, sold online and at the counter from the same core.
 
-> **Status:** milestones 1 to 25 of the [roadmap](docs/ROADMAP.md) work: set up a book, clothing or phone shop from a preset, receive goods, sell them with discounts and tax, print a receipt, take goods back or exchange them, count the stock and close the cash register. Every change of the configuration goes through a draft, an approval and a version that can be rolled back, with help from an AI assistant if you want. Staff have roles, locations and limits, people sign in with passkeys, and sensitive changes wait 24 hours. Customers can order in a web shop that you design yourself, and it shares its stock with the counter. It changes its look and prices for events by itself, and an AI can design it with you. Customers pay on delivery, by bank transfer or through VNPAY. Known customers can pay later, the shop sees what it owes its suppliers, and products come from a spreadsheet and get labels with barcodes. Nobody has reviewed the security from outside, and the connection to VNPAY was only tested against a simulator, so do not run a real shop with it.
+> **Status:** milestones 1 to 26 of the [roadmap](docs/ROADMAP.md) work: set up a book, clothing or phone shop from a preset, receive goods, sell them with discounts and tax, print a receipt, take goods back or exchange them, count the stock and close the cash register. Every change of the configuration goes through a draft, an approval and a version that can be rolled back, with help from an AI assistant if you want. Staff have roles, locations and limits, people sign in with passkeys, and sensitive changes wait 24 hours. Customers can order in a web shop that you design yourself, and it shares its stock with the counter. It changes its look and prices for events by itself, and an AI can design it with you. Customers pay on delivery, by bank transfer or through VNPAY. GHN and GHTK say their fee and day while a customer orders, come with one click, and report where the parcel is. Known customers can pay later, the shop sees what it owes its suppliers, and products come from a spreadsheet and get labels with barcodes. Nobody has reviewed the security from outside, and the connections to VNPAY, GHN and GHTK were only tested against simulators, so do not run a real shop with it.
 
 ## The idea
 
@@ -81,6 +81,16 @@ dotnet run --project tests/AnyShop.VnpaySimulator --urls http://localhost:5090
 ```
 
 Then choose "Practice" on the page **Payment gateways**. The merchant code and the secret are the constants in `tests/AnyShop.VnpaySimulator/Simulator.cs`. Its page can also cancel, pay too little or too much, and lose the message to the shop. For the test system of VNPAY, register there and choose "Test system of the gateway". VNPAY cannot reach `localhost`, so the shop finds out about a payment when the customer comes back, or a few minutes later.
+
+### Send with a carrier
+
+To send with GHN or GHTK, open **Carriers** and follow [docs/OPERATIONS.md](docs/OPERATIONS.md). A simulator plays both on your computer:
+
+```bash
+dotnet run --project tests/AnyShop.CarrierSimulator --urls http://localhost:5095
+```
+
+Then choose "Practice" on the page **Carriers**. The token is `practice-token`. On http://localhost:5095 you play the driver: pick a parcel up, bring it, fail, or lose it.
 
 ## Accounts and security
 

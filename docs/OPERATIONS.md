@@ -31,9 +31,25 @@ In the portal of VNPAY, enter the address from the page "Payment gateways" as th
 
 A message of a gateway that did not arrive is no problem: the server asks by itself after 2 minutes. `outbox_messages` shows such work. A row without `done_at` and with many `attempts` needs a look, and `last_error` says what kind of error it was.
 
-## Carriers that report by themselves
+## GHN and GHTK
 
-The owner connects a carrier on the page **Carriers**, with the same name as on the shipments and a secret of at least 24 characters. The page then shows the address for the messages. Each message is a `POST` with JSON:
+1. Register at the carrier, and add the place where it fetches your goods there. Both have a test system with an account of its own: GHN on `developer.ghn.dev`, and GHTK on `khachhang-staging.ghtklab.com`.
+2. Make a token: at GHN on `developer.ghn.vn` under "Manage token", at GHTK in the API settings of your shop. The token of GHTK needs the rights to create orders, to calculate fees and to read the status. The server needs `Secrets:Key` to keep it.
+3. On the page **Carriers**, the owner chooses the system, enters the token, and chooses the place. A token that does not work is refused at once.
+4. Enter the address from that page as the webhook in the portal. It must be reachable from the internet over HTTPS. Without it, the shop asks every 20 minutes.
+5. Give your products a weight, on their page or with the import. In the settings are the usual weight of a piece, the usual size of a parcel, and the delivery fee for the case that no carrier answers.
+
+- The carrier takes the fee from the shop, and customers pay it to the shop with their order. The goods are insured for their value, at GHN up to 5,000,000 VND.
+- The server must be allowed to call `online-gateway.ghn.vn` and `services.giaohangtietkiem.vn`. The addresses can be changed with `Carriers__GhnLive`, `Carriers__GhnSandbox`, `Carriers__GhtkLive` and `Carriers__GhtkSandbox`. If you limit the token of GHN to some IP addresses, add every server.
+- When a token is over, the page and the orders say so. Enter a new one of the same account there, and everything that is on the way goes on. The same helps after a change of `Secrets:Key`. Disconnecting is only for the end: nobody follows the open parcels any more.
+- `outbox_messages` with the kind `carrier-booking` shows the work with the carriers, and the log says why a carrier gave no usable answer.
+- If the customer takes only a part of the goods, the shop only notices that the carrier collected less. The rest comes back under another code of the carrier, so look in its portal.
+
+**This was only tested against a simulator** that answers like the documentation of both carriers in December 2026. The documentation of GHTK contradicts itself in some places, such as how to cancel a parcel and which fields of the pick-up are needed. Begin with the test system, cancel a parcel there, send one real parcel to yourself, and compare the fee, the weight, the cash and the label before you let customers use it.
+
+## Other carriers that report by themselves
+
+The owner connects any other carrier on the page **Carriers**, with the same name as on the shipments and a secret of at least 24 characters. The page then shows the address for the messages. Each message is a `POST` with JSON:
 
 ```json
 { "id": "0193d2f5-7c1e-7b7a-9d5c-0a4d3c1b2a10", "trackingCode": "FP1", "step": "AtPlace", "place": "Da Nang", "note": "Words for the customer", "arriveUntil": "2026-12-28" }
@@ -47,7 +63,7 @@ The owner connects a carrier on the page **Carriers**, with the same name as on 
 
 The answer is 204 if the message counts, 403 for a wrong signature, 404 for an unknown tracking code, and 400 for a message that cannot be read. After a change of `Secrets:Key`, the page says which carriers have to be connected again. `ops/carrier-demo.sh` plays a carrier, so you can try it without one.
 
-Large carriers have formats of their own. Nobody has tried AnyShop with one yet: it needs a small service in between that translates their messages, and an account at the carrier.
+A carrier with a format of its own needs a small service in between that translates its messages, or a class like `GhnCarrier`.
 
 ## Maps
 

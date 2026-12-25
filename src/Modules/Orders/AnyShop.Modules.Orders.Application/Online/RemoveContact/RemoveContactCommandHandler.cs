@@ -44,6 +44,11 @@ internal sealed class ContactRemover(OnlineDesk desk, IOnlineOrderRepository onl
             shipment.Forget();
         }
 
+        foreach (var booking in await online.GetBookingsAsync(orderId, ct))
+        {
+            booking.Forget();
+        }
+
         foreach (var step in await online.GetStepsAsync(orderId, ct))
         {
             step.Forget();

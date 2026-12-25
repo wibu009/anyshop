@@ -9,6 +9,9 @@ public enum DeliveryStepKind
     /// <summary>The goods are at a place on their way, such as a post office.</summary>
     AtPlace,
 
+    /// <summary>They travel between the places of the carrier.</summary>
+    Moving,
+
     /// <summary>Somebody brings them to the customer now.</summary>
     OutForDelivery,
 

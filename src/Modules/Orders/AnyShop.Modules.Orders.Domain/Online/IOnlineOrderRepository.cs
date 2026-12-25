@@ -22,6 +22,15 @@ public interface IOnlineOrderRepository
 
     /// <summary>The newest shipment that this carrier knows by the code. People do not always write its name with the same capital letters.</summary>
     Task<Shipment?> FindShipmentAsync(string carrier, string trackingCode, CancellationToken ct);
+    Task<CarrierBooking?> FindBookingAsync(Guid id, CancellationToken ct);
+
+    /// <summary>The one that a message of the carrier is about.</summary>
+    Task<CarrierBooking?> FindBookingAsync(Guid carrierId, string trackingCode, CancellationToken ct);
+
+    /// <summary>Reads the booking again, after the order was locked.</summary>
+    Task ReloadAsync(CarrierBooking booking, CancellationToken ct);
+    Task<IReadOnlyList<CarrierBooking>> GetBookingsAsync(Guid orderId, CancellationToken ct);
+    void Add(CarrierBooking booking);
     void Add(DeliveryStep step);
     void Add(CarrierLink link);
     void Add(OrderContact contact);

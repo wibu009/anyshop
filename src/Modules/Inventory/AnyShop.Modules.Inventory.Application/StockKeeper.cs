@@ -17,9 +17,10 @@ internal sealed class StockKeeper(IStockRepository stock, ICatalog catalog, ICur
     /// <summary>Takes goods out. Refused if there is not enough (rule 3.4).</summary>
     /// <param name="unitStatus">What pieces with a serial number become.</param>
     /// <param name="leaveReserved">Do not touch goods that online orders hold.</param>
+    /// <param name="actor">Who did it, if it is not the one who sent the request.</param>
     public async Task<Result> TakeOutAsync(
         MovementReason reason, Guid sourceId, Guid locationId, IReadOnlyCollection<StockLine> lines, UnitStatus unitStatus,
-        bool leaveReserved, CancellationToken ct)
+        bool leaveReserved, CancellationToken ct, Actor? actor = null)
     {
         var levels = await GetLevelsAsync(lines, ct);
         var units = await GetUnitsAsync(lines, ct);
@@ -36,7 +37,7 @@ internal sealed class StockKeeper(IStockRepository stock, ICatalog catalog, ICur
                 return StockErrors.Insufficient(line.Variant.Label, line.Variant.Sku, Math.Max(0, (leaveReserved ? level?.Available : level?.OnHand) ?? 0), line.Quantity);
             }
 
-            Record(line, locationId, -line.Quantity, reason, sourceId);
+            Record(line, locationId, -line.Quantity, reason, sourceId, actor);
         }
 
         return Result.Success;
@@ -158,7 +159,7 @@ internal sealed class StockKeeper(IStockRepository stock, ICatalog catalog, ICur
     private Task<IReadOnlyList<StockLevel>> GetLevelsAsync(IEnumerable<StockLine> lines, CancellationToken ct) =>
         stock.GetLevelsAsync([.. lines.Select(l => l.Variant.Id).Distinct()], ct);
 
-    private void Record(StockLine line, Guid locationId, decimal quantity, MovementReason reason, Guid sourceId)
+    private void Record(StockLine line, Guid locationId, decimal quantity, MovementReason reason, Guid sourceId, Actor? actor = null)
     {
         if (line.Variant.HasSerials != line.UnitId is not null)
         {
@@ -167,6 +168,6 @@ internal sealed class StockKeeper(IStockRepository stock, ICatalog catalog, ICur
         }
 
         stock.Add(StockMovement.Create(
-            line.Variant.Id, locationId, line.UnitId, quantity, line.UnitCost, reason, sourceId, currentActor.Get(), clock.GetUtcNow()));
+            line.Variant.Id, locationId, line.UnitId, quantity, line.UnitCost, reason, sourceId, actor ?? currentActor.Get(), clock.GetUtcNow()));
     }
 }

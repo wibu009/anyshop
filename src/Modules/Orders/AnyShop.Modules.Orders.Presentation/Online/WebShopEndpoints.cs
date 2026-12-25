@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Sockets;
 using AnyShop.Common.Application.Idempotency;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Presentation.Endpoints;
@@ -23,8 +25,9 @@ internal sealed class WebShopEndpoints : IEndpoint
         var shop = api.MapGroup("/web-shop").AllowAnonymous();
         shop.MapGet("/goes-with", async (Guid[]? variant, IQueryHandler<GetGoesWithQuery, IReadOnlyList<Guid>> handler, CancellationToken ct) =>
             (await handler.HandleAsync(new GetGoesWithQuery(variant ?? []), ct)).ToOk()).RequireRateLimiting(RateLimits.Read);
-        shop.MapPost("/cart", async (QuoteCartQuery query, IQueryHandler<QuoteCartQuery, CartResponse> handler, CancellationToken ct) =>
-            (await handler.HandleAsync(query, ct)).ToOk())
+        shop.MapPost("/cart", async (QuoteCartQuery query, HttpContext context, IQueryHandler<QuoteCartQuery, CartResponse> handler, CancellationToken ct) =>
+            // Whatever the browser says about itself does not count.
+            (await handler.HandleAsync(query with { Visitor = NetworkOf(context.Connection.RemoteIpAddress) }, ct)).ToOk())
             .RequireRateLimiting(RateLimits.Read);
         shop.MapPost("/orders", async (
             PlaceOrderCommand command, ICommandHandler<PlaceOrderCommand, SaveOutcome> handler,
@@ -53,6 +56,10 @@ internal sealed class WebShopEndpoints : IEndpoint
             (await handler.HandleAsync(command, ct)).ToNoContent())
             .RequireRateLimiting(RateLimits.Order);
     }
+
+    /// <summary>One connection has many IPv6 addresses, but only one network.</summary>
+    private static string NetworkOf(IPAddress? address) =>
+        address is null ? "" : address is { AddressFamily: AddressFamily.InterNetworkV6, IsIPv4MappedToIPv6: false } ? Convert.ToHexString(address.GetAddressBytes().AsSpan(0, 8)) : address.MapToIPv4().ToString();
 
     private sealed record TokenBody(string? Token);
 }
