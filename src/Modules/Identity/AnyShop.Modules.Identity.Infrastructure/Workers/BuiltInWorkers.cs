@@ -41,6 +41,11 @@ internal sealed class BuiltInWorkers(AnyShopDbContext db, ICurrentActor currentA
 
     public async Task<bool> RunAsync(Guid workerId, IServiceProvider scope, Func<Task> work, CancellationToken ct)
     {
+        if (await scope.GetRequiredService<IEmergency>().IsStoppedAsync(ct))
+        {
+            return false;
+        }
+
         var hash = await db.Set<AiWorker>().AsNoTracking().Where(w => w.Id == workerId && w.IsBuiltIn).Select(w => w.KeyHash).SingleOrDefaultAsync(ct);
         if (hash is null || await scope.GetRequiredService<IWorkerGate>().EnterAsync(workerId, hash, ct) is not { } worker)
         {

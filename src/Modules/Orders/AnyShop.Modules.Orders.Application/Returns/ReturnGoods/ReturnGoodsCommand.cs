@@ -16,6 +16,7 @@ namespace AnyShop.Modules.Orders.Application.Returns.ReturnGoods;
 /// customer paid a debt in the meantime (rule 7.9).
 /// </param>
 [Requires(Permission.TakeReturns)]
+[PausedInEmergency]
 public sealed record ReturnGoodsCommand(
     Guid Id, Guid OrderId, List<ReturnLineInput>? Lines, Guid? CashShiftId = null, bool AllowLate = false, bool RefundLater = false, Guid? LocationId = null, decimal? ExpectedRefund = null)
     : ICommand<SaveOutcome>, ITransactionalCommand

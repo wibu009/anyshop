@@ -90,6 +90,19 @@ public sealed class LayerTests
             requests.Where(t => t.GetCustomAttribute<PublicAttribute>() is not null).Select(t => t.Name).Order());
     }
 
+    /// <summary>
+    /// A change that is sensitive enough for a confirmation is also something for a thief. So it waits while the shop is stopped,
+    /// except for what the owner needs to throw the thief out.
+    /// </summary>
+    [Fact]
+    public void Every_sensitive_command_waits_while_the_shop_is_stopped()
+    {
+        var sensitive = Assemblies.SelectMany(a => a.GetTypes()).Where(t => t.GetCustomAttribute<ConfirmedAttribute>() is not null);
+        Assert.Equal(["AddAuthenticatorCommand", "AddPasskeyCommand", "ChangePasswordCommand", "ChangeRefundLimitCommand", "ChangeStaffCommand", "RemoveAuthenticatorCommand",
+                "RemoveCarrierCommand", "RemoveDesignerCommand", "RemovePasskeyCommand", "ResetStaffSignInCommand", "ResumeShopCommand", "SaveRoleCommand", "StartAddingPasskeyCommand", "StartAuthenticatorCommand"],
+            sensitive.Where(t => t.GetCustomAttribute<PausedInEmergencyAttribute>() is null).Select(t => t.Name).Order(StringComparer.Ordinal));
+    }
+
     [Fact]
     public void Handlers_repositories_and_endpoints_are_internal_and_sealed()
     {

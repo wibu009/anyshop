@@ -7,6 +7,7 @@ namespace AnyShop.Modules.Identity.Application.Staff.CreateStaff;
 /// <param name="Password">Chosen by the owner and told in person. The new member has to replace it at the first sign-in.</param>
 [OwnerOnly]
 [Confirmed]
+[PausedInEmergency]
 public sealed record CreateStaffCommand(string? Email, string? Name, string? Password, Guid RoleId, bool AllLocations, List<Guid>? LocationIds)
     : ICommand<StaffResponse>
 {

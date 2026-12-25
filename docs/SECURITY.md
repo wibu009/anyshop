@@ -32,6 +32,14 @@ The most valuable target is where the money goes.
 - Admins cannot permanently delete orders, payments or audit records through the application.
 - There is no export of all customers. Whoever may see contacts reads them one page at a time.
 
+## If somebody broke in
+
+- The owner can **stop the shop** on the page "Security", with one button and without a confirmation, because every minute counts. Everybody else is signed out, and so are the other browsers of the owner. Nobody with an account gets money out, changes prices or settings, or lets somebody in, and that includes the owner. No AI gets in, changes that were waiting do not take effect, and refunds that somebody approved do not go to the gateway. Selling goes on, so staff sign in again.
+- Closing accounts, resetting a sign-in, changing roles and the own sign-in still work, because the owner needs them to repair things. Starting again asks for the passkey or the password.
+- The page of an **account** shows what it sold, gave away, paid back and took out of a drawer in the last days, on which devices it was signed in, and its entries in the audit log.
+- The owner gets a message if one account gives away much more than fits the shop: in 24 hours, more than an average day's sales, or more than a fifth of them in at least three steps. It counts refunds and discounts by hand, once a day for each account. It needs a week of sales to know what is usual, and somebody who takes small amounts for a long time stays below it.
+- The steps to follow are in [OPERATIONS.md](OPERATIONS.md#after-a-break-in).
+
 ## Stolen staff account
 
 - Staff see only their assigned locations and tasks. The owner defines the roles. Costs and profit are a permission of their own. The audit log is not split by location, so its permission covers the whole shop.

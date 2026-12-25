@@ -11,5 +11,8 @@ public interface IUserRepository
     /// <summary>The person who owns the shop, not the sample account of the AI.</summary>
     Task<User?> FindOwnerAsync(CancellationToken ct);
 
+    /// <summary>Ends all sessions of everybody else. Saved with the transaction.</summary>
+    Task EndSessionsExceptAsync(Guid id, CancellationToken ct);
+
     void Add(User user);
 }

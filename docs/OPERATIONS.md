@@ -160,3 +160,24 @@ With another passkey, sign in and remove the lost device. Otherwise someone with
 
    This also removes the passkeys and the authenticator app of the owner, signs them out everywhere, and cancels every security change that is waiting.
 4. Start the application, sign in with the password, and add a passkey right away. It waits 24 hours if the shop has sales.
+
+## After a break-in
+
+Do this in order. The first three steps take a minute.
+
+1. **Stop.** Sign in, open the page "Security" and press "Stop everything now". If you cannot sign in, use the link in a message about a waiting change, or stop the application on the server.
+2. **Lock your own door.** Choose a new password on the page "My account". Remove passkeys and an authenticator app that are not yours. If your mailbox may be in wrong hands, change its password first: all messages go there.
+3. **Cancel** the changes on the page "Security" that you did not ask for. Check the bank account and the address for messages.
+4. **Find the door.** On the page "Staff", open each account and look at its devices, refunds and discounts. Close an account that somebody else used, or reset its sign-in in person.
+5. **Look for a way back in:** roles with more permissions than before, unknown staff, keys of AI assistants and workers, tills without a connection, carriers, and the rules for discounts. "Configuration" shows every published version and can bring an older one back.
+6. **Count the damage.** Compare the refunds with the bank and the portal of the gateway, count the drawers, and look at the audit log. If the server sends a copy of it outside, compare the two.
+7. **Start again** on the page "Security".
+
+If somebody may have been on the **server or in the database** and not only in an account, stopping the shop is not enough:
+
+1. Take the server off the network, but do not delete it. The files show what happened.
+2. Set up a new server and restore a backup from before the break-in.
+3. Give it new secrets: `Secrets__Key`, the password of the database, the mail account, the key for the copy of the audit log, and new keys at the gateway, the carriers and the AI provider. Everybody signs in again and needs a new password.
+4. Compare the audit log of the backup with the copy outside, to see what is missing.
+
+If personal data of customers was taken, the law can give you very little time to report it, often 72 hours. Ask somebody who knows the law of your country. This is a hint and not advice.

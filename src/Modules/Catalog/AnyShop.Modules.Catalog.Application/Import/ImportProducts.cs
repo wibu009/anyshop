@@ -23,6 +23,7 @@ public sealed record PreviewImportQuery(byte[]? File, Dictionary<int, string>? C
 /// <param name="Id">Chosen by the client, so it can repeat the command safely (rule 5.9).</param>
 /// <param name="Expected">The fingerprint of the preview that the person looked at.</param>
 [Requires(Permission.ManageProducts)]
+[PausedInEmergency]
 public sealed record ImportProductsCommand(Guid Id, byte[]? File, string? FileName, Dictionary<int, string>? Columns, Guid? ProductTypeId, Guid? LocationId, string? Expected)
     : ICommand<ImportResponse>, ITransactionalCommand
 {

@@ -77,6 +77,8 @@ public static class DependencyInjection
             .AddScoped<IOpenDebts, CustomerDebts>()
             .AddScoped<ContactRemover>()
             .AddScoped<IShopActivity, ShopActivity>()
+            .AddScoped<IAccountFigures, ShopActivity>()
+            .AddScoped<IOutboxGate, RefundGate>()
             .AddScoped<IStartupTask, OrderCurrencyCheck>();
     }
 }

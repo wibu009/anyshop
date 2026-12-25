@@ -21,6 +21,7 @@ public sealed record ClosePeriodCommand(Guid Id, DateOnly? From, DateOnly? To) :
 
 /// <summary>Opens closed books again, for a mistake that has to be corrected in them.</summary>
 [Requires(Permission.KeepBooks)]
+[PausedInEmergency]
 public sealed record OpenPeriodCommand(Guid Id, string? Reason) : ICommand<Guid>, ITransactionalCommand
 {
     string ITransactionalCommand.LockKey => BookLock.Key;

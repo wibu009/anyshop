@@ -6,6 +6,7 @@ using AnyShop.Modules.Identity.Application.Staff.ChangeStaff;
 using AnyShop.Modules.Identity.Application.Staff.CreateStaff;
 using AnyShop.Modules.Identity.Application.Staff.DisableStaff;
 using AnyShop.Modules.Identity.Application.Staff.EnableStaff;
+using AnyShop.Modules.Identity.Application.Staff.GetAccountWork;
 using AnyShop.Modules.Identity.Application.Staff.GetStaff;
 using AnyShop.Modules.Identity.Application.Staff.ResetStaffSignIn;
 using AnyShop.Modules.Identity.Domain.Users;
@@ -20,6 +21,9 @@ internal sealed class StaffEndpoints : IEndpoint
     {
         api.MapGet("/staff", async (IQueryHandler<GetStaffQuery, IReadOnlyList<StaffResponse>> handler, CancellationToken ct) =>
             (await handler.HandleAsync(new GetStaffQuery(), ct)).ToOk());
+        api.MapGet("/accounts/{id:guid}/work", async (
+            Guid id, int? days, IQueryHandler<GetAccountWorkQuery, AccountWorkResponse> handler, CancellationToken ct) =>
+            (await handler.HandleAsync(new GetAccountWorkQuery(id, days ?? 7), ct)).ToOk());
         api.MapPost("/staff", async (CreateStaffCommand command, ICommandHandler<CreateStaffCommand, StaffResponse> handler, CancellationToken ct) =>
             (await handler.HandleAsync(command, ct)).ToCreated(_ => "/api/staff"));
         api.MapPut("/staff/{id:guid}", async (

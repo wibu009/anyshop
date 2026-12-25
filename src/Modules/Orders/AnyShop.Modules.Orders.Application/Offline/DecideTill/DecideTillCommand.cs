@@ -6,6 +6,7 @@ namespace AnyShop.Modules.Orders.Application.Offline.DecideTill;
 /// <summary>What an allowed till sends goes into the books without a price check, so it needs a fresh confirmation.</summary>
 [OwnerOnly]
 [Confirmed]
+[PausedInEmergency]
 public sealed record AllowTillCommand(Guid Id) : ICommand<Guid>, ITransactionalCommand
 {
     string ITransactionalCommand.LockKey => "offline-tills";

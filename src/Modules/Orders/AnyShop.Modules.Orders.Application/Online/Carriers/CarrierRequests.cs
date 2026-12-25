@@ -37,6 +37,7 @@ public sealed record CarrierResponse(
 /// <param name="Secret">Both sides sign with it. Nobody sees it again.</param>
 [OwnerOnly]
 [Confirmed]
+[PausedInEmergency]
 public sealed record AddCarrierCommand(Guid Id, string? Name, string? Secret) : ICommand<Guid>, ITransactionalCommand
 {
     string ITransactionalCommand.LockKey => "carriers";

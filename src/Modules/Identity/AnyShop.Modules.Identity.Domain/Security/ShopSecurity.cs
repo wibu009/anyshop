@@ -23,6 +23,13 @@ public sealed class ShopSecurity
     public string? PayoutAccountNumber { get; private set; }
     public string? PayoutHolder { get; private set; }
 
+    /// <summary>Since when refunds and settings wait, because somebody may have broken in. Empty while all is well.</summary>
+    public DateTimeOffset? StoppedAt { get; private set; }
+
+    public void Stop(DateTimeOffset now) => StoppedAt ??= now;
+
+    public void Resume() => StoppedAt = null;
+
     public static ShopSecurity Default() => new() { Id = OnlyId };
 
     public void ChangeDailyRefundLimit(decimal? limit) => DailyRefundLimit = limit;

@@ -29,15 +29,18 @@ public sealed record FindPickUpsCommand(string Provider, CarrierEnvironment? Env
 /// <param name="Id">Chosen by the client, so it can repeat the command safely.</param>
 [OwnerOnly]
 [Confirmed]
+[PausedInEmergency]
 public sealed record ConnectCarrierCommand(Guid Id, string Provider, CarrierEnvironment? Environment, string? Token, string? Code, string? PickUpId) : ICommand<Guid>;
 
 /// <summary>Another key for the same account, for example because the old one is over. Everything that is on the way goes on.</summary>
 [OwnerOnly]
 [Confirmed]
+[PausedInEmergency]
 public sealed record ReplaceCarrierKeyCommand(Guid Id, string? Token, string? Code) : ICommand<Guid>;
 
 /// <param name="IsForCheckout">Customers see and pay the fee of this carrier.</param>
 [OwnerOnly]
+[PausedInEmergency]
 public sealed record UseCarrierForCheckoutCommand(Guid Id, bool IsForCheckout) : ICommand<Guid>, ITransactionalCommand
 {
     string ITransactionalCommand.LockKey => "carriers";

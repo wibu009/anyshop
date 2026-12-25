@@ -26,5 +26,8 @@ internal sealed class UserRepository(AnyShopDbContext db) : IUserRepository
 
     public Task<User?> FindOwnerAsync(CancellationToken ct) => db.Set<User>().SingleOrDefaultAsync(u => u.IsOwner && !u.IsSample, ct);
 
+    public Task EndSessionsExceptAsync(Guid id, CancellationToken ct) =>
+        db.Set<User>().Where(u => u.Id != id).ExecuteUpdateAsync(u => u.SetProperty(x => x.SessionVersion, x => x.SessionVersion + 1), ct);
+
     public void Add(User user) => db.Add(user);
 }

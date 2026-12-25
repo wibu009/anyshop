@@ -1,3 +1,4 @@
+using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Outbox;
 using AnyShop.Modules.Payments.Contracts;
 using Microsoft.Extensions.Logging;
@@ -55,6 +56,14 @@ internal sealed partial class GatewayPaymentWorker(IGatewayPayments gateway, Onl
 
     [LoggerMessage(LogLevel.Error, "The keys for the payment {PaymentId} cannot be opened. Check Secrets:Key")]
     private partial void LogUnreadable(Guid paymentId);
+}
+
+/// <summary>While the owner has stopped the shop, no money leaves, also if somebody approved it before.</summary>
+internal sealed class RefundGate(IEmergency emergency) : IOutboxGate
+{
+    public string Kind => GatewayWork.Refund;
+
+    public bool IsOpen => !emergency.WasStopped;
 }
 
 /// <summary>Sends a refund to the gateway, and asks until it is clear what became of it (rule 6.7).</summary>

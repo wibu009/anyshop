@@ -18,6 +18,7 @@ namespace AnyShop.Modules.Orders.Application.Exchanges.ExchangeGoods;
 /// <param name="Transfer">What the customer sent to the bank account instead of paying cash.</param>
 /// <param name="LocationId">Where the customer brings the goods, if it is not the location that sold them.</param>
 [Requires(Permission.TakeReturns)]
+[PausedInEmergency]
 public sealed record ExchangeGoodsCommand(
     Guid Id, Guid OrderId, List<ReturnLineInput>? ReturnedLines, List<SaleLine>? Lines, decimal? ExpectedDifference,
     Discount? Discount = null, string? DiscountReason = null, Guid? CashShiftId = null, decimal? CashReceived = null, bool AllowLate = false,

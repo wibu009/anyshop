@@ -8,6 +8,7 @@ namespace AnyShop.Modules.Payments.Application.Gateways.ChangeGateway;
 /// <param name="Values">Null removes the keys.</param>
 [OwnerOnly]
 [Confirmed(PasskeyOnly = true)]
+[PausedInEmergency]
 public sealed record ChangeGatewayCommand(string Gateway, GatewayEnvironment? Environment, Dictionary<string, string?>? Values)
     : ICommand<SensitiveOutcome>, ITransactionalCommand
 {

@@ -303,11 +303,11 @@ A customer writes a message or calls, and somebody of the shop makes the order.
 - [x] A list of the devices on which an account is signed in, with an end for each and a message about a new one. A session ends after 30 days
 - [x] No passwords that everybody tries first
 - [x] Headers that tell browsers what a page may do, and a ready configuration for the web server
-- [ ] An emergency stop for the owner: everybody signs in again, and refunds and settings wait while selling goes on
-- [ ] What one account did, and a message about unusual refunds and discounts
+- [x] An emergency stop for the owner: everybody signs in again, and refunds and settings wait while selling goes on
+- [x] What one account did, and a message about unusual refunds and discounts
 - [x] The audit log also goes to a storage that nobody in the shop can change
 - [x] Automatic checks for unsafe packages and code
-- [ ] Steps to follow after a break-in
+- [x] Steps to follow after a break-in
 
 **Acceptance check:** a role demands a second step, and somebody with it adds an authenticator app, signs in on a second device, ends the first one, and gets in with a recovery code. The owner stops everything at once while a cashier goes on selling, sees what the stolen account did, and starts again.
 
