@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using AnyShop.Common.Application.Serialization;
 using AnyShop.Common.Infrastructure.Outbox;
 using AnyShop.Modules.Identity.Application.Abstractions;
+using AnyShop.Modules.Identity.Contracts;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -74,6 +75,7 @@ public sealed class ShopFactory(string connectionString) : WebApplicationFactory
             if (!UsesRealMail)
             {
                 services.AddSingleton<IMessageChannel>(Mailbox);
+                services.AddSingleton<IMail>(Mailbox);
             }
         });
         foreach (var (key, value) in Settings)

@@ -14,7 +14,7 @@ This is the full picture, not a to-do list for one release. The [roadmap](ROADMA
 | Purchasing | Suppliers, goods receipts, supplier debt, supplier returns | | |
 | Orders | Create, cancel, return, refund | Exchanges, deposits, split orders, quotes | |
 | Counter sales | Scan, receipt, open and close shift, cash count, bank transfer QR, split payments, sales on hold | Offline sales | |
-| Web shop | Search, filter, cart, guest checkout, order tracking, orders by phone and message | Wish list, reviews, blog, SEO, languages | |
+| Web shop | Search, filter, cart, guest checkout, order tracking, orders by phone and message, messages to the customer by email | Wish list, reviews, blog, SEO, languages | |
 | Payments | Cash, cash on delivery, bank transfer QR | | Payment gateways, installments |
 | Delivery | Shipping fees, store pickup, expected days, steps on the way, own deliveries with a map, COD reconciliation | | GHN, GHTK, other carriers |
 | Promotions | Lower prices during an event, what others bought together, the shop's own rules such as buy X get Y | Coupons, points, gift cards | |

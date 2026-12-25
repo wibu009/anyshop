@@ -71,6 +71,11 @@ internal sealed class AddStepCommandHandler(OnlineDesk desk, IOnlineOrderReposit
             order.Expect(day, day);
         }
 
+        if (command.Kind == DeliveryStepKind.Packed && order.Delivery == DeliveryMethod.Pickup)
+        {
+            order.Tell(OrderNews.ReadyForPickup);
+        }
+
         online.Add(DeliveryStep.Create(command.Id, order.Id, command.Kind!.Value, place is { Length: > 0 } ? place : null, note, access.Get().Actor, clock.GetUtcNow()));
         return order.Id;
     }

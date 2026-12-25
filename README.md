@@ -2,7 +2,7 @@
 
 A configurable shop template built on .NET. Deploy it once, then set up any kind of shop from the UI: books, clothes, phones and more, sold online and at the counter from the same core.
 
-> **Status:** milestones 1 to 27 of the [roadmap](docs/ROADMAP.md) work: set up a book, clothing or phone shop from a preset, receive goods, sell them with discounts and tax, print a receipt, take goods back or exchange them, count the stock and close the cash register. Every change of the configuration goes through a draft, an approval and a version that can be rolled back, with help from an AI assistant if you want. Staff have roles, locations and limits, people sign in with passkeys, and sensitive changes wait 24 hours. Customers can order in a web shop that you design yourself, and it shares its stock with the counter. It changes its look and prices for events by itself, and an AI can design it with you. Customers pay on delivery, by bank transfer or through VNPAY. GHN and GHTK say their fee and day while a customer orders, come with one click, and report where the parcel is. Known customers can pay later, the shop sees what it owes its suppliers, and products come from a spreadsheet and get labels with barcodes. Nobody has reviewed the security from outside, and the connections to VNPAY, GHN and GHTK were only tested against simulators, so do not run a real shop with it.
+> **Status:** milestones 1 to 28 of the [roadmap](docs/ROADMAP.md) work: set up a book, clothing or phone shop from a preset, receive goods, sell them with discounts and tax, print a receipt, take goods back or exchange them, count the stock and close the cash register. Every change of the configuration goes through a draft, an approval and a version that can be rolled back, with help from an AI assistant if you want. Staff have roles, locations and limits, people sign in with passkeys, and sensitive changes wait 24 hours. Customers can order in a web shop that you design yourself, and it shares its stock with the counter. It changes its look and prices for events by itself, and an AI can design it with you. Customers pay on delivery, by bank transfer or through VNPAY. GHN and GHTK say their fee and day while a customer orders, come with one click, and report where the parcel is. Known customers can pay later, the shop sees what it owes its suppliers, and products come from a spreadsheet and get labels with barcodes. Nobody has reviewed the security from outside, and the connections to VNPAY, GHN and GHTK were only tested against simulators, so do not run a real shop with it.
 
 ## The idea
 
@@ -108,7 +108,9 @@ Warnings must reach you outside the shop, so the server needs a mail account. Se
 | `Mail__User`, `Mail__Password` | The account at the mail provider |
 | `Mail__From` | The address of the sender |
 
-Without these settings, messages only show up on the page "Security".
+Without these settings, messages only show up on the page "Security", and customers get none.
+
+Customers who leave an email address with their order get messages about it from the same account. On the page "Shop settings", under "Messages to customers", the owner chooses the language and which messages go out. The page of an order shows what was sent.
 
 Backups, restoring them, and what to do after losing every device: [docs/OPERATIONS.md](docs/OPERATIONS.md).
 

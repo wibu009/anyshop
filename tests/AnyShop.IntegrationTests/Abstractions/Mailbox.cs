@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
 using AnyShop.Modules.Identity.Application.Abstractions;
+using AnyShop.Modules.Identity.Contracts;
 
 namespace AnyShop.IntegrationTests.Abstractions;
 
@@ -11,8 +12,17 @@ public sealed record Mail(string Recipient, string Subject, string Body)
 }
 
 /// <summary>Takes the place of the mail server.</summary>
-public sealed class Mailbox : IMessageChannel
+public sealed class Mailbox : IMessageChannel, IMail
 {
+    /// <summary>What the mail server says about the next messages to customers.</summary>
+    public MailOutcome Outcome { get; set; } = MailOutcome.Sent;
+
+    /// <summary>A message is on its way until this is finished.</summary>
+    public Task? Hold { get; set; }
+
+    /// <summary>Every try to reach a customer, also those that failed.</summary>
+    public int Tries;
+
     public ConcurrentQueue<Mail> Mails { get; } = [];
     public bool IsConfigured { get; set; } = true;
     public bool IsBroken { get; set; }
@@ -26,5 +36,17 @@ public sealed class Mailbox : IMessageChannel
 
         Mails.Enqueue(new Mail(recipient, subject, body));
         return Task.CompletedTask;
+    }
+
+    public async Task<MailOutcome> SendAsync(string recipient, string senderName, string subject, string body, CancellationToken ct)
+    {
+        Interlocked.Increment(ref Tries);
+        await (Hold ?? Task.CompletedTask);
+        if (Outcome == MailOutcome.Sent)
+        {
+            Mails.Enqueue(new Mail(recipient, subject, body));
+        }
+
+        return Outcome;
     }
 }

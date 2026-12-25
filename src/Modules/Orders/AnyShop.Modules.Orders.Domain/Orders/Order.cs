@@ -11,6 +11,7 @@ public sealed class Order
 {
     private readonly List<OrderLine> _lines = [];
     private readonly List<OrderRule> _rules = [];
+    private readonly List<OrderNews> _news = [];
 
     private Order()
     {
@@ -67,6 +68,15 @@ public sealed class Order
 
     /// <summary>Empty for a counter sale.</summary>
     public OrderSource? Source { get; private set; }
+
+    /// <summary>The customer left an email address with the order.</summary>
+    public bool TellsCustomer { get; private set; }
+
+    /// <summary>The secret of the link, encrypted, for the first message. Only the message keeps it.</summary>
+    public string? SealedToken { get; private set; }
+
+    /// <summary>What the customer got back until now.</summary>
+    public decimal Refunded { get; private set; }
 
     /// <summary>The same for a link that somebody got with the order number and the phone number. It can look, but not cancel.</summary>
     public string? FoundTrackingHash { get; private set; }
@@ -133,10 +143,11 @@ public sealed class Order
             PaymentStatus = PaymentStatus.Unpaid, FulfillmentStatus = FulfillmentStatus.Unfulfilled, Currency = currency.Code,
             PricesIncludeTax = terms.PricesIncludeTax, Delivery = terms.Delivery, PaymentChoice = terms.Payment, DeliveryFee = terms.DeliveryFee,
             PayBefore = terms.PayBefore, ConfirmBefore = terms.ConfirmBefore, ReturnDays = terms.ReturnDays, ArriveFrom = terms.ArriveFrom, ArriveUntil = terms.ArriveUntil, CarrierId = terms.CarrierId, TrackingHash = terms.TrackingHash,
-            Source = terms.Source, DiscountReason = terms.DiscountReason, CreatedAt = now, Actor = actor, Fingerprint = fingerprint,
+            Source = terms.Source, TellsCustomer = terms.TellsCustomer, SealedToken = terms.SealedToken, DiscountReason = terms.DiscountReason, CreatedAt = now, Actor = actor, Fingerprint = fingerprint,
         };
         order._lines.AddRange(lines);
         order.Total = order._lines.Sum(l => l.LineTotal) + terms.DeliveryFee;
+        order.Tell(OrderNews.Placed);
         return order;
     }
 
@@ -192,6 +203,7 @@ public sealed class Order
         if (ready.IsSuccess)
         {
             (FulfillmentStatus, IsOnTheWay, ConfirmBefore) = (FulfillmentStatus.Fulfilled, true, null);
+            Tell(OrderNews.Sent);
         }
 
         return ready;
@@ -232,6 +244,7 @@ public sealed class Order
     {
         IsOnTheWay = false;
         ReachCustomer(now, endAfter);
+        Tell(OrderNews.Delivered);
     }
 
     /// <summary>The goods of a failed delivery are back. The customer never had them, so the order is cancelled after all.</summary>
@@ -304,8 +317,28 @@ public sealed class Order
     public decimal Owes(decimal paid, decimal refunded, decimal returned) =>
         Math.Max(0, paid - refunded - (Status == OrderStatus.Cancelled ? 0 : Total - returned));
 
-    private void Close(string reason, DateTimeOffset now) =>
+    private void Close(string reason, DateTimeOffset now)
+    {
         (Status, CancelReason, CancelledAt, PayBefore, ConfirmBefore) = (OrderStatus.Cancelled, reason, now, null, null);
+        Tell(OrderNews.Cancelled);
+    }
+
+    /// <summary>What happened since the order was loaded. The caller saves a message for each of them.</summary>
+    public IReadOnlyList<OrderNews> TakeNews()
+    {
+        OrderNews[] news = [.. _news];
+        _news.Clear();
+        return news;
+    }
+
+    /// <summary>Remembers news for the customer, if there is an address to send them to.</summary>
+    public void Tell(OrderNews news)
+    {
+        if (TellsCustomer && !_news.Contains(news))
+        {
+            _news.Add(news);
+        }
+    }
 
     private void ReachCustomer(DateTimeOffset now, Func<DateTimeOffset, int, DateTimeOffset> endAfter) =>
         (HandedOverAt, ReturnableUntil) = (now, ReturnDays > 0 ? endAfter(now, ReturnDays) : null);
@@ -314,11 +347,24 @@ public sealed class Order
     /// <remarks>An order that is paid and handed over is completed, and stays so (rule 5.2).</remarks>
     public void UpdatePaymentStatus(decimal paid, decimal refunded)
     {
+        var wasPaid = PaymentStatus == PaymentStatus.Paid;
         PaymentStatus =
             refunded > 0 ? (refunded >= paid ? PaymentStatus.Refunded : PaymentStatus.PartiallyRefunded)
             : paid >= Total ? PaymentStatus.Paid
             : paid > 0 ? PaymentStatus.PartiallyPaid
             : PaymentStatus.Unpaid;
+        // Whoever pays when the goods arrive is standing next to them.
+        if (PaymentStatus == PaymentStatus.Paid && !wasPaid && Total > 0 && FulfillmentStatus == FulfillmentStatus.Unfulfilled)
+        {
+            Tell(OrderNews.Paid);
+        }
+
+        if (refunded > Refunded)
+        {
+            Refunded = refunded;
+            Tell(OrderNews.Refunded);
+        }
+
         if (paid > 0)
         {
             // Even too little money keeps the order. A person decides what happens.

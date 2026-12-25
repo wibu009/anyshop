@@ -1,0 +1,21 @@
+{
+  "Your order {number}": "Đơn hàng {number} của bạn",
+  "Thank you for your order {number}.": "Cảm ơn bạn đã đặt đơn {number}.",
+  "We have your money for order {number}": "Đã nhận tiền đơn {number}",
+  "Your payment for order {number} has arrived. We prepare your order now.": "Shop đã nhận được tiền của đơn {number} và đang chuẩn bị hàng cho bạn.",
+  "Your order {number} is ready": "Đơn {number} đã sẵn sàng",
+  "Your order {number} is ready. You can pick it up in the shop.": "Đơn {number} đã sẵn sàng. Bạn có thể đến shop để nhận.",
+  "Your order {number} is on its way": "Đơn {number} đang được giao",
+  "Your order {number} has left the shop.": "Đơn {number} đã rời shop.",
+  "Your order {number} has arrived": "Đơn {number} đã giao xong",
+  "Your order {number} was delivered. Enjoy it!": "Đơn {number} đã được giao. Chúc bạn dùng vui!",
+  "Your order {number} was cancelled": "Đơn {number} đã bị hủy",
+  "Your order {number} was cancelled. If you paid already, you get your money back.": "Đơn {number} đã bị hủy. Nếu bạn đã trả tiền, shop sẽ hoàn lại.",
+  "Money back for order {number}": "Hoàn tiền đơn {number}",
+  "We paid money back for order {number}. Until now you got back {refunded}.": "Shop đã hoàn tiền cho đơn {number}. Đến nay bạn đã nhận lại {refunded}.",
+  "Total: {total}": "Tổng cộng: {total}",
+  "Carrier: {carrier}, {code}": "Hãng vận chuyển: {carrier}, {code}",
+  "Follow your order here. Whoever has this link can see the order: {link}": "Theo dõi đơn tại đây. Ai có link này đều xem được đơn: {link}",
+  "Follow your order with its number and your phone number: {link}": "Theo dõi đơn bằng mã đơn và số điện thoại của bạn: {link}",
+  "You get this message because somebody ordered at {shop} with this address.": "Bạn nhận thư này vì có người đặt hàng tại {shop} bằng địa chỉ email này."
+}

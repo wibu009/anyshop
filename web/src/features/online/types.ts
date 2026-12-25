@@ -84,7 +84,18 @@ export interface RefundRequest {
 }
 
 /** The part of an order that only orders from the web shop have. */
+/** What the shop told the customer by email. */
+export interface CustomerMessage {
+  id: string
+  news: string
+  status: 'Waiting' | 'Sending' | 'Sent' | 'Skipped' | 'Failed'
+  problem: string | null
+  createdAt: string
+  closedAt: string | null
+}
+
 export interface OnlineOrder {
+  messages: CustomerMessage[]
   source: string
   delivery: 'Delivery' | 'Pickup'
   payment: PaymentChoice

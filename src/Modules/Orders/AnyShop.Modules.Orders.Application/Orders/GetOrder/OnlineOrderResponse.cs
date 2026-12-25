@@ -13,7 +13,10 @@ public sealed record OnlineOrderResponse(
     string Delivery, string Payment, decimal DeliveryFee, DateTimeOffset? PayBefore, DateTimeOffset? ConfirmBefore, bool IsOnTheWay, decimal Due,
     DateTimeOffset? CancelledAt, string? CancelReason, ContactResponse Contact, IReadOnlyList<ShipmentResponse> Shipments,
     IReadOnlyList<GatewayPaymentInfo> GatewayPayments, IReadOnlyList<GatewayRefundResponse> GatewayRefunds,
-    ExpectedDays? Arrives, bool IsLate, IReadOnlyList<JourneyStep> Journey, IReadOnlyList<BookingResponse> Bookings, bool IsBooked, string Source);
+    ExpectedDays? Arrives, bool IsLate, IReadOnlyList<JourneyStep> Journey, IReadOnlyList<BookingResponse> Bookings, bool IsBooked, string Source, IReadOnlyList<MessageResponse> Messages);
+
+/// <summary>What the shop told the customer by email.</summary>
+public sealed record MessageResponse(Guid Id, string News, string Status, string? Problem, DateTimeOffset CreatedAt, DateTimeOffset? ClosedAt);
 
 /// <summary>What the shop agreed with a connected carrier.</summary>
 /// <param name="Problem">What went wrong, or the words of the carrier.</param>
