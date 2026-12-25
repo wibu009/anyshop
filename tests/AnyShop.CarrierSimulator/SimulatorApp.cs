@@ -249,7 +249,8 @@ public static class SimulatorApp
 
     private static decimal GhtkFee(int weight) => 30_400 + Math.Max(0, weight - 1000) / 500 * 4_000;
 
-    private static string InDays(int days) => DateTimeOffset.UtcNow.AddDays(days).ToString("yyyy-MM-dd'T'12:00:00'Z'", System.Globalization.CultureInfo.InvariantCulture);
+    /// <summary>The carriers count days in Vietnam, where a new one begins seven hours before the one of UTC.</summary>
+    private static string InDays(int days) => DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(7)).AddDays(days).ToString("yyyy-MM-dd'T'12:00:00'Z'", System.Globalization.CultureInfo.InvariantCulture);
 
     private static IResult GhnDetail(SimulatedParcel? parcel) => parcel is null ? GhnError("Lỗi gọi API: corev2_tenant_order_detail - Đơn hàng không tồn tại") : Ghn(new JsonObject
     {
