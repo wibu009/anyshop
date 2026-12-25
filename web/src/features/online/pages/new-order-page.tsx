@@ -190,12 +190,12 @@ export function NewOrderPage() {
         onKeyDown={keepEnter}
         onSubmit={(e) => {
           e.preventDefault()
-          if (!isReady) return
+          if (!isReady || !asked) return
           const isSent = delivery === 'Delivery'
           void order.submit(
             {
               trackingToken: newToken(),
-              lines,
+              lines: asked.lines,
               delivery,
               payment,
               source,

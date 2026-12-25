@@ -126,6 +126,18 @@ test('apples are weighed, sold with a label, taken back in part and bought in th
   await expect(visitor.getByText('11,250').first()).toBeVisible()
   await visitor.context().close()
 
+  // Somebody calls and wants half a kilogram.
+  await open(page, 'Write down an order')
+  await page.getByLabel('Find a product to tap').fill(name)
+  await page.getByRole('region', { name: 'Products to tap' }).getByRole('button', { name }).click()
+  await page.getByRole('list', { name: 'Products of the order' }).getByLabel(`Quantity of ${name}`).fill('0,5')
+  await page.getByLabel('Where the order came from').selectOption('Phone')
+  await page.getByLabel('Name', { exact: true }).fill('Lan')
+  await page.getByLabel('Phone number').fill(`09${String(Date.now()).slice(-8)}`)
+  await page.getByLabel('How the customer gets it').selectOption('Pick up')
+  await page.getByRole('button', { name: 'Save the order for 22,500' }).click()
+  await expect(page.getByLabel(/^Send this link to the customer/)).toBeVisible()
+
   // The other checks share this shop.
   await open(boss, 'Shop settings')
   await boss.getByLabel(/^Labels of a scale begin with/).selectOption({ label: 'Off' })
