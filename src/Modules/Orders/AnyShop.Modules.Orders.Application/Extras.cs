@@ -25,6 +25,13 @@ internal sealed record Extras(IReadOnlyList<string>? Ids, string? Note)
         checks.That(Ids is null || (Ids.Count <= Max && Ids.All(i => i is { Length: > 0 and <= 101 }) && Ids.Distinct().Count() == Ids.Count), $"{field}.extras", "This is not a choice of extras.");
     }
 
+    /// <summary>Adds the ingredients and what they cost now.</summary>
+    public static PricedItem MadeOf(PricedItem item, VariantInfo variant, IEnumerable<string> extraIds)
+    {
+        var used = variant.UsedFor(extraIds).GroupBy(i => i.VariantId).Select(g => new LineIngredient(g.Key, g.Sum(i => i.Amount), g.First().UnitCost)).ToList();
+        return item with { UnitCost = item.UnitCost + UnitCost.Round(used.Sum(i => i.Amount * i.UnitCost)), Ingredients = used };
+    }
+
     /// <summary>Adds names and prices. What does not fit is left out, so a cart can still show its prices.</summary>
     /// <returns>Also what does not fit. Then nobody may sell it like this.</returns>
     public (PricedItem Item, Error? Problem) AddTo(PricedItem item, VariantInfo variant)
@@ -40,8 +47,8 @@ internal sealed record Extras(IReadOnlyList<string>? Ids, string? Note)
         }
 
         var texts = chosen.GroupBy(e => e.Group).Select(g => $"{g.Key}: {string.Join(" + ", g.Select(e => e.Name))}").Prepend(item.Options).Where(t => t.Length > 0);
-        return (item with { Options = string.Join(", ", texts), UnitPrice = item.UnitPrice + chosen.Sum(e => e.Price),
-            UnitCost = item.UnitCost + variant.IngredientCost(chosen.Select(e => e.Id)), Extras = chosen, Note = Clean().Note }, problem);
+        return (MadeOf(item, variant, chosen.Select(e => e.Id)) with { Options = string.Join(", ", texts), UnitPrice = item.UnitPrice + chosen.Sum(e => e.Price),
+            Extras = chosen, Note = Clean().Note }, problem);
     }
 }
 

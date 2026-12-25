@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace AnyShop.Api.Migrations
 {
     [DbContext(typeof(AnyShopDbContext))]
-    [Migration("20261225152043_Recipes")]
+    [Migration("20261225154834_Recipes")]
     partial class Recipes
     {
         /// <inheritdoc />
@@ -3717,6 +3717,11 @@ namespace AnyShop.Api.Migrations
                         .IsRequired()
                         .HasColumnType("jsonb")
                         .HasColumnName("extras");
+
+                    b.Property<string>("Ingredients")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("ingredients");
 
                     b.Property<decimal>("LineTotal")
                         .HasPrecision(28, 4)

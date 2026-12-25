@@ -15,6 +15,12 @@ internal sealed class RecipeRepository(AnyShopDbContext db) : IRecipeRepository
     public async Task<IReadOnlyList<RecipeItem>> GetForExtraAsync(Guid productTypeId, string extraId, CancellationToken ct) =>
         await db.Set<RecipeItem>().Where(r => r.ProductTypeId == productTypeId && r.ExtraId == extraId).OrderBy(r => r.Position).ToListAsync(ct);
 
+    public Task<bool> AnyForTypeAsync(Guid productTypeId, CancellationToken ct) =>
+        db.Set<RecipeItem>().AnyAsync(r => r.ProductTypeId == productTypeId || db.Set<Variant>().Any(v => v.Product.ProductTypeId == productTypeId && (v.Id == r.VariantId || v.Id == r.IngredientId)), ct);
+
+    public async Task<IReadOnlyList<string>> GetExtraIdsAsync(Guid productTypeId, CancellationToken ct) =>
+        await db.Set<RecipeItem>().Where(r => r.ProductTypeId == productTypeId).Select(r => r.ExtraId!).Distinct().ToListAsync(ct);
+
     public void Replace(IEnumerable<RecipeItem> old, IEnumerable<RecipeItem> items)
     {
         db.RemoveRange(old);

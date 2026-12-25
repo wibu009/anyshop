@@ -51,6 +51,11 @@ internal sealed class SaveRecipeCommandHandler(IRecipeRepository recipes, IProdu
             {
                 return RecipeErrors.ExtraNotFound;
             }
+
+            if (type.TrackingMode != TrackingMode.None)
+            {
+                return RecipeErrors.NotMade;
+            }
         }
 
         // Sales lock what they sell and all of its ingredients, so none of them sees half of a recipe.

@@ -82,7 +82,7 @@ internal sealed class OfflineBooks(
         await CheckRulesAsync(sale, content, items, problems, ct);
         var soldAt = await CheckTimeAsync(sale, content, problems, ct);
         await CompareShopRulesAsync(content, items, variants.Value, soldAt, problems, ct);
-        problems.AddRange((await inventory.GetCountedSinceAsync(till.LocationId, variants.Value.Keys.ToList(), soldAt, ct))
+        problems.AddRange((await inventory.GetCountedSinceAsync(till.LocationId, [.. items.SelectMany(i => i.Ingredients.Select(x => x.VariantId).Prepend(i.VariantId)).Distinct()], soldAt, ct))
             .Select(id => $"{variants.Value[id].Label}: it was counted after this sale and before the sale arrived, so the goods may have left the stock twice. Count them again."));
         var returnDays = await settings.GetAsync(OrderSettings.ReturnDays, ct);
         var order = Order.SellAtCounter(sale.Id, await TakeNumberAsync(sale, till, content.Number!.Trim(), problems, ct), till.LocationId, currency, lines.Value,

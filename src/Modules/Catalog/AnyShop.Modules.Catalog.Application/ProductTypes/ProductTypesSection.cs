@@ -7,12 +7,13 @@ using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Catalog.Contracts;
 using AnyShop.Modules.Catalog.Domain.ProductTypes;
 using AnyShop.Modules.Catalog.Domain.Products;
+using AnyShop.Modules.Catalog.Domain.Recipes;
 using AnyShop.Modules.Configuration.Contracts;
 
 namespace AnyShop.Modules.Catalog.Application.ProductTypes;
 
 /// <summary>Product types as a part of the configuration.</summary>
-internal sealed class ProductTypesSection(IProductTypeRepository types, IProductRepository products, IStockHistory stockHistory, ISaleHistory saleHistory, Currency currency)
+internal sealed class ProductTypesSection(IProductTypeRepository types, IProductRepository products, IStockHistory stockHistory, ISaleHistory saleHistory, IRecipeRepository recipes, Currency currency)
     : IConfigurationSection
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
@@ -225,6 +226,13 @@ internal sealed class ProductTypesSection(IProductTypeRepository types, IProduct
             }
         }
 
+        if (type is not null && current is not null)
+        {
+            var isNew = current.Extras.SelectMany(g => g.Items, (g, i) => (Id: $"{g.Key}/{i.Key}", i.Name)).Where(e => old?.Extras.Any(g => g.Items.Any(i => $"{g.Key}/{i.Key}" == e.Id)) != true).ToList();
+            var known = isNew.Count == 0 ? [] : await recipes.GetExtraIdsAsync(type.Id, ct);
+            warnings.AddRange(isNew.Where(e => known.Contains(e.Id)).Select(e => $"The key \"{e.Id}\" had a recipe before, so \"{e.Name}\" takes the same ingredients again. Look at the recipe after publishing."));
+        }
+
         foreach (var groupKey in (old?.Extras ?? []).Concat(current?.Extras ?? []).Select(g => g.Key).Distinct())
         {
             lines.Add(new DescriptionLine($"Extra {groupKey}", DescribeExtras(old?.Extras.FirstOrDefault(g => g.Key == groupKey)),
@@ -323,6 +331,11 @@ internal sealed class ProductTypesSection(IProductTypeRepository types, IProduct
                 // They left no trace in the stock. A return or an open order would then move goods that never were there.
                 problems.Add(new ConfigurationProblem(Name, type.Key, "trackingMode",
                     $"Products of \"{type.Name}\" were sold without stock already, so they cannot get one now. Make a new product type for goods with stock."));
+            }
+            else if (await recipes.AnyForTypeAsync(type.Id, ct))
+            {
+                problems.Add(new ConfigurationProblem(Name, type.Key, "trackingMode",
+                    $"Products of \"{type.Name}\" have a recipe or are in one. Empty these recipes before you change the way they are counted."));
             }
             else if (await saleHistory.IsOnTabAsync(variants, ct))
             {

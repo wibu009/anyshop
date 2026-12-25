@@ -42,6 +42,12 @@ internal sealed class ReceiveGoodsCommandValidator(Currency currency) : IValidat
                 checks.That(line.UnitCost is null && line.Serials is null, $"lines.{index}.totalCost", "Give either the cost of one piece or the cost of all of it.");
             }
 
+            if (line is { TotalCost: { } total, Quantity: > 0 } && currency.Round(line.CostOfOne * line.Quantity.Value) != total)
+            {
+                // Otherwise the debt to the supplier would differ from the bill.
+                checks.That(false, $"lines.{index}.totalCost", "One of so many pieces costs too little to write it down exactly. Receive a smaller quantity at a time.");
+            }
+
             if (line.Serials is null)
             {
                 Quantity.Check(checks, line.Quantity, $"lines.{index}.quantity");

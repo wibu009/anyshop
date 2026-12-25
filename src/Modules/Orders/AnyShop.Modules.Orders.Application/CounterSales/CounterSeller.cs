@@ -31,7 +31,7 @@ internal sealed class CounterSeller(
             return SaleErrors.WrongTracking(variants[wrong.VariantId]);
         }
 
-        if (sale.Lines.Select(l => variants[l.VariantId]).FirstOrDefault(v => v.IsIngredient) is { } ingredient)
+        if (sale.Lines.Where(l => l.Ordered is null).Select(l => variants[l.VariantId]).FirstOrDefault(v => v.IsIngredient) is { } ingredient)
         {
             return SaleErrors.IsIngredient(ingredient);
         }
@@ -53,7 +53,7 @@ internal sealed class CounterSeller(
         {
             var variant = variants[line.VariantId];
             var unit = line.Serial is null ? null : units.Value[new SerialNumber(line.VariantId, line.Serial)];
-            return line.Ordered is { } ordered ? (Item: ordered.ToItem(line.Quantity!.Value, variant.AverageCost + variant.IngredientCost(ordered.Extras.Select(e => e.Id)), variant.TaxRate, line.Discount), Problem: (Error?)null)
+            return line.Ordered is { } ordered ? (Item: Extras.MadeOf(ordered.ToItem(line.Quantity!.Value, variant.AverageCost, variant.TaxRate, line.Discount), variant, ordered.Extras.Select(e => e.Id)), Problem: (Error?)null)
                 : line.Choice.AddTo(new PricedItem(variant.Id, variant.ProductName, variant.Options, variant.Sku, unit?.Id, unit?.Serial, line.Quantity!.Value,
                 unit?.Price ?? variant.CounterPrice, unit?.UnitCost ?? variant.AverageCost, variant.TaxRate, line.Discount), variant);
         }).ToList();

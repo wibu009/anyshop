@@ -159,7 +159,7 @@ export function ProductPage({ id }: { id: string }) {
       {can(user, 'ManageProducts') && (
         <>
           {type.isIngredient ? <p className="muted">{t('This is an ingredient, so nobody sells it.')}</p> : <h2>{t('In the web shop')}</h2>}
-          {!type.isIngredient && <ShopWindowForm key={product.id} product={product} onSaved={catalog.reload} />}
+          <ShopWindowForm key={product.id} product={product} isIngredient={type.isIngredient} onSaved={catalog.reload} />
         </>
       )}
 

@@ -1,5 +1,3 @@
-using AnyShop.Common.Domain;
-
 namespace AnyShop.Modules.Catalog.Contracts;
 
 /// <param name="Options">For people, for example <c>Size: M, Color: Red</c>. Empty if the product has no options.</param>
@@ -29,8 +27,6 @@ public sealed record VariantInfo(
 
     public IEnumerable<IngredientInfo> UsedFor(IEnumerable<string> extraIds) => Recipe.Concat(extraIds.SelectMany(id => ExtraRecipes.GetValueOrDefault(id) ?? []));
 
-    /// <summary>What the ingredients of one piece cost now.</summary>
-    public decimal IngredientCost(IEnumerable<string> extraIds) => UnitCost.Round(UsedFor(extraIds).Sum(i => i.Amount * i.UnitCost));
 
     /// <summary>It is made for the customer, who can say how.</summary>
     public bool TakesNote => !HasStock || Extras.Count > 0;

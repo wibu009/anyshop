@@ -18,6 +18,13 @@ namespace AnyShop.Api.Migrations
                 nullable: false,
                 defaultValue: false);
 
+            migrationBuilder.AddColumn<string>(
+                name: "ingredients",
+                table: "order_lines",
+                type: "jsonb",
+                nullable: false,
+                defaultValue: "[]");
+
             migrationBuilder.CreateTable(
                 name: "recipe_items",
                 columns: table => new
@@ -79,6 +86,10 @@ namespace AnyShop.Api.Migrations
             migrationBuilder.DropColumn(
                 name: "is_ingredient",
                 table: "product_types");
+
+            migrationBuilder.DropColumn(
+                name: "ingredients",
+                table: "order_lines");
         }
     }
 }

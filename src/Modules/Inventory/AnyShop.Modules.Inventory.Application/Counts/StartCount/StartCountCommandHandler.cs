@@ -47,7 +47,7 @@ internal sealed class StartCountCommandHandler(
             return variants.Error;
         }
 
-        if (variants.Value.Values.FirstOrDefault(v => !v.HasStock) is { } made)
+        if (ids.Select(id => variants.Value[id]).FirstOrDefault(v => !v.HasStock) is { } made)
         {
             return StockErrors.HasNone(made.Label);
         }
@@ -55,7 +55,7 @@ internal sealed class StartCountCommandHandler(
         var levels = (await stock.GetLevelsAsync(ids, ct)).Where(l => l.LocationId == command.LocationId).ToDictionary(l => l.VariantId, l => l.OnHand);
         var serials = await counts.GetSerialsInStockAsync(command.LocationId, ids, ct);
         counts.Add(StockCount.Start(command.Id, command.LocationId,
-            variants.Value.Values.OrderBy(v => v.ProductName, StringComparer.Ordinal).ThenBy(v => v.Sku, StringComparer.Ordinal)
+            ids.Select(id => variants.Value[id]).OrderBy(v => v.ProductName, StringComparer.Ordinal).ThenBy(v => v.Sku, StringComparer.Ordinal)
                 .Select(v => StockCountLine.Expect(v.Id, levels.GetValueOrDefault(v.Id), v.HasSerials ? [.. serials[v.Id].Order(StringComparer.Ordinal)] : null)),
             currentActor.Get(), clock.GetUtcNow()));
         try

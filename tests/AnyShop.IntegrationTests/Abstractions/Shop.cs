@@ -118,6 +118,16 @@ public sealed class Shop : IAsyncLifetime
         return reply.Read<ProductResponse>().Variants.Single().Id;
     }
 
+    /// <summary>Something that nobody sells, only used to make other things. Returns the ID of its variant.</summary>
+    public async Task<Guid> AddIngredientAsync(string name)
+    {
+        var type = (await GetAsync<List<ProductTypeResponse>>("/api/product-types")).SingleOrDefault(t => t.Key == "ingredient")
+            ?? await AddTypeAsync("ingredient", new { name = "Ingredient", isIngredient = true, attributes = Array.Empty<object>() });
+        var reply = await PostAsync("/api/products", new { productTypeId = type.Id, name, sku = $"I-{Guid.NewGuid():N}", price = 0 });
+        Assert.True(reply.Status == HttpStatusCode.Created, reply.Body);
+        return reply.Read<ProductResponse>().Variants.Single().Id;
+    }
+
     /// <summary>A drink with sugar that has to be chosen, and toppings. Returns the ID of its variant.</summary>
     public async Task<Guid> AddTeaAsync(decimal price = 30_000, string mode = "None")
     {

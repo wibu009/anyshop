@@ -2240,5 +2240,7 @@
   "There is nothing to choose yet. Add products such as milk first, with a product type that is only an ingredient.": "Chưa có gì để chọn. Hãy thêm sản phẩm như sữa trước, với loại sản phẩm chỉ là nguyên liệu.",
   "Extras, for every product of the type “{name}”": "Món thêm, dùng chung cho mọi sản phẩm thuộc “{name}”",
   "This is an ingredient, so nobody sells it.": "Đây là nguyên liệu nên không bán ra.",
-  "Cost of all of it": "Tổng tiền"
+  "Cost of all of it": "Tổng tiền",
+  "Nobody sells it a second time, and its ingredients are gone.": "Món này không bán lại được, và nguyên liệu đã dùng rồi.",
+  "Came back, but nobody sells it a second time": "Đã về lại, nhưng không bán lại được"
 }

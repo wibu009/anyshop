@@ -20,8 +20,15 @@ internal sealed class CatalogService(IProductRepository products, IReadDb db, Sa
         IReadOnlyCollection<Guid> ids, CancellationToken ct, DateTimeOffset? pricesFrom = null)
     {
         // All in one step and in a fixed order, so a coffee and a receipt of milk never wait for each other in a circle.
-        var all = ids.Union(await recipes.GetIngredientIdsAsync(ids, ct)).ToList();
-        return await CompleteAsync(ids, await products.LockVariantsAsync(all, ct), await sales.LoadAsync(ct, pricesFrom), isLocked: true, ct);
+        var found = await LockAsync();
+        // The recipe got another ingredient while this waited. Its product is locked now, so it cannot happen twice.
+        return !found.IsSuccess && found.Error == RecipeErrors.Changed ? await LockAsync() : found;
+
+        async Task<Result<IReadOnlyDictionary<Guid, VariantInfo>>> LockAsync()
+        {
+            var all = ids.Union(await recipes.GetIngredientIdsAsync(ids, ct)).ToList();
+            return await CompleteAsync(ids, await products.LockVariantsAsync(all, ct), await sales.LoadAsync(ct, pricesFrom), isLocked: true, ct);
+        }
     }
 
     public async Task<VariantInfo?> FindByCodeAsync(string code, CancellationToken ct)

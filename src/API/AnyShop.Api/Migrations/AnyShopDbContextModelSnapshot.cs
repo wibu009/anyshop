@@ -3715,6 +3715,11 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("jsonb")
                         .HasColumnName("extras");
 
+                    b.Property<string>("Ingredients")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("ingredients");
+
                     b.Property<decimal>("LineTotal")
                         .HasPrecision(28, 4)
                         .HasColumnType("numeric(28,4)")

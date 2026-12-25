@@ -103,5 +103,5 @@ internal sealed class OnlineDesk(
         Math.Max(0, order.Total - (await payments.GetBalanceAsync(order.Id, ct)).Paid);
 
     private Task<Result<IReadOnlyDictionary<Guid, VariantInfo>>> LockVariantsAsync(Order order, CancellationToken ct) =>
-        catalog.LockVariantsAsync([.. order.Lines.Select(l => l.VariantId).Distinct()], ct);
+        catalog.LockVariantsAsync(Ingredients.ToLock(order), ct);
 }
