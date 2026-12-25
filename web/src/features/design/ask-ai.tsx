@@ -37,18 +37,18 @@ interface Props {
   page: string
   pageName: string
   wishes: Wish[]
+  /** It stays while somebody looks at another tab. The ID is kept until the wish has arrived, so asking again after an error is not a second wish. */
+  wish: { id: string; text: string }
+  onWish: (wish: { id: string; text: string }) => void
   /** Saves what is on the screen, so the AI starts from it, and gives the draft. */
   onSave: () => Promise<string>
   onAsked: (draftId: string) => void
 }
 
 /** People say in their own words what they want. An AI changes the draft, and they watch. */
-export function AskAi({ draftId, page, pageName, wishes, onSave, onAsked }: Props) {
+export function AskAi({ draftId, page, pageName, wishes, wish: { id, text }, onWish, onSave, onAsked }: Props) {
   const user = useUser()
-  const [text, setText] = useState('')
   const [link, setLink] = useState<{ address: string; endsAt: string }>()
-  // Kept until the wish has arrived, so asking again after an error is not a second wish.
-  const [id, setId] = useState(() => crypto.randomUUID())
   const { data: team, reload: reloadTeam } = useLoad<Member[]>('/design/team')
   const [chosen, setChosen] = useState('')
   const member = team?.find((t) => t.id === chosen)
@@ -65,8 +65,7 @@ export function AskAi({ draftId, page, pageName, wishes, onSave, onAsked }: Prop
     run(async () => {
       const draft = await onSave()
       await api.post<void>(`/design/drafts/${draft}/wishes`, { id, text, page, designerId: member?.id ?? null })
-      setText('')
-      setId(crypto.randomUUID())
+      onWish({ id: crypto.randomUUID(), text: '' })
       onAsked(draft)
     })
   return (
@@ -80,7 +79,7 @@ export function AskAi({ draftId, page, pageName, wishes, onSave, onAsked }: Prop
       >
         <div className="design-field">
           <label htmlFor="wish">{t('What should change?')}</label>
-          <textarea id="wish" rows={5} maxLength={2000} value={text} placeholder={examples[wishes.length % examples.length]} onChange={(e) => setText(e.target.value)} />
+          <textarea id="wish" rows={5} maxLength={2000} value={text} placeholder={examples[wishes.length % examples.length]} onChange={(e) => onWish({ id, text: e.target.value })} />
           <small className="muted">{t('You look at: {pageName}. Write in your own words, in any language. You see every change here at once, and undo what you do not like. Nobody else sees it before you publish.', { pageName })}</small>
         </div>
         {team && team.length > 1 && (

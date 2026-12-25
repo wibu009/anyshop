@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { blockGroups, BlockPicture, PagePicture } from './block-picture'
 import { FieldInputs } from './field-input'
+import type { Device } from './preview-frame'
 import { blocksOf, type DesignFields } from './types'
 import { useSortable } from './use-sortable'
 import type { ProductType } from '../catalog/types'
@@ -21,6 +22,7 @@ interface Props {
   presets: Preset[]
   selected: number | undefined
   view: PagesView
+  device: Device
   onView: (view: PagesView) => void
   onOpen: (key: string) => void
   onSelect: (index: number | undefined) => void
@@ -75,10 +77,10 @@ function NewPage({ taken, onAdd, onBack }: { taken: string[]; onAdd: (key: strin
   )
 }
 
-/** Moves, copies and removes blocks. The list, the open block and the page itself all use the same. */
 /** Two moves are two steps to undo, however quickly somebody makes them. Only typing and sliders are one step. */
 const once = (what: string) => `${what} ${crypto.randomUUID()}`
 
+/** Moves, copies and removes blocks. The list, the open block and the page itself all use the same. */
 export function blockEdits(onChange: Props['onChange'], pageKey: string, onSelect: Props['onSelect']) {
   const setPage = (what: string, edit: (page: Item) => Item) => onChange(`${pageKey} ${what}`, (all) => ({ ...all, [pageKey]: edit(all[pageKey] ?? { title: t('Home'), inMenu: false, blocks: [] }) }))
   const setBlocks = (what: string, edit: (blocks: Item[]) => Item[]) => setPage(what, (p) => ({ ...p, blocks: edit(blocksOf(p)) }))
@@ -89,13 +91,12 @@ export function blockEdits(onChange: Props['onChange'], pageKey: string, onSelec
       setBlocks(once('move'), (all) => {
         const next = [...all]
         const [item] = next.splice(from, 1)
-        next.splice(to, 0, item!)
-        return next
+        return item ? next.toSpliced(to, 0, item) : all
       })
       onSelect(selects ? to : undefined)
     },
     copy(index: number) {
-      setBlocks(once('copy'), (all) => all.toSpliced(index + 1, 0, structuredClone(all[index]!)))
+      setBlocks(once('copy'), (all) => (all[index] ? all.toSpliced(index + 1, 0, structuredClone(all[index])) : all))
       onSelect(index + 1)
     },
     remove(index: number) {
@@ -105,14 +106,41 @@ export function blockEdits(onChange: Props['onChange'], pageKey: string, onSelec
   }
 }
 
+/** Keeps the keyboard where the work is: on a block that moved, and at the top of what just opened. */
+function usePlace(open: string) {
+  const [said, setSaid] = useState('')
+  const next = useRef<[row: number, button: number]>(undefined)
+  const before = useRef(open)
+  useEffect(() => {
+    if (next.current) {
+      const [row, button] = next.current
+      next.current = undefined
+      const buttons = document.querySelectorAll<HTMLButtonElement>(`.block-list li:nth-child(${row + 1}) .icons button`)
+      ;[buttons[button], buttons[1 - button]].find((b) => b && !b.disabled)?.focus()
+    } else if (before.current !== open && (document.activeElement === document.body || document.activeElement === null)) {
+      document.querySelector<HTMLElement>('.studio-panel .panel-head button')?.focus()
+    }
+    before.current = open
+  })
+  return {
+    said,
+    follow(row: number, button: number) {
+      next.current = [row, button]
+      setSaid(t('The block is now number {number}.', { number: row + 1 }))
+    },
+  }
+}
+
 /** Builds pages from blocks. */
-export function PagesPanel({ fields, types, pages, pageKey, presets, selected, view, onView, onOpen, onSelect, onChange }: Props) {
+export function PagesPanel({ fields, types, pages, pageKey, presets, selected, view, device, onView, onOpen, onSelect, onChange }: Props) {
   const page = pages[pageKey]
   const blocks = page ? blocksOf(page) : []
   const block = selected === undefined ? undefined : blocks[selected]
   const definition = fields.blocks.find((b) => b.type === block?.type)
   const { setPage, setBlocks, move, copy, remove } = blockEdits(onChange, pageKey, onSelect)
-  const sort = useSortable((from, to) => move(from, to, false))
+  const isFull = blocks.length >= fields.mostBlocks
+  const place = usePlace(`${pageKey} ${view?.is} ${selected}`)
+  const sort = useSortable(blocks, (from, to) => move(from, to, false))
   const back = () => onView(undefined)
   const nameOf = (type: unknown) => say(fields.blocks.find((d) => d.type === type)?.name ?? String(type))
 
@@ -232,7 +260,7 @@ export function PagesPanel({ fields, types, pages, pageKey, presets, selected, v
             <button type="button" className="icon" aria-label={t('Down')} title={t('Down')} disabled={selected === blocks.length - 1} onClick={() => move(selected!, selected! + 1)}>
               <Sign name="down" />
             </button>
-            <button type="button" className="icon" aria-label={t('Copy')} title={t('Copy')} onClick={() => copy(selected!)}>
+            <button type="button" className="icon" aria-label={t('Copy')} title={t('Copy')} disabled={isFull} onClick={() => copy(selected!)}>
               <Sign name="copy" />
             </button>
             <button type="button" className="icon" aria-label={t('Remove')} title={t('Remove')} onClick={() => remove(selected!)}>
@@ -240,6 +268,8 @@ export function PagesPanel({ fields, types, pages, pageKey, presets, selected, v
             </button>
           </span>
         </Head>
+        <p role="status" className="only-heard">{t('Block {number} of {count}', { number: selected! + 1, count: blocks.length })}</p>
+        {(block.device === 'phone' && device === 'Computer') || (block.device === 'phone' && device === 'Tablet') || (block.device === 'wide' && device === 'Phone') ? <p className="warning">{t('The preview does not show this block, because it is not for this size of screen.')}</p> : null}
         <FieldInputs
           key={`${pageKey}-${selected}`}
           fields={definition.fields}
@@ -278,10 +308,10 @@ export function PagesPanel({ fields, types, pages, pageKey, presets, selected, v
               </span>
             </button>
             <span className="icons">
-              <button type="button" className="icon" aria-label={t('Move block {index} up', { index: index + 1 })} disabled={index === 0} onClick={() => move(index, index - 1, false)}>
+              <button type="button" className="icon" aria-label={t('Move block {index} up', { index: index + 1 })} disabled={index === 0} onClick={() => (move(index, index - 1, false), place.follow(index - 1, 0))}>
                 <Sign name="up" />
               </button>
-              <button type="button" className="icon" aria-label={t('Move block {index} down', { index: index + 1 })} disabled={index === blocks.length - 1} onClick={() => move(index, index + 1, false)}>
+              <button type="button" className="icon" aria-label={t('Move block {index} down', { index: index + 1 })} disabled={index === blocks.length - 1} onClick={() => (move(index, index + 1, false), place.follow(index + 1, 1))}>
                 <Sign name="down" />
               </button>
             </span>
@@ -289,7 +319,9 @@ export function PagesPanel({ fields, types, pages, pageKey, presets, selected, v
         ))}
       </ol>
       <div className="panel-actions">
-        <button type="button" onClick={() => onView({ is: 'add', at: blocks.length })}>
+        <p role="status" className="only-heard">{place.said}</p>
+        {isFull && <p className="muted">{t('A page can have at most {most} blocks.', { most: fields.mostBlocks })}</p>}
+        <button type="button" disabled={isFull} onClick={() => onView({ is: 'add', at: blocks.length })}>
           <Sign name="plus" /> {t('Add a block')}
         </button>
         <button type="button" className="secondary" onClick={() => onView({ is: 'ready' })}>

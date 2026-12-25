@@ -1,5 +1,5 @@
 import { starterChanges } from '../starter'
-import type { Draft, Preset } from '../types'
+import type { Configuration, Draft, Preset } from '../types'
 import { api } from '../../../shared/api/client'
 import { useAction } from '../../../shared/hooks/use-action'
 import { useLoad } from '../../../shared/hooks/use-load'
@@ -26,9 +26,11 @@ export function QuickStartPage() {
             disabled={busy}
             onClick={() =>
               void run(async () => {
+                const { sections } = await api.get<Configuration>('/configuration')
                 const draft = await api.post<Draft>(`/configuration/presets/${preset.key}/draft`)
-                const changes = await starterChanges(draft.changes)
-                if (JSON.stringify(changes) !== JSON.stringify(draft.changes)) await api.put(`/configuration/drafts/${draft.id}`, { title: draft.title, revision: draft.revision, changes })
+                const changes = await starterChanges(draft.changes, sections.productTypes)
+                // Even if this does not work, the draft is there, in English. A second try would make another one.
+                if (JSON.stringify(changes) !== JSON.stringify(draft.changes)) await api.put(`/configuration/drafts/${draft.id}`, { title: draft.title, revision: draft.revision, changes }).catch(() => undefined)
                 window.location.hash = `#/configuration/drafts/${draft.id}`
               })
             }

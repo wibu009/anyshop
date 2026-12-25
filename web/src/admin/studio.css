@@ -154,7 +154,8 @@ li:hover > .grip { opacity: 1; }
 .studio-panel .design-field[data-kind='YesNo'] input:checked { background: var(--ink); }
 .studio-panel .design-field[data-kind='YesNo'] input:checked::before { translate: .875rem; background: var(--sheet); }
 
-@media (max-width: 75rem) { .studio { grid-template-columns: 4.25rem 19rem minmax(0, 1fr); } .studio-bar p { display: none; } }
+@media (max-width: 75rem) { .studio { grid-template-columns: 4.25rem 19rem minmax(0, 1fr); } .studio-bar p { width: .625rem; height: .625rem; border-radius: 50%; overflow: hidden; text-indent: 1rem; background: var(--edge); } .studio-bar p[data-unsaved] { background: #d97706; } }
+.only-heard { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* On a phone, the shop is above and the tools are below. */
 @media (max-width: 52rem) {
   .studio { grid-template: 3.25rem auto minmax(0, 46dvh) auto minmax(0, 1fr) / minmax(0, 1fr); }

@@ -1,14 +1,15 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ownedByShop } from '../events'
 import { AskAi } from '../ask-ai'
 import { EventsPanel } from '../events-panel'
 import { FieldInputs } from '../field-input'
 import { LookChoices } from '../looks'
 import { surprise } from '../../../shop/palette'
+import { plainHome } from '../../../shop/plain-home'
 import { PaletteMaker } from '../palette-maker'
 import { blockEdits, PagesPanel, type PagesView } from '../pages-panel'
 import { PreviewFrame, type Device } from '../preview-frame'
-import { blocksOf, complete, type Design, type DesignFields, type Media } from '../types'
+import { blocksOf, complete, mostLetters, type Design, type DesignFields, type Media } from '../types'
 import { useDraftActivity } from '../use-draft-activity'
 import { useHistory } from '../use-history'
 import type { ProductType } from '../../catalog/types'
@@ -113,6 +114,10 @@ export function DesignPage({ draftId }: { draftId?: string }) {
   const [view, setView] = useState<PagesView>()
   const [isFine, setIsFine] = useState(false)
   const { busy, error, run } = useAction()
+  // Somebody writes on the page itself. The text is not here yet, but it is work that must not get lost.
+  const [isWriting, setIsWriting] = useState(false)
+  const [notice, setNotice] = useState<string>()
+  const [wish, setWish] = useState<{ id: string; text: string }>(() => ({ id: crypto.randomUUID(), text: '' }))
   // Also while "Ask AI" saves, so the own new revision is not taken for one of somebody else.
   const [isSaving, setIsSaving] = useState(false)
 
@@ -160,7 +165,7 @@ export function DesignPage({ draftId }: { draftId?: string }) {
     [sections, change, step],
   )
   useEffect(() => {
-    if (!isBehind || busy || isSaving) return
+    if (!isBehind || busy || isSaving || isWriting) return
     let current = true
     api.get<Draft>(`/configuration/drafts/${draft.id}`).then(
       (next) => {
@@ -171,7 +176,7 @@ export function DesignPage({ draftId }: { draftId?: string }) {
     return () => {
       current = false
     }
-  }, [isBehind, busy, isSaving, draft?.id, activity?.revision, isChanged, adopt])
+  }, [isBehind, busy, isSaving, isWriting, draft?.id, activity?.revision, isChanged, adopt])
   // Undoing "Add page" removes the page that is open.
   const isPageGone = design !== undefined && pageKey !== 'home' && !withEventPages(design)[pageKey]
   if (isPageGone) setPageKey('home')
@@ -185,6 +190,10 @@ export function DesignPage({ draftId }: { draftId?: string }) {
     window.addEventListener('keydown', keys)
     return () => window.removeEventListener('keydown', keys)
   }, [step, undo, redo])
+
+  const panel = useRef<HTMLElement>(null)
+  useEffect(() => void panel.current?.scrollTo(0, 0), [tab, selected, view?.is, isFine])
+  const plain = useMemo<Item>(() => ({ title: t('Home'), inMenu: false, blocks: plainHome((types.data?.length ?? 0) > 1 ? 'types' : undefined) }), [types.data])
 
   // While an event is shown, the start page in the preview can be the one of the event.
   const isOnPage = tab !== 'events'
@@ -220,6 +229,8 @@ export function DesignPage({ draftId }: { draftId?: string }) {
     }
   }, [design, fields.data, media.data, openEvent])
 
+  const names = useMemo(() => Object.fromEntries(fields.data?.blocks.map((b) => [b.type, say(b.name)]) ?? []), [fields.data])
+
   if (draft && draft.status !== 'Open') {
     return (
       <>
@@ -231,7 +242,6 @@ export function DesignPage({ draftId }: { draftId?: string }) {
     )
   }
 
-  const names = useMemo(() => Object.fromEntries(fields.data?.blocks.map((b) => [b.type, say(b.name)]) ?? []), [fields.data])
   const loadError = configuration.error ?? fields.error ?? presets.error ?? types.error ?? media.error
   if (!design || !fields.data || !presets.data || !types.data || !shown) return <ErrorBox error={draftError ?? loadError} />
 
@@ -258,8 +268,13 @@ export function DesignPage({ draftId }: { draftId?: string }) {
       window.location.hash = `#/configuration/drafts/${(await saveDraft(draft)).id}`
     })
 
-  const allPages = withEventPages(design)
-  const changePages = (what: string, edit: (pages: Record<string, Item>) => Record<string, Item>) => change(what, (d) => withoutEventPages(d, edit(withEventPages(d))))
+  // Without a page of its own, visitors see a simple one. It is the first draft of the page as soon as somebody touches it.
+  const allPages: Record<string, Item> = { ...(!design.pages.home && { home: plain }), ...withEventPages(design) }
+  const changePages = (what: string, edit: (pages: Record<string, Item>) => Record<string, Item>) =>
+    change(what, (d) => {
+      const { home, ...others } = edit({ ...(!d.pages.home && { home: plain }), ...withEventPages(d) })
+      return withoutEventPages(d, home && home !== plain ? { home, ...others } : others)
+    })
   const select = (block: number | undefined) => {
     setSelected(block)
     setView(undefined)
@@ -283,12 +298,11 @@ export function DesignPage({ draftId }: { draftId?: string }) {
         </a>
         <h1>{shopName()}</h1>
         <select className="page-choice" aria-label={t('Page')} value={showsProducts ? productList : pageKey} onChange={(e) => (e.target.value === ':new' ? (openTab('pages'), select(undefined), setView({ is: 'new' })) : openPage(e.target.value))}>
-          {!allPages.home && <option value="home">{t('Start page (not designed yet)')}</option>}
           {Object.entries(allPages)
             .sort(([a], [b]) => (a === 'home' ? -1 : b === 'home' ? 1 : a.localeCompare(b)))
             .map(([key, p]) => (
               <option key={key} value={key}>
-                {String(p.title)}
+                {p === plain ? t('Start page (not designed yet)') : String(p.title)}
               </option>
             ))}
           <option value={productList}>{t('List of products')}</option>
@@ -301,7 +315,7 @@ export function DesignPage({ draftId }: { draftId?: string }) {
             </button>
           ))}
         </div>
-        <p className="muted" role="status">
+        <p className="muted" role="status" data-unsaved={isChanged || undefined} title={isChanged ? t('Not saved yet') : undefined}>
           {isChanged ? t('Not saved yet') : draft ? t('Saved in the draft') : t('As visitors see it')}
         </p>
         <button type="button" className="icon" aria-label={t('Undo')} title={t('Undo')} disabled={!canUndo} onClick={() => step(undo)}>
@@ -322,7 +336,7 @@ export function DesignPage({ draftId }: { draftId?: string }) {
           </button>
         ))}
       </nav>
-      <aside className="studio-panel" key={`${tab} ${selected} ${view?.is} ${isFine}`}>
+      <aside className="studio-panel" ref={panel}>
         {tab === 'ask' && (
           <AskAi
             draftId={draft?.id}
@@ -330,6 +344,8 @@ export function DesignPage({ draftId }: { draftId?: string }) {
             pageName={String(allPages[pageKey]?.title ?? t('Start page'))}
             wishes={activity?.wishes ?? []}
             onSave={async () => (draft && !isChanged ? draft.id : (await saveDraft(draft)).id)}
+            wish={wish}
+            onWish={setWish}
             onAsked={(id) => {
               if (id === draftId) return void reloadActivity()
               store(session, askingKey, true)
@@ -393,10 +409,15 @@ export function DesignPage({ draftId }: { draftId?: string }) {
             )}
           </>
         )}
-        {tab === 'pages' && <PagesPanel fields={fields.data} types={types.data} pages={allPages} pageKey={pageKey} presets={presets.data} selected={selected} view={view} onView={(next) => (setSelected(undefined), setView(next))} onSelect={select} onOpen={openPage} onChange={changePages} />}
+        {tab === 'pages' && <PagesPanel fields={fields.data} types={types.data} pages={allPages} pageKey={pageKey} presets={presets.data} selected={selected} view={view} device={device} onView={(next) => (setSelected(undefined), setView(next))} onSelect={select} onOpen={openPage} onChange={changePages} />}
       </aside>
       <div className="studio-notes">
         <ErrorBox error={error ?? loadError} />
+        {notice && (
+          <p className="warning" role="alert">
+            {notice}
+          </p>
+        )}
         {draft && error instanceof ApiError && error.status === 409 && (
           <button type="button" className="secondary" disabled={busy} onClick={() => void save()}>
             {t('Save my work as a new draft')}
@@ -425,22 +446,34 @@ export function DesignPage({ draftId }: { draftId?: string }) {
         path={showsProducts ? '/products?preview=1' : `/${!isOnPage || pageKey === 'home' || pageKey.startsWith(eventPage) ? '' : pageKey}?preview=1`}
         device={device}
         names={names}
+        isFull={blocksOf(allPages[pageOf(pageKey)] ?? {}).length >= fields.data.mostBlocks}
         selected={tab === 'pages' && !view ? selected : undefined}
         onEdit={(shownPage, edit) => {
+          if (edit.type === 'editing') return setIsWriting(edit.is)
+          if (edit.type === 'history') return step(edit.go === 'undo' ? undo : redo)
           // Links of the menu work in the preview, so it may show another page than the one that is open here.
           const page = pageOf(shownPage)
           const old = allPages[page]
-          if (page !== 'home' && !old) return
+          if (!old) return
           const { block } = edit
+          setNotice(undefined)
           if (edit.type === 'move-item' || edit.type === 'edit-text') {
+            let what = edit
+            if (what.type === 'edit-text') {
+              const { kind, field, value } = what
+              if (blocksOf(old)[block]?.type !== kind) return setNotice(t('The page changed while you were writing, so your text was not saved: {text}', { text: value }))
+              const most = mostLetters(fields.data!.blocks.find((d) => d.type === kind), field)
+              if (value.length > most) setNotice(t('Only {most} letters fit here, so the rest was cut.', { most }))
+              what = { ...what, value: value.slice(0, most) }
+            }
+            const done = what
             // The pieces of a block that nobody changed yet are only in its description.
             const itemsOf = (b: Item) => (b.items ?? fields.data!.blocks.find((d) => d.type === b.type)?.fields.find((f) => f.key === 'items')?.default ?? []) as Item[]
             const setItem = (b: Item, item: number, what: Item) => ({ ...b, items: itemsOf(b).map((x, j) => (j === item ? { ...x, ...what } : x)) })
             const next = (b: Item) => {
-              if (edit.type === 'move-item') return setItem(b, edit.item, edit.change)
-              const [list, item, key] = edit.field.split('.')
-              const value = edit.value.slice(0, 500)
-              return key ? setItem(b, Number(item), { [key]: value }) : { ...b, [list!]: value }
+              if (done.type === 'move-item') return setItem(b, done.item, done.change)
+              const [list, item, key] = done.field.split('.')
+              return key ? setItem(b, Number(item), { [key]: done.value }) : { ...b, [list!]: done.value }
             }
             changePages(`${page} ${block} ${edit.type} ${edit.type === 'move-item' ? edit.item : `${edit.field} ${Date.now()}`}`, (all) => (all[page] ? { ...all, [page]: { ...all[page], blocks: blocksOf(all[page]).map((b, i) => (i === block ? next(b) : b)) } } : all))
             return

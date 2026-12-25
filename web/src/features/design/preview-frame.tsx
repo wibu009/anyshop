@@ -14,13 +14,15 @@ interface Props {
   device: Device
   /** The names of the blocks, for the frame around them. */
   names: Record<string, string>
+  /** The page has as many blocks as it can have. */
+  isFull: boolean
   selected?: number
   /** Somebody did something right on the page. */
   onEdit: (page: string, edit: Exclude<Message, { type: 'ready' }>) => void
 }
 
 /** The real web shop in a frame. It gets the design by message, so nothing has to be saved to see it. */
-export function PreviewFrame({ draft, path, device, names, selected, onEdit }: Props) {
+export function PreviewFrame({ draft, path, device, names, isFull, selected, onEdit }: Props) {
   const frame = useRef<HTMLIFrameElement>(null)
   const box = useRef<HTMLDivElement>(null)
   const [space, setSpace] = useState<[number, number]>([1000, 800])
@@ -30,7 +32,7 @@ export function PreviewFrame({ draft, path, device, names, selected, onEdit }: P
     const receive = (e: MessageEvent<Message>) => {
       if (e.source !== frame.current?.contentWindow || e.origin !== window.location.origin) return
       if (e.data.type === 'ready') return setIsReady(true)
-      if (['select-block', 'block-action', 'edit-text', 'move-item'].includes(e.data.type)) onEdit(e.data.path === '/' ? 'home' : (e.data.path ?? '').slice(1), e.data)
+      if (['select-block', 'block-action', 'edit-text', 'move-item', 'editing', 'history'].includes(e.data.type)) onEdit(e.data.path === '/' ? 'home' : (e.data.path ?? '').slice(1), e.data)
     }
     window.addEventListener('message', receive)
     return () => window.removeEventListener('message', receive)
@@ -41,8 +43,8 @@ export function PreviewFrame({ draft, path, device, names, selected, onEdit }: P
     return () => observer.disconnect()
   }, [])
   useEffect(() => {
-    if (isReady) send({ type: 'names', names })
-  }, [isReady, names, send])
+    if (isReady) send({ type: 'names', names, isFull })
+  }, [isReady, names, isFull, send])
   useEffect(() => {
     if (isReady) send({ type: 'draft', draft })
   }, [isReady, draft, send])

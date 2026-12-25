@@ -1981,5 +1981,11 @@
   "Saved in the draft": "Đã lưu vào bản nháp",
   "As visitors see it": "Đúng như khách đang thấy",
   "Every detail": "Từng chi tiết",
-  "Other": "Khác"
+  "Other": "Khác",
+  "Block {number} of {count}": "Khối {number} trên {count}",
+  "The preview does not show this block, because it is not for this size of screen.": "Bản xem trước không hiện khối này, vì nó không dành cho cỡ màn hình này.",
+  "A page can have at most {most} blocks.": "Một trang có tối đa {most} khối.",
+  "The block is now number {number}.": "Khối này giờ ở vị trí số {number}.",
+  "The page changed while you were writing, so your text was not saved: {text}": "Trang đã thay đổi trong lúc bạn viết nên chữ của bạn chưa được lưu: {text}",
+  "Only {most} letters fit here, so the rest was cut.": "Chỗ này chỉ vừa {most} chữ cái nên phần còn lại đã bị cắt."
 }

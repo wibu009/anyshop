@@ -21,8 +21,13 @@ const files = import.meta.glob<Record<string, string>>('../../shared/i18n/*.star
  */
 export async function inMyLanguage<T>(value: T): Promise<T> {
   const load = files[`../../shared/i18n/${language}.starter.json`]
-  return load ? (translate(value, await load()) as T) : value
+  // Without the file, English is better than nothing.
+  const words = await load?.().catch(() => undefined)
+  return words ? (translate(value, words) as T) : value
 }
 
-/** The looks have names of fonts and colors, and nothing to read. */
-export const starterChanges = async (changes: Change[]) => Promise.all(changes.map(async (c) => (c.section === 'theme' || c.value === null ? c : { ...c, value: await inMyLanguage(c.value) })))
+/**
+ * The looks have names of fonts and colors, and nothing to read. A kind of product that the shop has already stays as it is:
+ * its choices and sizes are in the products, so another language would take them away.
+ */
+export const starterChanges = async (changes: Change[], known: Record<string, unknown> = {}) => Promise.all(changes.filter((c) => c.section !== 'productTypes' || !(c.key in known)).map(async (c) => (c.section === 'theme' || c.value === null ? c : { ...c, value: await inMyLanguage(c.value) })))

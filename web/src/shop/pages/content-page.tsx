@@ -1,6 +1,7 @@
 import { NotFound } from './not-found'
 import { BlockView } from '../blocks/block-view'
 import { isOver } from '../blocks/countdown'
+import { plainHome } from '../plain-home'
 import { useShop } from '../shop-context'
 import type { Block, FrontPage } from '../types'
 import { ApiError } from '../../shared/api/client'
@@ -24,20 +25,13 @@ function PublishedPage({ pageKey }: { pageKey: string }) {
 }
 
 const standard = { background: 'none', space: 'normal', width: 'normal' }
+const missing: Record<string, object> = { hero: { eyebrow: '', text: '', height: 'normal' }, products: { kind: '', layout: 'theme', button: '' }, kinds: { items: [] } }
 
 /** A shop that has not designed a start page yet still shows its name and its products. */
 function PlainHome() {
   const { kinds, categories } = useShop()
   useTitle()
-  const blocks: Block[] = [
-    { ...standard, type: 'hero', eyebrow: '', title: shopName(), text: '', button: t('See all products'), link: '/products', layout: 'type', height: 'normal' },
-    { ...standard, type: 'products', title: t('New'), kind: '', sort: 'newest', count: 12, layout: 'theme', button: '' },
-    ...(categories.length > 1
-      ? [{ ...standard, type: 'kinds', show: 'categories', title: t('What are you looking for?'), layout: 'chips', items: [] }]
-      : kinds.length > 1
-      ? [{ ...standard, type: 'kinds', title: t('What are you looking for?'), layout: 'chips', items: kinds.map((k) => ({ kind: k.key, label: k.name })) }]
-      : []),
-  ]
+  const blocks: Block[] = plainHome(categories.length > 1 ? 'categories' : kinds.length > 1 ? 'types' : undefined).map((block) => ({ ...standard, ...missing[block.type], ...block }))
   return <Blocks page={{ key: 'home', page: { title: shopName(), description: '', blocks }, images: [] }} />
 }
 

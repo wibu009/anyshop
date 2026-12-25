@@ -32,6 +32,8 @@ export interface DesignFields {
   page: Field[]
   event: Field[]
   blocks: BlockDefinition[]
+  /** So many blocks fit on one page. */
+  mostBlocks: number
 }
 
 export interface Media {
@@ -59,5 +61,12 @@ export const complete = (fields: Field[], value: Item): Item =>
       return [field.key, field.kind === 'List' && field.fields ? (given as Item[]).map((item) => complete(field.fields!, item)) : given]
     }),
   )
+
+/** How long a text can be. In a list, its place says the item and the field, such as "items.2.title". */
+export function mostLetters(block: BlockDefinition | undefined, place: string) {
+  const [key, , inner] = place.split('.')
+  const field = block?.fields.find((f) => f.key === key)
+  return (inner ? field?.fields?.find((f) => f.key === inner) : field)?.maxLength ?? 500
+}
 
 export const blocksOf = (page: Item) => (page.blocks as Item[] | undefined) ?? []

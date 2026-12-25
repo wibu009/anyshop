@@ -42,7 +42,7 @@ Both ways write the same configuration through drafts, so a quick start is a sta
 
 ### The designer
 
-- **Right on the page:** the designer has the whole screen, and the preview is the real shop. Click a block to choose it, and click its words to change them there. The tools on the block move, copy and remove it, and the plus adds another one exactly there. The list on the left does the same with the mouse, a finger or the keyboard.
+- **Right on the page:** the designer has the whole screen, and the preview is the real shop. Click a block to choose it, and click its words to change them there. The tools on the block move, copy and remove it, and the plus adds another one exactly there. The list on the left does the same with the mouse, a finger or the keyboard. If an AI or somebody else saves the draft meanwhile, your own work stays and you decide.
 - **For people in a hurry:** choose a look and a start page. "All colors from this one" makes a whole palette from one color, and everything on it can be read. "Surprise me" mixes a look with new colors until something fits.
 - **Theme:** colors, type, shapes, frames of pictures, patterns, spacing, motion, what falls from the sky in a season, the header, the footer, and the form of product lists and product pages. The draft warns about texts that are hard to read on their background.
 - **Pages:** the start page and as many others as you like, from 22 blocks such as a welcome, products, a picture with points that lead to products, a countdown, a price list or a giant word. Every block can have its own background, lower edge, kind of title and way to appear, and can be only for phones or only for larger screens. The page with the key `home` is the start page.

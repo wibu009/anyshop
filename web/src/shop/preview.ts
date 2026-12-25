@@ -21,12 +21,12 @@ export function usePreview() {
     if (!isPreview) return
     const send = (message: object) => window.parent.postMessage({ ...message, path: window.location.pathname }, window.location.origin)
     const overlay = startOverlay(send)
-    const receive = (e: MessageEvent<{ type?: string; draft?: DraftFront; path?: string; block?: number | null; names?: Record<string, string> }>) => {
+    const receive = (e: MessageEvent<{ type?: string; draft?: DraftFront; path?: string; block?: number | null; names?: Record<string, string>; isFull?: boolean }>) => {
       // Only the designer of the same shop may show something here.
       if (e.origin !== window.location.origin || e.source !== window.parent) return
       if (e.data.type === 'draft' && e.data.draft) setDraft(e.data.draft)
       if (e.data.type === 'go' && e.data.path) navigate(e.data.path, true)
-      if (e.data.type === 'names' && e.data.names) overlay.names(e.data.names)
+      if (e.data.type === 'names' && e.data.names) overlay.names(e.data.names, e.data.isFull ?? false)
       // A block that was just added is on the page a moment later.
       if (e.data.type === 'show-block') setTimeout(() => overlay.choose(e.data.block ?? undefined), 30)
     }
