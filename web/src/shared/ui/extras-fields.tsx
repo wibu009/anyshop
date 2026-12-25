@@ -15,16 +15,19 @@ interface Props {
 }
 
 /** Toppings, less ice and a note: what a customer chooses for one piece. */
-export function ExtrasFields({ groups, chosen = [], onChange, currency, note, name }: Props) {
+export function ExtrasFields({ groups, chosen: all = [], onChange, currency, note, name }: Props) {
   const id = useId()
+  // What the shop offers no more leaves the line with the next tap.
+  const chosen = extrasOf(groups, all).map((e) => e.id)
   return (
     <>
       {groups.map((group) => {
         const count = extrasOf([group], chosen).length
         return (
-          <fieldset key={group.key} className="choices extras" aria-label={[group.name, name].filter(Boolean).join(', ')}>
+          <fieldset key={group.key} className="choices extras">
             <legend>
-              {group.name} <span className="muted">{group.required ? t('(please choose)') : group.most > 1 ? t('(up to {most})', { most: group.most }) : ''}</span>
+              {group.name}
+              {name && <span className="spoken">, {name}</span>} <span className="muted">{group.required ? t('(please choose)') : group.most > 1 ? t('(up to {most})', { most: group.most }) : ''}</span>
             </legend>
             {group.items.map((item) => {
               const isChosen = chosen.includes(`${group.key}/${item.key}`)

@@ -5,7 +5,8 @@ const pause = 300
 
 /**
  * A scanner is a keyboard that types a code and then Enter, wherever the focus is. After somebody tapped a product, that
- * Enter would press the button once more, and the code would be lost. This catches everything that is typed outside of a field.
+ * Enter would press the button once more, and the code would be lost. This catches everything that is typed outside of a field. A topping
+ * is a checkbox, and nobody can type into that.
  */
 export function useScanner(onCode: (code: string) => void) {
   const handler = useRef(onCode)
@@ -16,7 +17,7 @@ export function useScanner(onCode: (code: string) => void) {
     let typed = ''
     let last = 0
     const listen = (e: globalThis.KeyboardEvent) => {
-      if ((e.target as Element).matches('input, textarea, select, [contenteditable]') || e.ctrlKey || e.metaKey || e.altKey) return
+      if ((e.target as Element).matches('input:not([type=checkbox], [type=radio]), textarea, select, [contenteditable]') || e.ctrlKey || e.metaKey || e.altKey) return
       if (e.timeStamp - last > pause) typed = ''
       last = e.timeStamp
       if (e.key.length === 1) {
@@ -37,5 +38,5 @@ export function useScanner(onCode: (code: string) => void) {
 
 /** Enter in a field must never take the money. Only the button does that. */
 export function keepEnter(e: KeyboardEvent<HTMLElement>) {
-  if (e.key === 'Enter' && (e.target as Element).matches('input:not([type=checkbox], [type=radio]), select')) e.preventDefault()
+  if (e.key === 'Enter' && (e.target as Element).matches('input, select')) e.preventDefault()
 }

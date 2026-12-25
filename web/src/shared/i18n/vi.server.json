@@ -1651,5 +1651,7 @@
   "The group \"{0}\" needs 1 to {1} things to choose from.": "Nhóm \"{0}\" cần từ 1 đến {1} lựa chọn.",
   "One piece can have 1 to {0} things of \"{1}\".": "Một phần có thể chọn từ 1 đến {0} thứ trong \"{1}\".",
   "Extra {0}": "Món thêm {0}",
-  "Coffee, tea and small dishes that are made when somebody orders them, so nobody counts them, plus packed goods with stock. Prices include tax; set your tax rate and the prices of the toppings on the product types.": "Cà phê, trà và món nhỏ làm khi khách gọi nên không cần đếm, thêm hàng đóng gói có tồn kho. Giá đã gồm thuế; hãy đặt thuế suất và giá topping ở loại sản phẩm."
+  "Coffee, tea and small dishes that are made when somebody orders them, so nobody counts them, plus packed goods with stock. Prices include tax; set your tax rate and the prices of the toppings on the product types.": "Cà phê, trà và món nhỏ làm khi khách gọi nên không cần đếm, thêm hàng đóng gói có tồn kho. Giá đã gồm thuế; hãy đặt thuế suất và giá topping ở loại sản phẩm.",
+  "Order of extras": "Thứ tự món thêm",
+  "{0}: what the customer chose does not fit what the shop offers now. Look at the receipt.": "{0}: món thêm khách đã chọn không khớp với những gì cửa hàng đang có. Hãy xem lại hóa đơn."
 }

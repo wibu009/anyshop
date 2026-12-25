@@ -3617,8 +3617,7 @@ namespace AnyShop.Api.Migrations
 
                     b.Property<string>("Options")
                         .IsRequired()
-                        .HasMaxLength(4000)
-                        .HasColumnType("character varying(4000)")
+                        .HasColumnType("text")
                         .HasColumnName("options");
 
                     b.Property<decimal>("OrderDiscount")

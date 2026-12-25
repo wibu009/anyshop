@@ -100,7 +100,7 @@ internal sealed class CartQuoter(
             .Concat(unclear.Distinct())
             .Concat(sale.Rules.Refusal is { } refusal ? [refusal.Then.Text!] : []);
         return new CartResponse(currency.Code,
-            [.. query.Lines!.Select((line, i) => Show(line, [.. sale.Lines.Skip(parts.Take(i).Sum(p => p.Count)).Take(parts[i].Count)]))],
+            [.. query.Lines!.Select((line, i) => Show(line, i, [.. sale.Lines.Skip(parts.Take(i).Sum(p => p.Count)).Take(parts[i].Count)]))],
             goods, sale.Lines.Sum(l => l.TaxAmount), includeTax, fee, goods + fee,
             // Without a fee, there is nothing to save.
             freeFrom > 0 && !sale.Rules.HasFreeDelivery && (carriers.Count > 0 || await settings.GetAsync(WebShop.DeliveryFee, ct) > 0) ? freeFrom : null,
@@ -112,8 +112,8 @@ internal sealed class CartQuoter(
             hasTriedTooMuch ? RuleErrors.TooManyCodes.Message : sale.Rules.CouponProblem?.Message);
 
         // In the order of the cart. What the other lines take of the same product is not left for this one.
-        CartLineResponse Show(CartLine line, IReadOnlyList<OrderLine> lines) => new(line.VariantId, IsSold(line.VariantId) ? lines[0].ProductName : "", IsSold(line.VariantId) ? lines[0].Options : "",
-            line.Quantity!.Value, Math.Max(0, available[line.VariantId] - query.Lines!.Where(l => l != line && l.VariantId == line.VariantId).Sum(l => l.Quantity!.Value)),
+        CartLineResponse Show(CartLine line, int position, IReadOnlyList<OrderLine> lines) => new(line.VariantId, IsSold(line.VariantId) ? lines[0].ProductName : "", IsSold(line.VariantId) ? lines[0].Options : "",
+            line.Quantity!.Value, Math.Max(0, available[line.VariantId] - query.Lines!.Where((l, i) => i != position && l.VariantId == line.VariantId).Sum(l => l.Quantity!.Value)),
             lines[0].UnitPrice, lines.Sum(l => l.LineTotal), lines[0].NewNote);
 
         bool IsSold(Guid id) => OnlineSeller.IsForSale(variants.Value[id], staff);

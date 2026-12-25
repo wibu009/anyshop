@@ -26,8 +26,7 @@ namespace AnyShop.Api.Migrations
             migrationBuilder.AlterColumn<string>(
                 name: "options",
                 table: "order_lines",
-                type: "character varying(4000)",
-                maxLength: 4000,
+                type: "text",
                 nullable: false,
                 oldClrType: typeof(string),
                 oldType: "character varying(500)",
@@ -56,15 +55,8 @@ namespace AnyShop.Api.Migrations
                 name: "extras",
                 table: "order_lines");
 
-            migrationBuilder.AlterColumn<string>(
-                name: "options",
-                table: "order_lines",
-                type: "character varying(500)",
-                maxLength: 500,
-                nullable: false,
-                oldClrType: typeof(string),
-                oldType: "character varying(4000)",
-                oldMaxLength: 4000);
+            // Extras made it longer than the old column can be.
+            migrationBuilder.Sql("ALTER TABLE order_lines ALTER COLUMN options TYPE character varying(500) USING left(options, 500);");
         }
     }
 }

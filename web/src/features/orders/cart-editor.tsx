@@ -196,7 +196,9 @@ export function CartLines({ cart, onChange, catalog, locationId, quote, offline 
       <ul ref={list} className="cart-lines" aria-label={t('Cart')}>
         {cart.lines.map((line, index) => {
           const item = catalog.find(line.variantId)
-          const name = item?.name
+          // Two teas need two names, or nobody who listens to the page knows which one a button belongs to.
+          const isAlone = cart.lines.filter((l) => l.variantId === line.variantId).length === 1 || line.hasSerials
+          const name = item && (isAlone ? item.name : `${item.name}, ${index + 1}`)
           const image = item?.product.imageIds[0]
           // The quote has the lines in the same order.
           const quoted = quote?.lines[index]
@@ -206,7 +208,7 @@ export function CartLines({ cart, onChange, catalog, locationId, quote, offline 
             <li key={line.id}>
               {image ? <img src={pictureUrl(image)} alt="" /> : <span className="letters" aria-hidden="true">{item?.product.name.slice(0, 2)}</span>}
               <div className="cart-name">
-                <strong>{name}</strong>
+                <strong>{item?.name}</strong>
                 {quoted && <small className="muted">{formatMoney(quoted.unitPrice)}</small>}
               </div>
               <span className="cart-amount">{quoted ? formatMoney(quoted.lineTotal) : '…'}</span>
@@ -255,7 +257,12 @@ export function CartLines({ cart, onChange, catalog, locationId, quote, offline 
                 </div>
               )}
               {item && takesNote(item) && opened !== line.id && (
-                <button type="button" className="plain cart-chosen" aria-label={t('Change what was chosen for {name}', { name })} onClick={() => setOpened(line.id)}>
+                <button type="button" className="plain cart-chosen" aria-label={t('Change what was chosen for {name}', { name })} onClick={(e) => {
+                  const row = e.currentTarget.closest('li')
+                  setOpened(line.id)
+                  // The button is gone then, so somebody at the keyboard goes on at the first choice.
+                  requestAnimationFrame(() => row?.querySelector<HTMLElement>('.cart-extras input')?.focus())
+                }}>
                   {[describeExtras(item.extras, line.extras), line.note?.trim() && `“${line.note.trim()}”`].filter(Boolean).join(', ') || t('Extras')}
                 </button>
               )}

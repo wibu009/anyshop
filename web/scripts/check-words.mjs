@@ -95,7 +95,7 @@ const refusals = new Map()
 for (const path of globSync('../src/**/*.cs', { cwd: here })) {
   if (/[\\/](obj|bin|Migrations)[\\/]|AiWorker|DesignWork|DraftEditor|ItemPath|SuggestReorder/.test(path)) continue
   const code = read(path)
-  for (const { index } of code.matchAll(/\b(?:Error\.(?:Conflict|Invalid|NotFound|Forbidden|InvalidField)|\w*[cC]hecks\.(?:That|Fail))\(/g)) {
+  for (const { index } of code.matchAll(/\b(?:Error\.(?:Conflict|Invalid|NotFound|Forbidden|InvalidField)|\w*[cC]hecks\.(?:That|Fail)|problems\.Add)\(/g)) {
     const message = textsOf(code.slice(index, code.indexOf(';\n', index))).at(-1)
     if (message && / /.test(message) && /[.!?]$/.test(message)) refusals.set(message, path)
   }

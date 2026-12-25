@@ -1,3 +1,5 @@
+using AnyShop.Modules.Orders.Application.Online.TrackOrder;
+using AnyShop.Common.Application.Access;
 using System.Net;
 using System.Text.Json;
 using AnyShop.IntegrationTests.Abstractions;
@@ -52,6 +54,69 @@ public sealed class ExtrasTests : IAsyncLifetime
         var back = (await _shop.ReturnPartAsync(order, 1)).Read<OrderResponse>();
         Assert.Equal(42_000, back.Refunds.Sum(r => r.Amount));
         await _shop.CheckBooksAsync();
+    }
+
+    /// <summary>Two guests order the same tea, and the cashier taps it twice.</summary>
+    [Fact]
+    public async Task Equal_lines_are_fine_at_the_counter_in_an_exchange_and_for_the_staff()
+    {
+        var tea = new { variantId = _tea, quantity = 1, extras = new[] { "sugar/less" } };
+        var id = Guid.NewGuid();
+        object[] lines = [tea, tea, new { variantId = _tea, quantity = 2, extras = new[] { "sugar/less" } }];
+        Assert.Equal(HttpStatusCode.Created, (await SellAsync(id, 120_000, lines)).Status);
+        Assert.Equal(HttpStatusCode.OK, (await SellAsync(id, 120_000, [.. lines.Reverse()])).Status);
+
+        var order = await _shop.GetOrderAsync(id);
+        Assert.Equal(3, order.Lines.Count);
+        var exchange = await _shop.PostAsync("/api/exchanges", new
+        {
+            id = Guid.NewGuid(), orderId = id, returnedLines = new[] { new { orderLineId = order.Lines[0].Id, quantity = 1, condition = "Resellable" } },
+            lines = new[] { new { variantId = _tea, quantity = 1, extras = new[] { "sugar/full", "topping/jelly" } } }, expectedDifference = 7_000,
+        });
+        Assert.True(exchange.Status == HttpStatusCode.Created, exchange.Body);
+
+        await _shop.OpenWebShopAsync(withBankAccount: false);
+        var juice = await _shop.AddTeaAsync(mode: "Quantity");
+        await _shop.ReceiveAsync(juice, 2, 10_000);
+        object Written(Guid writtenId, int quantity) => new
+        {
+            id = writtenId, source = "Phone", delivery = "PickUp", payment = "OnReceipt", trackingToken = WebShopClient.NewToken(), expectedTotal = 30_000 * (1 + quantity), contact = new { name = "Lan", phone = "0912345678" },
+            lines = new[] { new { variantId = juice, quantity = 1, extras = new[] { "sugar/less" } }, new { variantId = juice, quantity, extras = new[] { "sugar/less" } } },
+        };
+        Assert.True((int)(await _shop.PostAsync("/api/online-orders", Written(Guid.NewGuid(), 2))).Status == 409);
+        var written = Guid.NewGuid();
+        var saved = await _shop.PostAsync("/api/online-orders", Written(written, 1));
+        Assert.True((int)saved.Status < 300, saved.Body);
+        await _shop.CheckBooksAsync();
+        Assert.True((int)(await _shop.PostAsync($"/api/online-orders/{written}/cancel", new { reason = "Test" })).Status < 300);
+        Assert.Equal((2, 0), await _shop.StockOfAsync(juice));
+        await _shop.CheckBooksAsync();
+    }
+
+    /// <summary>The topping belongs to the price, so a discount of the shop and the tax count it.</summary>
+    [Fact]
+    public async Task Rules_and_tax_count_the_toppings()
+    {
+        await _shop.Owner.PublishAsync(new Change("rules", "ten", new { name = "Ten", then = new { @do = "percent", percent = 10 } }));
+        await _shop.SetAsync("prices-include-tax", false);
+        await _shop.Owner.PublishAsync(new Change("productTypes", "tea-none", new
+        {
+            name = "Tea", trackingMode = "None", taxRate = 8, attributes = Array.Empty<object>(),
+            extras = new[] { new { key = "topping", name = "Topping", items = new[] { new { key = "pearls", name = "Pearls", price = 5_000 } } } },
+        }));
+        var quote = (await _shop.PostAsync("/api/counter-sales/quote", new { locationId = _shop.LocationId, lines = new[] { new { variantId = _tea, quantity = 2, extras = new[] { "topping/pearls" } } } })).Read<QuoteResponse>();
+        Assert.Equal((70_000m, 7_000m, 5_040m, 68_040m), (quote.Subtotal, quote.Discount, quote.Tax, quote.Total));
+    }
+
+    [Fact]
+    public async Task The_preview_shows_every_change_of_the_extras()
+    {
+        static object Group(string key, decimal price) => new { key, name = key, required = false, most = 1, items = new[] { new { key = "a", name = "A", price } } };
+        static Change Type(params object[] extras) => new("productTypes", "tea-none", new { name = "Tea", trackingMode = "None", attributes = Array.Empty<object>(), extras });
+        await _shop.Owner.PublishAsync(Type(Group("ice", 0), Group("top", 5_000)));
+        var draft = await _shop.Owner.CreateDraftAsync(Type(Group("top", 6_000), Group("ice", 0)));
+        var changed = draft.Preview.Single().Lines.Where(l => l.Before != l.After).Select(l => (l.Label, l.Before, l.After));
+        Assert.Equal([("Extra top", "top, optional, at most 1: A +5000", "top, optional, at most 1: A +6000"), ("Order of extras", "ice, top", "top, ice")], changed);
     }
 
     [Fact]
@@ -123,7 +188,16 @@ public sealed class ExtrasTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, (await _shop.PostAsync($"/api/online-orders/{order.Id}/hand-over", new { expectedAmount = 100_000 })).Status);
         Assert.Equal(0, await _shop.OnHandAsync(juice));
 
-        // The note can say something personal.
+        // The note can say something personal. A cashier and whoever knows the two numbers on the parcel do not see it.
+        var (cashier, packer) = (await _shop.AddStaffAsync([Permission.Sell]), await _shop.AddStaffAsync([Permission.ManageOnlineOrders]));
+        Assert.Null((await cashier.Client.SendAsync(HttpMethod.Get, $"/api/orders/{order.Id}")).Read<OrderResponse>().Lines[0].Note);
+        Assert.Equal("Cold", (await packer.Client.SendAsync(HttpMethod.Get, $"/api/orders/{order.Id}")).Read<OrderResponse>().Lines[0].Note);
+        Assert.Equal("Cold", (await _shop.TrackAsync(order)).Lines[0].Note);
+        var fresh = WebShopClient.NewToken();
+        var number = (await _shop.GetOrderAsync(order)).Number;
+        Assert.Equal(HttpStatusCode.NoContent, (await visitor.SendAsync(HttpMethod.Post, "/api/web-shop/orders/find", new { number, phone = "0912345678", trackingToken = fresh })).Status);
+        var found = await visitor.SendAsync(HttpMethod.Post, "/api/web-shop/orders/track", new { token = fresh });
+        Assert.True(found.Status == HttpStatusCode.OK && !found.Body.Contains("Cold"), found.Body);
         Assert.Equal("Cold", (await _shop.GetOrderAsync(order)).Lines[0].Note);
         Assert.Equal(HttpStatusCode.OK, (await _shop.PostAsync($"/api/online-orders/{order.Id}/remove-contact", new { })).Status);
         Assert.Null((await _shop.GetOrderAsync(order)).Lines[0].Note);

@@ -228,6 +228,8 @@ internal sealed class ProductTypesSection(IProductTypeRepository types, IProduct
         AddOrder("Order of attributes", old?.Attributes.Select(a => (a.Key, a.Name)), current?.Attributes.Select(a => (a.Key, a.Name)));
         AddOrder("Order of options", old?.Options.Select(o => (o.Key, o.Name)), current?.Options.Select(o => (o.Key, o.Name)));
 
+        AddOrder("Order of extras", old?.Extras.Select(g => (g.Key, g.Name)), current?.Extras.Select(g => (g.Key, g.Name)));
+
         return new ItemDescription($"Product type \"{(current ?? old)!.Name}\"", lines, warnings);
 
         // Only if the ones that stay change places. The order decides how forms, labels and new SKUs look.

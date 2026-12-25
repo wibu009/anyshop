@@ -75,6 +75,7 @@ export function Totals({ quote, showDelivery, isPickup }: { quote: CartQuote; sh
 }
 
 function Line({ item, line, quote }: { item: CartItem; line?: CartQuote['lines'][number]; quote?: CartQuote }) {
+  const name = [item.name, item.options].filter(Boolean).join(', ')
   const most = Math.max(Number(line?.available ?? item.quantity), item.quantity)
   return (
     <li className="cart-line">
@@ -89,7 +90,7 @@ function Line({ item, line, quote }: { item: CartItem; line?: CartQuote['lines']
       </div>
       <div className="cart-amount">
         <label>
-          <span className="hidden">{t('Quantity of {name}', { name: item.name })}</span>
+          <span className="hidden">{t('Quantity of {name}', { name })}</span>
           <select value={item.quantity} onChange={(e) => setQuantity(item, Number(e.target.value))}>
             {Array.from({ length: most }, (_, i) => (
               <option key={i} value={i + 1}>
@@ -98,7 +99,7 @@ function Line({ item, line, quote }: { item: CartItem; line?: CartQuote['lines']
             ))}
           </select>
         </label>
-        <button type="button" className="plain" onClick={() => setQuantity(item, 0)} aria-label={t('Remove {name}', { name: item.name })}>
+        <button type="button" className="plain" onClick={() => setQuantity(item, 0)} aria-label={t('Remove {name}', { name })}>
           {t('Remove')}
         </button>
       </div>

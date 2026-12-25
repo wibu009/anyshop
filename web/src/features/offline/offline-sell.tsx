@@ -18,7 +18,7 @@ import { keepEnter } from '../orders/scanner'
 import { Receipt } from '../orders/receipt'
 import { useAction } from '../../shared/hooks/use-action'
 import { subtract } from '../../shared/lib/amount'
-import { describeExtras, missingExtras, priceWith } from '../../shared/lib/extras'
+import { describeExtras, isOutdated, missingExtras, priceWith } from '../../shared/lib/extras'
 import { formatMoney, formatTime } from '../../shared/lib/format'
 import { Field } from '../../shared/ui/field'
 import { t } from '../../shared/i18n/t'
@@ -69,6 +69,7 @@ function usePriceList({ list, shop }: Remembered, sales: WaitingSale[]) {
       const lines = readCart(cart)?.lines.map((line): OfflineLine => {
         const item = details.get(line.variantId)
         if (!item) throw new PricingError(t('The saved price list does not have this product.'))
+        if (isOutdated(item.extras ?? [], line.extras)) throw new PricingError(t('What a customer can choose for “{name}” has changed. Choose again.', { name: item.productName }))
         const missing = missingExtras(item.extras ?? [], line.extras)[0]
         if (missing) throw new PricingError(t('Choose “{group}” for “{name}”.', { group: missing.name, name: item.productName }))
         const serial = line.serial && clean(line.serial)

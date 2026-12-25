@@ -83,6 +83,8 @@ public sealed class OfflineSaleTests : IAsyncLifetime
         Assert.Empty(await SalesAsync(open: true));
         Assert.Equal(("Sugar: Less, Topping: Pearls", "Hot"), ((await _shop.GetOrderAsync(right.Id)).Lines[0].Options, (await _shop.GetOrderAsync(right.Id)).Lines[0].Note));
 
+        // Two guests with the same tea.
+        Assert.Empty((await SyncOkAsync(Sale([Tea(30_000, "sugar/less"), Tea(30_000, "sugar/less")], 60_000))).Problems);
         Assert.Contains("the price is 35000", Problem(await SyncOkAsync(Sale([Tea(30_000, "sugar/less", "topping/pearls")], 30_000))));
         Assert.Contains("does not fit", Problem(await SyncOkAsync(Sale([Tea(30_000, "sugar/less", "topping/gone")], 30_000))));
     }
@@ -415,7 +417,7 @@ public sealed class OfflineSaleTests : IAsyncLifetime
         // The goods are gone, so a sale that the till should not have made is kept, and a person decides.
         foreach (var odd in new[]
         {
-            Sale([Line(book, 0)], 0), Sale([Line(book, 1.5m)], 120_000), Sale([Line(book, 1, -1)], 0), Sale([Line(book, 1), Line(book, 1)], 160_000),
+            Sale([Line(book, 0)], 0), Sale([Line(book, 1.5m)], 120_000), Sale([Line(book, 1, -1)], 0), Sale([Line(book, 1, serial: "S1"), Line(book, 1, serial: "s1")], 160_000),
             Sale([Line(book, 1)], 80_000.5m), Sale([new { variantId = book }], 80_000), Sale([Line(book, 1)], 70_000) with { Discount = new Discount(12.345m, null) },
         })
         {

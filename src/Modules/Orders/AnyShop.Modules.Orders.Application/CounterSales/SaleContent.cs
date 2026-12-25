@@ -28,7 +28,8 @@ internal sealed record SaleContent(IReadOnlyList<SaleLine> Lines, Discount? Disc
     public bool HasDiscount => Discount is not null || Lines.Any(l => l.Discount is not null);
 
     /// <summary>In a fixed order for the fingerprint of the request.</summary>
-    public IEnumerable<SaleLine> SortedLines => Lines.OrderBy(l => l.VariantId).ThenBy(l => l.Serial, StringComparer.Ordinal).ThenBy(l => l.Choice.Key, StringComparer.Ordinal);
+    public IEnumerable<SaleLine> SortedLines => Lines.OrderBy(l => l.VariantId).ThenBy(l => l.Serial, StringComparer.Ordinal).ThenBy(l => l.Choice.Key, StringComparer.Ordinal)
+        .ThenBy(l => l.Quantity).ThenBy(l => l.Discount?.Percent).ThenBy(l => l.Discount?.Amount);
 
     public static void Validate(
         IReadOnlyList<SaleLine>? saleLines, Discount? discount, string? discountReason, Currency currency, InputChecks checks)
@@ -42,8 +43,9 @@ internal sealed record SaleContent(IReadOnlyList<SaleLine> Lines, Discount? Disc
             return;
         }
 
-        checks.That(lines.Select(l => l.Serial is null ? (l.VariantId, null, l.Choice.Key) : (l.VariantId, l.Clean().Serial, "")).Distinct().Count() == lines.Count, "lines",
-            "A product appears twice. Change its quantity instead.");
+        // The same product can be in several lines: two guests order the same tea. A piece can only be sold once.
+        var pieces = lines.Where(l => l.Serial is not null).Select(l => (l.VariantId, l.Clean().Serial)).ToList();
+        checks.That(pieces.Distinct().Count() == pieces.Count, "lines", "A serial number appears twice.");
         foreach (var (index, line) in lines.Index())
         {
             Discount.Check(checks, line.Discount, $"lines.{index}.discount", currency);

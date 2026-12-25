@@ -157,6 +157,8 @@ export function OrderPage({ id }: { id: string }) {
         </>
       )}
 
+      {!order.online && order.owed === '0' && !order.refundRequests.some((r) => r.destination) && order.lines.some((l) => l.note) && can(user, 'ViewContacts') && <RemoveDetails order={order} onChanged={setChanged} />}
+
       <h2>{t('Products')}</h2>
       <div className="table">
         <table>

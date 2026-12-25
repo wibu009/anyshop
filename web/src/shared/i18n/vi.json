@@ -2193,5 +2193,6 @@
   "Add something to choose": "Thêm lựa chọn",
   "Remove this group": "Bỏ nhóm này",
   "Add extras": "Thêm nhóm món thêm",
-  "Change what was chosen for {name}": "Đổi lựa chọn của {name}"
+  "Change what was chosen for {name}": "Đổi lựa chọn của {name}",
+  "What a customer can choose for “{name}” has changed. Choose again.": "Các lựa chọn của “{name}” đã thay đổi. Hãy chọn lại."
 }

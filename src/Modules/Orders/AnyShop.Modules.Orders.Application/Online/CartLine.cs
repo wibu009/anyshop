@@ -11,7 +11,7 @@ public sealed record CartLine(Guid VariantId, decimal? Quantity, IReadOnlyList<s
     internal Extras Choice => new(Extras, Note);
 
     /// <summary>In a fixed order, for the fingerprint of the request.</summary>
-    internal static IEnumerable<CartLine> Sort(IEnumerable<CartLine> lines) => lines.OrderBy(l => l.VariantId).ThenBy(l => l.Choice.Key, StringComparer.Ordinal)
+    internal static IEnumerable<CartLine> Sort(IEnumerable<CartLine> lines) => lines.OrderBy(l => l.VariantId).ThenBy(l => l.Choice.Key, StringComparer.Ordinal).ThenBy(l => l.Quantity)
         .Select(l => l with { Extras = l.Choice.Clean().Ids, Note = l.Choice.Clean().Note });
 
     internal static void Validate(IReadOnlyList<CartLine>? input, InputChecks checks)
@@ -23,7 +23,6 @@ public sealed record CartLine(Guid VariantId, decimal? Quantity, IReadOnlyList<s
             return;
         }
 
-        checks.That(lines.DistinctBy(l => (l.VariantId, l.Choice.Key)).Count() == lines.Count, "lines", "A product appears twice. Change its quantity instead.");
         foreach (var (index, line) in lines.Index())
         {
             AnyShop.Common.Domain.Quantity.Check(checks, line.Quantity, $"lines.{index}.quantity");

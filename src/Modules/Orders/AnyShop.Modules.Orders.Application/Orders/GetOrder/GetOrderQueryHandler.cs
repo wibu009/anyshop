@@ -41,6 +41,8 @@ internal sealed class GetOrderQueryHandler(IReadDb db, OnlineOrderReader online,
             .Join(db.Query<Order>(), r => r.OrderId, o => o.Id, (_, o) => new OrderLink(o.Id, o.Number)).SingleAsync(ct);
 
         var seesCosts = access.Has(Permission.ViewCosts);
+        // Customers of the web shop write phone numbers and door codes into it. At the counter, the staff wrote it themselves.
+        var seesNotes = order.Channel == OrderChannel.Counter || access.Has(Permission.ViewContacts) || access.Has(Permission.ManageOnlineOrders);
         // Banks write the full name of the customer into it.
         var seesReferences = access.Has(Permission.ViewContacts) || access.Has(Permission.ConfirmPayments);
         // Whoever approves a refund must see where the money goes.
@@ -54,7 +56,7 @@ internal sealed class GetOrderQueryHandler(IReadDb db, OnlineOrderReader online,
                 l.Id, l.VariantId, l.ProductName, l.Options, l.Sku, l.Serial, l.Quantity, l.UnitPrice, l.Discount, l.OrderDiscount,
                 l.TaxRate, l.TaxAmount, l.LineTotal, seesCosts ? l.UnitCost : null,
                 seesCosts ? l.LineTotal - l.TaxAmount - currency.Round(l.UnitCost * l.Quantity) : null,
-                returned[l.Id].Sum(), l.Quantity - returned[l.Id].Sum(), order.NoteOf(l)))],
+                returned[l.Id].Sum(), l.Quantity - returned[l.Id].Sum(), seesNotes ? order.NoteOf(l) : null))],
             [.. money.Payments.Select(p => new PaymentResponse(
                 p.Id, p.Method, p.Amount, p.CashReceived, p.CashReceived - p.Amount, seesReferences ? p.Reference : null, p.CreatedAt, names[p.Actor]))],
             [.. money.Refunds.Select(r => new RefundResponse(r.Id, r.ReturnId, r.Method, r.Amount, r.CreatedAt, names[r.Actor]))],

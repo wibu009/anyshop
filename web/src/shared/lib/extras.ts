@@ -28,6 +28,10 @@ export const describeExtras = (groups: ExtraGroup[], chosen?: string[]) =>
 
 export const missingExtras = (groups: ExtraGroup[], chosen?: string[]) => groups.filter((g) => g.required && extrasOf([g], chosen).length === 0)
 
+/** What the shop offers no more, or more than it allows. */
+export const isOutdated = (groups: ExtraGroup[], chosen: string[] = []) =>
+  extrasOf(groups, chosen).length < chosen.length || groups.some((g) => extrasOf([g], chosen).length > g.most)
+
 /** Chooses something, or takes it back. Where only one thing is possible, the new one replaces the old one. */
 export function toggleExtra(group: ExtraGroup, chosen: string[], item: { key: string }) {
   const id = idOf(group, item)
