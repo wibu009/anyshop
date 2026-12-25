@@ -331,7 +331,9 @@ A customer writes a message or calls, and somebody of the shop makes the order.
 
 ## Milestone 33: Found and shared
 
-- [ ] Title, description and picture of every page for search engines and shared links, and a site map
+- [x] Title, description and picture of every page for search engines and shared links, and a site map
+
+**Acceptance check:** without running a script, the address of a product answers with its name, description, picture and price. The site map lists what everybody can see and nothing else, and a closed shop tells search engines to stay away.
 
 ## Milestone 34: Electronic invoices
 

@@ -108,6 +108,13 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e
+
+      - name: Check the settings of the web server
+        run: |
+          sudo apt-get install -y --no-install-recommends caddy
+          # The package starts a server of its own, which holds the port for the administration.
+          sudo systemctl stop caddy
+          node ../ops/test-web-server.mjs
       # The checks above filled a shop with every kind of record.
       - name: Back it up and restore it
         run: ../ops/test-restore.sh postgresql://anyshop:anyshop@localhost:5432/anyshop_e2e

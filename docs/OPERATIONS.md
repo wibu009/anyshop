@@ -65,6 +65,16 @@ The answer is 204 if the message counts, 403 for a wrong signature, 404 for an u
 
 A carrier with a format of its own needs a small service in between that translates its messages, or a class like `GhnCarrier`.
 
+## Search engines and shared links
+
+The web server puts the title, the description and the picture of a page into the document, because most apps in which people share links run no scripts. `ops/Caddyfile` does it with `templates`. Another web server has to do three things:
+
+- Replace the comment `<!--{ … }-->` in `index.html` with the answer of `/api/web-shop/head?address=<path and query of the page, encoded>`. If there is no answer within two seconds, send the page anyway. Send the address of the visitor in the header `X-Page-Visitor`, or all visitors share one limit. Never answer with a part of the page or with "not changed", because its content is not the one of the file.
+- Pass `/robots.txt` and `/sitemap.xml` on to `/api/web-shop/robots.txt` and `/api/web-shop/sitemap.xml`.
+- Set `Shop__WebUrl` to the public address, because all these addresses begin with it.
+
+Tell the search engine once about `https://<your shop>/sitemap.xml`, for example in the Google Search Console. Apps remember what they saw at an address, sometimes for days, so an old picture can stay for a while.
+
 ## Maps
 
 The pictures of the maps come from the free server of [OpenStreetMap](https://operations.osmfoundation.org/policies/tiles/), which is for light use. A shop with many deliveries needs another one: enter its address under **Shop settings**, "Pictures of the map". Sharing a position only works over HTTPS, or on `localhost`.

@@ -3,7 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Shop</title>
+    <!-- The web server replaces the next line, see ops/Caddyfile. Without it, the page says all of this itself, but only to browsers. -->
+    <!--{ httpInclude (print "/api/web-shop/head?address=" (urlquery .OriginalReq.URL.RequestURI)) }-->
     <link rel="icon" href="data:," />
   </head>
   <body>
