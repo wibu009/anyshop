@@ -63,6 +63,7 @@ import { CustomersPage } from '../features/customers/pages/customers-page'
 import { PayPage } from '../features/customers/pages/pay-page'
 import { ReportsPage } from '../features/reports/pages/reports-page'
 import { RulesPage } from '../features/orders/pages/rules-page'
+import { TableCodesPage } from '../features/orders/pages/table-codes-page'
 import { ToMakePage } from '../features/orders/pages/to-make-page'
 import { SellPage } from '../features/orders/pages/sell-page'
 import { CashPage } from '../features/payments/pages/cash-page'
@@ -181,6 +182,8 @@ function Page({ path, onAccountChanged }: { path: string[]; onAccountChanged: ()
       return <ReceiptPage key={id} id={id ?? ''} />
     case 'stock':
       return <StockPage />
+    case 'table-codes':
+      return <TableCodesPage />
     case 'to-make':
       return <ToMakePage />
     case 'sell':

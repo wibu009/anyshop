@@ -4,6 +4,7 @@ using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Catalog.Application.ProductTypes;
 using AnyShop.Modules.Catalog.Application.Recipes;
 using AnyShop.Modules.Catalog.Contracts;
+using AnyShop.Modules.Catalog.Domain.Categories;
 using AnyShop.Modules.Catalog.Domain.ProductTypes;
 using AnyShop.Modules.Catalog.Domain.Products;
 using Microsoft.EntityFrameworkCore;
@@ -50,6 +51,26 @@ internal sealed class CatalogService(IProductRepository products, IReadDb db, Sa
 
     public async Task<IReadOnlyList<Guid>> GetWithoutStockAsync(IReadOnlyCollection<Guid>? ids, CancellationToken ct) =>
         await db.Query<Variant>().Where(v => v.Product.Type.TrackingMode == TrackingMode.None && (ids == null || ids.Contains(v.Id))).Select(v => v.Id).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<MenuProduct>> GetMenuAsync(CancellationToken ct)
+    {
+        var sale = await sales.LoadAsync(ct);
+        var categories = (await db.Query<Category>().ToListAsync(ct)).ToDictionary(c => c.Id);
+        var products = await db.Query<Product>().Include(p => p.Type).Include(p => p.Variants)
+            .Where(p => p.IsOnline && !p.Type.IsIngredient && p.Type.TrackingMode != TrackingMode.Serial && p.Variants.Any(v => !v.IsArchived)).ToListAsync(ct);
+        return
+        [
+            // As on the shelves of the web shop, and what has no category at the end.
+            .. products.OrderBy(p => PlaceOf(p, c => c.Position)).ThenBy(p => GroupOf(p), StringComparer.Ordinal).ThenBy(p => p.Name, StringComparer.Ordinal)
+                .Select(p => new MenuProduct(p.Id, p.Name, p.Description, GroupOf(p), p.ImageIds.Count > 0 ? p.ImageIds[0] : null,
+                    [.. p.Variants.Where(v => !v.IsArchived).OrderBy(v => v.Position).Select(v => ToInfo(v, sale))])),
+        ];
+
+        string GroupOf(Product product) => product.CategoryId is { } id && categories.TryGetValue(id, out var category) ? category.Name : product.Type.Name;
+
+        (int, int) PlaceOf(Product product, Func<Category, int> position) => product.CategoryId is not { } id || !categories.TryGetValue(id, out var category) ? (int.MaxValue, 0)
+            : category.ParentId is { } parent && categories.TryGetValue(parent, out var above) ? (position(above), position(category) + 1) : (position(category), 0);
+    }
 
     public async Task SetAverageCostAsync(Guid variantId, decimal averageCost, CancellationToken ct)
     {

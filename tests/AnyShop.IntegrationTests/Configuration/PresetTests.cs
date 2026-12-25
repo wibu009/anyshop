@@ -79,14 +79,14 @@ public sealed class PresetTests
     public async Task Settings_have_defaults_change_through_drafts_and_refuse_nonsense()
     {
         await using var shop = await Shop.StartAsync();
-        Assert.Equal(new ShopResponse("", "VND", 0, "1,234.56", "Code", "Asia/Ho_Chi_Minh", false), await shop.GetAsync<ShopResponse>("/api/shop"));
+        Assert.Equal(new ShopResponse("", "VND", 0, "1,234.56", "Code", "Asia/Ho_Chi_Minh", false, false), await shop.GetAsync<ShopResponse>("/api/shop"));
         var before = await SettingAsync("return-days");
         Assert.Equal("0", before.Value.ToJsonString());
 
         await shop.Owner.PublishAsync(
             new Change("settings", "shop-name", new { value = "Tiệm sách" }), new Change("settings", "number-format", new { value = "1.234,56" }),
             new Change("settings", "currency-display", new { value = "Symbol" }), new Change("settings", "return-days", new { value = 30 }));
-        Assert.Equal(new ShopResponse("Tiệm sách", "VND", 0, "1.234,56", "Symbol", "Asia/Ho_Chi_Minh", false), await shop.GetAsync<ShopResponse>("/api/shop"));
+        Assert.Equal(new ShopResponse("Tiệm sách", "VND", 0, "1.234,56", "Symbol", "Asia/Ho_Chi_Minh", false, false), await shop.GetAsync<ShopResponse>("/api/shop"));
         Assert.Equal("30", (await SettingAsync("return-days")).Value.ToJsonString());
 
         foreach (var (key, value) in new (string, object)[]

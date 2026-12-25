@@ -9,6 +9,7 @@ import { OrderPage } from './pages/order-page'
 import { PaidPage } from './pages/paid-page'
 import { ProductPage } from './pages/product-page'
 import { ProductsPage } from './pages/products-page'
+import { TablePage } from './pages/table-page'
 import { TrackPage } from './pages/track-page'
 import { isPreview, usePreview } from './preview'
 import { useLocation } from './router'
@@ -46,6 +47,7 @@ function Page() {
   })
   if (rest.length > 0) return <NotFound />
   if (name === 'product' && item) return <ProductPage key={`${item} ${during}`} slug={item} />
+  if (name === 'table' && item) return <TablePage key={item} code={item} />
   if (name === 'paid' && item) return <PaidPage key={item} number={item} />
   if (item) return <NotFound />
   switch (name) {
@@ -66,8 +68,8 @@ function Page() {
   }
 }
 
-/** The staff also take orders while the web shop is closed, and their customers follow them. */
-const isAboutOrder = (pathname: string) => /^\/(order|track|paid)(\/|$)/.test(pathname)
+/** The staff also take orders while the web shop is closed, and their customers follow them. A café can have codes on its tables without a web shop. */
+const isAboutOrder = (pathname: string) => /^\/(order|track|paid|table)(\/|$)/.test(pathname)
 
 /** Six hours. Longer timers are not exact, and a shop that was published in the meantime also shows up. */
 const longest = 6 * 3_600_000
@@ -143,13 +145,22 @@ export function App() {
     <div className="shop" style={themeStyle(theme)} {...themeAttributes(theme)} {...(isSharedDraft && { 'data-motion': 'none' })}>
       {state.draftEndsAt && <p className="draft-note">{t('Draft: only people with this link see it, until {part}.', { part: new Date(state.draftEndsAt).toLocaleTimeString(language, { timeStyle: 'short' }) })}</p>}
       <ShopContext value={state}>
-        <Shell>
+        {pathname.startsWith('/table/') ? (
+          // The menu of a table has its own list. The cart of the web shop would only confuse the guests.
           <ErrorBoundary key={pathname}>
-            <Page />
+            <main>
+              <Page />
+            </main>
           </ErrorBoundary>
-        </Shell>
+        ) : (
+          <Shell>
+            <ErrorBoundary key={pathname}>
+              <Page />
+            </ErrorBoundary>
+          </Shell>
+        )}
         {/* Not where people compare, fill in and pay. */}
-        {!['/products', '/product', '/cart', '/checkout', '/order', '/paid', '/track'].some((path) => pathname === path || pathname.startsWith(`${path}/`)) && <Falling what={String(theme.falling)} />}
+        {!['/products', '/product', '/cart', '/checkout', '/order', '/paid', '/track', '/table'].some((path) => pathname === path || pathname.startsWith(`${path}/`)) && <Falling what={String(theme.falling)} />}
       </ShopContext>
     </div>
   )

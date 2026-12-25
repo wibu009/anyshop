@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { approveAndPublish, open, openAsOwner, openShift, openWebShop, publishType, sandbox, signIn, stockOf } from './helpers'
 
-// The milestone 31 acceptance check in docs/ROADMAP.md, as far as it is built: a coffee needs no stock, and a tea has toppings.
+// The milestone 31 acceptance check in docs/ROADMAP.md, and everything else that a small café needs.
 
 async function createDrink(page: Page, type: string, name: string, sku: string) {
   await open(page, 'New product')
@@ -363,4 +363,74 @@ test('a drink takes its ingredients out of the stock', async ({ page, browser })
   await page.getByRole('button', { name: 'Take cash and complete sale' }).click()
   await expect(page.getByText('35,000 VND in cash.')).toBeVisible()
   await expect(await stockOf(page, milk)).toHaveText('850')
+})
+
+test('guests order with the code on their table', async ({ page, browser }) => {
+  test.slow()
+  const id = Date.now().toString(36)
+  const [type, tea, table] = [`AI - Tea by phone ${id}`, `AI - Lemon tea ${id}`, `AI - Table ${id}`]
+  await publishType(browser, type, 'None')
+  const owner = await openAsOwner(browser)
+  await open(owner, 'Shop settings')
+  await owner.getByLabel(/^Tables pay at the end/).selectOption('true')
+  await owner.getByLabel(/^Guests order with a code/).selectOption('true')
+  // Another test may have turned the first one on already.
+  await owner.getByRole('button', { name: 'Save as draft' }).click()
+  await approveAndPublish(owner)
+  await owner.context().close()
+
+  await signIn(page)
+  await openShift(page)
+  await createDrink(page, type, tea, `ai-l-${id}`)
+  await open(page, 'Codes on the tables')
+  await page.getByLabel('Location').selectOption({ label: sandbox })
+  await page.getByLabel('Tables, with commas between them').fill(table)
+  await page.getByRole('button', { name: 'Make the missing codes' }).click()
+  await expect(page.getByRole('img', { name: `Code of ${table}` })).toBeVisible()
+  const address = (await page.getByRole('link', { name: table }).getAttribute('href'))!
+
+  // The guests have a phone and no account.
+  const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()
+  await phone.goto(address)
+  await expect(phone.getByRole('heading', { name: table })).toBeVisible()
+  await phone.getByRole('button', { name: tea }).click()
+  await phone.getByRole('dialog').getByLabel('Note').fill('No sugar')
+  await phone.getByRole('dialog').getByLabel('Quantity').selectOption('2')
+  await phone.getByRole('button', { name: 'Add for 70,000' }).click()
+  await expect(phone.getByRole('form', { name: 'Your order' })).toContainText('2 × ')
+  expect(await phone.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  await phone.getByRole('button', { name: 'Send the order, 70,000' }).click()
+  await expect(phone.getByText('Waiting for an answer from the counter…')).toBeVisible()
+
+  await open(page, 'Sell')
+  await page.getByLabel('Location').selectOption({ label: sandbox })
+  const asked = page.getByRole('region', { name: 'Guests who want to order' })
+  await expect(asked).toContainText('“No sugar”70,000')
+  await asked.getByRole('button', { name: `Accept for ${table}` }).click()
+  await expect(asked).toBeHidden()
+  await expect(phone.getByText('Accepted. It is on its way.')).toBeVisible({ timeout: 20_000 })
+  await page.getByRole('button', { name: new RegExp(`^${table}`) }).click()
+  await expect(page.getByRole('list', { name: `Ordered by ${table}` })).toContainText('“No sugar”')
+
+  // The next wish does not work, and the guests read why.
+  await phone.getByRole('button', { name: tea }).click()
+  await phone.getByRole('button', { name: 'Add for 35,000' }).click()
+  await phone.getByRole('button', { name: 'Send the order, 35,000' }).click()
+  await asked.getByRole('button', { name: 'Refuse' }).click({ timeout: 20_000 })
+  await asked.getByLabel('What the guests read').fill('No more lemons')
+  await asked.getByRole('button', { name: 'Refuse' }).click()
+  await expect(phone.getByText('“No more lemons”')).toBeVisible({ timeout: 20_000 })
+
+  await page.getByRole('button', { name: 'Take cash and complete sale' }).click()
+  await expect(page.getByText('70,000 VND in cash.')).toBeVisible()
+
+  // A photo of the old code is worth nothing after a new one.
+  await open(page, 'Codes on the tables')
+  await page.getByLabel('Location').selectOption({ label: sandbox })
+  await page.getByRole('button', { name: `Replace or end the code of ${table}` }).click()
+  await page.getByRole('button', { name: 'Only end it' }).click()
+  await expect(page.getByRole('link', { name: table })).toHaveCount(0)
+  await phone.reload()
+  await expect(phone.getByText('This code does not work any more')).toBeVisible()
+  await phone.context().close()
 })

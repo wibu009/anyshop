@@ -9,6 +9,7 @@ using AnyShop.Modules.Orders.Domain.Offline;
 using AnyShop.Modules.Orders.Domain.Online;
 using AnyShop.Modules.Orders.Domain.Orders;
 using AnyShop.Modules.Orders.Domain.Returns;
+using AnyShop.Modules.Orders.Domain.Tables;
 using AnyShop.Modules.Orders.Domain.Tabs;
 using AnyShop.Modules.Orders.Infrastructure.Customers;
 using AnyShop.Modules.Orders.Infrastructure.Making;
@@ -17,6 +18,7 @@ using AnyShop.Modules.Orders.Infrastructure.Online;
 using AnyShop.Modules.Orders.Infrastructure.Online.Carriers;
 using AnyShop.Modules.Orders.Infrastructure.Orders;
 using AnyShop.Modules.Orders.Infrastructure.Returns;
+using AnyShop.Modules.Orders.Infrastructure.Tables;
 using AnyShop.Modules.Orders.Infrastructure.Tabs;
 using AnyShop.Modules.Orders.Presentation.Online;
 using Microsoft.Extensions.DependencyInjection;
@@ -46,6 +48,7 @@ public static class OrdersModule
             .AddScoped<ISaveStep, CustomerNews>()
             .AddScoped<IOfflineRepository, OfflineRepository>()
             .AddScoped<ITabRepository, TabRepository>()
+            .AddScoped<ITableRepository, TableRepository>()
             .AddScoped<IMadeTicketRepository, MadeTicketRepository>()
             .AddScoped(typeof(Answer<>))
             .AddHostedService<OrderWorkerService>();

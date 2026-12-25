@@ -10,6 +10,8 @@ export interface Shop {
   timeZone?: string
   /** Missing in what a till saved before there was such a list. */
   usesMakingList?: boolean
+  /** Guests order with a code on their table. */
+  usesTableCodes?: boolean
 }
 
 let shop: Shop = { name: '', currency: '', currencyDecimals: 2, numberFormat: '1,234.56', currencyDisplay: 'Code' }
@@ -23,6 +25,7 @@ const separators: Record<string, [string, string]> = {
 
 export const setShopFormat = (next: Shop) => void (shop = next)
 export const usesMakingList = () => shop.usesMakingList === true
+export const usesTableCodes = () => shop.usesTableCodes === true
 export const shopName = () => shop.name || 'AnyShop'
 /** Undefined for the time zone of this device. */
 export const shopTimeZone = () => shop.timeZone

@@ -659,3 +659,27 @@ input.short { width: 6rem; text-align: right; }
 .ticket footer button { min-height: 3rem; }
 .ticket-slip { background: #fff; color: #000; }
 .ticket-slip ul { padding: 0; }
+
+/* What guests asked for with the code on their table. */
+.waiting-guests:not(:has(h2, .error)) { display: none; }
+.waiting-guests { margin-bottom: 1.25rem; }
+.waiting-guests > ul { list-style: none; margin: .5rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: .75rem; }
+.waiting-guests > ul > li { border: 1px solid var(--ink); border-radius: 10px; padding: .9rem 1rem; display: grid; gap: .6rem; align-content: start; }
+.waiting-guests h3, .waiting-guests p { margin: 0; }
+.asked { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; }
+.asked li { display: flex; justify-content: space-between; gap: 1rem; }
+.asked small { display: block; overflow-wrap: anywhere; }
+
+/* Codes that stand on the tables. */
+.code-list { list-style: none; padding: 0; max-width: 40rem; }
+.code-list li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem 1rem; padding: .5rem 0; border-bottom: 1px solid var(--line); }
+.table-cards { display: grid; grid-template-columns: repeat(auto-fill, 62mm); gap: 6mm; margin-top: 1.5rem; }
+.table-card { box-sizing: border-box; width: 62mm; height: 86mm; padding: 5mm; display: grid; justify-items: center; align-content: center; gap: 2mm; text-align: center; background: #fff; color: #000; border: 1px dashed #999; overflow: hidden; }
+.table-card strong { font-size: 18pt; line-height: 1.1; overflow-wrap: anywhere; }
+.table-card img { width: 42mm; height: 42mm; image-rendering: pixelated; }
+.table-card span { font-size: 10pt; }
+.table-card small { font-size: 8pt; }
+@media print {
+  .table-cards { grid-template-columns: repeat(3, 62mm); gap: 0; margin: 0; }
+  .table-card { break-inside: avoid; }
+}

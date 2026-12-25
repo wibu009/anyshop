@@ -21,6 +21,9 @@ public static class RateLimits
     /// <summary>Messages of a payment gateway, which come from a few addresses for all customers.</summary>
     public const string Gateway = "gateway";
 
+    /// <summary>Guests at the tables of a café, who all use its Wi-Fi and so one address.</summary>
+    public const string Table = "public-table";
+
     /// <summary>Signing in. Several tills of one shop can share an address.</summary>
     public const string SignIn = "sign-in";
 }

@@ -13,10 +13,10 @@ internal sealed class Availability(IReadDb db, ICatalog catalog) : IAvailability
     /// <summary>What is made when somebody orders it is never sold out. Everybody who asks limits this to what one order can have.</summary>
     private const decimal Plenty = 1_000_000;
 
-    public async Task<IReadOnlyDictionary<Guid, decimal>> GetAsync(IReadOnlyCollection<Guid>? variantIds, CancellationToken ct)
+    public async Task<IReadOnlyDictionary<Guid, decimal>> GetAsync(IReadOnlyCollection<Guid>? variantIds, CancellationToken ct, Guid? locationId = null)
     {
         var available = await db.Query<StockLevel>()
-            .Where(l => db.Query<Location>().Any(p => p.Id == l.LocationId && p.SellsOnline) && (variantIds == null || variantIds.Contains(l.VariantId)))
+            .Where(l => db.Query<Location>().Any(p => p.Id == l.LocationId && (locationId == null ? p.SellsOnline : p.Id == locationId)) && (variantIds == null || variantIds.Contains(l.VariantId)))
             .Select(l => new
             {
                 l.VariantId,

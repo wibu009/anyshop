@@ -31,4 +31,11 @@ public interface ICatalog
 
     /// <summary>Changes the moving average cost. The variant must be locked. The caller saves the change.</summary>
     Task SetAverageCostAsync(Guid variantId, decimal averageCost, CancellationToken ct);
+
+    /// <summary>What guests can order at a table: everything that customers may see, except pieces with a serial number.</summary>
+    Task<IReadOnlyList<MenuProduct>> GetMenuAsync(CancellationToken ct);
 }
+
+/// <param name="Group">The category, or the kind of product if it has none.</param>
+/// <param name="Variants">At least one.</param>
+public sealed record MenuProduct(Guid Id, string Name, string Description, string Group, Guid? ImageId, IReadOnlyList<VariantInfo> Variants);

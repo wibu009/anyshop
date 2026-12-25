@@ -6,6 +6,7 @@ import { isAllowed, useConfirmations, type ConfirmedRule } from '../sale-rules'
 import { HeldSales } from '../held-sales'
 import { paidText } from '../paid-text'
 import { SaleSlip } from '../sale-slip'
+import { WaitingGuests } from '../waiting-guests'
 import { readTab, TabBar, TabLines, useTabs, type Paying } from '../tabs'
 import { keepEnter } from '../scanner'
 import type { Order, Quote, SaleLine } from '../types'
@@ -195,6 +196,7 @@ export function SellPage() {
             </div>
             {locationId && (
               <>
+                <WaitingGuests key={locationId} locationId={locationId} onAccepted={() => void tabs.reload()} />
                 {tabs.isUsed && <TabBar tabs={tabs} table={table} onChoose={choose} />}
                 {table === undefined && <HeldSales locationId={locationId} cart={cart} onChange={changeCart} find={catalog.find} payment={payment} buyer={buyer} onBuyer={setBuyer} code={code} onCode={setCode} onSwap={() => setConfirmed([])} isScanning={isScanning} />}
                 <CartPicker cart={cart} onChange={changeCart} onScanning={setIsScanning} catalog={catalog} levels={levels.data} locationId={locationId} />

@@ -5,7 +5,7 @@ using Microsoft.Extensions.Logging;
 
 namespace AnyShop.Modules.Orders.Infrastructure.Online;
 
-/// <summary>Lets unpaid orders and old positions expire for as long as the application runs.</summary>
+/// <summary>Lets unpaid orders, old positions and old requests of tables expire for as long as the application runs.</summary>
 internal sealed partial class OrderWorkerService(IServiceScopeFactory scopes, ILogger<OrderWorkerService> logger) : BackgroundService
 {
     private static readonly TimeSpan Pause = TimeSpan.FromSeconds(30);
@@ -16,6 +16,7 @@ internal sealed partial class OrderWorkerService(IServiceScopeFactory scopes, IL
         do
         {
             await TryAsync(worker => worker.ForgetPositionsAsync(stoppingToken));
+            await TryAsync(worker => worker.ForgetGuestRequestsAsync(stoppingToken));
             IReadOnlyList<Guid> expired = [];
             await TryAsync(async worker => expired = await worker.GetExpiredAsync(stoppingToken));
             foreach (var orderId in expired)
@@ -56,6 +57,6 @@ internal sealed partial class OrderWorkerService(IServiceScopeFactory scopes, IL
         }
     }
 
-    [LoggerMessage(LogLevel.Error, "Expiring unpaid orders or old positions failed and will be tried again")]
+    [LoggerMessage(LogLevel.Error, "Expiring unpaid orders, old positions or old requests of tables failed and will be tried again")]
     private partial void LogFailed(Exception e);
 }

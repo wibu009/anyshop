@@ -3961,6 +3961,118 @@ namespace AnyShop.Api.Migrations
                     b.ToTable("order_rules", (string)null);
                 });
 
+            modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Tables.GuestRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("fingerprint");
+
+                    b.Property<string>("Lines")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("lines");
+
+                    b.Property<Guid>("LocationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("location_id");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TableCodeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("table_code_id");
+
+                    b.Property<string>("TableName")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("table_name");
+
+                    b.HasKey("Id")
+                        .HasName("pk_guest_requests");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("ix_guest_requests_created_at");
+
+                    b.HasIndex("LocationId")
+                        .HasDatabaseName("ix_guest_requests_location_id");
+
+                    b.HasIndex("TableCodeId")
+                        .HasDatabaseName("ix_guest_requests_table_code_id");
+
+                    b.ToTable("guest_requests", (string)null);
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Tables.TableCode", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("EndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ended_at");
+
+                    b.Property<Guid>("LocationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("location_id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NameKey")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("name_key");
+
+                    b.HasKey("Id")
+                        .HasName("pk_table_codes");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_table_codes_code");
+
+                    b.HasIndex("LocationId", "NameKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_table_codes_location_id_name_key")
+                        .HasFilter("ended_at IS NULL");
+
+                    b.ToTable("table_codes", (string)null);
+                });
+
             modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Tabs.Tab", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5691,6 +5803,16 @@ namespace AnyShop.Api.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_order_rules_orders_order_id");
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Tables.GuestRequest", b =>
+                {
+                    b.HasOne("AnyShop.Modules.Orders.Domain.Tables.TableCode", null)
+                        .WithMany()
+                        .HasForeignKey("TableCodeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_guest_requests_table_codes_table_code_id");
                 });
 
             modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Tabs.TabLine", b =>

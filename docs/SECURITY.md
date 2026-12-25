@@ -118,6 +118,8 @@ A web shop order needs no proof that the phone number is real. So a visitor with
 
 Looking up an order needs its number and phone number, at most 10 times an hour for one phone number. It gives a link that can look but not cancel, and that shows no map.
 
+The code on a table of a café is no secret, because every guest can take a picture of it. It opens the menu and sends a request, and nothing more: a person at the counter accepts each one, a table can have only a few without an answer, and a phone never sees what others at the table ordered. The owner ends a code that somebody misuses. Guests share the address of the Wi-Fi, so their limit is higher than the one for orders of the web shop.
+
 Outside bots that prove their identity may read public products within limits. Unknown clients get stricter limits. Public prices can still be copied slowly; customer data, orders and costs are never public.
 
 ## What browsers allow

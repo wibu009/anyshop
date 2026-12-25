@@ -12,4 +12,7 @@ public interface IOrderWorker
 
     /// <summary>Deletes old positions of people who deliver, whose phones lost the connection (rule 5.15).</summary>
     Task ForgetPositionsAsync(CancellationToken ct);
+
+    /// <summary>Deletes what guests asked for at a table some hours ago (rule 5.24).</summary>
+    Task ForgetGuestRequestsAsync(CancellationToken ct);
 }
