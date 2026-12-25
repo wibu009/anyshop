@@ -160,7 +160,7 @@ internal sealed class ProductTypesSection(IProductTypeRepository types, IProduct
         var lines = new List<DescriptionLine>
         {
             new("Name", old?.Name, current?.Name),
-            new("Stock is counted by", old?.TrackingMode.ToString(), current?.TrackingMode.ToString()),
+            new("Stock is counted by", DescribeMode(old?.TrackingMode), DescribeMode(current?.TrackingMode)),
             new("Tax rate", DescribeTax(old), DescribeTax(current)),
         };
         var keys = (old?.Attributes ?? []).Concat(current?.Attributes ?? []).Select(a => a.Key).Distinct();
@@ -248,6 +248,15 @@ internal sealed class ProductTypesSection(IProductTypeRepository types, IProduct
         }
     }
 
+    /// <summary>For people. The names in the code are too short to be understood.</summary>
+    private static string? DescribeMode(TrackingMode? mode) => mode switch
+    {
+        null => null,
+        TrackingMode.Serial => "Serial number",
+        TrackingMode.None => "Made to order",
+        _ => "Pieces",
+    };
+
     /// <summary>A change must not turn values that products already have into nonsense.</summary>
     private async Task CheckValuesInUseAsync(
         ProductType type, ProductTypeDefinition definition, List<ConfigurationProblem> problems, CancellationToken ct)
@@ -257,7 +266,7 @@ internal sealed class ProductTypesSection(IProductTypeRepository types, IProduct
             if (await stockHistory.AnyAsync(variants, ct))
             {
                 problems.Add(new ConfigurationProblem(Name, type.Key, "trackingMode",
-                    $"Products of \"{type.Name}\" already had stock, so the way it is counted cannot change from {type.TrackingMode} to {definition.TrackingMode}."));
+                    $"Products of \"{type.Name}\" already had stock, so the way it is counted cannot change from {DescribeMode(type.TrackingMode)} to {DescribeMode(definition.TrackingMode)}."));
             }
             else if (type.TrackingMode == TrackingMode.None && await saleHistory.AnyAsync(variants, ct))
             {

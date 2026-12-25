@@ -604,7 +604,13 @@ internal sealed class ProductImporter(IProductRepository products, IProductTypeR
 
         if (type.TrackingMode == TrackingMode.None)
         {
-            work.Fail(line, ImportFields.Stock, Error.InvalidField("stock", "This is made when somebody orders it, so it has no stock. Leave the cell empty."));
+            // Files of other systems often have a 0 in every line.
+            var field = serials.Length > 0 ? ImportFields.Serials : ImportFields.Stock;
+            if (serials.Length > 0 || line.NumberOf(ImportFields.Stock, currency) != 0)
+            {
+                work.Fail(line, field, Error.InvalidField("stock", "This is made when somebody orders it, so it has no stock. Leave the cell empty."));
+            }
+
             return;
         }
 

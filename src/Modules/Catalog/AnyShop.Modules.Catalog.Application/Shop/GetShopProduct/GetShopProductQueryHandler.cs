@@ -42,8 +42,8 @@ internal sealed class GetShopProductQueryHandler(IReadDb db, IWebShop shop, IAva
             ],
             variants.ConvertAll(v =>
             {
-                var price = sale.InWebShop(v.Price, type.Key, product.Id);
-                return new ShopVariant(v.Id, v.OptionValues, price, price < v.Price ? v.Price : null, Math.Min(most, available.GetValueOrDefault(v.Id)));
+                var (price, left) = (sale.InWebShop(v.Price, type.Key, product.Id), available.GetValueOrDefault(v.Id));
+                return new ShopVariant(v.Id, v.OptionValues, price, price < v.Price ? v.Price : null, Math.Min(most, left), left < most);
             }));
     }
 

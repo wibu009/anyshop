@@ -88,4 +88,38 @@ public sealed class MadeToOrderTests : IAsyncLifetime
         var draft = await _shop.Owner.CreateDraftAsync(new Change("productTypes", "drink", Type("Quantity")));
         Assert.Contains("sold without stock", Assert.Single(draft.Problems).Message);
     }
+
+    /// <summary>Otherwise a coffee could be sold without stock while its type begins to count.</summary>
+    [Fact]
+    public async Task A_sale_and_a_type_that_begins_to_count_take_turns()
+    {
+        var draft = await _shop.Owner.CreateDraftAsync(new Change("productTypes", "drink", new { name = "Drink", trackingMode = "Quantity", attributes = Array.Empty<object>() }));
+        await _shop.Owner.DraftActionAsync(draft, "approve");
+        var replies = await _shop.Database.OverlapAsync($"SELECT 1 FROM variants WHERE id = '{_coffee}' FOR UPDATE",
+            () => _shop.SellAsync(Guid.NewGuid(), 30_000, (_coffee, 1)), () => _shop.Owner.DraftActionAsync(draft, "publish"));
+        Assert.Single(replies, r => (int)r.Status < 300);
+        Assert.Equal(0, await _shop.CountAsync("stock_movements"));
+        await _shop.CheckBooksAsync();
+    }
+
+    [Fact]
+    public async Task What_nobody_accepted_and_what_comes_back_broken_moves_nothing()
+    {
+        await _shop.OpenWebShopAsync();
+        var sent = await _shop.PlaceOkAsync(60_000, [(_coffee, 2)]);
+        var shipment = await _shop.SendAsync(sent);
+        Assert.True((int)(await _shop.ReportAsync(shipment, "Failed", "Nobody at home")).Status < 300);
+        var line = (await _shop.GetOrderAsync(sent)).Lines[0].Id;
+        var back = await _shop.PostAsync($"/api/shipments/{shipment}/came-back", new { id = Guid.NewGuid(), lines = new[] { new { orderLineId = line, quantity = 2, condition = "Resellable" } } });
+        Assert.True((int)back.Status < 300, back.Body);
+
+        var order = await _shop.SellOkAsync(_coffee, total: 30_000);
+        var broken = await _shop.PostAsync("/api/returns", new
+        {
+            id = Guid.NewGuid(), orderId = order.Id, lines = new[] { new { orderLineId = order.Lines[0].Id, quantity = 1, condition = "Damaged" } },
+        });
+        Assert.True(broken.Status == HttpStatusCode.Created, broken.Body);
+        Assert.Equal(0, await _shop.CountAsync("stock_movements"));
+        await _shop.CheckBooksAsync();
+    }
 }

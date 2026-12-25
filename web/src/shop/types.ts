@@ -104,6 +104,8 @@ export interface ProductVariant {
   price: Decimal
   regularPrice: Decimal | null
   available: Decimal
+  /** There is less than one customer can order. */
+  isLimited: boolean
 }
 
 export interface Product {

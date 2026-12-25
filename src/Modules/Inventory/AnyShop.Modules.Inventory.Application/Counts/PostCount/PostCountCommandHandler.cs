@@ -47,7 +47,7 @@ internal sealed class PostCountCommandHandler(
         foreach (var line in lines)
         {
             var variant = variants.Value[line.VariantId];
-            if (variant.HasSerials != line.ExpectedSerials is not null)
+            if (!variant.HasStock || variant.HasSerials != line.ExpectedSerials is not null)
             {
                 return CountErrors.TrackingChanged(variant.Label);
             }
