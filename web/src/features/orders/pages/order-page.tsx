@@ -110,6 +110,7 @@ export function OrderPage({ id }: { id: string }) {
               {order.rules.map((rule) => (
                 <div key={rule.key}>
                   {rule.name}
+                  {rule.code && ` (${rule.code})`}
                   {rule.amount !== '0' && `, −${formatMoney(rule.amount, order.currency)}`}
                   {rule.text && `: ${rule.text}`}
                   {rule.do === 'Confirm' && ' ' + t('(confirmed)')}

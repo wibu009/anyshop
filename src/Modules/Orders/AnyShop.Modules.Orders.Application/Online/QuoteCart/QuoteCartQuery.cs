@@ -8,7 +8,7 @@ namespace AnyShop.Modules.Orders.Application.Online.QuoteCart;
 
 /// <summary>What the cart costs now, and whether everything in it can be ordered. Saves and reserves nothing.</summary>
 [Public]
-public sealed record QuoteCartQuery(List<CartLine>? Lines, DeliveryMethod? Delivery, string? Ward = null, string? Province = null, string Visitor = "") : IQuery<CartResponse>;
+public sealed record QuoteCartQuery(List<CartLine>? Lines, DeliveryMethod? Delivery, string? Ward = null, string? Province = null, string Visitor = "", string? Code = null) : IQuery<CartResponse>;
 
 /// <param name="Problems">What the customer has to change before ordering.</param>
 /// <param name="Rules">What the rules of the shop did, and what the customer has to confirm.</param>
@@ -18,13 +18,14 @@ public sealed record QuoteCartQuery(List<CartLine>? Lines, DeliveryMethod? Deliv
 /// <param name="AsksForPlace">A carrier brings the goods, so the customer has to choose the province and the ward from lists.</param>
 /// <param name="NeedsPlace">Until then, nobody can say what the delivery costs.</param>
 /// <param name="IsDeliveryFree">Free wherever it goes, so nobody has to ask.</param>
+/// <param name="CodeProblem">Why the code of the customer does nothing.</param>
 /// <param name="Carrier">Who said the fee and the day.</param>
 /// <param name="FreeDeliveryFrom">Empty if the shop does not offer that.</param>
 public sealed record CartResponse(
     string Currency, IReadOnlyList<CartLineResponse> Lines, decimal GoodsTotal, decimal Tax, bool PricesIncludeTax, decimal DeliveryFee, decimal Total,
     decimal? FreeDeliveryFrom, IReadOnlyList<DeliveryMethod> DeliveryMethods, IReadOnlyList<PaymentChoice> PaymentChoices, decimal HoursToPay,
     IReadOnlyList<string> Problems, string? GatewayName, IReadOnlyList<RuleResponse> Rules, ExpectedDays Arrives, PickupPlace? PickupAt, bool AsksForPlace,
-    bool NeedsPlace, string? Carrier, bool IsDeliveryFree);
+    bool NeedsPlace, string? Carrier, bool IsDeliveryFree, string? CodeProblem = null);
 
 public sealed record PickupPlace(string Name, string? Address);
 

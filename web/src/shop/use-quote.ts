@@ -6,7 +6,7 @@ import { api } from '../shared/api/client'
 import type { Place } from '../shared/ui/place-fields'
 
 /** What the cart costs now. The server calculates it, and the old answer stays on the screen until the new one arrives. */
-export function useQuote(items: CartItem[], delivery?: string, place?: Place) {
+export function useQuote(items: CartItem[], delivery?: string, place?: Place, code?: string) {
   // With an event, prices begin and end.
   const { front } = useShop()
   const [quote, setQuote] = useState<CartQuote>()
@@ -14,7 +14,7 @@ export function useQuote(items: CartItem[], delivery?: string, place?: Place) {
   // While the carrier is asked, the old fee must not look like the new one.
   const [answered, setAnswered] = useState('')
   const [turn, setTurn] = useState(0)
-  const content = JSON.stringify({ lines: items.map((i) => ({ variantId: i.variantId, quantity: i.quantity })), delivery, ...(place?.ward && place) })
+  const content = JSON.stringify({ lines: items.map((i) => ({ variantId: i.variantId, quantity: i.quantity })), delivery, ...(place?.ward && place), ...(code && { code }) })
   useEffect(() => {
     if (items.length === 0) return
     let current = true

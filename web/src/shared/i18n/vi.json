@@ -2084,5 +2084,21 @@
   "Emails to the customer": "Email gửi khách",
   "sent {time}": "đã gửi {time}",
   "goes out soon": "sắp gửi",
-  "not sent": "không gửi"
+  "not sent": "không gửi",
+  "Remove the code": "Bỏ mã",
+  "I have a code": "Tôi có mã giảm giá",
+  "Code": "Mã",
+  "Use": "Dùng",
+  "Discount code": "Mã giảm giá",
+  "Only for customers who have the code": "Chỉ dành cho khách có mã",
+  "Welcome": "Chào khách mới",
+  "For whom": "Dành cho ai",
+  "Code. Empty means everybody.": "Mã. Để trống là dành cho mọi người.",
+  "3 to 30 letters from A to Z, digits and hyphens": "3 đến 30 ký tự: chữ A đến Z không dấu, số và gạch nối",
+  "Orders in total": "Tổng số đơn được dùng",
+  "Orders of one customer": "Số đơn của một khách",
+  "Customers type it in the cart, and cashiers at the counter. A till without a connection does not know codes. One customer is one phone number, which nobody checks in the web shop.": "Khách nhập mã trong giỏ hàng, thu ngân nhập ở quầy. Quầy đang mất mạng thì không dùng được mã. Mỗi khách tính theo một số điện thoại, mà trên web không ai kiểm tra số đó.",
+  "Used {uses} times": "Đã dùng {uses} lần",
+  "As if every customer had the code. In fact, fewer do.": "Tính như thể khách nào cũng có mã. Thực tế sẽ ít hơn.",
+  "This sale has a code. Go on with it when there is a connection.": "Đơn này có mã giảm giá. Hãy bán tiếp khi có mạng."
 }

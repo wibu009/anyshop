@@ -18,9 +18,20 @@ env:
 
 jobs:
   server:
-    name: Server build and tests
+    name: Server tests (${{ matrix.part }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # The parts take about the same time. The last one has whatever the others do not name, so no test is forgotten.
+        include:
+          - part: selling
+            filter: --filter-namespace AnyShop.IntegrationTests.Orders --filter-namespace AnyShop.IntegrationTests.Customers --filter-namespace AnyShop.IntegrationTests.Online
+          - part: people and pages
+            filter: --filter-namespace AnyShop.IntegrationTests.Identity --filter-namespace AnyShop.IntegrationTests.Storefront
+          - part: everything else
+            filter: --filter-not-namespace AnyShop.IntegrationTests.Orders --filter-not-namespace AnyShop.IntegrationTests.Customers --filter-not-namespace AnyShop.IntegrationTests.Online --filter-not-namespace AnyShop.IntegrationTests.Identity --filter-not-namespace AnyShop.IntegrationTests.Storefront
     services:
       postgres:
         image: postgres:16
@@ -41,8 +52,11 @@ jobs:
         with:
           global-json-file: global.json
       - run: dotnet build
-      - run: dotnet test --no-build
+      - run: dotnet test --no-build --project tests/AnyShop.IntegrationTests ${{ matrix.filter }}
+      - run: dotnet test --no-build --project tests/AnyShop.ArchitectureTests
+        if: matrix.part == 'everything else'
       - name: Check that the migrations match the model
+        if: matrix.part == 'everything else'
         run: |
           dotnet tool restore
           dotnet ef migrations has-pending-model-changes --project src/API/AnyShop.Api --no-build

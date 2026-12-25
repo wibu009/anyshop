@@ -48,7 +48,7 @@ internal sealed class OnlineSeller(IInventory inventory, ShopRules rules, ISetti
 
     /// <summary>Prices the products. For a real order, the variants must be locked.</summary>
     public async Task<Result<PricedSale>> PriceAsync(
-        Guid locationId, IReadOnlyList<CartLine> cart, IReadOnlyDictionary<Guid, VariantInfo> variants, StaffSale? staff, CancellationToken ct)
+        Guid locationId, IReadOnlyList<CartLine> cart, IReadOnlyDictionary<Guid, VariantInfo> variants, StaffSale? staff, CouponAsk? coupon, CancellationToken ct)
     {
         var most = await GetMostPiecesAsync(staff, ct);
         var items = new List<PricedItem>();
@@ -83,16 +83,47 @@ internal sealed class OnlineSeller(IInventory inventory, ShopRules rules, ISetti
                 1, variant.WebPrice, unit.UnitCost, variant.TaxRate, null)));
         }
 
-        return await PriceAsync(items, variants, staff, ct);
+        return await PriceAsync(items, variants, staff, coupon, ct);
     }
 
     /// <summary>The same for a cart, which does not choose single pieces.</summary>
-    public async Task<Result<PricedSale>> PriceAsync(IReadOnlyList<PricedItem> items, IReadOnlyDictionary<Guid, VariantInfo> variants, StaffSale? staff, CancellationToken ct)
+    public async Task<Result<PricedSale>> PriceAsync(IReadOnlyList<PricedItem> items, IReadOnlyDictionary<Guid, VariantInfo> variants, StaffSale? staff, CouponAsk? coupon, CancellationToken ct)
     {
-        var (ruled, outcome) = await rules.ApplyAsync(items, variants, RulePlace.Web, ct);
+        var (ruled, outcome) = await rules.ApplyAsync(items, variants, RulePlace.Web, coupon, ct);
         var lines = SalePricing.Price(ruled, staff?.Discount, new PricingRules(await settings.GetAsync(OrderSettings.PricesIncludeTax, ct),
             staff is null ? 0 : Math.Min(await settings.GetAsync(OrderSettings.MaxDiscountPercent, ct), access.Get().MaxDiscountPercent)), currency);
-        return lines.IsSuccess ? new PricedSale(lines.Value, outcome) : lines.Error;
+        if (!lines.IsSuccess)
+        {
+            return lines.Error;
+        }
+
+        var sale = new PricedSale(lines.Value, outcome);
+        if (outcome.Coupon is null)
+        {
+            return sale;
+        }
+
+        var without = await PriceAsync(items, variants, staff, coupon: null, ct);
+        return without.IsSuccess ? sale with { WithoutCode = without.Value } : without.Error;
+    }
+
+    /// <summary>
+    /// A code must be worth something in the end. It is not if the delivery is free anyway, or if less for the goods means
+    /// that the customer pays for the delivery again.
+    /// </summary>
+    /// <param name="isFeeKnown">False while the customer has not said where the goods go.</param>
+    /// <returns>The same sale, or the one without the code and with the reason.</returns>
+    public async Task<PricedSale> CheckCodeAsync(PricedSale sale, DeliveryMethod? delivery, DeliveryQuote? quote, bool isFeeKnown, CancellationToken ct)
+    {
+        if (sale is not { WithoutCode: { } without, Rules.Coupon: { } rule })
+        {
+            return sale;
+        }
+
+        var isWasted = isFeeKnown
+            ? sale.Goods + await GetDeliveryFeeAsync(delivery, sale, quote, ct) >= without.Goods + await GetDeliveryFeeAsync(delivery, without, quote, ct)
+            : rule.Then.Do == RuleAction.FreeDelivery && await IsDeliveryFreeAsync(without, ct);
+        return isWasted ? without with { Rules = without.Rules with { CouponProblem = RuleErrors.CouponDoesNothing(rule) } } : sale;
     }
 
     /// <summary>Wherever it goes.</summary>

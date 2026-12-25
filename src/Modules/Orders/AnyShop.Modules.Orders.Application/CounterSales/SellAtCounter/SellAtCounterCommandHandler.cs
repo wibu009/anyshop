@@ -16,11 +16,11 @@ internal sealed class SellAtCounterCommandHandler(
 {
     public async Task<Result<SaveOutcome>> HandleAsync(SellAtCounterCommand command, CancellationToken ct)
     {
-        var sale = SaleContent.Create(command.Lines!, command.Discount, command.DiscountReason) with { ConfirmedRules = command.ConfirmedRules };
+        var sale = SaleContent.Create(command.Lines!, command.Discount, command.DiscountReason) with { ConfirmedRules = command.ConfirmedRules, Code = command.Code, CustomerId = command.CustomerId };
         var fingerprint = RequestFingerprint.Of(new
         {
             command.LocationId, Lines = sale.SortedLines, command.ExpectedTotal, sale.Discount, sale.DiscountReason, command.CashShiftId,
-            command.CashReceived, command.Transfer, command.CustomerId, command.PaidLater,
+            command.CashReceived, command.Transfer, command.CustomerId, command.PaidLater, command.Code,
         });
         if (await orders.FindAsync(command.Id, ct) is { } existing)
         {

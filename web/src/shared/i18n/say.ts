@@ -2,6 +2,8 @@ import { t } from './t'
 
 interface Pattern {
   fits: RegExp
+  /** For texts with quotes that never end, where keeping names together makes no sense and takes long. */
+  plain: RegExp
   to: string
 }
 
@@ -12,7 +14,12 @@ let parts: Pattern[] = []
 /** Longer texts were written by people. */
 const longest = 600
 
+/** Anything, but a name in quotes stays in one piece, whatever is in it. */
+const hole = '((?:“[^”]*”|[^“])+?)'
+const lists = [[/, (?![^“]*”)/, ', '], [/ and (?![^“]*”)/, 'and']] as const
+
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)
+const pattern = (from: string, between: string) => new RegExp(`^${from.replace(/^~/, '').split(/(\{\d+\})/).map((part, i) => (i % 2 ? between : escape(part))).join('')}$`)
 const literal = (text: string) => text.replace(/\{\d+\}/g, '').length
 
 /**
@@ -28,7 +35,8 @@ export function setServerWords(words: Record<string, string>) {
     .toSorted(([a], [b]) => literal(b) - literal(a))
     .map(([from, to]) => ({
       isPart: from.startsWith('~'),
-      fits: new RegExp(`^${from.replace(/^~/, '').split(/(\{\d+\})/).map((part, i) => (i % 2 ? '([^]+?)' : escape(part))).join('')}$`),
+      fits: pattern(from, hole),
+      plain: pattern(from, '([^]+?)'),
       to,
     }))
   exact = Object.fromEntries(Object.entries(words).map(([from, to]) => [from.replace(/^~/, ''), to]))
@@ -37,8 +45,9 @@ export function setServerWords(words: Record<string, string>) {
 }
 
 function find(text: string, patterns: Pattern[]): string | undefined {
-  for (const { fits, to } of patterns) {
-    const holes = fits.exec(text)
+  const hasNames = text.includes('“') && text.split('“').length === text.split('”').length
+  for (const { fits, plain, to } of patterns) {
+    const holes = (hasNames ? fits : plain).exec(text)
     if (holes) return to.replace(/\{(=?)(\d+)\}/g, (_, isOwn: string, i: string) => (isOwn ? sayPart(holes[Number(i) + 1]!) : holes[Number(i) + 1]!))
   }
   return undefined
@@ -52,12 +61,21 @@ function known(text: string) {
 
 /** A part can be a list, such as the days of a rule. */
 function sayPart(text: string): string {
-  const said = known(text) ?? find(text, parts)
+  const own = known(text)
+  if (own !== undefined) return own
+  // A list first, or a pattern such as "{0} to {1}" would swallow all of it. Names, days and numbers stay as they are.
+  for (const [between, instead] of lists) {
+    const items = text.split(between)
+    if (items.length < 2) continue
+    const each = items.map(sayPart)
+    if (items.every((item, i) => each[i] !== item || !/^\p{Ll}/u.test(item))) return each.join(instead === 'and' ? ` ${t('and')} ` : instead)
+  }
+  const said = find(text, parts)
   if (said !== undefined) return said
   if (text.endsWith('.')) return `${sayPart(text.slice(0, -1))}.`
-  for (const [between, instead] of [[', ', ', '], [' and ', ` ${t('and')} `]] as const) {
+  for (const [between, instead] of lists) {
     const items = text.split(between)
-    if (items.length > 1) return items.map(sayPart).join(instead)
+    if (items.length > 1) return items.map(sayPart).join(instead === 'and' ? ` ${t('and')} ` : instead)
   }
   return text
 }

@@ -597,3 +597,10 @@ input.short { width: 6rem; text-align: right; }
 .card details > summary + * { margin-top: .75rem; }
 .fields-in-row + p { margin-top: 0; }
 .check + label, .check + .field { margin-top: .75rem; }
+
+/* One code for one order. */
+.code-field { margin: 0 0 .75rem; }
+.code-field summary { cursor: pointer; color: var(--soft); }
+.code-field p { margin: 0; }
+.code-entry { display: flex; gap: .5rem; margin-top: .5rem; }
+.code-entry input { flex: 1; min-width: 0; text-transform: uppercase; }

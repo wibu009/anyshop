@@ -49,7 +49,8 @@ internal sealed class TryRuleQueryHandler(IReadDb db, ICatalog catalog, ShopRule
             return variants.Error;
         }
 
-        var others = (await shopRules.GetAsync(ct)).Where(r => r.Key != key).ToList();
+        // Hardly anybody has a code, so the others do not count here.
+        var others = (await shopRules.GetAsync(ct)).Where(r => r.Key != key && r.Coupon is null).ToList();
         var hits = new List<RuleExample>();
         foreach (var order in orders)
         {

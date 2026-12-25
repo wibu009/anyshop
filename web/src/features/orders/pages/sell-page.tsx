@@ -20,6 +20,7 @@ import { useLoad } from '../../../shared/hooks/use-load'
 import { useSafeSubmit } from '../../../shared/hooks/use-safe-submit'
 import type { Discount } from '../../../shared/lib/discount'
 import { formatMoney } from '../../../shared/lib/format'
+import { CodeField } from '../../../shared/ui/code-field'
 import { ErrorBox } from '../../../shared/ui/error-box'
 import { UnansweredNotice } from '../../../shared/ui/unanswered-notice'
 import { t } from '../../../shared/i18n/t'
@@ -35,6 +36,7 @@ interface SellBody extends PaymentPart {
   confirmedRules?: ConfirmedRule[]
   customerId?: string
   paidLater?: string
+  code?: string
 }
 
 function SoldNotice({ order }: { order: Order }) {
@@ -58,12 +60,15 @@ export function SellPage() {
   const [isScanning, setIsScanning] = useState(false)
   const [quote, setQuote] = useState<Quote>()
   const [buyer, setBuyer] = useState<Buyer>()
+  const [code, setCode] = useState('')
   const due = payNow(quote?.total, buyer)
   const payment = useCounterPayment(due)
   const [confirmed, setConfirmed] = useConfirmations(quote?.rules, cart.lines.length === 0)
   // An empty cart is the next customer.
   useEffect(() => {
-    if (cart.lines.length === 0) setBuyer(undefined)
+    if (cart.lines.length > 0) return
+    setBuyer(undefined)
+    setCode('')
   }, [cart.lines.length])
   useUnsavedWarning(cart.lines.length > 0)
   const [quoteError, setQuoteError] = useState<unknown>()
@@ -76,7 +81,7 @@ export function SellPage() {
     setQuote(undefined)
     setQuoteError(undefined)
     if (content && locationId) {
-      api.post<Quote>('/counter-sales/quote', { locationId, ...content }).then(
+      api.post<Quote>('/counter-sales/quote', { locationId, ...content, ...(code && { code, customerId: buyer?.id }) }).then(
         (q) => current && setQuote(q),
         (e: unknown) => current && setQuoteError(e),
       )
@@ -84,7 +89,7 @@ export function SellPage() {
     return () => {
       current = false
     }
-  }, [content, locationId, sale.error])
+  }, [content, locationId, sale.error, code, code && buyer?.id])
 
   const changeCart = (update: (cart: Cart) => Cart) => {
     setSold(undefined)
@@ -120,6 +125,7 @@ export function SellPage() {
               ...(shift.id && { cashShiftId: shift.id }),
               ...payment.body,
               ...(confirmed.length > 0 && { confirmedRules: confirmed }),
+              ...(code && { code }),
               ...(buyer && { customerId: buyer.id, ...(buyer.later.trim() && { paidLater: buyer.later.trim() }) }),
             },
             done,
@@ -134,7 +140,7 @@ export function SellPage() {
             </div>
             {locationId && (
               <>
-                <HeldSales locationId={locationId} cart={cart} onChange={changeCart} find={catalog.find} payment={payment} buyer={buyer} onBuyer={setBuyer} onSwap={() => setConfirmed([])} isScanning={isScanning} />
+                <HeldSales locationId={locationId} cart={cart} onChange={changeCart} find={catalog.find} payment={payment} buyer={buyer} onBuyer={setBuyer} code={code} onCode={setCode} onSwap={() => setConfirmed([])} isScanning={isScanning} />
                 <CartPicker cart={cart} onChange={changeCart} onScanning={setIsScanning} catalog={catalog} levels={levels.data} locationId={locationId} />
                 <ProductTiles items={catalog.items} cart={cart} onChoose={(item) => changeCart((now) => addToCart(now, item))} />
               </>
@@ -151,9 +157,10 @@ export function SellPage() {
             error={quoteError ?? sale.error}
             payment={payment}
             refusal={sale.error}
+            code={<CodeField code={code} onChange={setCode} problem={quote?.codeProblem} name={quote?.rules.find((r) => r.code)?.name} />}
             buyer={<BuyerPicker buyer={buyer} onChange={setBuyer} total={quote?.total} currency={quote?.currency} refusal={sale.error} />}
             isPaidLater={due === '0' && quote?.total !== '0'}
-            isReady={Boolean(quote && locationId) && !isScanning}
+            isReady={Boolean(quote && locationId && !quote.codeProblem) && !isScanning}
             done={sold && <SoldNotice order={sold} />}
           />
         </fieldset>

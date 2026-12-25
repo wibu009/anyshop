@@ -1,4 +1,5 @@
 import { setQuantity, useCart, type CartItem } from '../cart'
+import { setCode, useCode } from '../code'
 import { GoesWith } from '../components/goes-with'
 import { ProductPicture } from '../components/picture'
 import { Link } from '../router'
@@ -7,6 +8,7 @@ import { useQuote } from '../use-quote'
 import { useTitle } from '../use-title'
 import { subtractAmount } from '../../shared/lib/amounts'
 import { formatMoney } from '../../shared/lib/format'
+import { CodeField } from '../../shared/ui/code-field'
 import { ErrorBox } from '../../shared/ui/error-box'
 import { t } from '../../shared/i18n/t'
 
@@ -106,7 +108,8 @@ function Line({ item, quote }: { item: CartItem; quote?: CartQuote }) {
 
 export function CartPage() {
   const items = useCart()
-  const { quote, error } = useQuote(items)
+  const code = useCode()
+  const { quote, error } = useQuote(items, undefined, undefined, code)
   useTitle(t('Cart'))
   if (items.length === 0) {
     return (
@@ -135,7 +138,8 @@ export function CartPage() {
             </p>
           ))}
           {quote && <Totals quote={quote} />}
-          {quote && quote.problems.length === 0 ? (
+          <CodeField code={code} onChange={setCode} problem={quote?.codeProblem} name={quote?.rules.find((r) => r.code)?.name} />
+          {quote && quote.problems.length === 0 && !quote.codeProblem ? (
             <Link className="button wide" href="/checkout">
               {t('Order now')}
             </Link>

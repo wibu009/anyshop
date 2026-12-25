@@ -568,3 +568,11 @@ main > .inner { padding-block: clamp(1.5rem, 4vw, 3rem); }
 .panel .short-list + .arrives { margin-top: .75rem; }
 .place-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 0 1rem; align-items: end; }
 .arrives[aria-busy='true'] { opacity: .5; }
+
+/* One code for one order, in the cart and at the checkout. */
+.code-field { margin: 1rem 0; }
+.code-field summary { cursor: pointer; text-decoration: underline; text-underline-offset: .2em; }
+.code-field p { margin: 0; }
+.code-entry { display: flex; gap: .5rem; margin-top: .5rem; }
+.code-entry input { flex: 1; min-width: 0; text-transform: uppercase; }
+.code-entry .button { margin: 0; width: auto; }

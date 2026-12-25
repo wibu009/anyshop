@@ -51,6 +51,7 @@ public static class DependencyInjection
             .AddScoped<IOutboxHandler, CustomerMessenger>()
             .AddSingleton<MailLane>()
             .AddScoped<CartQuoter>()
+            .AddScoped<CouponGuesses>()
             .AddScoped<DeliveryDates>()
             .AddScoped<CarrierAccounts>()
             .AddScoped<CarrierDoor>()

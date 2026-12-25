@@ -14,6 +14,7 @@ interface HeldSale {
   payment: PaymentDraft
   /** Without a name. It would stay in this browser after somebody asked to be forgotten. */
   buyer?: Omit<Buyer, 'name'>
+  code?: string
 }
 
 const most = 20
@@ -28,6 +29,9 @@ interface Props {
   /** Without a connection, nobody knows the customers. */
   buyer?: Buyer
   onBuyer?: (buyer?: Buyer) => void
+  /** Without a connection, nobody can count codes. */
+  code?: string
+  onCode?: (code: string) => void
   /** Another customer is at the counter now, so whatever was confirmed for the last one does not count. */
   onSwap: () => void
   /** A scan is still on its way, and it belongs to the sale on the screen. */
@@ -57,7 +61,7 @@ function useNames(ids: string[]) {
  * Sales that wait while the next customer pays. They stay in this browser, also over a reload and without a connection.
  * They hold no stock: what somebody else buys in the meantime is gone.
  */
-export function HeldSales({ locationId, cart, onChange, find, payment, buyer, onBuyer, onSwap, isScanning }: Props) {
+export function HeldSales({ locationId, cart, onChange, find, payment, buyer, onBuyer, code, onCode, onSwap, isScanning }: Props) {
   const key = `${changed}.${locationId}`
   const read = () => readStored<HeldSale[]>(local, key) ?? []
   const [held, setHeld] = useState(read)
@@ -82,11 +86,12 @@ export function HeldSales({ locationId, cart, onChange, find, payment, buyer, on
     setProblem(isSaved ? '' : t('This browser could not save it. Its storage may be full.'))
     return isSaved
   }
-  const now = (): HeldSale => ({ id: crypto.randomUUID(), at: new Date().toISOString(), cart, payment: payment.draft, ...(buyer && { buyer: { id: buyer.id, later: buyer.later } }) })
+  const now = (): HeldSale => ({ id: crypto.randomUUID(), at: new Date().toISOString(), cart, payment: payment.draft, ...(buyer && { buyer: { id: buyer.id, later: buyer.later } }), ...(code && { code }) })
   const show = (sale?: HeldSale) => {
     onChange(() => sale?.cart ?? empty)
     payment.reset(sale?.payment)
     onBuyer?.(sale?.buyer)
+    onCode?.(sale?.code ?? '')
     onSwap()
   }
   const hold = () => {
@@ -99,6 +104,7 @@ export function HeldSales({ locationId, cart, onChange, find, payment, buyer, on
     // Whatever is in the cart now waits instead.
     if (!sale) setHeld(all)
     else if (sale.buyer && !onBuyer) setProblem(t('This sale belongs to a customer. Go on with it when there is a connection.'))
+    else if (sale.code && !onCode) setProblem(t('This sale has a code. Go on with it when there is a connection.'))
     else if (sale.cart.lines.some((l) => !find(l.variantId))) setProblem(t('A product of this sale is not in the list here. Go on with it when there is a connection.'))
     else if (save(cart.lines.length > 0 ? [...rest, now()] : rest)) show(sale)
   }

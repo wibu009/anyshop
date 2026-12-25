@@ -1,6 +1,7 @@
 using AnyShop.Common.Application.Idempotency;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain;
+using AnyShop.Modules.Orders.Application.Rules;
 
 namespace AnyShop.Modules.Orders.Application.CounterSales.SellAtCounter;
 
@@ -11,6 +12,7 @@ internal sealed class SellAtCounterCommandValidator(Currency currency) : IValida
         RequestFingerprint.CheckId(checks, command.Id);
         SaleContent.Validate(command.Lines, command.Discount, command.DiscountReason, currency, checks);
         checks.That(command.ExpectedTotal is not null, "expectedTotal", "The total shown to the customer is required.");
+        CouponAsk.Check(checks, command.Code);
         TransferPart.Check(checks, command.Transfer, currency);
         if (command.PaidLater is not null)
         {

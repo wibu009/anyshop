@@ -17,6 +17,8 @@ export interface AppliedRule {
   /** How much cheaper it made the sale. */
   amount: Decimal
   text: string | null
+  /** The code that it needs. */
+  code?: string | null
 }
 
 export interface Quote {
@@ -27,6 +29,8 @@ export interface Quote {
   total: Decimal
   lines: { variantId: string; serial: string | null; quantity: Decimal; unitPrice: Decimal; discount: Decimal; lineTotal: Decimal }[]
   rules: AppliedRule[]
+  /** Why the code of the customer does nothing. */
+  codeProblem?: string | null
 }
 
 export interface ExchangeQuote {

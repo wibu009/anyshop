@@ -11,7 +11,23 @@ namespace AnyShop.Modules.Orders.Domain.Rules;
 /// <param name="Position">Rules with a lower number come first.</param>
 public sealed record ShopRule(
     string Key, string Name, RulePlace Where, DateOnly? From, DateOnly? To, IReadOnlyList<DayOfWeek> Days, TimeOnly? After, TimeOnly? Before,
-    IReadOnlyList<RuleCondition> If, RuleEffect Then, bool IsAlone, int Position);
+    IReadOnlyList<RuleCondition> If, RuleEffect Then, bool IsAlone, int Position)
+{
+    /// <summary>Set if the rule only counts for whoever has the code.</summary>
+    public RuleCoupon? Coupon { get; init; }
+}
+
+/// <param name="MostUses">How many orders can use the code. Cancelled ones do not count.</param>
+/// <param name="MostPerCustomer">The same for one phone number.</param>
+public sealed record RuleCoupon(string Code, int? MostUses, int? MostPerCustomer)
+{
+    /// <returns>The code as the shop writes it. Null if nothing like it can be one.</returns>
+    public static string? Read(string? typed)
+    {
+        var code = typed?.Trim().ToUpperInvariant();
+        return code is { Length: >= 3 and <= 30 } && code.All(c => char.IsAsciiLetterOrDigit(c) || c == '-') ? code : null;
+    }
+}
 
 public enum RulePlace
 {

@@ -12,13 +12,14 @@ using AnyShop.Modules.Orders.Application.Rules;
 using AnyShop.Modules.Orders.Domain.Online;
 using AnyShop.Modules.Orders.Domain.Orders;
 using AnyShop.Modules.Orders.Domain.Pricing;
+using AnyShop.Modules.Orders.Domain.Rules;
 using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Orders.Application.Online;
 
 /// <summary>Makes an order that goes to a customer later, whoever wrote it down.</summary>
 internal sealed class OrderPlacer(
-    IOrderRepository orders, IOnlineOrderRepository online, OnlineSeller seller, DeliveryQuotes quotes, DeliveryDates dates, ICatalog catalog, IInventory inventory, ISettings settings,
+    IOrderRepository orders, IOnlineOrderRepository online, OnlineSeller seller, DeliveryQuotes quotes, CouponGuesses guesses, DeliveryDates dates, ICatalog catalog, IInventory inventory, ISettings settings,
     ISecretBox secrets, IUnitOfWork unitOfWork, Currency currency, TimeProvider clock)
 {
     /// <summary>More than a real customer needs, too few to lock up the stock.</summary>
@@ -66,13 +67,18 @@ internal sealed class OrderPlacer(
             return WebShopErrors.TooManyOpen;
         }
 
+        if (request.Visitor is { } visitor && !await guesses.MayTryAsync(visitor, request.Code, phone, ct))
+        {
+            return RuleErrors.TooManyCodes;
+        }
+
         var variants = await catalog.LockVariantsAsync([.. request.Lines.Select(l => l.VariantId)], ct);
         if (!variants.IsSuccess)
         {
             return variants.Error;
         }
 
-        var lines = await seller.PriceAsync(location.Value, request.Lines, variants.Value, request.Staff, ct);
+        var lines = await seller.PriceAsync(location.Value, request.Lines, variants.Value, request.Staff, CouponAsk.Of(request.Code, phone, isForReal: true), ct);
         if (!lines.IsSuccess)
         {
             return lines.Error;
@@ -101,6 +107,11 @@ internal sealed class OrderPlacer(
             quote = note.Quote;
         }
 
+        if ((await seller.CheckCodeAsync(lines.Value, delivery, quote, isFeeKnown: true, ct)).Rules.CouponProblem is { } wasted)
+        {
+            return wasted;
+        }
+
         var fee = await seller.GetDeliveryFeeAsync(delivery, lines.Value, quote, ct);
         var days = quote?.ArriveOn is { } day ? await dates.ForCarrierAsync(day, ct) : await dates.ForOrderAsync(delivery, ct);
         var terms = new OnlineTerms(delivery, payment, fee,
@@ -127,7 +138,8 @@ internal sealed class OrderPlacer(
     }
 }
 
+/// <param name="Visitor">The network of a customer, who can only try some codes.</param>
 /// <param name="Staff">Empty if the customer orders without help.</param>
 internal sealed record OrderRequest(
     Guid Id, IReadOnlyList<CartLine> Lines, DeliveryMethod Delivery, PaymentChoice Payment, ContactDetails Contact, string TrackingToken, decimal ExpectedTotal,
-    IReadOnlyCollection<ConfirmedRule>? ConfirmedRules, string Fingerprint, Actor Actor, OrderSource Source = OrderSource.Web, StaffSale? Staff = null, string? DiscountReason = null);
+    IReadOnlyCollection<ConfirmedRule>? ConfirmedRules, string Fingerprint, Actor Actor, OrderSource Source = OrderSource.Web, StaffSale? Staff = null, string? DiscountReason = null, string? Code = null, string? Visitor = null);

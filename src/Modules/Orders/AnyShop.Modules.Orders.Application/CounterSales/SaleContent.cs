@@ -12,6 +12,12 @@ internal sealed record SaleContent(IReadOnlyList<SaleLine> Lines, Discount? Disc
     /// <summary>The rules of the shop that the cashier confirmed. Not a part of what is sold, so not of the fingerprint.</summary>
     public IReadOnlyCollection<ConfirmedRule>? ConfirmedRules { get; init; }
 
+    /// <summary>A code that makes the sale cheaper.</summary>
+    public string? Code { get; init; }
+
+    /// <summary>Who buys it, if the shop knows.</summary>
+    public Guid? CustomerId { get; init; }
+
     private const int MaxLines = 200;
 
     public static SaleContent Create(IEnumerable<SaleLine> lines, Discount? discount, string? discountReason) =>

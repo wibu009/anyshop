@@ -1,14 +1,16 @@
 using System.Collections.ObjectModel;
 using System.Text.Json.Nodes;
+using AnyShop.Common.Application.Data;
 using AnyShop.Common.Domain;
 using AnyShop.Modules.Catalog.Contracts;
 using AnyShop.Modules.Configuration.Contracts;
 using AnyShop.Modules.Orders.Domain.Rules;
+using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Orders.Application.Rules;
 
 /// <summary>The rules that a shop makes itself, as a part of the configuration. So they have drafts, approval, versions and a way back.</summary>
-internal sealed class RulesSection(RuleText text, ICatalog catalog, IConfigurationReader configuration, Currency currency) : IConfigurationSection
+internal sealed class RulesSection(RuleText text, ICatalog catalog, IConfigurationReader configuration, IReadDb db, Currency currency) : IConfigurationSection
 {
     public const string SectionName = "rules";
     private const int MostRules = 100;
@@ -45,6 +47,8 @@ internal sealed class RulesSection(RuleText text, ICatalog catalog, IConfigurati
             problems.AddRange(wrong.Select(w => new ConfigurationProblem(Name, key, w.Field, w.Message)));
         }
 
+        problems.AddRange(rules.Where(r => r.Coupon is not null).GroupBy(r => r.Coupon!.Code).SelectMany(g => g.Skip(1))
+            .Select(r => new ConfigurationProblem(Name, r.Key, "code", "Another rule has this code already.")));
         var products = rules.ToDictionary(r => r.Key, r => r.If.Select(c => c.Of.ProductId).Append(r.Then.Of.ProductId).OfType<Guid>().ToList());
         var names = await catalog.GetProductNamesAsync([.. products.Values.SelectMany(p => p).Distinct()], ct);
         problems.AddRange(products.Where(p => p.Value.Any(id => !names.ContainsKey(id))).Select(p => new ConfigurationProblem(Name, p.Key, "", "The rule is about a product that does not exist.")));
@@ -69,6 +73,16 @@ internal sealed class RulesSection(RuleText text, ICatalog catalog, IConfigurati
             if (current.Then is { Do: RuleAction.Percent, Percent: >= 50 })
             {
                 warnings.Add($"{current.Then.Percent}% is a lot. Check that this is not a typing mistake.");
+            }
+
+            if (current.Coupon?.Code is { } code && code != old?.Coupon?.Code && await db.Query<OrderRule>().CountAsync(r => r.Code == code, ct) is > 0 and var uses)
+            {
+                warnings.Add($"The code {code} was used {uses} times before, and these uses count for its limit. Choose a new code for a new offer.");
+            }
+
+            if (current is { Coupon: { MostUses: null, MostPerCustomer: null }, To: null })
+            {
+                warnings.Add("The code has no limit and no last day. Codes are passed on, so everybody can use it for as long as the rule exists.");
             }
 
             if (current.If.Count == 0 && current.Then.Do == RuleAction.Refuse)

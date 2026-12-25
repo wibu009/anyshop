@@ -8,6 +8,7 @@ using AnyShop.Modules.Catalog.Contracts;
 using AnyShop.Modules.Configuration.Contracts;
 using AnyShop.Modules.Inventory.Contracts;
 using AnyShop.Modules.Orders.Application.Rules;
+using AnyShop.Modules.Orders.Domain.Customers;
 using AnyShop.Modules.Orders.Domain.Orders;
 using AnyShop.Modules.Orders.Domain.Pricing;
 using AnyShop.Modules.Orders.Domain.Rules;
@@ -17,12 +18,12 @@ namespace AnyShop.Modules.Orders.Application.CounterSales;
 
 /// <summary>The steps that a quote, a sale and an exchange have in common.</summary>
 internal sealed class CounterSeller(
-    IOrderRepository orders, ICatalog catalog, IInventory inventory, ShopRules rules, ISettings settings, ICurrentAccess access, IUnitOfWork unitOfWork, ICurrentActor currentActor,
+    IOrderRepository orders, ICatalog catalog, IInventory inventory, ShopRules rules, ISettings settings, ICurrentAccess access, IReadDb db, IUnitOfWork unitOfWork, ICurrentActor currentActor,
     Currency currency, TimeProvider clock)
 {
     /// <summary>Prices the sale. For a real sale, the variants must be locked.</summary>
     public async Task<Result<PricedSale>> PriceAsync(
-        Guid locationId, SaleContent sale, IReadOnlyDictionary<Guid, VariantInfo> variants, CancellationToken ct)
+        Guid locationId, SaleContent sale, IReadOnlyDictionary<Guid, VariantInfo> variants, bool isForReal, CancellationToken ct)
     {
         if (sale.Lines.FirstOrDefault(l => variants[l.VariantId].HasSerials != l.Serial is not null) is { } wrong)
         {
@@ -43,7 +44,8 @@ internal sealed class CounterSeller(
             return new PricedItem(variant.Id, variant.ProductName, variant.Options, variant.Sku, unit?.Id, unit?.Serial, line.Quantity!.Value,
                 unit?.Price ?? variant.CounterPrice, unit?.UnitCost ?? variant.AverageCost, variant.TaxRate, line.Discount);
         });
-        var (ruled, outcome) = await rules.ApplyAsync([.. items], variants, RulePlace.Counter, ct);
+        var phone = sale is { Code: not null, CustomerId: { } buyer } ? await db.Query<Customer>().Where(c => c.Id == buyer && c.RemovedAt == null).Select(c => c.PhoneKey).SingleOrDefaultAsync(ct) : null;
+        var (ruled, outcome) = await rules.ApplyAsync([.. items], variants, RulePlace.Counter, CouponAsk.Of(sale.Code, phone, isForReal), ct);
         var lines = SalePricing.Price(ruled, sale.Discount, new PricingRules(
             await settings.GetAsync(OrderSettings.PricesIncludeTax, ct),
             Math.Min(await settings.GetAsync(OrderSettings.MaxDiscountPercent, ct), access.Get().MaxDiscountPercent)), currency);
@@ -61,7 +63,7 @@ internal sealed class CounterSeller(
             return PricingErrors.ReasonRequired;
         }
 
-        var lines = await PriceAsync(locationId, sale, variants, ct);
+        var lines = await PriceAsync(locationId, sale, variants, isForReal: true, ct);
         if (!lines.IsSuccess)
         {
             return lines.Error;
@@ -102,9 +104,15 @@ internal sealed class CounterSeller(
         }
 
         var variants = await catalog.GetVariantsAsync(sale.VariantIds, ct);
-        return variants.IsSuccess ? await PriceAsync(locationId, sale, variants.Value, ct) : variants.Error;
+        return variants.IsSuccess ? await PriceAsync(locationId, sale, variants.Value, isForReal: false, ct) : variants.Error;
     }
 }
 
 /// <param name="Rules">What the rules of the shop did to the lines, and what they ask for.</param>
-internal sealed record PricedSale(IReadOnlyList<OrderLine> Lines, RuleOutcome Rules);
+internal sealed record PricedSale(IReadOnlyList<OrderLine> Lines, RuleOutcome Rules)
+{
+    /// <summary>The same sale without the code of the customer, to see whether it is worth anything.</summary>
+    public PricedSale? WithoutCode { get; init; }
+
+    public decimal Goods => Lines.Sum(l => l.LineTotal);
+}
