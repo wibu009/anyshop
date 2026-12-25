@@ -6,6 +6,7 @@ using AnyShop.Common.Application.Serialization;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Presentation.Endpoints;
 using AnyShop.Modules.Accounting.Infrastructure;
+using AnyShop.Modules.Accounting.Infrastructure.Invoices;
 using AnyShop.Modules.Catalog.Infrastructure;
 using AnyShop.Modules.Configuration.Contracts;
 using AnyShop.Modules.Configuration.Infrastructure;
@@ -66,6 +67,12 @@ if (carriers.Simulator is not null && !builder.Environment.IsDevelopment() && !b
     throw new InvalidOperationException("Carriers:Simulator plays a carrier. Nobody would ever come for a parcel, so it is allowed only in Development.");
 }
 
+var invoices = builder.Configuration.GetSection("Invoices").Get<InvoiceOptions>() ?? new InvoiceOptions();
+if (invoices.Simulator is not null && !builder.Environment.IsDevelopment() && !builder.Environment.IsEnvironment("Testing"))
+{
+    throw new InvalidOperationException("Invoices:Simulator plays a provider of electronic invoices. The tax office would never hear of them, so it is allowed only in Development.");
+}
+
 builder.Services
     .AddConfigurationModule(webUrl)
     .AddStorefrontModule(webUrl, localAi)
@@ -73,7 +80,7 @@ builder.Services
     .AddInventoryModule(new InventorySettings(identity.AiAgentAccounts ? ["Main shop", AiAgentAccounts.LocationName] : ["Main shop"]))
     .AddPaymentsModule(vnpay, webUrl)
     .AddOrdersModule(webUrl, carriers)
-    .AddAccountingModule()
+    .AddAccountingModule(invoices)
     // After inventory, because the sample staff account needs a location.
     .AddIdentityModule(identity, builder.Configuration.GetSection("Mail").Get<MailSettings>() ?? new MailSettings(), webUrl,
         AuditCopySettings.Read(builder.Configuration["Audit:SendTo"], builder.Configuration["Audit:Key"], webUrl), allowHttpCookies: builder.Environment.IsDevelopment());

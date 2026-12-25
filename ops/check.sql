@@ -117,13 +117,18 @@ BEGIN
         SELECT 'lines of tabs that came off without a record, or the other way round', count(*) FROM tab_lines l
             WHERE l.cancelled <> (SELECT coalesce(sum(r.quantity), 0) FROM tab_removals r WHERE r.line_id = l.id)
         UNION ALL
-        SELECT 'missing locks on records that stay', 15 - count(*) FROM pg_trigger
+        SELECT 'invoices that take off more than is on the first one, or that name nothing', count(*) FROM invoices i
+            WHERE (i.kind = 'Original') <> (i.refers_to_id IS NULL) OR (i.kind = 'Adjustment') <> (i.return_id IS NOT NULL) OR (i.status = 'Issued') <> (i.number IS NOT NULL)
+                OR (i.kind <> 'Adjustment' AND (SELECT coalesce(sum((l->>'net')::numeric + (l->>'tax')::numeric), 0) FROM jsonb_array_elements(i.content->'lines') l)
+                    < (SELECT coalesce(sum((l->>'net')::numeric + (l->>'tax')::numeric), 0) FROM invoices a, jsonb_array_elements(a.content->'lines') l WHERE a.refers_to_id = i.id AND a.kind = 'Adjustment' AND a.status <> 'Dropped'))
+        UNION ALL
+        SELECT 'missing locks on records that stay', 17 - count(*) FROM pg_trigger
             WHERE tgname = 'no_delete' AND tgenabled = 'O' AND tgrelid::regclass::text IN (
                 'orders', 'stock_reservations', 'refund_requests', 'shipments', 'order_contacts',
-                'gateway_setups', 'gateway_payments', 'gateway_refunds', 'offline_tills', 'offline_sales', 'stock_transfers', 'delivery_steps', 'carrier_bookings', 'tabs', 'tab_lines')
+                'gateway_setups', 'gateway_payments', 'gateway_refunds', 'offline_tills', 'offline_sales', 'stock_transfers', 'delivery_steps', 'carrier_bookings', 'tabs', 'tab_lines', 'invoices', 'invoice_accounts')
         UNION ALL
-        SELECT 'missing locks on finished records', 17 - count(*) FROM pg_trigger
-            WHERE tgname = 'append_only' AND tgenabled = 'O' AND tgrelid::regclass::text IN (
+        SELECT 'missing locks on finished records', 18 - count(*) FROM pg_trigger
+            WHERE tgname IN ('append_only', 'only_before_issue') AND tgenabled = 'O' AND tgrelid::regclass::text IN ('invoices',
                 'stock_movements', 'payments', 'refunds', 'order_lines', 'returns', 'return_lines', 'audit_entries', 'configuration_versions',
                 'delivery_settlements', 'delivery_settlement_payments', 'money_moves', 'supplier_returns', 'supplier_return_lines', 'customer_payments', 'product_imports', 'tab_rounds', 'tab_removals')
     ) checks WHERE wrong <> 0;

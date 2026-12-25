@@ -8,6 +8,7 @@ import { PasskeySection } from '../features/account/passkey-section'
 import { NewPasswordForm } from '../features/account/new-password-form'
 import { AccountWorkPage } from '../features/account/pages/account-work-page'
 import { AccountPage } from '../features/account/pages/account-page'
+import { InvoicesPage } from '../features/accounting/pages/invoices-page'
 import { BooksPage } from '../features/accounting/pages/books-page'
 import { ExpensesPage } from '../features/accounting/pages/expenses-page'
 import { MoneyPage } from '../features/accounting/pages/money-page'
@@ -115,6 +116,8 @@ function Page({ path, onAccountChanged }: { path: string[]; onAccountChanged: ()
       return <HomePage />
     case 'reports':
       return <ReportsPage />
+    case 'invoices':
+      return <InvoicesPage />
     case 'books':
       return <BooksPage />
     case 'expenses':

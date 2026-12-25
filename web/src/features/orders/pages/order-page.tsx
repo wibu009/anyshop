@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ReturnForm } from '../return-form'
+import { OrderInvoices } from '../../accounting/invoices'
 import { can, useUser } from '../../account/user-context'
 import { OnlineWork } from '../../online/online-work'
 import { BankRefunds, RemoveDetails } from '../../payments/bank-refunds'
@@ -225,6 +226,8 @@ export function OrderPage({ id }: { id: string }) {
           />
         </>
       )}
+
+      <OrderInvoices key={`${order.fulfillmentStatus} ${order.returns.length}`} orderId={order.id} hasGoods={order.fulfillmentStatus !== 'Unfulfilled' && !order.online?.isOnTheWay} />
 
       <h2>{t('Payments and refunds')}</h2>
       <div className="table">

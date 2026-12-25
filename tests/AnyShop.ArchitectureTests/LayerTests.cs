@@ -98,13 +98,13 @@ public sealed class LayerTests
     public void Every_sensitive_command_waits_while_the_shop_is_stopped()
     {
         var sensitive = Assemblies.SelectMany(a => a.GetTypes()).Where(t => t.GetCustomAttribute<ConfirmedAttribute>() is not null);
-        Assert.Equal(["AddAuthenticatorCommand", "AddPasskeyCommand", "ChangePasswordCommand", "ChangeRefundLimitCommand", "ChangeStaffCommand", "RemoveAuthenticatorCommand",
+        Assert.Equal(["AddAuthenticatorCommand", "AddPasskeyCommand", "ChangePasswordCommand", "ChangeRefundLimitCommand", "ChangeStaffCommand", "DisconnectInvoicesCommand", "RemoveAuthenticatorCommand",
                 "RemoveCarrierCommand", "RemoveDesignerCommand", "RemovePasskeyCommand", "ResetStaffSignInCommand", "ResumeShopCommand", "SaveRoleCommand", "StartAddingPasskeyCommand", "StartAuthenticatorCommand"],
             sensitive.Where(t => t.GetCustomAttribute<PausedInEmergencyAttribute>() is null).Select(t => t.Name).Order(StringComparer.Ordinal));
 
         // These ask for no confirmation and still move money, prices or data. A new one belongs here too, or into docs/SECURITY.md.
         Assert.Equal(["ApproveDraftCommand", "CancelTabLineCommand", "ChangePriceCommand", "ChangeUnitPriceCommand", "CloseLocationCommand", "CorrectPointsCommand", "DecideRefundCommand", "DownloadBooksCommand",
-                "ExchangeGoodsCommand", "ImportProductsCommand", "MoveMoneyCommand", "OpenPeriodCommand", "PayOutGiftCardCommand", "PublishDraftCommand", "RefundOnlineCommand", "ReplaceGiftCardCommand", "RequestRefundCommand",
+                "ExchangeGoodsCommand", "ImportProductsCommand", "MoveMoneyCommand", "OpenPeriodCommand", "PayOutGiftCardCommand", "PublishDraftCommand", "RefundOnlineCommand", "ReplaceGiftCardCommand", "ReplaceInvoiceCommand", "RequestRefundCommand",
                 "ReturnGoodsCommand", "ReverseExpenseCommand", "ReverseMoveCommand", "RollBackCommand", "SaveLocationCommand", "SellOnlineFromCommand", "UseCarrierForCheckoutCommand",
                 "WriteExpenseCommand"],
             Assemblies.SelectMany(a => a.GetTypes()).Where(t => t.GetCustomAttribute<PausedInEmergencyAttribute>() is not null && t.GetCustomAttribute<ConfirmedAttribute>() is null)

@@ -32,6 +32,7 @@ public static class DependencyInjection
             .AddSingleton<EmergencyMemory>()
             .AddScoped<IEmergency, Emergency>()
             .AddScoped<SecurityMessages>()
+            .AddScoped<IOwnerMessages, SecurityMessages>()
             .AddScoped<AuditCopier>()
             .AddScoped<UnusualWork>()
             .AddScoped<WorkMeter>()

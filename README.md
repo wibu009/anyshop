@@ -92,6 +92,10 @@ dotnet run --project tests/AnyShop.CarrierSimulator --urls http://localhost:5095
 
 Then choose "Practice" on the page **Carriers**. The token is `practice-token`. On http://localhost:5095 you play the driver: pick a parcel up, bring it, fail, or lose it.
 
+### Write electronic invoices
+
+The same simulator plays the invoices of Viettel. On the page **Invoices**, choose "Practice" and sign in as `0100109106-215` with `practice-password`. A company with the tax code `9999999999` is refused.
+
 ## Accounts and security
 
 - **My account:** add a passkey, best on two devices. After that, the password alone no longer opens the account.

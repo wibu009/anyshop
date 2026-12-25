@@ -65,6 +65,23 @@ The answer is 204 if the message counts, 403 for a wrong signature, 404 for an u
 
 A carrier with a format of its own needs a small service in between that translates its messages, or a class like `GhnCarrier`.
 
+## Electronic invoices
+
+1. Get an account at Viettel SInvoice, register a series at the tax office there, and ask for the right to use the web service.
+2. On the page **Invoices**, the owner enters the user name and the password, and chooses the series. The server needs `Secrets:Key` to keep the password.
+3. In the shop settings, decide whether every sale gets an invoice by itself, and after how many minutes.
+
+- The server must be allowed to call `api-vinvoice.viettel.vn`. The address can be changed with `Invoices__Viettel`.
+- `outbox_messages` with the kind `invoice` shows what waits. AnyShop asks for the invoice before it tries again, so a lost answer never makes a second one.
+- If an invoice was refused, the owner gets one message, and the page and the order say why. Repair it there, or write it in the portal and give it up here.
+- Every year needs a new series. Choose it on the page **Invoices**, and everything that was refused is tried again by itself.
+- Disconnecting stops everything that waits. The same account can be connected again later, and then it goes on.
+- Goods whose product type has no tax rate are sent as "not subject to value added tax" (`-2`). A form that begins with 2 has no tax rates at all.
+
+**This was only tested against a simulator.** The official document of the web service could not be opened while it was built (December 2026), so the format follows a public client and guides. Before the first real invoice, compare these with the document of Viettel: the kinds in `getInvoiceTemplates`, the answers to a `transactionUuid` that was used already and to one that nobody knows (`searchInvoiceByTransactionUuid`), the signs of the amounts on an adjustment (`isIncreaseItem`), and the codes for goods without tax. Begin with a test account, and let an accountant look at an invoice, an adjustment and a replacement.
+
+The law changed on 1 July 2026: Decree 254/2026/NĐ-CP and Circular 91/2026/TT-BTC take the place of Decrees 123/2020 and 70/2025. What AnyShop does follows summaries of them, and nobody with a license has checked it. AnyShop does not write one invoice for all small sales of a day.
+
 ## Search engines and shared links
 
 The web server puts the title, the description and the picture of a page into the document, because most apps in which people share links run no scripts. `ops/Caddyfile` does it with `templates`. Another web server has to do three things:

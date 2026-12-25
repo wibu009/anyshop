@@ -10,7 +10,7 @@ AnyShop is a modular monolith: one application and one PostgreSQL database, spli
 | Inventory | Locations, suppliers, receipts, write-offs, counts, movements, reservations, serial units |
 | Orders | Carts, prices, orders, handovers, returns, exchanges |
 | Payments | Payments, refunds, cash shifts, gateway connectors |
-| Accounting | Books for the accountant, expenses, closed periods |
+| Accounting | Books for the accountant, expenses, closed periods, electronic invoices |
 | Storefront | Theme, pages, pictures, and what the web shop shows |
 | Configuration | Drafts, versions, feature toggles, settings, presets |
 | Identity | Users, passkeys, AI agents, roles, permissions, security settings, messages to the owner, audit log |
@@ -33,7 +33,7 @@ tests/AnyShop.IntegrationTests/       Business rules against PostgreSQL, one fol
 web/src/shop/                         The web shop for customers, at /
 web/src/admin/                        The frame of the admin area and the counter, at /admin/
 web/src/features/<feature>/           React pages and types of one feature of the admin area
-tests/AnyShop.CarrierSimulator/       Plays the carriers GHN and GHTK, for development and tests
+tests/AnyShop.CarrierSimulator/       Plays the carriers GHN and GHTK and the invoices of Viettel, for development and tests
 tests/AnyShop.VnpaySimulator/         Plays the payment gateway VNPAY, for development and tests
 ops/                                  Backup, restore and other work on the server
 web/src/shared/                       API client, hooks and UI used by several features
@@ -139,6 +139,7 @@ The rules behind these tables are in [BUSINESS_RULES.md](BUSINESS_RULES.md). Tab
 | `tab_removals` | What came off a tab unpaid: line, quantity, amount, actor | M31 |
 | `tab_lines` | Copied name, extras, note and price, quantity, and how much came off or is paid | M31 |
 | `order_rules` | What the shop's own rules did to an order, copied | M15 |
+| `invoices`, `invoice_accounts` | Electronic invoices, which never change once they are issued, and the account at the provider with its encrypted password | M34 |
 | `gift_cards`, `gift_card_moves` | The hash of the code, and an append-only ledger of the money on each card | M32 |
 | `payments`, `refunds` | Method, amount, status, reference, actor | Yes |
 | `returns`, `return_lines` | Returned quantity, condition and amount, linked to order lines | Yes |

@@ -12,10 +12,11 @@ public static class SimulatorApp
         ["ghtk"] = [("3", "Picked up"), ("7", "Came in vain"), ("4", "Out for delivery"), ("5", "Delivered"), ("10", "Delayed"), ("9", "Nobody at home"), ("20", "Comes back"), ("21", "Back in the shop"), ("13", "Lost"), ("-1", "Cancelled")],
     };
 
-    public static WebApplication Build(string[] args, Simulator? simulator = null)
+    public static WebApplication Build(string[] args, Simulator? simulator = null, SimulatedInvoices? invoices = null)
     {
         var builder = WebApplication.CreateSlimBuilder(args);
         builder.Services.AddSingleton(simulator ?? new Simulator());
+        builder.Services.AddSingleton(invoices ?? new SimulatedInvoices());
         builder.Services.AddHttpClient();
         var app = builder.Build();
         app.Use(async (context, next) =>
@@ -25,7 +26,7 @@ public static class SimulatorApp
             using var reader = new StreamReader(context.Request.Body, Encoding.UTF8, leaveOpen: true);
             var body = await reader.ReadToEndAsync();
             context.Request.Body.Position = 0;
-            var isApi = context.Request.Path.StartsWithSegments("/shiip") || context.Request.Path.StartsWithSegments("/services");
+            var isApi = context.Request.Path.StartsWithSegments("/shiip") || (context.Request.Path.StartsWithSegments("/services") && !context.Request.Path.StartsWithSegments("/services/einvoiceapplication"));
             if (isApi)
             {
                 all.Requests.Enqueue((context.Request.Path + context.Request.QueryString, body));
@@ -56,6 +57,7 @@ public static class SimulatorApp
         });
         MapGhn(app);
         MapGhtk(app);
+        InvoiceApi.Map(app);
         MapPage(app);
         return app;
     }

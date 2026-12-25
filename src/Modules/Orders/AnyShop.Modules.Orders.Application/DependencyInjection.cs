@@ -45,6 +45,7 @@ public static class DependencyInjection
             .AddScoped<ShopRules>()
             .AddScoped<IBookSource, SalesBook>()
             .AddScoped<IOrderNames, SalesBook>()
+            .AddScoped<ISoldGoods, SoldGoods>()
             .AddScoped<ILocationUse, OpenWork>()
             .AddScoped<CounterSeller>()
             .AddScoped<CounterPayments>()

@@ -9,14 +9,15 @@ internal sealed class CarrierServer : IAsyncDisposable
     private WebApplication _app = null!;
 
     public Simulator Simulator { get; } = new();
+    public SimulatedInvoices Invoices { get; } = new();
     public Dictionary<string, string> Settings { get; private set; } = [];
 
     public static async Task<CarrierServer> StartAsync()
     {
         var server = new CarrierServer();
-        server._app = SimulatorApp.Build(["--urls", "http://127.0.0.1:0", "--Logging:LogLevel:Default", "None"], server.Simulator);
+        server._app = SimulatorApp.Build(["--urls", "http://127.0.0.1:0", "--Logging:LogLevel:Default", "None"], server.Simulator, server.Invoices);
         await server._app.StartAsync();
-        server.Settings = new() { ["Carriers:Simulator"] = server._app.Urls.Single() };
+        server.Settings = new() { ["Carriers:Simulator"] = server._app.Urls.Single(), ["Invoices:Simulator"] = server._app.Urls.Single() };
         return server;
     }
 

@@ -20,7 +20,7 @@ export default defineConfig({
   webServer: [
     {
       // The launch profile sets the simulator of somebody who develops, and only an argument is stronger.
-      command: `dotnet run --project ../src/API/AnyShop.Api -- --urls ${api} --Carriers:Simulator ${carriers}`,
+      command: `dotnet run --project ../src/API/AnyShop.Api -- --urls ${api} --Carriers:Simulator ${carriers} --Invoices:Simulator ${carriers}`,
       url: `${api}/api/auth/me`,
       timeout: 120_000,
       env: {
