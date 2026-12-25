@@ -1,3 +1,4 @@
+using AnyShop.Common.Application.Access;
 using AnyShop.Modules.Identity.Application.Security;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -21,6 +22,8 @@ internal sealed partial class SecurityWorkerService(IServiceScopeFactory scopes,
             await TryAsync(SendMessagesAsync, stoppingToken);
             await TryAsync(ApplyChangesAsync, stoppingToken);
         }, stoppingToken),
+        // On its own, because a slow mail server must not keep this server from knowing that the shop is stopped.
+        RepeatAsync(Pause, () => TryAsync(LookAtEmergencyAsync, stoppingToken), stoppingToken),
         RepeatAsync(BetweenLooks, () => TryAsync(LookForUnusualAsync, stoppingToken), stoppingToken),
         RepeatAsync(BetweenCleanings, () => TryAsync(ForgetOldSessionsAsync, stoppingToken), stoppingToken));
 
@@ -67,6 +70,12 @@ internal sealed partial class SecurityWorkerService(IServiceScopeFactory scopes,
     {
         await using var scope = scopes.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<ISecurityWorker>().ForgetOldSessionsAsync(ct);
+    }
+
+    private async Task LookAtEmergencyAsync(CancellationToken ct)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<IEmergency>().IsStoppedAsync(ct);
     }
 
     private async Task LookForUnusualAsync(CancellationToken ct)

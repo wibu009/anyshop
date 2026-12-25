@@ -163,15 +163,16 @@ With another passkey, sign in and remove the lost device. Otherwise someone with
 
 ## After a break-in
 
-Do this in order. The first three steps take a minute.
+Do this in order. The first two steps take a minute.
 
 1. **Stop.** Sign in, open the page "Security" and press "Stop everything now". If you cannot sign in, use the link in a message about a waiting change, or stop the application on the server.
-2. **Lock your own door.** Choose a new password on the page "My account". Remove passkeys and an authenticator app that are not yours. If your mailbox may be in wrong hands, change its password first: all messages go there.
-3. **Cancel** the changes on the page "Security" that you did not ask for. Check the bank account and the address for messages.
+2. **Cancel** the changes on the page "Security" that you did not ask for. Look at the bank account and the address for messages. You can correct them after you start again, and they then wait 24 hours.
+3. **Lock your own door.** Remove passkeys and an authenticator app that are not yours. With a passkey of your own, the password alone opens nothing. If your account has only a password and somebody else may know it, they can sign in again and undo the stop: use `recover-owner`, as described above, because a new password from the page "My account" waits 24 hours. If your mailbox may be in wrong hands, change its password first: all messages go there.
 4. **Find the door.** On the page "Staff", open each account and look at its devices, refunds and discounts. Close an account that somebody else used, or reset its sign-in in person.
-5. **Look for a way back in:** roles with more permissions than before, unknown staff, keys of AI assistants and workers, tills without a connection, carriers, and the rules for discounts. "Configuration" shows every published version and can bring an older one back.
-6. **Count the damage.** Compare the refunds with the bank and the portal of the gateway, count the drawers, and look at the audit log. If the server sends a copy of it outside, compare the two.
-7. **Start again** on the page "Security".
+5. **Repair prices.** The shop goes on selling, so correct a wrong price at once. "Configuration" shows every published version, with its events and rules for discounts, and can bring an older one back. Both ask for a confirmation.
+6. **Look for a way back in:** roles with more permissions than before, unknown staff, keys of AI assistants and workers, tills without a connection, and carriers. If somebody signed in since, press "Sign everybody out once more".
+7. **Count the damage.** Compare the refunds with the bank and the portal of the gateway, count the drawers, and look at the audit log. If the server sends a copy of it outside, compare the two.
+8. **Start again** on the page "Security".
 
 If somebody may have been on the **server or in the database** and not only in an account, stopping the shop is not enough:
 

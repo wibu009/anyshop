@@ -16,6 +16,7 @@ namespace AnyShop.IntegrationTests.Identity;
 /// <summary>What the owner does after a break-in: stop, look, repair, go on.</summary>
 public sealed class EmergencyTests : IAsyncLifetime
 {
+    private readonly SoftwareAuthenticator _phone = new();
     private Shop _shop = null!;
 
     public async ValueTask InitializeAsync() => _shop = await Shop.StartAsync();
@@ -45,13 +46,33 @@ public sealed class EmergencyTests : IAsyncLifetime
             foreach (var attempt in new[]
             {
                 await client.SendAsync(HttpMethod.Post, "/api/returns", Return(order)),
-                await client.SendAsync(HttpMethod.Put, $"/api/variants/{book}/price", new { price = 1 }),
                 await client.SendAsync(HttpMethod.Post, "/api/cash-movements", new { id = Guid.NewGuid(), cashShiftId = _shop.ShiftId, kind = "Removed", amount = 1, reason = "Theft" }),
             })
             {
                 Assert.True(attempt.Status == HttpStatusCode.Conflict && attempt.ErrorCode == "shop_stopped", $"{attempt.Status} {attempt.Body}");
             }
         }
+
+        // Change for the customers can go in. A thief cannot change prices, and the owner can put them right after a confirmation.
+        Assert.Equal(HttpStatusCode.Created, (await staff.Client.SendAsync(HttpMethod.Post, "/api/cash-movements",
+            new { id = Guid.NewGuid(), cashShiftId = _shop.ShiftId, kind = "Added", amount = 1_000, reason = "Change" })).Status);
+        Assert.Equal("shop_stopped", (await staff.Client.SendAsync(HttpMethod.Put, $"/api/variants/{book}/price", new { price = 1 })).ErrorCode);
+        _shop.Factory.Clock.Skip(Confirmation.Lifetime);
+        Assert.Equal("confirmation_needed", (await _shop.Owner.SendAsync(HttpMethod.Put, $"/api/variants/{book}/price", new { price = 90_000 })).ErrorCode);
+        await _shop.Owner.ConfirmAsync();
+        Assert.Equal(HttpStatusCode.OK, (await _shop.Owner.SendAsync(HttpMethod.Put, $"/api/variants/{book}/price", new { price = 90_000 })).Status);
+
+        // Goods can arrive, but nobody takes cash out by inventing some. And nobody gets more credit.
+        var supplierId = JsonNode.Parse((await _shop.PostAsync("/api/suppliers", new { name = "Nobody" })).Body)!["id"]!.GetValue<Guid>();
+        object Receipt(string? paidFrom) => new
+        {
+            id = Guid.NewGuid(), locationId = _shop.LocationId, supplierId, paidFrom, cashShiftId = paidFrom is null ? (Guid?)null : _shop.ShiftId,
+            lines = new[] { new { variantId = book, quantity = 1, unitCost = 500_000 } },
+        };
+        var paid = await _shop.PostAsync("/api/goods-receipts", Receipt("Drawer"));
+        Assert.True(paid.ErrorCode == "shop_stopped", paid.Body);
+        Assert.Equal(HttpStatusCode.Created, (await _shop.PostAsync("/api/goods-receipts", Receipt(null))).Status);
+        Assert.Equal("shop_stopped", (await _shop.Owner.SendAsync(HttpMethod.Put, $"/api/customers/{Guid.NewGuid()}", new { name = "Friend", phone = "0901234567", creditLimit = 9_000_000 })).ErrorCode);
 
         // The refusal comes before the question for the password, and does not tell staff more than before.
         Assert.Equal("shop_stopped", (await _shop.PostAsync("/api/staff", new { email = "helper@example.test" })).ErrorCode);
@@ -75,7 +96,7 @@ public sealed class EmergencyTests : IAsyncLifetime
     public async Task While_stopped_no_AI_gets_in_and_nothing_waiting_takes_effect()
     {
         await _shop.Owner.ConfirmAsync();
-        await _shop.Owner.AddPasskeyAsync(new SoftwareAuthenticator());
+        await _shop.Owner.AddPasskeyAsync(_phone);
         var key = JsonNode.Parse((await _shop.PostAsync("/api/ai-assistants", new { name = "Helper", daysValid = 1 })).Body)!["key"]!.GetValue<string>();
         await _shop.SellOkAsync(await _shop.AddBookAsync(stock: 5));
         await _shop.Owner.SetRefundLimitAsync(1_000_000);
@@ -95,11 +116,21 @@ public sealed class EmergencyTests : IAsyncLifetime
         _shop.Factory.Clock.Skip(PendingChange.LongestDelay);
         await _shop.RunWorkerAsync();
         Assert.Equal(1_000_000, await _shop.Database.QueryAsync<decimal>("SELECT daily_refund_limit FROM shop_security"));
-        // Money that somebody approved before does not leave either.
+        // Money that somebody approved before does not leave either. This one is unknown, so there is nothing to do once it begins.
+        await _shop.Database.ExecuteAsync(
+            "INSERT INTO outbox_messages (id, kind, subject_id, created_at, next_attempt_at, attempts) VALUES (gen_random_uuid(), 'gateway-refund', gen_random_uuid(), now(), now(), 0)");
+        await _shop.RunOutboxAsync();
+        Assert.Equal(1, await _shop.CountAsync("outbox_messages", "kind = 'gateway-refund' AND done_at IS NULL AND attempts = 0"));
         await using var scope = _shop.Factory.Services.CreateAsyncScope();
         Assert.False(scope.ServiceProvider.GetServices<IOutboxGate>().Single(g => g.Kind == "gateway-refund").IsOpen);
 
-        await _shop.Database.ExecuteAsync("UPDATE shop_security SET stopped_at = NULL");
+        // After the stop, the owner has a whole day once more to find what a thief asked for.
+        var owner = _shop.Factory.CreateBrowser();
+        await owner.SignInAsync(_phone);
+        Assert.Equal(HttpStatusCode.NoContent, (await owner.SendAsync(HttpMethod.Post, "/api/security/resume")).Status);
+        await _shop.RunWorkerAsync();
+        Assert.Equal(1_000_000, await _shop.Database.QueryAsync<decimal>("SELECT daily_refund_limit FROM shop_security"));
+        _shop.Factory.Clock.Skip(TimeSpan.FromHours(25));
         await _shop.RunWorkerAsync();
         Assert.Equal(9_000_000, await _shop.Database.QueryAsync<decimal>("SELECT daily_refund_limit FROM shop_security"));
         Assert.True(scope.ServiceProvider.GetServices<IOutboxGate>().Single(g => g.Kind == "gateway-refund").IsOpen);
@@ -125,16 +156,24 @@ public sealed class EmergencyTests : IAsyncLifetime
         await staff.Client.SendAsync(HttpMethod.Post, "/api/counter-sales", Sale(book));
         var cheap = await staff.Client.SendAsync(HttpMethod.Post, "/api/counter-sales", new
         {
-            id = Guid.NewGuid(), locationId = _shop.LocationId, expectedTotal = 40_000, discount = new { percent = 50 }, discountReason = "Friend",
+            id = Guid.NewGuid(), locationId = _shop.LocationId, expectedTotal = 40_000, discount = new { percent = 50 },
             lines = new[] { new { variantId = book, quantity = 1 } },
         });
         Assert.True(cheap.Status == HttpStatusCode.Created, cheap.Body);
         Assert.Equal(HttpStatusCode.Created, (await staff.Client.SendAsync(HttpMethod.Post, "/api/returns", Return(cheap.Read<OrderResponse>()))).Status);
         await _shop.SellOkAsync(book);
+        // An exchange pays nothing back.
+        var sold = (await staff.Client.SendAsync(HttpMethod.Post, "/api/counter-sales", Sale(book))).Read<OrderResponse>();
+        var exchanged = await staff.Client.SendAsync(HttpMethod.Post, "/api/exchanges", new
+        {
+            id = Guid.NewGuid(), orderId = sold.Id, returnedLines = new[] { new { orderLineId = sold.Lines[0].Id, quantity = 1, condition = "Resellable" } },
+            lines = new[] { new { variantId = book, quantity = 1 } }, expectedDifference = 0,
+        });
+        Assert.True(exchanged.Status == HttpStatusCode.Created, exchanged.Body);
 
         var work = await _shop.GetAsync<AccountWorkResponse>($"/api/accounts/{staff.Account.Id}/work?days=1");
         var figures = work.Figures.ToDictionary(f => f.Name, f => (f.Count, f.Amount));
-        Assert.Equal((2, 120_000m), figures["Sales"]);
+        Assert.Equal((4, 280_000m), figures["Sales"]);
         Assert.Equal((1, 40_000m), figures["Discounts by hand"]);
         Assert.Equal((1, 40_000m), figures["Money paid back"]);
         Assert.Equal((0, 0m), figures["Cash taken out of a drawer"]);

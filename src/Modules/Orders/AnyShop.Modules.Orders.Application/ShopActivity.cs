@@ -29,24 +29,24 @@ internal sealed class ShopActivity(IReadDb db, TimeProvider clock) : IShopActivi
 
     public async Task<IReadOnlyList<AccountFigure>> GetAsync(Guid actorId, DateTimeOffset since, CancellationToken ct)
     {
-        var orders = db.Query<Order>().Where(o => o.Actor.Id == actorId && o.CreatedAt >= since);
+        var orders = db.Query<Order>().Where(o => o.Actor.Id == actorId && o.CreatedAt >= since && o.Status != OrderStatus.Cancelled);
         var sold = await orders.GroupBy(_ => 1).Select(g => new { Count = g.Count(), Amount = g.Sum(o => o.Total) }).SingleOrDefaultAsync(ct);
         var given = (await GetDiscountsAsync(orders, ct)).SingleOrDefault();
         return [new AccountFigure("Sales", sold?.Count ?? 0, sold?.Amount ?? 0), new AccountFigure("Discounts by hand", given?.Count ?? 0, given?.Amount ?? 0)];
     }
 
     public Task<IReadOnlyList<GivenAway>> GetGivenAwayAsync(DateTimeOffset since, CancellationToken ct) =>
-        GetDiscountsAsync(db.Query<Order>().Where(o => o.CreatedAt >= since), ct);
+        GetDiscountsAsync(db.Query<Order>().Where(o => o.CreatedAt >= since && o.Status != OrderStatus.Cancelled), ct);
 
-    /// <summary>Only what somebody decided. What a rule of the shop gives is the same for everybody.</summary>
+    /// <summary>Only what somebody decided, with or without a reason. What a rule of the shop gives is the same for everybody.</summary>
     private async Task<IReadOnlyList<GivenAway>> GetDiscountsAsync(IQueryable<Order> orders, CancellationToken ct)
     {
-        var byOrder = await orders.Where(o => o.DiscountReason != null)
+        var byOrder = await orders.Where(o => o.Lines.Any(l => l.Discount + l.OrderDiscount > 0))
             .Select(o => new
             {
                 o.Actor, All = o.Lines.Sum(l => l.Discount + l.OrderDiscount),
                 ByRules = db.Query<OrderRule>().Where(r => r.OrderId == o.Id && r.Action != RuleAction.FreeDelivery).Sum(r => (decimal?)r.Amount) ?? 0,
             }).ToListAsync(ct);
-        return [.. byOrder.GroupBy(o => o.Actor).Select(g => new GivenAway("gave discounts by hand", g.Key, g.Count(), g.Sum(o => o.All - o.ByRules)))];
+        return [.. byOrder.Where(o => o.All > o.ByRules).GroupBy(o => o.Actor).Select(g => new GivenAway("gave discounts by hand", g.Key, g.Count(), g.Sum(o => o.All - o.ByRules)))];
     }
 }

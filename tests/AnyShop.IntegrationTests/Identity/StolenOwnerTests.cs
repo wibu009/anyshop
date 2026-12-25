@@ -114,6 +114,8 @@ public sealed class StolenOwnerTests : IAsyncLifetime
         await owner.SetRefundLimitAsync(2_000_000);
         await MakeDueAsync();
         await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Task.Run(_shop.RunWorkerAsync)));
+        // Each of them sent messages first, so the last word may still wait.
+        await _shop.RunWorkerAsync();
 
         Assert.Equal(2_000_000, (await owner.GetSecurityAsync()).DailyRefundLimit);
         Assert.Single(_shop.Factory.Mailbox.Mails, m => m.Subject.Contains("in effect") && m.Body.Contains("2000000"));

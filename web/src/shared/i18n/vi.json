@@ -2159,7 +2159,6 @@
   "Everybody was signed out. Refunds, prices, settings and new accounts wait, and no AI gets in. Selling goes on. Do this now:": "Mọi người đã bị đăng xuất. Hoàn tiền, giá, cài đặt và tài khoản mới đều tạm ngưng, không AI nào vào được. Việc bán hàng vẫn tiếp tục. Hãy làm ngay:",
   "Choose a new password on the page {link}, and remove passkeys and apps that are not yours.": "Đặt mật khẩu mới ở trang {link}, và gỡ khóa truy cập hoặc ứng dụng không phải của bạn.",
   "Look at what each account did on the page {link}. Close those that somebody else used, or reset their sign-in.": "Xem mỗi tài khoản đã làm gì ở trang {link}. Đóng tài khoản bị người khác dùng, hoặc đặt lại đăng nhập.",
-  "Cancel changes further down that you did not ask for, and check the bank account and the address for messages.": "Hủy những thay đổi bên dưới mà bạn không yêu cầu, và kiểm tra tài khoản ngân hàng cùng địa chỉ nhận tin.",
   "Look at the roles, the keys of AIs and the {link}.": "Xem lại vai trò, khóa của AI và {link}.",
   "Is everything checked? Refunds, prices and settings then work again.": "Đã kiểm tra hết chưa? Hoàn tiền, giá và cài đặt sẽ hoạt động trở lại.",
   "Start everything again": "Mở lại tất cả",
@@ -2170,5 +2169,10 @@
   "Settings that a thief would change": "Cài đặt mà kẻ trộm sẽ đổi",
   "What your own account did": "Tài khoản của bạn đã làm gì",
   "The owner has stopped refunds, prices and settings, because something may be wrong. Selling goes on.": "Chủ cửa hàng đã tạm ngưng hoàn tiền, giá và cài đặt vì có thể có chuyện không ổn. Việc bán hàng vẫn tiếp tục.",
-  "What to do now": "Cần làm gì bây giờ"
+  "What to do now": "Cần làm gì bây giờ",
+  "Cancel changes further down that you did not ask for, and look at the bank account and the address for messages.": "Hủy những thay đổi bên dưới mà bạn không yêu cầu, và xem lại tài khoản ngân hàng cùng địa chỉ nhận tin.",
+  "Remove passkeys and apps that are not yours on the page {link}, and choose a new password.": "Gỡ khóa truy cập và ứng dụng không phải của bạn ở trang {link}, và đặt mật khẩu mới.",
+  "Did somebody change prices or rules? You can put a price right now, and bring back an older version on the page {link}.": "Có ai đổi giá hoặc quy tắc không? Bạn sửa giá được ngay bây giờ, và lấy lại phiên bản cũ ở trang {link}.",
+  "Your account has only a password, so a thief who knows it can start everything again. The person who runs the server can give you a new one at once: see “The owner cannot sign in any more” in docs/OPERATIONS.md.": "Tài khoản của bạn chỉ có mật khẩu, nên kẻ trộm biết mật khẩu có thể mở lại tất cả. Người quản lý máy chủ có thể đặt mật khẩu mới cho bạn ngay: xem “The owner cannot sign in any more” trong docs/OPERATIONS.md.",
+  "Sign everybody out once more": "Đăng xuất mọi người lần nữa"
 }

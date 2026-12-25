@@ -17,7 +17,6 @@ internal sealed partial class SecurityWorker(
 {
     public async Task ApplyDueChangesAsync(CancellationToken ct)
     {
-        // Every server looks here, so all of them know it within seconds.
         if (await emergency.IsStoppedAsync(ct))
         {
             return;

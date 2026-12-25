@@ -13,7 +13,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace AnyShop.Modules.Identity.Infrastructure.Workers;
 
-internal sealed class BuiltInWorkers(AnyShopDbContext db, ICurrentActor currentActor, IHttpContextAccessor accessor, TimeProvider clock) : IBuiltInWorkers
+internal sealed class BuiltInWorkers(AnyShopDbContext db, ICurrentActor currentActor, IHttpContextAccessor accessor, TimeProvider clock, IEmergency emergency) : IBuiltInWorkers
 {
     public Task<Guid> HireAsync(AiJob job, string name, int timesPerDay, CancellationToken ct)
     {
@@ -29,6 +29,11 @@ internal sealed class BuiltInWorkers(AnyShopDbContext db, ICurrentActor currentA
 
     public async Task<string?> FindProblemAsync(Guid workerId, CancellationToken ct)
     {
+        if (await emergency.IsStoppedAsync(ct))
+        {
+            return "The owner has stopped the shop, so no AI works now.";
+        }
+
         var worker = await db.Set<AiWorker>().AsNoTracking().SingleOrDefaultAsync(w => w.Id == workerId, ct);
         return worker is null || worker.ClosedAt is not null ? "Somebody closed it on the page \"AI\"."
             : worker.LockReason is { } reason ? $"It is locked, because it went over a limit: {reason}." : null;
@@ -41,7 +46,7 @@ internal sealed class BuiltInWorkers(AnyShopDbContext db, ICurrentActor currentA
 
     public async Task<bool> RunAsync(Guid workerId, IServiceProvider scope, Func<Task> work, CancellationToken ct)
     {
-        if (await scope.GetRequiredService<IEmergency>().IsStoppedAsync(ct))
+        if (await emergency.IsStoppedAsync(ct))
         {
             return false;
         }

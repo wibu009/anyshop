@@ -16,7 +16,7 @@ internal static class AccessBehavior
 
         public static readonly ConfirmedAttribute? Confirmed = typeof(TRequest).GetCustomAttribute<ConfirmedAttribute>();
 
-        public static readonly bool Pauses = typeof(TRequest).GetCustomAttribute<PausedInEmergencyAttribute>() is not null;
+        public static readonly PausedInEmergencyAttribute? Pause = typeof(TRequest).GetCustomAttribute<PausedInEmergencyAttribute>();
     }
 
     private static Error? CheckAccess<TRequest>(ICurrentAccess currentAccess) =>
@@ -40,7 +40,7 @@ internal static class AccessBehavior
         public async Task<Result<TResponse>> HandleAsync(TCommand command, CancellationToken ct) =>
             // The emergency comes first: nobody should confirm a change that is refused anyway.
             CheckAccess<TCommand>(access) is { } refused ? refused
-            : Rules<TCommand>.Pauses && await emergency.IsStoppedAsync(ct) ? AccessErrors.Stopped
+            : Rules<TCommand>.Pause is { } pause && await emergency.IsStoppedAsync(ct) && pause.Check(access.Get(), clock.GetUtcNow()) is { } paused ? paused
             : Check<TCommand>(access, clock) is { } error ? error
             : await inner.HandleAsync(command, ct);
     }

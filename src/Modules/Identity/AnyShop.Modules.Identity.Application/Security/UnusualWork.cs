@@ -42,7 +42,7 @@ internal sealed class UnusualWork(
                 await messages.TellOwnerAsync("An account gives away more than usual",
                     $"{name} {given.Name} {given.Count} times in the last 24 hours, {DecimalText.Format(given.Amount)} {currency.Code} together. The shop sells "
                     + $"about {DecimalText.Format(decimal.Round(day))} {currency.Code} on an average day. "
-                    + "Maybe somebody else uses this account: look at what it did on the page \"Staff\".", ct);
+                    + "Maybe somebody else uses this account: look at what it did. The page \"Staff\" leads there, and the page \"Security\" for your own account.", ct);
                 await unitOfWork.SaveChangesAsync(ct);
             }
         }

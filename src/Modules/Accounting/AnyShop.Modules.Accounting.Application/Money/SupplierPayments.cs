@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Accounting.Application.Money;
 
-internal sealed class SupplierPayments(MoneyDesk desk, IReadDb db, IUnitOfWork unitOfWork, ICurrentAccess access, ISettings settings, TimeProvider clock) : ISupplierPayments
+internal sealed class SupplierPayments(MoneyDesk desk, IReadDb db, IUnitOfWork unitOfWork, ICurrentAccess access, IEmergency emergency, ISettings settings, TimeProvider clock) : ISupplierPayments
 {
     public async Task<Result> PayAsync(
         Guid id, Guid? supplierId, string? supplier, decimal amount, PaymentSource source, Guid? cashShiftId, string? document, CancellationToken ct)
@@ -18,6 +18,12 @@ internal sealed class SupplierPayments(MoneyDesk desk, IReadDb db, IUnitOfWork u
         if (!access.Get().Has(Permission.PaySuppliers) && !access.Get().Has(Permission.KeepBooks))
         {
             return Error.Forbidden("Your role may not pay suppliers. Choose to pay later, and somebody else pays.");
+        }
+
+        if (await emergency.IsStoppedAsync(ct))
+        {
+            // The goods can still arrive now and be paid later.
+            return AccessErrors.Stopped;
         }
 
         if (source == PaymentSource.Drawer && cashShiftId is null)

@@ -101,6 +101,14 @@ public sealed class LayerTests
         Assert.Equal(["AddAuthenticatorCommand", "AddPasskeyCommand", "ChangePasswordCommand", "ChangeRefundLimitCommand", "ChangeStaffCommand", "RemoveAuthenticatorCommand",
                 "RemoveCarrierCommand", "RemoveDesignerCommand", "RemovePasskeyCommand", "ResetStaffSignInCommand", "ResumeShopCommand", "SaveRoleCommand", "StartAddingPasskeyCommand", "StartAuthenticatorCommand"],
             sensitive.Where(t => t.GetCustomAttribute<PausedInEmergencyAttribute>() is null).Select(t => t.Name).Order(StringComparer.Ordinal));
+
+        // These ask for no confirmation and still move money, prices or data. A new one belongs here too, or into docs/SECURITY.md.
+        Assert.Equal(["ApproveDraftCommand", "ChangePriceCommand", "ChangeUnitPriceCommand", "CloseLocationCommand", "DecideRefundCommand", "DownloadBooksCommand",
+                "ExchangeGoodsCommand", "ImportProductsCommand", "MoveMoneyCommand", "OpenPeriodCommand", "PublishDraftCommand", "RefundOnlineCommand", "RequestRefundCommand",
+                "ReturnGoodsCommand", "ReverseExpenseCommand", "ReverseMoveCommand", "RollBackCommand", "SaveLocationCommand", "SellOnlineFromCommand", "UseCarrierForCheckoutCommand",
+                "WriteExpenseCommand"],
+            Assemblies.SelectMany(a => a.GetTypes()).Where(t => t.GetCustomAttribute<PausedInEmergencyAttribute>() is not null && t.GetCustomAttribute<ConfirmedAttribute>() is null)
+                .Select(t => t.Name).Order(StringComparer.Ordinal));
     }
 
     [Fact]

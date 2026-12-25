@@ -11,7 +11,7 @@ namespace AnyShop.Modules.Identity.Application.Security.StopShop;
 
 internal sealed class StopShopCommandHandler(
     ISecurityRepository security, IUserRepository users, OwnAccount account, SessionDesk sessions, SecurityMessages messages, ICurrentAccess access,
-    IAuditLog audit, TimeProvider clock) : ICommandHandler<StopShopCommand, DateTimeOffset>
+    EmergencyMemory memory, IAuditLog audit, TimeProvider clock) : ICommandHandler<StopShopCommand, DateTimeOffset>
 {
     public async Task<Result<DateTimeOffset>> HandleAsync(StopShopCommand command, CancellationToken ct)
     {
@@ -24,6 +24,8 @@ internal sealed class StopShopCommandHandler(
         // Also if the shop is stopped already: whoever signed in since has to leave again.
         var shop = await security.GetAsync(ct);
         shop.Stop(clock.GetUtcNow());
+        // Work in the background of this server waits from now on. Other servers look every few seconds.
+        memory.WasStopped = true;
         await users.EndSessionsExceptAsync(locked.Value.Id, ct);
         locked.Value.EndSessions();
         audit.Record(new AuditEvent("security.stopped", "Security", "shop", "Stopped refunds, prices and settings, and signed everybody out"));
@@ -35,7 +37,7 @@ internal sealed class StopShopCommandHandler(
     }
 }
 
-internal sealed class ResumeShopCommandHandler(ISecurityRepository security, SecurityMessages messages, IAuditLog audit) : ICommandHandler<ResumeShopCommand, bool>
+internal sealed class ResumeShopCommandHandler(ISecurityRepository security, SecurityMessages messages, IAuditLog audit, TimeProvider clock) : ICommandHandler<ResumeShopCommand, bool>
 {
     public async Task<Result<bool>> HandleAsync(ResumeShopCommand command, CancellationToken ct)
     {
@@ -46,9 +48,14 @@ internal sealed class ResumeShopCommandHandler(ISecurityRepository security, Sec
         }
 
         shop.Resume();
+        foreach (var change in await security.GetWaitingAsync(ct))
+        {
+            change.WaitAgain(clock.GetUtcNow());
+        }
+
         audit.Record(new AuditEvent("security.resumed", "Security", "shop", "Started refunds, prices and settings again"));
         await messages.TellOwnerAsync("The shop goes on",
-            "Refunds, prices and settings work again. If this was not you, stop the shop again and choose a new password.", ct);
+            "Refunds, prices and settings work again. Changes that are still waiting take effect in 24 hours at the earliest. If this was not you, stop the shop again and choose a new password.", ct);
         return true;
     }
 }
