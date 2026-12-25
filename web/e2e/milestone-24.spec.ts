@@ -150,4 +150,7 @@ test('a preview always answers what was chosen last', async ({ page }) => {
   await page.getByLabel('Meaning of SKU').selectOption('barcode')
   await expect(page.getByLabel('Meaning of Price')).toHaveValue('')
   await expect(page.getByLabel('Meaning of SKU')).toHaveValue('barcode')
+  // The server got both, too: without that column, the new product has no price.
+  await expect(page.getByText('A new product needs a price.')).toBeVisible()
+  await page.unrouteAll({ behavior: 'wait' })
 })
