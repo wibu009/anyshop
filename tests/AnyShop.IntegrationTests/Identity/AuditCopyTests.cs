@@ -112,7 +112,7 @@ public sealed class AuditCopyTests : IAsyncLifetime
             await slow.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
             await shop.Database.ExecuteAsync(string.Format(System.Globalization.CultureInfo.InvariantCulture, Insert, "quick"));
             shop.Factory.Clock.Skip(TimeSpan.FromHours(1));
-            await CopyAsync(shop);
+            await CopyAsync(shop, waits: false);
             Assert.Empty(_received);
             await transaction.CommitAsync(TestContext.Current.CancellationToken);
         }
@@ -145,7 +145,7 @@ public sealed class AuditCopyTests : IAsyncLifetime
         var all = _received.Sum(r => r.Lines.Length);
         _received.Clear();
         await using var moved = new ShopFactory(shop.Database.ConnectionString) { Settings = new() { ["Audit:SendTo"] = $"{_storage.Urls.Single()}/log?new" } };
-        await CopyAsync(moved);
+        await CopyAsync(moved, shop.Database);
         Assert.Equal(all, _received.Sum(r => r.Lines.Length));
     }
 
@@ -182,14 +182,35 @@ public sealed class AuditCopyTests : IAsyncLifetime
 
     private Task<Shop> StartAsync() => Shop.StartAsync(new() { ["Audit:SendTo"] = $"{_storage.Urls.Single()}/log", ["Audit:Key"] = "write-only" });
 
-    private static Task CopyAsync(Shop shop) => CopyAsync(shop.Factory);
+    private static Task CopyAsync(Shop shop, bool waits = true) => CopyAsync(shop.Factory, shop.Database, waits);
 
-    private static async Task CopyAsync(ShopFactory factory)
+    /// <param name="waits">
+    /// Tests of other classes use the same database server at the same moment, and the copy waits until their transactions are over too.
+    /// </param>
+    private static async Task CopyAsync(ShopFactory factory, TestDatabase database, bool waits = true)
     {
-        for (var hasMore = true; hasMore;)
+        await SendAsync();
+        if (!waits)
         {
-            await using var scope = factory.Services.CreateAsyncScope();
-            hasMore = await scope.ServiceProvider.GetRequiredService<ISecurityWorker>().CopyAuditLogAsync(CancellationToken.None);
+            return;
+        }
+
+        var deadline = DateTime.UtcNow.AddMinutes(1);
+        while (await database.QueryAsync<long>("SELECT count(*) FROM audit_copy WHERE next_after > pg_snapshot_xmin(pg_current_snapshot())::text::bigint") > 0)
+        {
+            Assert.True(DateTime.UtcNow < deadline, "The other transactions did not end in a minute.");
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+        }
+
+        await SendAsync();
+
+        async Task SendAsync()
+        {
+            for (var hasMore = true; hasMore;)
+            {
+                await using var scope = factory.Services.CreateAsyncScope();
+                hasMore = await scope.ServiceProvider.GetRequiredService<ISecurityWorker>().CopyAuditLogAsync(CancellationToken.None);
+            }
         }
     }
 }
