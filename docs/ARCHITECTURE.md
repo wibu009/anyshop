@@ -129,6 +129,9 @@ The rules behind these tables are in [BUSINESS_RULES.md](BUSINESS_RULES.md). Tab
 | `stock_counts`, `stock_count_lines` | Expected, counted and corrected quantities, and the last movement before each product was counted. One open count per location | M3 |
 | `orders` | ID, number, channel, location, status, totals, currency, actor, notes of the customer for its lines | Yes |
 | `order_lines` | Copied name, options, extras, SKU, serial number, price, discounts, tax, cost and quantity | Yes |
+| `tabs` | What a table ordered and has not paid: location, name, when it opened and closed | M31 |
+| `tab_rounds` | One time that a table ordered: number, time, actor, fingerprint | M31 |
+| `tab_lines` | Copied name, extras, note and price, quantity, and how much came off or is paid | M31 |
 | `order_rules` | What the shop's own rules did to an order, copied | M15 |
 | `payments`, `refunds` | Method, amount, status, reference, actor | Yes |
 | `returns`, `return_lines` | Returned quantity, condition and amount, linked to order lines | Yes |

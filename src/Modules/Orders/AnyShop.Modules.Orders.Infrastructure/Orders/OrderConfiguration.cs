@@ -3,6 +3,7 @@ using AnyShop.Modules.Orders.Domain.Customers;
 using AnyShop.Modules.Orders.Domain.Online;
 using AnyShop.Modules.Orders.Domain.Orders;
 using AnyShop.Modules.Orders.Domain.Returns;
+using AnyShop.Modules.Orders.Domain.Tabs;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -37,6 +38,8 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.HasIndex(o => o.CustomerId).HasFilter("customer_id IS NOT NULL");
         builder.HasOne<CarrierLink>().WithMany().HasForeignKey(o => o.CarrierId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Customer>().WithMany().HasForeignKey(o => o.CustomerId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Tab>().WithMany().HasForeignKey(o => o.TabId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(o => o.TabId).HasFilter("tab_id IS NOT NULL");
         builder.HasIndex(o => o.Owed).HasFilter("owed > 0");
         builder.HasIndex(o => o.ConfirmBefore).HasFilter("confirm_before IS NOT NULL");
         builder.HasIndex(o => o.PayBefore).HasFilter("pay_before IS NOT NULL");

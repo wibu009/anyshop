@@ -3514,6 +3514,10 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("status");
 
+                    b.Property<Guid?>("TabId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tab_id");
+
                     b.Property<bool>("TellsCustomer")
                         .HasColumnType("boolean")
                         .HasColumnName("tells_customer");
@@ -3586,6 +3590,10 @@ namespace AnyShop.Api.Migrations
                     b.HasIndex("PayBefore")
                         .HasDatabaseName("ix_orders_pay_before")
                         .HasFilter("pay_before IS NOT NULL");
+
+                    b.HasIndex("TabId")
+                        .HasDatabaseName("ix_orders_tab_id")
+                        .HasFilter("tab_id IS NOT NULL");
 
                     b.HasIndex("TrackingHash")
                         .IsUnique()
@@ -3849,6 +3857,173 @@ namespace AnyShop.Api.Migrations
                         .HasDatabaseName("ix_order_rules_order_id");
 
                     b.ToTable("order_rules", (string)null);
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Tabs.Tab", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<Guid>("LocationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("location_id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("name");
+
+                    b.Property<DateTimeOffset>("OpenedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("opened_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_tabs");
+
+                    b.HasIndex("LocationId")
+                        .HasDatabaseName("ix_tabs_location_id")
+                        .HasFilter("closed_at IS NULL");
+
+                    b.ToTable("tabs", (string)null);
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Tabs.TabLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Cancelled")
+                        .HasPrecision(28, 4)
+                        .HasColumnType("numeric(28,4)")
+                        .HasColumnName("cancelled");
+
+                    b.Property<string>("Extras")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("extras");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("note");
+
+                    b.Property<string>("Options")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("options");
+
+                    b.Property<decimal>("Paid")
+                        .HasPrecision(28, 4)
+                        .HasColumnType("numeric(28,4)")
+                        .HasColumnName("paid");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<string>("ProductName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("product_name");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(28, 4)
+                        .HasColumnType("numeric(28,4)")
+                        .HasColumnName("quantity");
+
+                    b.Property<Guid>("RoundId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("round_id");
+
+                    b.Property<string>("Sku")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("sku");
+
+                    b.Property<Guid>("TabId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tab_id");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasPrecision(28, 4)
+                        .HasColumnType("numeric(28,4)")
+                        .HasColumnName("unit_price");
+
+                    b.Property<Guid>("VariantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("variant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_tab_lines");
+
+                    b.HasIndex("RoundId")
+                        .HasDatabaseName("ix_tab_lines_round_id");
+
+                    b.HasIndex("TabId")
+                        .HasDatabaseName("ix_tab_lines_tab_id");
+
+                    b.ToTable("tab_lines", (string)null);
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Tabs.TabRound", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("fingerprint");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer")
+                        .HasColumnName("number");
+
+                    b.Property<Guid>("TabId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tab_id");
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Actor", "AnyShop.Modules.Orders.Domain.Tabs.TabRound.Actor#Actor", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<Guid>("Id")
+                                .HasColumnType("uuid")
+                                .HasColumnName("actor_id");
+
+                            b1.Property<Guid?>("OnBehalfOfId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("actor_on_behalf_of_id");
+
+                            b1.Property<string>("Type")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("actor_type");
+                        });
+
+                    b.HasKey("Id")
+                        .HasName("pk_tab_rounds");
+
+                    b.HasIndex("TabId")
+                        .HasDatabaseName("ix_tab_rounds_tab_id");
+
+                    b.ToTable("tab_rounds", (string)null);
                 });
 
             modelBuilder.Entity("AnyShop.Modules.Payments.Domain.CashShifts.CashMovement", b =>
@@ -5267,6 +5442,12 @@ namespace AnyShop.Api.Migrations
                         .HasForeignKey("AnyShop.Modules.Orders.Domain.Orders.Order", "ExchangeReturnId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_orders_return_exchange_return_id");
+
+                    b.HasOne("AnyShop.Modules.Orders.Domain.Tabs.Tab", null)
+                        .WithMany()
+                        .HasForeignKey("TabId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_orders_tab_tab_id");
                 });
 
             modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Orders.OrderLine", b =>
@@ -5314,6 +5495,33 @@ namespace AnyShop.Api.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_order_rules_orders_order_id");
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Tabs.TabLine", b =>
+                {
+                    b.HasOne("AnyShop.Modules.Orders.Domain.Tabs.TabRound", null)
+                        .WithMany()
+                        .HasForeignKey("RoundId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_tab_lines_tab_rounds_round_id");
+
+                    b.HasOne("AnyShop.Modules.Orders.Domain.Tabs.Tab", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("TabId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_tab_lines_tabs_tab_id");
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Tabs.TabRound", b =>
+                {
+                    b.HasOne("AnyShop.Modules.Orders.Domain.Tabs.Tab", null)
+                        .WithMany("Rounds")
+                        .HasForeignKey("TabId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_tab_rounds_tabs_tab_id");
                 });
 
             modelBuilder.Entity("AnyShop.Modules.Payments.Domain.CashShifts.CashMovement", b =>
@@ -5466,6 +5674,13 @@ namespace AnyShop.Api.Migrations
             modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Returns.Return", b =>
                 {
                     b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Tabs.Tab", b =>
+                {
+                    b.Navigation("Lines");
+
+                    b.Navigation("Rounds");
                 });
 
             modelBuilder.Entity("AnyShop.Modules.Payments.Domain.DeliverySettlement", b =>

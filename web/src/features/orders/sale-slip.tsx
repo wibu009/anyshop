@@ -1,5 +1,5 @@
 import { useRef, type ReactNode } from 'react'
-import { CartLines, type CartProps } from './cart-editor'
+import { CartLines, SaleDiscount, type CartProps } from './cart-editor'
 import { isAllowed, SaleRules, type ConfirmedRule } from './sale-rules'
 import type { Quote } from './types'
 import { CounterPayment, takeText, type CounterPaymentState, type TransferAccount } from '../payments/counter-payment'
@@ -27,38 +27,45 @@ interface Props extends CartProps {
   code?: ReactNode
   /** Nothing has to be paid now. */
   isPaidLater?: boolean
+  /** What a table ordered before. It is paid now, or gets more. */
+  tab?: ReactNode
+  /** The button that writes something down for a table. Nobody pays then. */
+  writeDown?: ReactNode
   /** Something to say above the button. */
   children?: ReactNode
 }
 
 /** The right side of the counter: the cart, the total and the payment. The button always stays on the screen. */
-export function SaleSlip({ quote, confirmed, onConfirm, error, payment, refusal, account, isReady, done, buyer, code, isPaidLater, children, ...cart }: Props) {
+export function SaleSlip({ quote, confirmed, onConfirm, error, payment, refusal, account, isReady, done, buyer, code, isPaidLater, tab, writeDown, children, ...cart }: Props) {
   const slip = useRef<HTMLElement>(null)
   const count = cart.cart.lines.length
   return (
     <>
     <aside ref={slip} className="slip" aria-label={t('Current sale')}>
       {done}
-      {!done && cart.cart.lines.length === 0 && (
+      {!done && !tab && cart.cart.lines.length === 0 && (
         <div className="slip-empty">
           <Sign name="scan" />
           <p>{t('Scan or tap the first product.')}</p>
         </div>
       )}
       <div className="slip-scroll">
-        <CartLines {...cart} quote={quote} />
+        {tab}
+        {/* A table gets its discount when it pays. */}
+        <CartLines {...cart} quote={quote} hasDiscounts={!writeDown} />
+        {tab && !writeDown && quote && <SaleDiscount {...cart} quote={quote} />}
       </div>
       <ErrorBox error={error} />
       <div className="slip-pay">
         {quote && <SaleRules rules={quote.rules} currency={quote.currency} confirmed={confirmed} onConfirm={onConfirm} />}
         <p className="total">{t('Total: {part}', { part: quote ? formatMoney(quote.total, quote.currency) : '—' })}</p>
-        {count > 0 && code}
-        {count > 0 && buyer}
-        {quote && !isPaidLater && <CounterPayment payment={payment} currency={quote.currency} error={refusal} account={account} />}
+        {(count > 0 || quote) && !writeDown && code}
+        {(count > 0 || quote) && !writeDown && buyer}
+        {quote && !writeDown && !isPaidLater && <CounterPayment payment={payment} currency={quote.currency} error={refusal} account={account} />}
         {children}
-        <button className="pay" disabled={!isReady || !payment.isReady || (quote && !isAllowed(quote.rules, confirmed))}>
+        {writeDown ?? <button className="pay" disabled={!isReady || !payment.isReady || (quote && !isAllowed(quote.rules, confirmed))}>
           {isPaidLater ? t('Complete sale, paid later') : takeText(payment, t('Take cash and complete sale'), t('The money arrived, complete sale'), t('Everything is paid, complete sale'))}
-        </button>
+        </button>}
       </div>
     </aside>
       {/* On a small screen, the cart is below the products. */}

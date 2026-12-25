@@ -12,6 +12,7 @@ using AnyShop.Modules.Orders.Domain.Customers;
 using AnyShop.Modules.Orders.Domain.Orders;
 using AnyShop.Modules.Orders.Domain.Pricing;
 using AnyShop.Modules.Orders.Domain.Rules;
+using AnyShop.Modules.Orders.Domain.Tabs;
 using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Orders.Application.CounterSales;
@@ -30,6 +31,12 @@ internal sealed class CounterSeller(
             return SaleErrors.WrongTracking(variants[wrong.VariantId]);
         }
 
+        // Only a sale with its tab knows these lines.
+        if (sale.Lines.Any(l => l.TabLineId is not null && l.Ordered is null))
+        {
+            return TabErrors.NotFound;
+        }
+
         var units = await inventory.FindUnitsAsync(
             locationId, [.. sale.Lines.Where(l => l.Serial is not null).Select(l => new SerialNumber(l.VariantId, l.Serial!))], ct);
         if (!units.IsSuccess)
@@ -41,7 +48,8 @@ internal sealed class CounterSeller(
         {
             var variant = variants[line.VariantId];
             var unit = line.Serial is null ? null : units.Value[new SerialNumber(line.VariantId, line.Serial)];
-            return line.Choice.AddTo(new PricedItem(variant.Id, variant.ProductName, variant.Options, variant.Sku, unit?.Id, unit?.Serial, line.Quantity!.Value,
+            return line.Ordered is { } ordered ? (Item: ordered.ToItem(line.Quantity!.Value, variant.AverageCost, variant.TaxRate, line.Discount), Problem: (Error?)null)
+                : line.Choice.AddTo(new PricedItem(variant.Id, variant.ProductName, variant.Options, variant.Sku, unit?.Id, unit?.Serial, line.Quantity!.Value,
                 unit?.Price ?? variant.CounterPrice, unit?.UnitCost ?? variant.AverageCost, variant.TaxRate, line.Discount), variant);
         }).ToList();
         if (items.Select(i => i.Problem).FirstOrDefault(p => p is not null) is { } unclear)

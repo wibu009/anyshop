@@ -177,7 +177,7 @@ export const takesNote = (item: SellItem) => item.extras.length > 0 || !item.has
 const step = (quantity: string, by: number) => String(Math.max(1, Number(quantity) + by))
 
 /** What is in the cart, with everything that can be changed about it. */
-export function CartLines({ cart, onChange, catalog, locationId, quote, offline }: CartProps & { quote?: Quote }) {
+export function CartLines({ cart, onChange, catalog, locationId, quote, offline, hasDiscounts = true }: CartProps & { quote?: Quote; hasDiscounts?: boolean }) {
   const change = (id: number, patch: Partial<CartLine>) =>
     onChange((now) => ({ ...now, lines: now.lines.map((l) => (l.id === id ? { ...l, ...patch } : l)) }))
   // Only the newest line shows everything that can be chosen, or the one that somebody opens. The cart is small.
@@ -243,13 +243,13 @@ export function CartLines({ cart, onChange, catalog, locationId, quote, offline 
                     </button>
                   </span>
                 )}
-                <input
+                {hasDiscounts && <input
                   className="cart-discount"
                   aria-label={t('Discount on {name}', { name })}
                   value={line.discount}
                   placeholder={t('Discount')}
                   onChange={(e) => change(line.id, { discount: e.target.value })}
-                />
+                />}
               </div>
               {item && takesNote(item) && (
                 <div className="cart-extras" hidden={opened !== line.id}>
@@ -270,6 +270,15 @@ export function CartLines({ cart, onChange, catalog, locationId, quote, offline 
           )
         })}
       </ul>
+      {hasDiscounts && <SaleDiscount cart={cart} onChange={onChange} quote={quote} />}
+    </>
+  )
+}
+
+/** The discount on the whole sale, and what it does. */
+export function SaleDiscount({ cart, onChange, quote }: Pick<CartProps, 'cart' | 'onChange'> & { quote?: Quote }) {
+  return (
+    <>
       <div className="cart-all">
         <Field label={t('Discount on everything')}>
           <input
