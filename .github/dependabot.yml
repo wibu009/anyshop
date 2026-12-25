@@ -1,0 +1,19 @@
+# New versions come once a month in few pull requests. Security fixes come at once if "Dependabot security updates" is on
+# in the settings of the repository.
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: /
+    schedule: { interval: monthly }
+    groups:
+      dotnet: { patterns: ['*'], update-types: [minor, patch] }
+  - package-ecosystem: npm
+    directory: /web
+    schedule: { interval: monthly }
+    groups:
+      web: { patterns: ['*'], update-types: [minor, patch] }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    groups:
+      actions: { patterns: ['*'] }

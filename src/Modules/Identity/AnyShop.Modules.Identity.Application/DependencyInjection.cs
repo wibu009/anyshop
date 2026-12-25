@@ -30,6 +30,7 @@ public static class DependencyInjection
             .AddScoped<OwnAccount>()
             .AddScoped<IOwnerRecovery, OwnerRecovery>()
             .AddScoped<SecurityMessages>()
+            .AddScoped<AuditCopier>()
             .AddScoped<WorkMeter>()
             .AddScoped<IWorkMeter>(provider => provider.GetRequiredService<WorkMeter>())
             .AddScoped<IWorkerGate>(provider => provider.GetRequiredService<WorkMeter>())

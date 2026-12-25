@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using AnyShop.Modules.Identity.Application.Security;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -13,24 +12,24 @@ internal sealed partial class SecurityWorkerService(IServiceScopeFactory scopes,
     private static readonly TimeSpan Pause = TimeSpan.FromSeconds(5);
 
     private static readonly TimeSpan BetweenCleanings = TimeSpan.FromHours(1);
-    private readonly Stopwatch _sinceCleaning = new();
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        while (!stoppingToken.IsCancellationRequested)
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) => Task.WhenAll(
+        RepeatAsync(Pause, async () =>
         {
             // Apart from each other, so a change that fails never keeps a warning from being sent.
             await TryAsync(SendMessagesAsync, stoppingToken);
             await TryAsync(ApplyChangesAsync, stoppingToken);
-            if (!_sinceCleaning.IsRunning || _sinceCleaning.Elapsed > BetweenCleanings)
-            {
-                _sinceCleaning.Restart();
-                await TryAsync(ForgetOldSessionsAsync, stoppingToken);
-            }
+        }, stoppingToken),
+        RepeatAsync(BetweenCleanings, () => TryAsync(ForgetOldSessionsAsync, stoppingToken), stoppingToken));
 
+    private static async Task RepeatAsync(TimeSpan pause, Func<Task> work, CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            await work();
             try
             {
-                await Task.Delay(Pause, stoppingToken);
+                await Task.Delay(pause, ct);
             }
             catch (OperationCanceledException)
             {

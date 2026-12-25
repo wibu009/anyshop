@@ -1,0 +1,54 @@
+# The web server in front of AnyShop, for https://caddyserver.com. It gets the certificate for HTTPS by itself.
+# Set SHOP_ADDRESS (such as shop.example.com) and WEB_FILES (a copy of web/dist), then: caddy run --config ops/Caddyfile
+# The browser checks use the lines in (pages) too, so a page that needs more than they allow fails there.
+
+(pages) {
+	header {
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com; worker-src 'self'; object-src 'self' blob:; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Cross-Origin-Opener-Policy "same-origin"
+		Permissions-Policy "camera=(), microphone=(), payment=(), usb=(), geolocation=(self), publickey-credentials-get=(self), publickey-credentials-create=(self)"
+	}
+}
+
+{$SHOP_ADDRESS:localhost} {
+	encode zstd gzip
+	root * {$WEB_FILES:/srv/anyshop}
+
+	# After the first visit, a browser never tries this address without HTTPS again.
+	@public not host localhost 127.0.0.1
+	header @public Strict-Transport-Security "max-age=31536000"
+	header -Server
+
+	handle /api/* {
+		# The address and not a name, because Shop__TrustedProxies__0 has to be the same: 127.0.0.1
+		reverse_proxy {$API_ADDRESS:127.0.0.1:5080}
+	}
+
+	# The name of a file here changes with its content.
+	handle /assets/* {
+		import pages
+		# Only if it is there. During an update, a browser must not remember for a year that it is missing.
+		@there file
+		header @there Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	# Only below /admin/, the application also opens without a connection.
+	redir /admin /admin/
+	handle /admin/* {
+		import pages
+		header Cache-Control "no-cache"
+		try_files {path} /admin/index.html
+		file_server
+	}
+
+	handle {
+		import pages
+		header Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}

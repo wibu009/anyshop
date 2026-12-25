@@ -902,6 +902,51 @@ namespace AnyShop.Api.Migrations
                     b.ToTable("ai_assistants", (string)null);
                 });
 
+            modelBuilder.Entity("AnyShop.Modules.Identity.Domain.Auditing.AuditCopy", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("FailingSince")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("failing_since");
+
+                    b.Property<long>("LastEntryId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("last_entry_id");
+
+                    b.Property<long?>("NextAfter")
+                        .HasColumnType("bigint")
+                        .HasColumnName("next_after");
+
+                    b.Property<long?>("NextEntryId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("next_entry_id");
+
+                    b.Property<DateTimeOffset?>("SentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sent_at");
+
+                    b.Property<string>("StorageHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("storage_hash");
+
+                    b.Property<bool>("WasReported")
+                        .HasColumnType("boolean")
+                        .HasColumnName("was_reported");
+
+                    b.HasKey("Id")
+                        .HasName("pk_audit_copy");
+
+                    b.ToTable("audit_copy", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_audit_copy_one_row", "id = 1");
+                        });
+                });
+
             modelBuilder.Entity("AnyShop.Modules.Identity.Domain.Auditing.AuditEntry", b =>
                 {
                     b.Property<long>("Id")

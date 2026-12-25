@@ -165,6 +165,7 @@ The rules behind these tables are in [BUSINESS_RULES.md](BUSINESS_RULES.md). Tab
 | `configuration_versions` | Every published configuration, complete, append-only | M2 |
 | `configuration_drafts` | Changes, revision, approval | M2 |
 | `audit_entries` | Append-only log of sensitive actions | M2 |
+| `audit_copy` | How far that log has reached the storage outside | M30 |
 | `ai_assistants` | Name, responsible person, key hash, expiry | M2 |
 
 The server validates attribute values against the product type. A test must be able to rebuild `stock_levels` from movements and active reservations.

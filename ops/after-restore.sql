@@ -15,5 +15,9 @@ BEGIN
     UPDATE customer_messages SET status = 'Skipped', problem = 'The shop was restored from a backup.', sealed_token = NULL, closed_at = now()
     WHERE status IN ('Waiting', 'Sending');
   END IF;
+  -- The numbers of transactions belong to the old database server. The copy of the audit log looks again.
+  IF to_regclass('audit_copy') IS NOT NULL THEN
+    UPDATE audit_copy SET next_entry_id = NULL, next_after = NULL;
+  END IF;
 END $$;
 COMMIT;

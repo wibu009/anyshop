@@ -11,6 +11,7 @@ using AnyShop.Modules.Configuration.Contracts;
 using AnyShop.Modules.Configuration.Infrastructure;
 using AnyShop.Modules.Identity.Application.Accounts;
 using AnyShop.Modules.Identity.Infrastructure;
+using AnyShop.Modules.Identity.Infrastructure.Auditing;
 using AnyShop.Modules.Identity.Infrastructure.Security;
 using AnyShop.Modules.Inventory.Application.Locations;
 using AnyShop.Modules.Inventory.Infrastructure;
@@ -27,7 +28,7 @@ ShopFormat.CheckTimeZones();
 var builder = WebApplication.CreateBuilder(args);
 
 // No request needs more yet, and a small limit keeps one caller from filling the memory.
-builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 1_000_000);
+builder.WebHost.ConfigureKestrel(options => (options.Limits.MaxRequestBodySize, options.AddServerHeader) = (1_000_000, false));
 
 var identity = new IdentitySettings
 {
@@ -75,7 +76,7 @@ builder.Services
     .AddAccountingModule()
     // After inventory, because the sample staff account needs a location.
     .AddIdentityModule(identity, builder.Configuration.GetSection("Mail").Get<MailSettings>() ?? new MailSettings(), webUrl,
-        allowHttpCookies: builder.Environment.IsDevelopment());
+        AuditCopySettings.Read(builder.Configuration["Audit:SendTo"], builder.Configuration["Audit:Key"], webUrl), allowHttpCookies: builder.Environment.IsDevelopment());
 
 builder.Services.AddRateLimits(builder.Configuration);
 builder.Services.AddHealth();
@@ -104,6 +105,7 @@ if (args is ["recover-owner"])
 }
 
 app.UseForwardedHeaders();
+app.UseAnswerHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseRateLimiter();
