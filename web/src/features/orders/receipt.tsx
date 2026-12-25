@@ -12,6 +12,7 @@ export type ReceiptOrder = Pick<Order, 'number' | 'currency' | 'total' | 'create
   /** A sale without a connection has neither. */
   customer?: Order['customer']
   due?: Order['due']
+  table?: Order['table']
   lines: Pick<OrderLine, 'id' | 'productName' | 'options' | 'serial' | 'quantity' | 'unitPrice' | 'discount' | 'orderDiscount' | 'lineTotal' | 'note'>[]
   payments: Pick<Payment, 'id' | 'method' | 'amount' | 'cashReceived' | 'change'>[]
 }
@@ -34,6 +35,7 @@ export function Receipt({ order, texts }: { order: ReceiptOrder; texts: ReceiptT
         {order.exchangedFrom && <>{t(', exchange for {number}', { number: order.exchangedFrom.number })}</>}
       </p>
       {order.customer && <p>{t('Customer: {name}', { name: order.customer.name })}</p>}
+      {order.table && <p>{t('Table: {name}', { name: order.table })}</p>}
       <table>
         <tbody>
           {order.lines.map((line) => (

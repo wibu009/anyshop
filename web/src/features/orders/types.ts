@@ -9,6 +9,8 @@ export interface SaleLine {
   discount?: Discount
   extras?: string[]
   note?: string
+  /** Something that a table ordered before. */
+  tabLineId?: string
 }
 
 /** What a rule of the shop did to a sale. */
@@ -140,6 +142,8 @@ export interface Order extends OrderSummary {
   customer: { id: string; name: string } | null
   /** What this customer still has to pay for it. */
   due: Decimal
+  /** Whose tab was paid with it. */
+  table: string | null
   /** Only for sales that a till made without a connection. */
   offline: { till: string; soldBy: Actor; receivedAt: string } | null
   /** What the rules of the shop did to it. */

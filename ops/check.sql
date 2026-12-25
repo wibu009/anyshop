@@ -92,15 +92,24 @@ BEGIN
         SELECT 'offline sales that are recorded without an order', count(*) FROM offline_sales s
             WHERE (s.status = 'Recorded') <> EXISTS (SELECT 1 FROM orders o WHERE o.id = s.id)
         UNION ALL
-        SELECT 'missing locks on records that stay', 13 - count(*) FROM pg_trigger
+        SELECT 'tabs that are closed with something open, or the other way round', count(*) FROM tabs t
+            WHERE (t.closed_at IS NULL) <> EXISTS (SELECT 1 FROM tab_lines l WHERE l.tab_id = t.id AND l.quantity > l.cancelled + l.paid)
+        UNION ALL
+        SELECT 'tabs that were paid without an order', count(*) FROM tabs t
+            WHERE EXISTS (SELECT 1 FROM tab_lines l WHERE l.tab_id = t.id AND l.paid > 0) <> EXISTS (SELECT 1 FROM orders o WHERE o.tab_id = t.id)
+        UNION ALL
+        SELECT 'lines of tabs that came off without a record, or the other way round', count(*) FROM tab_lines l
+            WHERE l.cancelled <> (SELECT coalesce(sum(r.quantity), 0) FROM tab_removals r WHERE r.line_id = l.id)
+        UNION ALL
+        SELECT 'missing locks on records that stay', 15 - count(*) FROM pg_trigger
             WHERE tgname = 'no_delete' AND tgenabled = 'O' AND tgrelid::regclass::text IN (
                 'orders', 'stock_reservations', 'refund_requests', 'shipments', 'order_contacts',
-                'gateway_setups', 'gateway_payments', 'gateway_refunds', 'offline_tills', 'offline_sales', 'stock_transfers', 'delivery_steps', 'carrier_bookings')
+                'gateway_setups', 'gateway_payments', 'gateway_refunds', 'offline_tills', 'offline_sales', 'stock_transfers', 'delivery_steps', 'carrier_bookings', 'tabs', 'tab_lines')
         UNION ALL
-        SELECT 'missing locks on finished records', 15 - count(*) FROM pg_trigger
+        SELECT 'missing locks on finished records', 17 - count(*) FROM pg_trigger
             WHERE tgname = 'append_only' AND tgenabled = 'O' AND tgrelid::regclass::text IN (
                 'stock_movements', 'payments', 'refunds', 'order_lines', 'returns', 'return_lines', 'audit_entries', 'configuration_versions',
-                'delivery_settlements', 'delivery_settlement_payments', 'money_moves', 'supplier_returns', 'supplier_return_lines', 'customer_payments', 'product_imports')
+                'delivery_settlements', 'delivery_settlement_payments', 'money_moves', 'supplier_returns', 'supplier_return_lines', 'customer_payments', 'product_imports', 'tab_rounds', 'tab_removals')
     ) checks WHERE wrong <> 0;
     IF problem IS NOT NULL THEN
         RAISE EXCEPTION 'The books are not correct: %', problem;

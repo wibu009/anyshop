@@ -5,13 +5,14 @@ using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Catalog.Contracts;
 using AnyShop.Modules.Inventory.Contracts;
 using AnyShop.Modules.Orders.Application.Customers;
+using AnyShop.Modules.Orders.Application.Tabs;
 using AnyShop.Modules.Orders.Domain.Orders;
 
 namespace AnyShop.Modules.Orders.Application.CounterSales.SellAtCounter;
 
 /// <summary>Saves the order, its payment and its stock movements together, or nothing at all.</summary>
 internal sealed class SellAtCounterCommandHandler(
-    IOrderRepository orders, CounterSeller seller, ICatalog catalog, IInventory inventory, CustomerDesk customers, CounterPayments payments, Currency currency)
+    IOrderRepository orders, CounterSeller seller, ICatalog catalog, IInventory inventory, CustomerDesk customers, CounterPayments payments, TabDesk tabs, Currency currency)
     : ICommandHandler<SellAtCounterCommand, SaveOutcome>
 {
     public async Task<Result<SaveOutcome>> HandleAsync(SellAtCounterCommand command, CancellationToken ct)
@@ -20,7 +21,7 @@ internal sealed class SellAtCounterCommandHandler(
         var fingerprint = RequestFingerprint.Of(new
         {
             command.LocationId, Lines = sale.SortedLines, command.ExpectedTotal, sale.Discount, sale.DiscountReason, command.CashShiftId,
-            command.CashReceived, command.Transfer, command.CustomerId, command.PaidLater, command.Code,
+            command.CashReceived, command.Transfer, command.CustomerId, command.PaidLater, command.Code, command.TabId,
         });
         if (await orders.FindAsync(command.Id, ct) is { } existing)
         {
@@ -39,6 +40,13 @@ internal sealed class SellAtCounterCommandHandler(
             return refused.Error;
         }
 
+        var filled = await tabs.FillInAsync(command.TabId, command.LocationId, sale, isForReal: true, ct);
+        if (!filled.IsSuccess)
+        {
+            return filled.Error;
+        }
+
+        (var tab, sale) = filled.Value;
         var variants = await catalog.LockVariantsAsync(sale.VariantIds, ct);
         if (!variants.IsSuccess)
         {
@@ -60,6 +68,12 @@ internal sealed class SellAtCounterCommandHandler(
         if (command.CustomerId is { } customerId)
         {
             order.SellTo(customerId, paidLater);
+        }
+
+        if (tab is not null)
+        {
+            order.Settles(tab.Id);
+            tab.Settle(sale.Lines.Where(l => l.TabLineId is not null).Select(l => (l.TabLineId!.Value, l.Quantity!.Value)), order.CreatedAt);
         }
 
         var handedOver = await seller.HandOverAsync(order, variants.Value, ct);

@@ -16,6 +16,7 @@ namespace AnyShop.Modules.Orders.Application.Orders.GetOrder;
 /// <param name="Offline">Only for sales that a till made without a connection.</param>
 /// <param name="Rules">What the rules of the shop did to it.</param>
 /// <param name="ExchangedFrom">The order whose goods came back for this one.</param>
+/// <param name="Table">Whose tab was paid with it.</param>
 public sealed record OrderResponse(
     Guid Id, string Number, string Channel, Guid LocationId, string Status, string PaymentStatus, string FulfillmentStatus,
     string Currency, decimal Subtotal, decimal Discount, string? DiscountReason, bool PricesIncludeTax, decimal Tax, decimal Total,
@@ -23,7 +24,7 @@ public sealed record OrderResponse(
     IReadOnlyList<OrderLineResponse> Lines, IReadOnlyList<PaymentResponse> Payments,
     IReadOnlyList<RefundResponse> Refunds, IReadOnlyList<ReturnResponse> Returns,
     OnlineOrderResponse? Online, OfflineOrigin? Offline, IReadOnlyList<RuleResponse> Rules,
-    decimal Owed, IReadOnlyList<RefundRequestResponse> RefundRequests, OrderCustomer? Customer, decimal Due);
+    decimal Owed, IReadOnlyList<RefundRequestResponse> RefundRequests, OrderCustomer? Customer, decimal Due, string? Table);
 
 public sealed record OrderCustomer(Guid Id, string Name);
 

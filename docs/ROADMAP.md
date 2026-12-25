@@ -315,7 +315,7 @@ A customer writes a message or calls, and somebody of the shop makes the order.
 
 - [x] Things that are made when somebody orders them, so they need no stock
 - [x] Choices for a line, such as a topping with its price, less ice, and a note
-- [ ] A table or a number on an open order that grows until the guests pay
+- [x] A table or a number on an open order that grows until the guests pay
 - [ ] A slip or a screen for whoever makes the drinks
 - [ ] Recipes that take ingredients out of stock, and ordering with a code on the table
 

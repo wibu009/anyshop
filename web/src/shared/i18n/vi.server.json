@@ -1653,5 +1653,22 @@
   "Extra {0}": "Món thêm {0}",
   "Coffee, tea and small dishes that are made when somebody orders them, so nobody counts them, plus packed goods with stock. Prices include tax; set your tax rate and the prices of the toppings on the product types.": "Cà phê, trà và món nhỏ làm khi khách gọi nên không cần đếm, thêm hàng đóng gói có tồn kho. Giá đã gồm thuế; hãy đặt thuế suất và giá topping ở loại sản phẩm.",
   "Order of extras": "Thứ tự món thêm",
-  "{0}: what the customer chose does not fit what the shop offers now. Look at the receipt.": "{0}: món thêm khách đã chọn không khớp với những gì cửa hàng đang có. Hãy xem lại hóa đơn."
+  "{0}: what the customer chose does not fit what the shop offers now. Look at the receipt.": "{0}: món thêm khách đã chọn không khớp với những gì cửa hàng đang có. Hãy xem lại hóa đơn.",
+  "This tab does not exist.": "Không có bàn này.",
+  "This shop does not use tabs. The owner can turn them on in the shop settings.": "Cửa hàng chưa bật tính tiền theo bàn. Chủ cửa hàng có thể bật trong phần cài đặt.",
+  "\"{0}\" has an open tab already.": "\"{0}\" đang có khách chưa trả tiền.",
+  "\"{0}\" is paid already. Open a new tab.": "\"{0}\" đã trả tiền rồi. Hãy mở lượt mới.",
+  "Somebody else changed the tab of \"{0}\" in the meantime. Look at it again.": "Có người vừa thay đổi món của \"{0}\". Hãy xem lại.",
+  "A tab can have at most {0} lines that nobody has paid. Let the guests pay some of them first.": "Một bàn có tối đa {0} dòng chưa trả tiền. Hãy cho khách trả bớt trước.",
+  "\"{0}\" has a serial number, so it cannot wait on a tab. Sell it at once.": "\"{0}\" có số sê-ri nên không ghi vào bàn được. Hãy bán ngay.",
+  "The tab needs its own ID.": "Bàn cần có mã riêng.",
+  "A discount comes when the guests pay.": "Giảm giá tính lúc khách trả tiền.",
+  "A line of the tab appears twice.": "Có dòng của bàn xuất hiện hai lần.",
+  "Tables pay at the end": "Khách trả tiền khi về",
+  "For a café: the counter writes down what a table orders, and the guests pay when they leave.": "Dành cho quán: quầy ghi món theo bàn, khách trả tiền khi về.",
+  "Tables": "Bàn",
+  "Their names with commas between them, such as 1, 2, 3, Terrace. Somebody can always type another name.": "Tên các bàn, cách nhau bằng dấu phẩy, ví dụ 1, 2, 3, Sân thượng. Lúc bán vẫn gõ được tên khác.",
+  "{0} took things off tabs {1} times in the last 24 hours, {2} together. The shop sells about {3} on an average day. Maybe somebody else uses this account: look at what it did. The page \"Staff\" leads there, and the page \"Security\" for your own account.": "{0} đã bớt món khỏi bàn {1} lần trong 24 giờ qua, tổng cộng {2}. Cửa hàng bán khoảng {3} mỗi ngày. Có thể người khác đang dùng tài khoản này: hãy xem nó đã làm gì. Trang \"Nhân viên\" dẫn đến đó, còn tài khoản của bạn thì ở trang \"Bảo mật\".",
+  "A sale for a table needs something from its tab.": "Đơn của bàn phải có món mà bàn đã gọi.",
+  "A table ordered products of \"{0}\" and has not paid yet. Change the way they are counted after that.": "Có bàn đã gọi sản phẩm thuộc \"{0}\" mà chưa trả tiền. Hãy đổi cách đếm sau khi họ trả."
 }

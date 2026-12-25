@@ -39,13 +39,16 @@ export function addToCart(cart: Cart, item: SellItem, serial = ''): Cart {
   return { ...cart, lines: [...cart.lines, line] }
 }
 
-const isComplete = (cart: Cart) => cart.lines.length > 0 && cart.lines.every((l) => (l.hasSerials ? l.serial : l.quantity).trim())
+const isComplete = (cart: Cart) => cart.lines.every((l) => (l.hasSerials ? l.serial : l.quantity).trim())
 
-/** What the server needs to know, or undefined while something is missing. */
-export function readCart(cart: Cart) {
-  if (!isComplete(cart)) return undefined
+/**
+ * What the server needs to know, or undefined while something is missing.
+ * @param ordered What a table ordered before and pays now.
+ */
+export function readCart(cart: Cart, ordered: SaleLine[] = []) {
+  if (cart.lines.length + ordered.length === 0 || !isComplete(cart)) return undefined
   return {
-    lines: cart.lines.map(
+    lines: ordered.concat(cart.lines.map(
       (l): SaleLine => ({
         variantId: l.variantId,
         ...(l.hasSerials ? { serial: l.serial } : { quantity: l.quantity }),
@@ -53,7 +56,7 @@ export function readCart(cart: Cart) {
         ...(l.note?.trim() && { note: l.note.trim() }),
         ...(l.discount.trim() && { discount: readDiscount(l.discount) }),
       }),
-    ),
+    )),
     ...(cart.discount.trim() && { discount: readDiscount(cart.discount) }),
   }
 }

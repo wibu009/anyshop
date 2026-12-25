@@ -115,6 +115,9 @@ public sealed class Order
 
     public string? NoteOf(OrderLine line) => LineNotes?.GetValueOrDefault(line.Id);
 
+    /// <summary>Set if guests of a table paid with it. A table can pay in several orders.</summary>
+    public Guid? TabId { get; private set; }
+
     /// <summary>What the rules of the shop did to this order.</summary>
     public IReadOnlyCollection<OrderRule> Rules => _rules;
 
@@ -296,6 +299,9 @@ public sealed class Order
 
     /// <summary>Free text may name the customer (rule 10.2).</summary>
     public void ForgetReasons() => (CancelReason, DiscountReason, LineNotes) = (null, null, null);
+
+    /// <summary>The guests of a table pay with it, before it is saved (rule 5.22).</summary>
+    public void Settles(Guid tabId) => TabId = tabId;
 
     /// <summary>A counter sale to somebody whom the shop knows, before it is saved.</summary>
     /// <param name="paidLater">The part of the total that the customer pays another time. Until then, the order is not completed.</param>

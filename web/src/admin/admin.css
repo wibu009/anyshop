@@ -630,3 +630,15 @@ input.short { width: 6rem; text-align: right; }
 .code-field p { margin: 0; }
 .code-entry { display: flex; gap: .5rem; margin-top: .5rem; }
 .code-entry input { flex: 1; min-width: 0; text-transform: uppercase; }
+
+/* Tables that pay at the end */
+.tables { display: flex; flex-wrap: wrap; gap: .5rem; align-items: stretch; margin-bottom: 1rem; }
+.tables > .secondary { display: grid; justify-items: start; align-content: center; min-width: 4.5rem; overflow-wrap: anywhere; }
+.tables [data-open='true'] { border-color: var(--ink); }
+.tables small { font-weight: 400; opacity: .75; font-variant-numeric: tabular-nums; }
+.table-other { display: flex; gap: .4rem; }
+.table-other input { width: 9rem; }
+.tab-name { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem; margin-bottom: .5rem; }
+.tab-name h2 { margin: 0; }
+.stepper-value { min-width: 2.2rem; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+.cart-tools .muted { align-self: center; }

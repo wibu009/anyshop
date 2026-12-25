@@ -1,3 +1,4 @@
+using AnyShop.Modules.Orders.Domain.Tabs;
 using AnyShop.Common.Application.Data;
 using AnyShop.Modules.Inventory.Contracts;
 using AnyShop.Modules.Orders.Domain.Offline;
@@ -17,5 +18,7 @@ internal sealed class OpenWork(IReadDb db) : ILocationUse
             ? "A till at this location may still sell without a connection. Block it on the page \"Offline sales\" first."
         : await db.Query<OfflineSale>().AnyAsync(s => s.Status == OfflineSaleStatus.Waiting && db.Query<OfflineTill>().Any(t => t.Id == s.TillId && t.LocationId == locationId), ct)
             ? "Offline sales of this location still wait for a decision. Look at them first."
+        : await db.Query<Tab>().AnyAsync(t => t.LocationId == locationId && t.ClosedAt == null, ct)
+            ? "Tables at this location have not paid yet. Finish their tabs first."
         : null;
 }

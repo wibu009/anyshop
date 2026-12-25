@@ -3,6 +3,7 @@ using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Orders.Domain.Online;
 using AnyShop.Modules.Orders.Domain.Orders;
+using AnyShop.Modules.Orders.Domain.Tabs;
 using AnyShop.Modules.Payments.Contracts;
 
 namespace AnyShop.Modules.Orders.Application.Online.RemoveContact;
@@ -13,7 +14,7 @@ internal sealed class RemoveContactCommandHandler(ContactRemover remover) : ICom
 }
 
 /// <summary>Removes what an order says about its customer.</summary>
-internal sealed class ContactRemover(OnlineDesk desk, IOnlineOrderRepository online, ITransferRefunds refunds, IAuditLog audit, TimeProvider clock)
+internal sealed class ContactRemover(OnlineDesk desk, IOnlineOrderRepository online, ITransferRefunds refunds, ITabRepository tabs, IAuditLog audit, TimeProvider clock)
 {
     private static readonly Error StillOpen = Error.Conflict("order_open", "This order is still open, so the shop needs the details. Finish or cancel it first.");
 
@@ -55,6 +56,11 @@ internal sealed class ContactRemover(OnlineDesk desk, IOnlineOrderRepository onl
         }
 
         order.Value.ForgetReasons();
+        if (order.Value.TabId is { } tabId)
+        {
+            (await tabs.LockAsync(tabId, ct))?.ForgetName();
+        }
+
         await refunds.ForgetCustomerAsync(orderId, ct);
         audit.Record(new AuditEvent("contact.removed", "Order", orderId.ToString(), $"Removed the personal details of order {order.Value.Number}"));
         return orderId;

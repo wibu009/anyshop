@@ -33,6 +33,12 @@ public static class OrderSettings
     public static readonly NumberSetting OfflineHours = new("offline-hours", Selling, "Hours to sell without a connection",
         "How long a till may use its saved price list. Only tills that the owner has allowed can do it.", 24, 1, 168);
 
+    public static readonly YesNoSetting UsesTabs = new("uses-tabs", Selling, "Tables pay at the end",
+        "For a café: the counter writes down what a table orders, and the guests pay when they leave.", false);
+
+    public static readonly TextSetting Tables = new("tables", Selling, "Tables",
+        "Their names with commas between them, such as 1, 2, 3, Terrace. Somebody can always type another name.", "", 1000);
+
     internal static readonly IReadOnlyList<SettingDefinition> All =
-        [OfflineHours, PricesIncludeTax, MaxDiscountPercent, DiscountReasonRequired, ReturnDays, ReceiptHeader, ReceiptFooter, ReceiptPaper];
+        [OfflineHours, PricesIncludeTax, MaxDiscountPercent, DiscountReasonRequired, ReturnDays, ReceiptHeader, ReceiptFooter, ReceiptPaper, UsesTabs, Tables];
 }

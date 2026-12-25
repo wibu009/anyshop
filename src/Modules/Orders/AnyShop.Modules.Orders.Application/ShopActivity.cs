@@ -2,6 +2,7 @@ using AnyShop.Common.Application.Data;
 using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Orders.Domain.Orders;
 using AnyShop.Modules.Orders.Domain.Rules;
+using AnyShop.Modules.Orders.Domain.Tabs;
 using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Orders.Application;
@@ -32,11 +33,20 @@ internal sealed class ShopActivity(IReadDb db, TimeProvider clock) : IShopActivi
         var orders = db.Query<Order>().Where(o => o.Actor.Id == actorId && o.CreatedAt >= since && o.Status != OrderStatus.Cancelled);
         var sold = await orders.GroupBy(_ => 1).Select(g => new { Count = g.Count(), Amount = g.Sum(o => o.Total) }).SingleOrDefaultAsync(ct);
         var given = (await GetDiscountsAsync(orders, ct)).SingleOrDefault();
-        return [new AccountFigure("Sales", sold?.Count ?? 0, sold?.Amount ?? 0), new AccountFigure("Discounts by hand", given?.Count ?? 0, given?.Amount ?? 0)];
+        var taken = await db.Query<TabRemoval>().Where(r => r.Actor.Id == actorId && r.CreatedAt >= since).Select(r => r.Amount).ToListAsync(ct);
+        return [new AccountFigure("Sales", sold?.Count ?? 0, sold?.Amount ?? 0), new AccountFigure("Discounts by hand", given?.Count ?? 0, given?.Amount ?? 0),
+            new AccountFigure("Taken off tabs", taken.Count, taken.Sum())];
     }
 
-    public Task<IReadOnlyList<GivenAway>> GetGivenAwayAsync(DateTimeOffset since, CancellationToken ct) =>
-        GetDiscountsAsync(db.Query<Order>().Where(o => o.CreatedAt >= since && o.Status != OrderStatus.Cancelled), ct);
+    public async Task<IReadOnlyList<GivenAway>> GetGivenAwayAsync(DateTimeOffset since, CancellationToken ct)
+    {
+        var removals = await db.Query<TabRemoval>().Where(r => r.CreatedAt >= since).Select(r => new { r.Actor, r.Amount }).ToListAsync(ct);
+        return
+        [
+            .. await GetDiscountsAsync(db.Query<Order>().Where(o => o.CreatedAt >= since && o.Status != OrderStatus.Cancelled), ct),
+            .. removals.GroupBy(r => r.Actor).Select(g => new GivenAway("took things off tabs", g.Key, g.Count(), g.Sum(r => r.Amount))),
+        ];
+    }
 
     /// <summary>Only what somebody decided, with or without a reason. What a rule of the shop gives is the same for everybody.</summary>
     private async Task<IReadOnlyList<GivenAway>> GetDiscountsAsync(IQueryable<Order> orders, CancellationToken ct)
