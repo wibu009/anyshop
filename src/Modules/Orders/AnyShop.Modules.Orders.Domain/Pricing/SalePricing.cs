@@ -13,8 +13,9 @@ public static class SalePricing
     /// <summary>Before anything else calculates with these prices.</summary>
     public static bool IsTooLarge(IReadOnlyList<PricedItem> items) => items.Sum(i => i.UnitPrice * i.Quantity) > MaxTotal;
 
+    /// <param name="points">What the points of the customer take off (rule 7.10).</param>
     public static Result<IReadOnlyList<OrderLine>> Price(
-        IReadOnlyList<PricedItem> items, Discount? orderDiscount, PricingRules rules, Currency currency)
+        IReadOnlyList<PricedItem> items, Discount? orderDiscount, PricingRules rules, Currency currency, decimal points = 0)
     {
         var full = items.Select(i => currency.Round(i.UnitPrice * i.Quantity)).ToList();
         if (full.Sum() > MaxTotal)
@@ -53,6 +54,13 @@ public static class SalePricing
             return PricingErrors.DiscountOverLimit(rules.MaxDiscountPercent);
         }
 
+        // Points are the customer's own, so they do not count for what the cashier may give. They pay for goods, never more.
+        if (discount + points > subtotal)
+        {
+            return PricingErrors.TooManyPoints(subtotal - discount);
+        }
+
+        discount += points;
         var lines = new List<OrderLine>();
         var before = 0m;
         for (var i = 0; i < items.Count; i++)

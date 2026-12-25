@@ -21,4 +21,8 @@ public interface ICustomerRepository
     Task<CustomerPayment?> FindPaymentAsync(Guid id, CancellationToken ct);
     void Add(Customer customer);
     void Add(CustomerPayment payment);
+    void Add(PointMove move);
+
+    /// <summary>What people typed about this customer. The points stay (rule 10.7).</summary>
+    Task ForgetReasonsAsync(Guid customerId, CancellationToken ct);
 }

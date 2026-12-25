@@ -22,6 +22,7 @@ import { useLoad } from '../../../shared/hooks/use-load'
 import { useSafeSubmit } from '../../../shared/hooks/use-safe-submit'
 import type { Discount } from '../../../shared/lib/discount'
 import { formatMoney } from '../../../shared/lib/format'
+import { addSigned } from '../../../shared/lib/amounts'
 import { CodeField } from '../../../shared/ui/code-field'
 import { ErrorBox } from '../../../shared/ui/error-box'
 import { UnansweredNotice } from '../../../shared/ui/unanswered-notice'
@@ -40,6 +41,7 @@ interface SellBody extends PaymentPart {
   paidLater?: string
   code?: string
   tabId?: string
+  points?: number
 }
 
 interface RoundBody {
@@ -101,13 +103,15 @@ export function SellPage() {
     return read && { ...read, ...(lines.length > 0 && { tabId: tab?.id }) }
   }, [cart, ordered, tab?.id])
 
+  // What a table orders is paid later, and then the guests decide.
+  const usedPoints = isAdding ? 0 : (buyer?.points ?? 0)
   // The server calculates the total. A refused sale asks again, because a price may have changed.
   useEffect(() => {
     let current = true
     setQuote(undefined)
     setQuoteError(undefined)
     if (content && locationId) {
-      api.post<Quote>('/counter-sales/quote', { locationId, ...content, ...(code && { code, customerId: buyer?.id }) }).then(
+      api.post<Quote>('/counter-sales/quote', { locationId, ...content, ...(buyer && { customerId: buyer.id }), ...(code && { code }), ...(usedPoints > 0 && { points: usedPoints }) }).then(
         (q) => current && setQuote(q),
         (e: unknown) => current && setQuoteError(e),
       )
@@ -115,7 +119,7 @@ export function SellPage() {
     return () => {
       current = false
     }
-  }, [content, locationId, sale.error, code, code && buyer?.id])
+  }, [content, locationId, sale.error, code, buyer?.id, usedPoints])
 
   const changeCart = (update: (cart: Cart) => Cart) => {
     setSold(undefined)
@@ -181,7 +185,7 @@ export function SellPage() {
               ...payment.body,
               ...(confirmed.length > 0 && { confirmedRules: confirmed }),
               ...(code && { code }),
-              ...(buyer && { customerId: buyer.id, ...(buyer.later.trim() && { paidLater: buyer.later.trim() }) }),
+              ...(buyer && { customerId: buyer.id, ...(usedPoints > 0 && { points: usedPoints }), ...(buyer.later.trim() && { paidLater: buyer.later.trim() }) }),
             },
             done,
           )
@@ -219,11 +223,12 @@ export function SellPage() {
             payment={payment}
             refusal={sale.error}
             code={<CodeField code={code} onChange={setCode} problem={quote?.codeProblem} name={quote?.rules.find((r) => r.code)?.name} />}
-            buyer={<BuyerPicker buyer={buyer} onChange={setBuyer} total={quote?.total} currency={quote?.currency} refusal={sale.error} />}
+            buyer={<BuyerPicker buyer={buyer} onChange={setBuyer} total={quote?.total} payable={quote && addSigned([quote.subtotal, `-${quote.discount}`, quote.pointsDiscount ?? '0'])} currency={quote?.currency} refusal={sale.error} />}
             isPaidLater={due === '0' && quote?.total !== '0'}
             isReady={Boolean(quote && locationId && !quote.codeProblem) && !isScanning}
             done={sold && <SoldNotice order={sold} />}
             tab={tab ? <TabLines key={tab.id} tab={tab} paying={paying} onPaying={setPaying} isAdding={isAdding} onChanged={() => void tabs.reload()} onMoved={(name) => void tabs.reload().then(() => setTable(name))} /> : table !== undefined && !sold && cart.lines.length === 0 ? <p className="muted">{t('Tap what {table} orders.', { table })}</p> : undefined}
+            earns={isAdding ? undefined : quote?.earnsPoints}
             payingTable={tab && !isAdding ? tab.name : undefined}
             writeDown={isAdding ? (
               <button

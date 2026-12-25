@@ -10,5 +10,6 @@ internal sealed class QuoteSaleQueryValidator(Currency currency) : IValidator<Qu
     {
         SaleContent.Validate(query.Lines, query.Discount, discountReason: null, currency, checks);
         CouponAsk.Check(checks, query.Code);
+        SaleContent.CheckPoints(checks, query.Points);
     }
 }

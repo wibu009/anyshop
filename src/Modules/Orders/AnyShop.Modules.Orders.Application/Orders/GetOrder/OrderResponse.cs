@@ -24,7 +24,12 @@ public sealed record OrderResponse(
     IReadOnlyList<OrderLineResponse> Lines, IReadOnlyList<PaymentResponse> Payments,
     IReadOnlyList<RefundResponse> Refunds, IReadOnlyList<ReturnResponse> Returns,
     OnlineOrderResponse? Online, OfflineOrigin? Offline, IReadOnlyList<RuleResponse> Rules,
-    decimal Owed, IReadOnlyList<RefundRequestResponse> RefundRequests, OrderCustomer? Customer, decimal Due, string? Table);
+    decimal Owed, IReadOnlyList<RefundRequestResponse> RefundRequests, OrderCustomer? Customer, decimal Due, string? Table, OrderPoints? Points);
+
+/// <param name="Spent">What the customer used, and what it took off the price.</param>
+/// <param name="Earned">What they got for it, without what went away with returned goods.</param>
+/// <param name="Balance">What they have now.</param>
+public sealed record OrderPoints(long Spent, decimal Discount, long Earned, long Balance);
 
 public sealed record OrderCustomer(Guid Id, string Name);
 

@@ -6,7 +6,7 @@ export const permissionNames: Record<string, string> = {
   MakeOrders: t('See what has to be made, and mark it as made. For people who do not sell'),
   TakeTransfers: t('Take bank transfers at the counter, after looking at the bank account'),
   SellOnCredit: t('Let customers take goods and pay later, up to the limit of each customer'),
-  ManageCustomers: t('Change customers, see everything they bought, and decide how much they may owe'),
+  ManageCustomers: t('Change customers, see everything they bought, correct their points, and decide how much they may owe'),
   TakeReturns: t('Take goods back and exchange them'),
   AllowLateReturns: t('Make an exception for late returns'),
   ManageCash: t('Open and close cash shifts, add and remove cash'),

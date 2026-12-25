@@ -2730,6 +2730,77 @@ namespace AnyShop.Api.Migrations
                     b.ToTable("customer_payments", (string)null);
                 });
 
+            modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Customers.PointMove", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid?>("OrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_id");
+
+                    b.Property<long>("Points")
+                        .HasColumnType("bigint")
+                        .HasColumnName("points");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid?>("ReturnId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("return_id");
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Actor", "AnyShop.Modules.Orders.Domain.Customers.PointMove.Actor#Actor", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<Guid>("Id")
+                                .HasColumnType("uuid")
+                                .HasColumnName("actor_id");
+
+                            b1.Property<Guid?>("OnBehalfOfId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("actor_on_behalf_of_id");
+
+                            b1.Property<string>("Type")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("actor_type");
+                        });
+
+                    b.HasKey("Id")
+                        .HasName("pk_point_moves");
+
+                    b.HasIndex("CustomerId")
+                        .HasDatabaseName("ix_point_moves_customer_id");
+
+                    b.HasIndex("OrderId")
+                        .HasDatabaseName("ix_point_moves_order_id");
+
+                    b.HasIndex("ReturnId")
+                        .HasDatabaseName("ix_point_moves_return_id");
+
+                    b.ToTable("point_moves", (string)null);
+                });
+
             modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Making.MadeTicket", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3583,6 +3654,15 @@ namespace AnyShop.Api.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("payment_status");
+
+                    b.Property<decimal>("PointsDiscount")
+                        .HasPrecision(28, 4)
+                        .HasColumnType("numeric(28,4)")
+                        .HasColumnName("points_discount");
+
+                    b.Property<long>("PointsSpent")
+                        .HasColumnType("bigint")
+                        .HasColumnName("points_spent");
 
                     b.Property<bool>("PricesIncludeTax")
                         .HasColumnType("boolean")
@@ -5800,6 +5880,28 @@ namespace AnyShop.Api.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_customer_payments_customers_customer_id");
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Customers.PointMove", b =>
+                {
+                    b.HasOne("AnyShop.Modules.Orders.Domain.Customers.Customer", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_point_moves_customers_customer_id");
+
+                    b.HasOne("AnyShop.Modules.Orders.Domain.Orders.Order", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_point_moves_order_order_id");
+
+                    b.HasOne("AnyShop.Modules.Orders.Domain.Returns.Return", null)
+                        .WithMany()
+                        .HasForeignKey("ReturnId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_point_moves_return_return_id");
                 });
 
             modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Offline.OfflineSale", b =>

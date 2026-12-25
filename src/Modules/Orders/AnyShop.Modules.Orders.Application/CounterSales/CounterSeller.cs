@@ -4,6 +4,7 @@ using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Data;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
+using AnyShop.Modules.Orders.Application.Customers;
 using AnyShop.Modules.Catalog.Contracts;
 using AnyShop.Modules.Configuration.Contracts;
 using AnyShop.Modules.Inventory.Contracts;
@@ -19,7 +20,7 @@ namespace AnyShop.Modules.Orders.Application.CounterSales;
 
 /// <summary>The steps that a quote, a sale and an exchange have in common.</summary>
 internal sealed class CounterSeller(
-    IOrderRepository orders, ICatalog catalog, IInventory inventory, ShopRules rules, ISettings settings, ICurrentAccess access, IReadDb db, IUnitOfWork unitOfWork, ICurrentActor currentActor,
+    IOrderRepository orders, PointsDesk points, ICatalog catalog, IInventory inventory, ShopRules rules, ISettings settings, ICurrentAccess access, IReadDb db, IUnitOfWork unitOfWork, ICurrentActor currentActor,
     Currency currency, TimeProvider clock)
 {
     /// <summary>Prices the sale. For a real sale, the variants must be locked.</summary>
@@ -70,10 +71,16 @@ internal sealed class CounterSeller(
             outcome = outcome.WithoutQuestions();
         }
 
+        var worth = await points.GetWorthAsync(sale.CustomerId, sale.Points, ct);
+        if (!worth.IsSuccess)
+        {
+            return worth.Error;
+        }
+
         var lines = SalePricing.Price(ruled, sale.Discount, new PricingRules(
             await settings.GetAsync(OrderSettings.PricesIncludeTax, ct),
-            Math.Min(await settings.GetAsync(OrderSettings.MaxDiscountPercent, ct), access.Get().MaxDiscountPercent)), currency);
-        return lines.IsSuccess ? new PricedSale(lines.Value, outcome) : lines.Error;
+            Math.Min(await settings.GetAsync(OrderSettings.MaxDiscountPercent, ct), access.Get().MaxDiscountPercent)), currency, worth.Value);
+        return lines.IsSuccess ? new PricedSale(lines.Value, outcome) { PointsDiscount = worth.Value } : lines.Error;
     }
 
     /// <summary>Makes the order of a sale. Nothing is saved yet, so the caller can still compare the total.</summary>
@@ -106,6 +113,7 @@ internal sealed class CounterSeller(
         var order = Order.SellAtCounter(id, await orders.NextNumberAsync("C", ct), locationId, currency, lines.Value.Lines, terms,
             sale.HasDiscount ? sale.DiscountReason : null, exchangeReturnId, currentActor.Get(), fingerprint, now);
         order.Remember(lines.Value.Rules.Applied);
+        order.PayWithPoints(sale.Points, lines.Value.PointsDiscount);
         return order;
     }
 
@@ -141,6 +149,9 @@ internal sealed class CounterSeller(
 /// <param name="Rules">What the rules of the shop did to the lines, and what they ask for.</param>
 internal sealed record PricedSale(IReadOnlyList<OrderLine> Lines, RuleOutcome Rules)
 {
+    /// <summary>The part of the discount that points paid.</summary>
+    public decimal PointsDiscount { get; init; }
+
     /// <summary>The same sale without the code of the customer, to see whether it is worth anything.</summary>
     public PricedSale? WithoutCode { get; init; }
 

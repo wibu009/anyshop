@@ -29,5 +29,10 @@ internal sealed class CustomerRepository(AnyShopDbContext db) : ICustomerReposit
 
     public void Add(Customer customer) => db.Add(customer);
 
+    public void Add(PointMove move) => db.Add(move);
+
+    public Task ForgetReasonsAsync(Guid customerId, CancellationToken ct) =>
+        db.Set<PointMove>().Where(m => m.CustomerId == customerId && m.Reason != null).ExecuteUpdateAsync(update => update.SetProperty(m => m.Reason, (string?)null), ct);
+
     public void Add(CustomerPayment payment) => db.Add(payment);
 }

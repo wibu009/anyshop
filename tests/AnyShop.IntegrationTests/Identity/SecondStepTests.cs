@@ -37,7 +37,7 @@ public sealed class SecondStepTests : IAsyncLifetime
         Assert.Equal("code_needed", (await SignInAsync(staff, null)).Reply.ErrorCode);
         Assert.Contains("\"code\"", (await SignInAsync(staff, "000000")).Reply.Body);
         // The code that finished the setup was seen on two screens already.
-        Assert.Contains("already used", (await SignInAsync(staff, app.Code())).Reply.Body);
+        Assert.Contains("already used", (await SignInAsync(staff, app.LastCode)).Reply.Body);
 
         _shop.Factory.Clock.Skip(TimeSpan.FromSeconds(60));
         var code = app.Code();

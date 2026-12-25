@@ -39,6 +39,12 @@ public static class OrderSettings
     public static readonly TextSetting Tables = new("tables", Selling, "Tables",
         "Their names with commas between them, such as 1, 2, 3, Terrace. Somebody can always type another name.", "", 1000);
 
+    public static readonly NumberSetting AmountForPoint = new("points-amount", Selling, "Amount for one point",
+        "A customer whom the shop knows earns one point for every amount like this that they pay at the counter. 0 turns points off.", 0, 0, 1_000_000_000);
+
+    public static readonly NumberSetting PointWorth = new("point-worth", Selling, "What one point is worth",
+        "So much cheaper is a sale for every point that the customer uses. 0 means that nobody can use points yet.", 0, 0, 1_000_000_000);
+
     internal static readonly IReadOnlyList<SettingDefinition> All =
-        [OfflineHours, PricesIncludeTax, MaxDiscountPercent, DiscountReasonRequired, ReturnDays, ReceiptHeader, ReceiptFooter, ReceiptPaper, UsesTabs, Tables];
+        [OfflineHours, PricesIncludeTax, MaxDiscountPercent, DiscountReasonRequired, ReturnDays, ReceiptHeader, ReceiptFooter, ReceiptPaper, UsesTabs, Tables, AmountForPoint, PointWorth];
 }

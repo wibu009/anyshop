@@ -4,6 +4,7 @@ using AnyShop.Common.Application.Data;
 using AnyShop.Common.Application.Idempotency;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
+using AnyShop.Modules.Orders.Application.Customers;
 using AnyShop.Modules.Catalog.Contracts;
 using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Inventory.Contracts;
@@ -17,7 +18,7 @@ namespace AnyShop.Modules.Orders.Application.Returns;
 
 /// <summary>The steps that a return and an exchange have in common.</summary>
 internal sealed class ReturnDesk(
-    IReturnRepository returns, IOfflineRepository offline, ICatalog catalog, IInventory inventory, IPayments payments, IAuditLog audit, ICurrentAccess access,
+    IReturnRepository returns, PointsDesk points, IOfflineRepository offline, ICatalog catalog, IInventory inventory, IPayments payments, IAuditLog audit, ICurrentAccess access,
     IReadDb db, IUnitOfWork unitOfWork, ICurrentActor currentActor, Currency currency,
     TimeProvider clock)
 {
@@ -107,6 +108,7 @@ internal sealed class ReturnDesk(
             return RequestFingerprint.Reused;
         }
 
+        await points.RecordReturnAsync(order, goodsReturn.Id, ct);
         var sold = order.Lines.ToDictionary(l => l.Id);
         var variants = await catalog.LockVariantsAsync(
             [.. goodsReturn.Lines.Select(l => sold[l.OrderLineId].VariantId).Concat(alsoLock).Distinct()], ct);

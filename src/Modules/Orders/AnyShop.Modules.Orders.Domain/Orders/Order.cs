@@ -29,6 +29,12 @@ public sealed class Order
     /// <summary>Who bought it at the counter, if the shop knows. An online order has its contact instead.</summary>
     public Guid? CustomerId { get; private set; }
 
+    /// <summary>The points that this customer used for it (rule 7.10).</summary>
+    public long PointsSpent { get; private set; }
+
+    /// <summary>What they took off the price.</summary>
+    public decimal PointsDiscount { get; private set; }
+
     /// <summary>What the customer still has to pay for goods that are gone already. Only for a known customer at the counter.</summary>
     public decimal Due { get; private set; }
     public PaymentStatus PaymentStatus { get; private set; }
@@ -313,6 +319,9 @@ public sealed class Order
             (Status, Due) = (OrderStatus.Confirmed, paidLater);
         }
     }
+
+    /// <summary>The lines contain the discount already, as a part of the discount on the whole order.</summary>
+    public void PayWithPoints(long points, decimal worth) => (PointsSpent, PointsDiscount) = (points, worth);
 
     /// <summary>Money and goods decide what the shop and the customer owe each other. Goods that come back pay for themselves first.</summary>
     public void UpdateOwed(decimal paid, decimal refunded, decimal returned)

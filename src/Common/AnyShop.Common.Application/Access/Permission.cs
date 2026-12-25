@@ -73,7 +73,7 @@ public enum Permission
     /// <summary>Pay suppliers, and see what the shop owes them.</summary>
     PaySuppliers,
 
-    /// <summary>Change customers, see everything they bought, and decide how much they may owe.</summary>
+    /// <summary>Change customers, see everything they bought, correct their points, and decide how much they may owe.</summary>
     ManageCustomers,
 
     /// <summary>Let a customer take goods and pay later, up to the limit of this customer.</summary>

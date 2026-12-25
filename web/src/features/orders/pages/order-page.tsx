@@ -103,6 +103,18 @@ export function OrderPage({ id }: { id: string }) {
             </dd>
           </>
         )}
+        {order.points && order.points.spent > 0 && (
+          <>
+            <dt>{t('Points used')}</dt>
+            <dd>{t('{points} points for {discount}', { points: formatNumber(String(order.points.spent)), discount: formatMoney(order.points.discount, order.currency) })}</dd>
+          </>
+        )}
+        {order.points && (
+          <>
+            <dt>{t('Points earned')}</dt>
+            <dd>{t('{earned}, and the customer has {balance} now', { earned: formatNumber(String(order.points.earned)), balance: formatNumber(String(order.points.balance)) })}</dd>
+          </>
+        )}
         {order.rules.length > 0 && (
           <>
             <dt>{t('Rules of the shop')}</dt>
