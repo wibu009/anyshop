@@ -255,3 +255,72 @@ test('a table orders twice and pays once', async ({ page, browser }) => {
   await expect(tables).toHaveCount(0)
   await boss.context().close()
 })
+
+test('whoever makes the drinks sees each one once', async ({ page, browser }) => {
+  test.slow()
+  const id = Date.now().toString(36)
+  const [type, tea, table] = [`AI - Bar tea ${id}`, `AI - Oolong ${id}`, `Bar ${id}`]
+  await publishType(browser, type, 'None')
+  const boss = await openAsOwner(browser)
+  const settings = async (value: 'true' | 'false') => {
+    await open(boss, 'Shop settings')
+    await boss.getByLabel(/^Tables pay at the end/).selectOption(value)
+    await boss.getByLabel(/^A list of what to make/).selectOption(value)
+    await boss.getByRole('button', { name: 'Save as draft' }).click()
+    await approveAndPublish(boss)
+  }
+  await settings('true')
+  await signIn(page)
+  await openShift(page)
+  await createDrink(page, type, tea, `ai-o-${id}`)
+
+  // The bar has a screen of its own.
+  const bar = await page.context().newPage()
+  await bar.goto('/admin/')
+  await open(bar, 'To make')
+  await bar.getByLabel('Location').selectOption({ label: sandbox })
+  const [forTable, atCounter] = [bar.getByRole('article', { name: table, exact: true }), bar.getByRole('article', { name: /^C-/ }).filter({ hasText: tea })]
+
+  await open(page, 'Sell')
+  await page.getByLabel('Location').selectOption({ label: sandbox })
+  await page.getByRole('searchbox', { name: 'Find a product to tap' }).fill(tea)
+  const tile = page.getByRole('button', { name: tea }).first()
+  await page.getByLabel('Another table or a name').fill(table)
+  await page.getByLabel('Another table or a name').press('Enter')
+  await tile.click()
+  await tile.click()
+  await page.getByLabel(/^Note for/).fill('Hot')
+  await page.getByRole('button', { name: `Write down for ${table}` }).click()
+
+  await expect(forTable).toContainText(`2 × ${tea}`, { timeout: 15_000 })
+  await expect(forTable).toContainText('“Hot”')
+  await forTable.getByRole('button', { name: 'Made' }).click()
+  await expect(forTable).toHaveCount(0)
+  // A wrong tap comes back.
+  await bar.getByRole('button', { name: `Bring ${table} back` }).click()
+  await expect(forTable).toHaveCount(1)
+  await forTable.getByRole('button', { name: 'Made' }).click()
+  await expect(forTable).toHaveCount(0)
+
+  // The second round is a new slip. The first one does not come again, also not when the guests pay.
+  await tile.click()
+  await page.getByRole('button', { name: `Write down for ${table}` }).click()
+  await expect(forTable).toContainText(`1 × ${tea}`, { timeout: 15_000 })
+  await expect(page.getByText('Total: 105,000 VND')).toBeVisible()
+  await page.getByRole('button', { name: 'Take cash and complete sale' }).click()
+  await expect(page.getByText('105,000 VND in cash.')).toBeVisible()
+  await forTable.getByRole('button', { name: 'Made' }).click()
+  await expect(forTable).toHaveCount(0)
+  await expect(atCounter).toHaveCount(0)
+
+  // Somebody takes one away.
+  await page.getByRole('button', { name: 'Pays at once' }).click()
+  await tile.click()
+  await page.getByRole('button', { name: 'Take cash and complete sale' }).click()
+  await expect(atCounter).toHaveCount(1, { timeout: 15_000 })
+  await atCounter.getByRole('button', { name: 'Made' }).click()
+  await expect(atCounter).toHaveCount(0)
+
+  await settings('false')
+  await boss.context().close()
+})

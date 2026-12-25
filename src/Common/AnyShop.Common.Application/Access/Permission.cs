@@ -78,4 +78,7 @@ public enum Permission
 
     /// <summary>Let a customer take goods and pay later, up to the limit of this customer.</summary>
     SellOnCredit,
+
+    /// <summary>See what has to be made, and mark it as made (rule 5.23). Selling includes it.</summary>
+    MakeOrders,
 }

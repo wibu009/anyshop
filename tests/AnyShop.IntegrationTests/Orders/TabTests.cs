@@ -55,8 +55,8 @@ public sealed class TabTests : IAsyncLifetime
         await OrderAsync(Guid.NewGuid(), "Table 4", Coffee());
 
         await _shop.Owner.ConfirmAsync();
-        Assert.Equal(0, await _shop.CountAsync("tab_lines", $"note IS NOT NULL AND tab_id = '{table}'"));
         Assert.Equal(HttpStatusCode.OK, (await _shop.PostAsync($"/api/online-orders/{id}/remove-contact", new { })).Status);
+        Assert.Equal(0, await _shop.CountAsync("tab_lines", $"note IS NOT NULL AND tab_id = '{table}'"));
         Assert.Equal(("Removed", null), ((await _shop.GetOrderAsync(id)).Table, (await _shop.GetOrderAsync(id)).Lines[0].Note));
         await _shop.CheckBooksAsync();
     }

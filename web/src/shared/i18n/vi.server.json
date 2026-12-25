@@ -1669,6 +1669,10 @@
   "Tables": "Bàn",
   "Their names with commas between them, such as 1, 2, 3, Terrace. Somebody can always type another name.": "Tên các bàn, cách nhau bằng dấu phẩy, ví dụ 1, 2, 3, Sân thượng. Lúc bán vẫn gõ được tên khác.",
   "{0} took things off tabs {1} times in the last 24 hours, {2} together. The shop sells about {3} on an average day. Maybe somebody else uses this account: look at what it did. The page \"Staff\" leads there, and the page \"Security\" for your own account.": "{0} đã bớt món khỏi bàn {1} lần trong 24 giờ qua, tổng cộng {2}. Cửa hàng bán khoảng {3} mỗi ngày. Có thể người khác đang dùng tài khoản này: hãy xem nó đã làm gì. Trang \"Nhân viên\" dẫn đến đó, còn tài khoản của bạn thì ở trang \"Bảo mật\".",
-  "A sale for a table needs something from its tab.": "Đơn của bàn phải có món mà bàn đã gọi.",
-  "A table ordered products of \"{0}\" and has not paid yet. Change the way they are counted after that.": "Có bàn đã gọi sản phẩm thuộc \"{0}\" mà chưa trả tiền. Hãy đổi cách đếm sau khi họ trả."
+  "A table ordered products of \"{0}\" and has not paid yet. Change the way they are counted after that.": "Có bàn đã gọi sản phẩm thuộc \"{0}\" mà chưa trả tiền. Hãy đổi cách đếm sau khi họ trả.",
+  "A list of what to make": "Danh sách món cần pha",
+  "For whoever makes the drinks and dishes: a page shows every order until it is made.": "Dành cho người pha chế và làm bếp: có một trang hiện từng đơn cho đến khi làm xong.",
+  "There is nothing to make for this order.": "Đơn này không có gì cần pha.",
+  "A sale for a table takes what is on its tab, and nothing else.": "Đơn của bàn chỉ gồm những món bàn đã gọi.",
+  "The table of this order has not paid everything yet, so the counter needs its notes. Try again after that.": "Bàn của đơn này chưa trả hết tiền nên quầy còn cần ghi chú. Hãy thử lại sau khi bàn trả xong."
 }

@@ -10,4 +10,4 @@ public sealed record GetShopQuery : IQuery<ShopResponse>;
 /// <summary>What every page needs to show amounts and times the way this shop writes them.</summary>
 /// <param name="TimeZone">The clock of the shop, which can be another one than that of the computer.</param>
 /// <param name="CurrencyDecimals">The decimal places of the smallest unit: 0 for VND, 2 for USD.</param>
-public sealed record ShopResponse(string Name, string Currency, int CurrencyDecimals, string NumberFormat, string CurrencyDisplay, string TimeZone);
+public sealed record ShopResponse(string Name, string Currency, int CurrencyDecimals, string NumberFormat, string CurrencyDisplay, string TimeZone, bool UsesMakingList);

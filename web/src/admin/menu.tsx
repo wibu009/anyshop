@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Sign } from './sign'
 import { can } from '../features/account/user-context'
 import type { User } from '../features/account/types'
+import { usesMakingList } from '../shared/lib/format'
 import { t } from '../shared/i18n/t'
 
 type Entry = [key: string, label: string, isShown: (user: User) => boolean]
@@ -23,6 +24,7 @@ const sections: Section[] = [
     sign: 'counter',
     entries: [
       ['sell', t('Sell'), (u) => can(u, 'Sell')],
+      ['to-make', t('To make'), (u) => usesMakingList() && can(u, 'MakeOrders', 'Sell')],
       ['orders', t('Orders'), (u) => can(u, 'Sell', 'TakeReturns', 'ViewOrders')],
       ['customers', t('Customers'), (u) => can(u, 'ManageCustomers')],
       ['cash', t('Cash shifts'), (u) => can(u, 'ManageCash')],

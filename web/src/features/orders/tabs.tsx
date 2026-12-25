@@ -6,6 +6,7 @@ import { api } from '../../shared/api/client'
 import type { Decimal } from '../../shared/api/types'
 import { useAction } from '../../shared/hooks/use-action'
 import { useLoad } from '../../shared/hooks/use-load'
+import { usePolling } from '../../shared/hooks/use-polling'
 import { addAmounts } from '../../shared/lib/amounts'
 import { formatClock, formatMoney, formatNumber } from '../../shared/lib/format'
 import { ErrorBox } from '../../shared/ui/error-box'
@@ -62,11 +63,7 @@ export function useTabs(locationId: string) {
   }, [reload])
   // Tabs that were open when somebody turned it off can still be paid. A shop that never used it does not ask again.
   const isUsed = isOn || tabs.length > 0
-  useEffect(() => {
-    if (!isUsed) return
-    const timer = setInterval(() => document.visibilityState === 'visible' && void reload(), 15_000)
-    return () => clearInterval(timer)
-  }, [reload, isUsed])
+  usePolling(reload, 15_000, isUsed)
   const names = String((isOn && valueOf('tables')) || '').split(',').map((name) => name.trim()).filter(Boolean)
   return { isOn, isUsed, tabs, names, error, reload, find: (name: string) => tabs.find((tab) => isSame(tab.name, name)) }
 }

@@ -8,6 +8,7 @@
     {"section": "productTypes", "key": "food", "value": {"name": "Food", "trackingMode": "None", "attributes": [{"key": "contains", "name": "Contains", "kind": "Text"}], "options": []}},
     {"section": "productTypes", "key": "packed", "value": {"name": "Packed goods", "trackingMode": "Quantity", "attributes": [{"key": "brand", "name": "Brand", "kind": "Text"}, {"key": "content", "name": "Content", "kind": "Text"}], "options": []}},
     {"section": "settings", "key": "uses-tabs", "value": {"value": true}},
+    {"section": "settings", "key": "uses-making-list", "value": {"value": true}},
     {"section": "settings", "key": "tables", "value": {"value": "Table 1, Table 2, Table 3, Table 4, Table 5, Table 6"}},
     {"section": "settings", "key": "return-days", "value": {"value": 1}},
     {"section": "settings", "key": "receipt-footer", "value": {"value": "Thank you, and see you soon!"}},

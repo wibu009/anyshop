@@ -642,3 +642,20 @@ input.short { width: 6rem; text-align: right; }
 .tab-name h2 { margin: 0; }
 .stepper-value { min-width: 2.2rem; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
 .cart-tools .muted { align-self: center; }
+
+/* What somebody has to make. Read from an arm's length. */
+.making-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 1rem; margin-bottom: 1rem; }
+.tickets { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 1rem; align-items: start; }
+.ticket { display: grid; border: 1px solid var(--line); border-radius: var(--round); background: var(--surface); overflow: hidden; }
+.ticket header { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 0 1rem; padding: .85rem 1rem; border-bottom: 1px solid var(--line); }
+.ticket header small { grid-column: 1 / -1; color: var(--soft); }
+.ticket header h2 { margin: 0; font-size: 1.4rem; overflow-wrap: anywhere; }
+.ticket header span { font-variant-numeric: tabular-nums; }
+.ticket[data-late='true'] header { background: var(--ink); color: var(--surface); }
+.ticket[data-late='true'] header small { color: inherit; opacity: .75; }
+.ticket ul, .ticket-slip ul { margin: 0; padding: 1rem; list-style: none; display: grid; gap: .85rem; font-size: 1.1rem; }
+.ticket-note { font-weight: 600; }
+.ticket footer { display: grid; grid-template-columns: 1fr auto; gap: .5rem; padding: 0 1rem 1rem; }
+.ticket footer button { min-height: 3rem; }
+.ticket-slip { background: #fff; color: #000; }
+.ticket-slip ul { padding: 0; }
