@@ -63,8 +63,8 @@ internal sealed class EnterCountsCommandHandler(ICountRepository counts, ICurren
         }
         else if (line.ExpectedSerials is null)
         {
-            var isNumber = entered.Counted is >= 0 and <= Quantity.Max && (unit == UnitOfMeasure.Piece ? decimal.IsInteger(entered.Counted.Value) : Quantity.IsFine(entered.Counted.Value));
-            checks.That(isNumber, field, unit == UnitOfMeasure.Piece ? "The count must be a whole number, 0 or more." : "The count must be 0 or more, with at most three decimals.");
+            var isNumber = entered.Counted is >= 0 and <= Quantity.Max && (unit == UnitOfMeasure.Piece ? Quantity.IsWhole(entered.Counted.Value) : Quantity.IsFine(entered.Counted.Value));
+            checks.That(isNumber, field, unit == UnitOfMeasure.Piece ? "The count must be a whole number, 0 or more, without dots or commas." : "The count must be 0 or more, with at most three decimals.");
             checks.That(entered.Serials is null, field, "This product has no serial numbers.");
             if (isNumber)
             {

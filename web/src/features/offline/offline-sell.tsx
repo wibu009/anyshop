@@ -94,7 +94,7 @@ function usePriceList({ list, shop }: Remembered, sales: WaitingSale[]) {
     const rule = (lines: OfflineLine[]) => {
       const { discounts, applied } = applyRules(list.rules ?? [], lines.map((l) => {
         const item = details.get(l.variantId)!
-        return { kind: item.kind, product: item.productId, quantity: l.quantity ?? '1', unitPrice: l.unitPrice }
+        return { kind: item.kind, product: item.productId, quantity: l.quantity ?? '1', unitPrice: l.unitPrice, isDivided: isDivided(item.unit) }
       }), momentOf(new Date(), list.dayStartHour ?? 0), shop.currencyDecimals)
       return { rules: applied, lines: lines.map((l, i): OfflineLine => (discounts[i] === '0' ? l : { ...l, ruleDiscount: discounts[i] })) }
     }
@@ -175,7 +175,7 @@ export function OfflineSell({ remembered, onLeave }: { remembered: Remembered; o
           returnableUntil: list.returnEnds.find((end) => soldAt < new Date(end.soldBefore))?.until ?? null,
           lines: quote.lines.map((l, i) => {
             const item = prices.details.get(l.variantId)!
-            return { ...l, id: String(i), productName: item.productName, options: [item.options, describeExtras(item.extras ?? [], sale.lines[i]!.extras)].filter(Boolean).join(', '), note: sale.lines[i]!.note, orderDiscount: '0' }
+            return { ...l, id: String(i), unit: item.unit, productName: item.productName, options: [item.options, describeExtras(item.extras ?? [], sale.lines[i]!.extras)].filter(Boolean).join(', '), note: sale.lines[i]!.note, orderDiscount: '0' }
           }),
           rules: quote.rules,
           payments: [

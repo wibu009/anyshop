@@ -24,6 +24,8 @@ test('apples are weighed, sold with a label, taken back in part and bought in th
   await approveAndPublish(boss)
   await open(boss, 'Shop settings')
   await boss.getByLabel(/^Labels of a scale begin with/).selectOption({ label: '21' })
+  await boss.getByLabel(/^Tables pay at the end/).selectOption('true')
+  await boss.getByLabel(/^Tables(?! pay)/).fill('Fish table')
   await boss.getByRole('button', { name: 'Save as draft' }).click()
   await approveAndPublish(boss)
 
@@ -51,7 +53,21 @@ test('apples are weighed, sold with a label, taken back in part and bought in th
   // A second bag is typed, because it has no label.
   await page.getByRole('searchbox', { name: 'Find a product to tap' }).fill(name)
   await page.getByRole('button', { name }).first().click()
-  await slip.getByLabel(`Quantity of ${name}, 2`).fill('0,1')
+  const typed = slip.getByLabel(`Quantity of ${name}, 2`)
+  await expect(typed).toBeFocused()
+  await page.keyboard.type('0,1', { delay: 120 })
+  // The next bag is scanned while the field still has the focus. A scanner is a very fast keyboard.
+  await page.waitForTimeout(150)
+  await page.keyboard.type(label(sku, 1000))
+  await page.keyboard.press('Enter')
+  await expect(slip.getByLabel(`Quantity of ${name}, 3`)).toHaveValue('1')
+  await expect(typed).toHaveValue('0,1')
+  await expect(typed).not.toBeFocused()
+  await slip.getByRole('button', { name: `Remove ${name}, 3` }).click()
+  // One thousand is not one.
+  await typed.fill('1,000')
+  await expect(page.getByText(/Write numbers without a sign for thousands/)).toBeVisible()
+  await typed.fill('0,1')
   await expect(slip.getByText('20,475').first()).toBeVisible()
   await page.getByRole('button', { name: 'Take cash and complete sale' }).click()
   await page.getByRole('status').getByRole('link', { name: 'Print the receipt' }).click()
@@ -66,10 +82,45 @@ test('apples are weighed, sold with a label, taken back in part and bought in th
   await open(page, 'Stock')
   await expect(page.getByRole('row').filter({ hasText: name }).getByText('2.1 kg').first()).toBeVisible()
 
+  // A table orders by weight and pays for all of it.
+  await open(page, 'Sell')
+  await page.getByLabel('Location').selectOption({ label: sandbox })
+  const tables = page.getByRole('group', { name: 'Tables' })
+  await tables.getByRole('button', { name: 'Fish table' }).click()
+  await scan.fill(label(sku, 400))
+  await scan.press('Enter')
+  await expect(slip.getByLabel(`Quantity of ${name}`)).toHaveValue('0.4')
+  await page.getByRole('button', { name: 'Write down for Fish table' }).click()
+  await expect(tables.getByRole('button', { name: 'Fish table' })).toContainText('18,000')
+  await expect(page.getByRole('list', { name: 'Ordered by Fish table' })).toContainText('0.4 kg')
+  await page.getByRole('button', { name: 'Take cash and complete sale' }).click()
+  await expect(page.getByText('18,000 VND in cash.')).toBeVisible()
+
+  // Goods come back from the way, and a part is missing. Nothing is written off before somebody says so.
+  const locations = (await (await page.request.get('/api/stock-transfers/places')).json()) as { id: string; name: string }[]
+  const here = locations.find((l) => l.name === sandbox)!
+  const sent = await page.request.post('/api/stock-transfers', { data: { id: crypto.randomUUID(), fromId: here.id, toId: locations.find((l) => l.id !== here.id)!.id, lines: [{ variantId: product.variants[0]!.id, quantity: '0.5' }] } })
+  expect(sent.status()).toBe(201)
+  await open(page, 'Move goods')
+  const card = page.getByRole('region').filter({ hasText: name })
+  await card.getByLabel(`How many of ${name} arrived`).fill('0,3')
+  const question = page.waitForEvent('dialog')
+  const back = card.getByRole('button', { name: /back/i }).click()
+  const dialog = await question
+  expect(dialog.message()).toContain('Something is missing')
+  await dialog.accept()
+  await back
+  await expect(page.getByText(`Lost: 0.2 × ${name}`)).toBeVisible()
+
   const visitor = await (await browser.newContext()).newPage()
   await visitor.goto(`/product/${product.slug}`)
   await expect(visitor.getByText('/ kg').first()).toBeVisible()
-  await visitor.getByLabel('Quantity').fill('0,25')
+  const amount = visitor.getByLabel('Quantity in kg')
+  await amount.fill('some')
+  await visitor.getByRole('button', { name: 'Add to cart' }).click()
+  await expect(amount).toHaveValue('some')
+  await expect(visitor.getByText('It is in your cart.')).toBeHidden()
+  await amount.fill('0,25')
   await visitor.getByRole('button', { name: 'Add to cart' }).click()
   await visitor.goto('/cart')
   await expect(visitor.getByText('11,250').first()).toBeVisible()
@@ -78,6 +129,7 @@ test('apples are weighed, sold with a label, taken back in part and bought in th
   // The other checks share this shop.
   await open(boss, 'Shop settings')
   await boss.getByLabel(/^Labels of a scale begin with/).selectOption({ label: 'Off' })
+  await boss.getByLabel(/^Tables pay at the end/).selectOption('false')
   await boss.getByRole('button', { name: 'Save as draft' }).click()
   await approveAndPublish(boss)
   await boss.context().close()

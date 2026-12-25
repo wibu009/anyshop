@@ -79,6 +79,7 @@ public enum ColumnValue
     Account,
     Product,
     Sku,
+    Unit,
     Net,
     TaxRate,
     Tax,
@@ -120,7 +121,7 @@ internal static class PackFile
         [ColumnValue.Net] = [Book.Sales, Book.Purchases, Book.Expenses], [ColumnValue.Gross] = [Book.Sales, Book.Purchases, Book.Expenses], [ColumnValue.Tax] = [Book.Sales, Book.Expenses],
         [ColumnValue.TaxRate] = [Book.Sales, Book.Expenses], [ColumnValue.Cost] = [Book.Sales], [ColumnValue.In] = [Book.Money, Book.Goods], [ColumnValue.Out] = [Book.Money, Book.Goods],
         [ColumnValue.Balance] = [Book.Money, Book.Goods], [ColumnValue.QuantityIn] = [Book.Goods], [ColumnValue.QuantityOut] = [Book.Goods], [ColumnValue.QuantityBalance] = [Book.Goods],
-        [ColumnValue.Product] = [Book.Goods], [ColumnValue.Sku] = [Book.Goods], [ColumnValue.Account] = [Book.Money],
+        [ColumnValue.Product] = [Book.Goods], [ColumnValue.Sku] = [Book.Goods], [ColumnValue.Unit] = [Book.Goods], [ColumnValue.Account] = [Book.Money],
     };
 
     /// <summary>Null, with the reasons, if something is wrong.</summary>

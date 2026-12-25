@@ -1,4 +1,4 @@
-import { formatQuantity, readQuantity, roundQuantity } from '../../../shared/lib/units'
+import { formatQuantity, readQuantity, roundQuantity, writeQuantity } from '../../../shared/lib/units'
 import { useState } from 'react'
 import { LocationSelect } from '../location-select'
 import type { Location, Piece, StockLevel, Transfer } from '../types'
@@ -9,7 +9,7 @@ import { useAction } from '../../../shared/hooks/use-action'
 import { useLoad } from '../../../shared/hooks/use-load'
 import { usePages } from '../../../shared/hooks/use-pages'
 import { useSafeSubmit } from '../../../shared/hooks/use-safe-submit'
-import { formatNumber, formatTime } from '../../../shared/lib/format'
+import { formatTime } from '../../../shared/lib/format'
 import { ActorName } from '../../../shared/ui/actor-name'
 import { ErrorBox } from '../../../shared/ui/error-box'
 import { Field, fieldError } from '../../../shared/ui/field'
@@ -162,9 +162,10 @@ function SendForm({ onSent }: { onSent: () => void }) {
 }
 
 function TransferCard({ transfer, onChanged }: { transfer: Transfer; onChanged: () => void }) {
-  const [arrived, setArrived] = useState(() => Object.fromEntries(transfer.lines.map((l) => [l.id, l.quantity])))
+  const [arrived, setArrived] = useState(() => Object.fromEntries(transfer.lines.map((l) => [l.id, writeQuantity(l.quantity)])))
   const { busy, error, run } = useAction()
-  const isShort = transfer.lines.some((l) => Number(arrived[l.id] || '0') < Number(l.quantity))
+  // What is no number is asked as well. The server refuses it then.
+  const isShort = transfer.lines.some((l) => !(Number(readQuantity(arrived[l.id] || '0')) >= Number(l.quantity)))
   const receive = (cameBack: boolean) => {
     if (isShort && !confirm(t('Something is missing. It is written off as lost. Go on?'))) return
     void run(async () => {
@@ -248,7 +249,7 @@ function Finished() {
                   <td>{x.lines.map((l) => (l.serial ? `${l.name}, ${l.serial}` : `${formatQuantity(l.quantity)} × ${l.name}`)).join('; ')}</td>
                   <td>
                     {x.cameBack ? t('Came back#goods') : t('Arrived')}
-                    {lost.length > 0 && <div className="muted">{t('Lost: {goods}', { goods: lost.map((l) => `${formatNumber(String(Number(l.quantity) - Number(l.arrived ?? '0')))} × ${l.name}`).join('; ') })}</div>}
+                    {lost.length > 0 && <div className="muted">{t('Lost: {goods}', { goods: lost.map((l) => `${formatQuantity(String(roundQuantity(Number(l.quantity) - Number(l.arrived ?? '0'))))} × ${l.name}`).join('; ') })}</div>}
                   </td>
                 </tr>
               )

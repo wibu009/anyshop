@@ -8,7 +8,7 @@ import { inTransitId, type Location, type StockLevel } from '../types'
 import { api } from '../../../shared/api/client'
 import { useAction } from '../../../shared/hooks/use-action'
 import { useLoad } from '../../../shared/hooks/use-load'
-import { formatMoney, formatNumber, shopCurrency } from '../../../shared/lib/format'
+import { formatMoney, shopCurrency } from '../../../shared/lib/format'
 import { ErrorBox } from '../../../shared/ui/error-box'
 import { Field } from '../../../shared/ui/field'
 import { MoneyInput } from '../../../shared/ui/money-input'
@@ -138,7 +138,7 @@ export function StockPage() {
                   return (
                     <td key={l.id} className="number">
                       {item.hasStock ? formatQuantity(level?.onHand ?? '0', item.unit) : <span className="muted">{t('Made to order')}</span>}
-                      {level && level.reserved !== '0' && <div className="muted">{t('{reserved} reserved', { reserved: formatNumber(level.reserved) })}</div>}
+                      {level && level.reserved !== '0' && <div className="muted">{t('{reserved} reserved', { reserved: formatQuantity(level.reserved, item.unit) })}</div>}
                     </td>
                   )
                 })}

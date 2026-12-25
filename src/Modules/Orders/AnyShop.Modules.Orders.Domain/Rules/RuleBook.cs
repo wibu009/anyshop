@@ -5,7 +5,11 @@ using AnyShop.Modules.Orders.Domain.Pricing;
 namespace AnyShop.Modules.Orders.Domain.Rules;
 
 /// <summary>What a rule may know about a line of a sale.</summary>
-public sealed record RuleLine(string Kind, Guid ProductId, decimal Quantity, decimal UnitPrice);
+/// <param name="IsDivided">It is sold by weight, length or volume. Then the whole line counts as one piece, and nobody gets it for free (rule 2.8).</param>
+public sealed record RuleLine(string Kind, Guid ProductId, decimal Quantity, decimal UnitPrice, bool IsDivided = false)
+{
+    public decimal Pieces => IsDivided ? 1 : Quantity;
+}
 
 /// <summary>When and where a sale happens, on the clock and in the calendar of the shop.</summary>
 /// <param name="Day">The business day (rule 10.5).</param>
@@ -98,7 +102,7 @@ public static class RuleBook
         var value = condition.What switch
         {
             RuleFact.Amount => those.Sum(l => full[l.Index]),
-            RuleFact.Pieces => those.Sum(l => l.Item.Quantity),
+            RuleFact.Pieces => those.Sum(l => l.Item.Pieces),
             _ => those.Select(l => l.Item.ProductId).Distinct().Count(),
         };
         return value >= (condition.AtLeast ?? 0) && value <= (condition.AtMost ?? decimal.MaxValue);
@@ -122,6 +126,7 @@ public static class RuleBook
                 Spread(effect.Amount!.Value);
                 break;
             case RuleAction.CheapestFree:
+                those = those.FindAll(l => !l.Item.IsDivided);
                 // Every so many pieces, whatever their prices are, so the order of the scans does not matter.
                 var free = Math.Floor(those.Sum(l => l.Item.Quantity) / effect.Every!.Value);
                 var saved = 0m;

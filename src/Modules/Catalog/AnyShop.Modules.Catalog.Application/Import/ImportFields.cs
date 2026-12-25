@@ -63,7 +63,7 @@ public static class ImportFields
             var parts = plain.Split(thousands);
             var last = parts[^1].Split(point);
             // One group is only clear if the currency has no decimals: 1.234 could be a price with three of them.
-            if (parts.Length > 1 && parts[0].Length is >= 1 and <= 3 && parts[1..^1].All(p => p.Length == 3) && last[0].Length == 3 && last.Length <= 2 && (parts.Length > 2 || last.Length == 2 || currency.Decimals == 0))
+            if (parts.Length > 1 && parts[0].Length is >= 1 and <= 3 && parts[0][0] != '0' && parts[1..^1].All(p => p.Length == 3) && last[0].Length == 3 && last.Length <= 2 && (parts.Length > 2 || last.Length == 2 || currency.Decimals == 0))
             {
                 plain = $"{string.Concat(parts[..^1])}{last[0]}{(last.Length == 2 ? $".{last[1]}" : "")}";
                 break;
@@ -71,6 +71,16 @@ public static class ImportFields
         }
 
         return decimal.TryParse(plain, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var number) ? number : null;
+    }
+
+    /// <summary>A weight, a length or a volume. The currency says nothing about them, and 1.500 can be both.</summary>
+    /// <returns>Null if nobody can tell what it means.</returns>
+    internal static decimal? ReadDivided(string text, Currency currency)
+    {
+        var parts = text.Replace(" ", "", StringComparison.Ordinal).Split('.', ',');
+        return parts.Length != 2 ? ReadNumber(text, currency)
+            : parts[1].Length == 3 && !parts[0].StartsWith('0') ? null
+            : decimal.TryParse(string.Join('.', parts), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var number) ? number : null;
     }
 
     internal static bool? ReadYesNo(string text) => text.ToUpperInvariant() switch

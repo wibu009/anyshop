@@ -36,10 +36,12 @@ export const shopName = () => shop.name || 'AnyShop'
 export const shopTimeZone = () => shop.timeZone
 export const shopCurrency = () => shop.currency
 export const currencyDecimals = () => shop.currencyDecimals
+/** Between thousands, and before the decimals. */
+export const shopSigns = () => separators[shop.numberFormat] ?? [',', '.']
 
 /** Formats a decimal string without turning it into a floating point number. */
 export function formatNumber(value: string, maximumFractionDigits = 2, minimumFractionDigits = 0) {
-  const [thousands, decimal] = separators[shop.numberFormat] ?? [',', '.']
+  const [thousands, decimal] = shopSigns()
   return new Intl.NumberFormat('en', { maximumFractionDigits, minimumFractionDigits })
     .formatToParts(value as Intl.StringNumericLiteral)
     .map((part) => (part.type === 'group' ? thousands : part.type === 'decimal' ? decimal : part.value))

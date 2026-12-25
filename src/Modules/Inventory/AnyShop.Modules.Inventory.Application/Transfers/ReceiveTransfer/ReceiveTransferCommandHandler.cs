@@ -59,7 +59,7 @@ internal sealed class ReceiveTransferCommandHandler(
             return variants.Error;
         }
 
-        if (transfer.Lines.Select(l => variants.Value[l.VariantId].CheckQuantity(arrived.GetValueOrDefault(l.Id, l.Quantity))).FirstOrDefault(p => p is not null) is { } divided)
+        if (transfer.Lines.Where(l => arrived.ContainsKey(l.Id)).Select(l => variants.Value[l.VariantId].CheckQuantity(arrived[l.Id])).FirstOrDefault(p => p is not null) is { } divided)
         {
             return divided;
         }

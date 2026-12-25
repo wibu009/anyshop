@@ -49,7 +49,7 @@ internal sealed class GoodsBook(IReadDb db, ICatalog catalog, Currency currency)
                 })
                 {
                     SourceId = m.Reason == MovementReason.Sale ? m.SourceId : null, ReturnId = m.Reason == MovementReason.Return ? m.SourceId : null, Partner = m.Reason == MovementReason.Receipt ? Supplier(known.GetValueOrDefault(m.SourceId)?.SupplierId) : m.Reason == MovementReason.SupplierReturn ? Supplier(returnedTo.GetValueOrDefault(m.SourceId)) : null,
-                    VariantId = m.VariantId, Product = variant.Label, Sku = variant.Sku, In = isIn ? value : 0, Out = isIn ? 0 : value, QuantityIn = isIn ? quantity : 0, QuantityOut = isIn ? 0 : quantity,
+                    VariantId = m.VariantId, Product = variant.Label, Sku = variant.Sku, Unit = variant.Unit, In = isIn ? value : 0, Out = isIn ? 0 : value, QuantityIn = isIn ? quantity : 0, QuantityOut = isIn ? 0 : quantity,
                 };
             }),
         ];
@@ -65,7 +65,7 @@ internal sealed class GoodsBook(IReadDb db, ICatalog catalog, Currency currency)
         var variants = await LoadAsync([.. levels.Select(l => l.Key)], ct);
         return levels.ConvertAll(l => new BookLine(Book.Goods, before, "", "Opening", "Opening balance")
         {
-            VariantId = l.Key, Product = variants[l.Key].Label, Sku = variants[l.Key].Sku, In = l.Value, QuantityIn = l.Quantity,
+            VariantId = l.Key, Product = variants[l.Key].Label, Sku = variants[l.Key].Sku, Unit = variants[l.Key].Unit, In = l.Value, QuantityIn = l.Quantity,
         });
     }
 

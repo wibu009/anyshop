@@ -1001,10 +1001,10 @@
   "piece": "món",
   "Pieces": "Số lượng",
   "pieces": "số cái",
-  "Pieces in": "Số lượng vào",
-  "Pieces left": "Số lượng còn",
+  "Quantity in": "Số lượng vào",
+  "Quantity left": "Số lượng còn",
   "Pieces of {sku}": "Các cái của {sku}",
-  "Pieces out": "Số lượng ra",
+  "Quantity out": "Số lượng ra",
   "Pine": "Xanh thông",
   "Planned": "Sắp tới",
   "Play: {title}": "Phát: {title}",
@@ -2407,5 +2407,13 @@
   "The kilogram, such as fruit": "Kg, ví dụ trái cây",
   "The meter, such as fabric": "Mét, ví dụ vải",
   "The liter, such as oil": "Lít, ví dụ dầu ăn",
-  "A quantity has at most three decimals and is more than 0.": "Số lượng có tối đa ba số lẻ và phải lớn hơn 0."
+  "A quantity has at most three decimals and is more than 0.": "Số lượng có tối đa ba số lẻ và phải lớn hơn 0.",
+  "Unit": "Đơn vị",
+  "Do not pay {name} now": "Không trả tiền {name} bây giờ",
+  "Pay {name} now": "Trả tiền {name} bây giờ",
+  "Take {name} off": "Bỏ {name}",
+  "Take all of it off": "Bỏ hết",
+  "Amount for one, in {unit}": "Lượng cho một phần, tính bằng {unit}",
+  "Quantity in {unit}": "Số lượng ({unit})",
+  "Write a number, such as {example}.": "Hãy viết một con số, ví dụ {example}."
 }

@@ -288,7 +288,7 @@ function Stock({ query }: { query: string }) {
                       <div className="muted">{p.sku}</div>
                     </td>
                     <td className="number">{formatQuantity(p.onHand)}</td>
-                    <td className="number">{formatNumber(p.reserved)}</td>
+                    <td className="number">{formatQuantity(p.reserved)}</td>
                     {seesValue && <td className="number">{formatMoney(p.value!)}</td>}
                     <td>{lastSales.has(p.variantId) ? formatTime(lastSales.get(p.variantId)!) : t('Never')}</td>
                   </tr>

@@ -443,6 +443,11 @@ public sealed class Order
                 return OrderErrors.LineNotFound;
             }
 
+            if (line.Unit == UnitOfMeasure.Piece && !Quantity.IsWhole(item.Quantity))
+            {
+                return OrderErrors.OnlyWholePieces(line.ProductName);
+            }
+
             var before = returned.GetValueOrDefault(line.Id);
             var after = before + item.Quantity;
             if (after > line.Quantity)

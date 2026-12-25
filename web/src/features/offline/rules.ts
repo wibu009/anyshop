@@ -50,6 +50,8 @@ export interface RuleLine {
   product: string
   quantity: string
   unitPrice: string
+  /** Sold by weight, length or volume. Then the whole line counts as one piece, and nobody gets it for free (rule 2.8). */
+  isDivided?: boolean
 }
 
 export interface RuleMoment {
@@ -97,12 +99,13 @@ export function applyRules(rules: KeyedRule[], lines: RuleLine[], moment: RuleMo
   const full = lines.map((_, i) => divide(prices[i]!.digits * quantities[i]!.digits * power(decimals), power(prices[i]!.scale + quantities[i]!.scale)))
   /** Quantities with 6 decimal places, so they can be added. */
   const fine = (i: number) => quantities[i]!.digits * power(6 - quantities[i]!.scale)
+  const pieces = (i: number) => (lines[i]!.isDivided ? power(6) : fine(i))
 
   const isTrue = (condition: RuleCondition) => {
     const those = lines.flatMap((line, i) => (has(condition, line) ? [i] : []))
     const [value, scale] =
       condition.what === 'amount' ? [sum(those.map((i) => full[i]!)), decimals]
-      : condition.what === 'pieces' ? [sum(those.map(fine)), 6]
+      : condition.what === 'pieces' ? [sum(those.map(pieces)), 6]
       : [BigInt(new Set(those.map((i) => lines[i]!.product)).size), 0]
     const compare = (limit: number) => {
       const { digits, scale: places } = read(String(limit))
@@ -113,7 +116,7 @@ export function applyRules(rules: KeyedRule[], lines: RuleLine[], moment: RuleMo
   }
 
   const discount = ({ then }: RuleValue, left: bigint[]) => {
-    const those = lines.flatMap((line, i) => (has(then, line) ? [i] : []))
+    let those = lines.flatMap((line, i) => (has(then, line) ? [i] : []))
     const less = lines.map(() => 0n)
     if (then.do === 'percent') {
       const { digits, scale } = read(String(then.percent))
@@ -123,6 +126,7 @@ export function applyRules(rules: KeyedRule[], lines: RuleLine[], moment: RuleMo
     let amount = 0n
     if (then.do === 'amount') amount = toUnits(String(then.amount))
     else {
+      those = those.filter((i) => !lines[i]!.isDivided)
       let free = sum(those.map(fine)) / power(6) / BigInt(then.every!)
       // An earlier rule can have made a piece cheaper already, so only what is left of it can be free.
       const compare = (a: number, b: number) => {

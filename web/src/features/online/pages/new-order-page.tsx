@@ -1,4 +1,4 @@
-import { isDivided } from '../../../shared/lib/units'
+import { isDivided, readQuantity } from '../../../shared/lib/units'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { sourceNames } from '../sources'
 import type { PaymentChoice } from '../types'
@@ -120,7 +120,7 @@ export function NewOrderPage() {
   const asked = useMemo(
     () =>
       lines.length > 0 && lines.every((l) => l.quantity.trim())
-        ? { lines, delivery, ...(delivery === 'Delivery' && ward && { ward, province }), ...(discount.trim() && { discount: readDiscount(discount) }), ...(code && { code, ...(contact.phone.trim() && { phone: contact.phone }) }) }
+        ? { lines: lines.map((l) => ({ ...l, quantity: readQuantity(l.quantity) })), delivery, ...(delivery === 'Delivery' && ward && { ward, province }), ...(discount.trim() && { discount: readDiscount(discount) }), ...(code && { code, ...(contact.phone.trim() && { phone: contact.phone }) }) }
         : undefined,
     [lines, delivery, ward, province, discount, code, code && contact.phone],
   )
@@ -276,7 +276,7 @@ export function NewOrderPage() {
                           <button type="button" className="plain" aria-label={t('One less of {name}', { name: item?.name })} disabled={!isWhole(line) || Number(line.quantity) <= 1} onClick={() => change(line, { quantity: String(Number(line.quantity) - 1) })}>
                             <Sign name="minus" />
                           </button>
-                          <input aria-label={t('Quantity of {name}', { name: item?.name })} value={line.quantity} inputMode="decimal" onChange={(e) => change(line, { quantity: e.target.value.replace(',', '.') })} />
+                          <input aria-label={t('Quantity of {name}', { name: item?.name })} value={line.quantity} inputMode="decimal" onChange={(e) => change(line, { quantity: e.target.value })} />
                           <button type="button" className="plain" aria-label={t('One more of {name}', { name: item?.name })} disabled={!isWhole(line)} onClick={() => change(line, { quantity: String(Number(line.quantity) + 1) })}>
                             <Sign name="plus" />
                           </button>

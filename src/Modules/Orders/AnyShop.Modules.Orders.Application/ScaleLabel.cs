@@ -3,7 +3,7 @@ namespace AnyShop.Modules.Orders.Application;
 /// <summary>What a scale prints on a bag: a barcode with the product and its weight. The till without a connection reads it the same way, in web/src/features/orders/scale-label.ts.</summary>
 /// <param name="Product">Its barcode or SKU, with five digits.</param>
 /// <param name="Kilograms">Never zero.</param>
-internal sealed record ScaleLabel(string Product, decimal Kilograms)
+public sealed record ScaleLabel(string Product, decimal Kilograms)
 {
     public const string Off = "Off";
     private const int Length = 13;

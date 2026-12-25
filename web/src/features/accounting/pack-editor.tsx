@@ -8,7 +8,7 @@ import { t } from '../../shared/i18n/t'
 
 const values: Record<string, string> = {
   number: t('Row number'), date: t('Day'), month: t('Month'), document: t('Document'), kind: t('Kind'), text: t('Description'), partner: t('Partner'), account: t('Account'), product: t('Product'), sku: 'SKU', net: t('Without tax'), cost: t('Cost of the goods'),
-  taxRate: t('Tax rate'), tax: t('Tax'), gross: t('With tax'), in: t('In'), out: t('Out'), balance: t('Balance'), quantityIn: t('Pieces in'), quantityOut: t('Pieces out'), quantityBalance: t('Pieces left'),
+  taxRate: t('Tax rate'), tax: t('Tax'), gross: t('With tax'), in: t('In'), out: t('Out'), balance: t('Balance'), unit: t('Unit'), quantityIn: t('Quantity in'), quantityOut: t('Quantity out'), quantityBalance: t('Quantity left'),
 }
 const books = { sales: t('Sales'), purchases: t('Purchases'), expenses: t('Expenses'), money: t('Money'), goods: t('Goods') }
 const rows = { line: t('One row for each entry'), day: t('By day'), month: t('By month'), taxRate: t('By tax rate'), kind: t('By kind'), account: t('By account'), product: t('By product') }
@@ -20,7 +20,7 @@ const sums = {
 /** What only some books know. Everything else fits everywhere. */
 const special: Record<string, string[]> = {
   net: ['sales', 'purchases', 'expenses'], gross: ['sales', 'purchases', 'expenses'], tax: ['sales', 'expenses'], taxRate: ['sales', 'expenses'], cost: ['sales'], in: ['money', 'goods'], out: ['money', 'goods'],
-  balance: ['money', 'goods'], quantityIn: ['goods'], quantityOut: ['goods'], quantityBalance: ['goods'], product: ['goods'], sku: ['goods'], account: ['money'],
+  balance: ['money', 'goods'], unit: ['goods'], quantityIn: ['goods'], quantityOut: ['goods'], quantityBalance: ['goods'], product: ['goods'], sku: ['goods'], account: ['money'],
 }
 const fitting = (options: Record<string, string>, book: string) => Object.fromEntries(Object.entries(options).filter(([key]) => special[key]?.includes(book) ?? true))
 

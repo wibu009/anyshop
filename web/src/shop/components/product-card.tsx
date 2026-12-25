@@ -31,7 +31,8 @@ export function PriceRange({ price, priceTo, regularPrice, unit }: { price: stri
 /** For products without a choice. All others need their page. */
 function QuickAdd({ product }: { product: ProductSummary }) {
   const [added, setAdded] = useState(0)
-  if (!product.variantId || !product.isInStock) return null
+  // Nobody knows how much of what is weighed somebody wants. Its page asks.
+  if (!product.variantId || !product.isInStock || isDivided(product.unit)) return null
   const { variantId, slug, name, imageIds } = product
   return (
     <>

@@ -130,12 +130,13 @@ internal sealed class BookKeeper(IEnumerable<IBookSource> sources, IOrderNames o
         // A balance runs through all rows, except where every row is an account or a product of its own.
         var isRunning = sheet.By is not (RowBy.Account or RowBy.Product);
         var (balance, pieces) = isRunning ? (opening.Sum(l => l.In - l.Out), opening.Sum(l => l.QuantityIn - l.QuantityOut)) : (0m, 0m);
+        var isMixed = opening.Concat(lines).Select(l => l.Unit).Distinct().Count() > 1;
         var filled = new List<FilledRow>();
         if (isRunning && sheet.Opening)
         {
             filled.Add(new FilledRow([.. sheet.Columns.Select((c, i) => c.Value switch
             {
-                ColumnValue.Balance => new Cell(null, balance), ColumnValue.QuantityBalance => new Cell(null, pieces), ColumnValue.Text => new Cell(pack.Say("Opening balance"), null), _ => Cell.Empty,
+                ColumnValue.Balance => new Cell(null, balance), ColumnValue.QuantityBalance => new Cell(null, isMixed ? null : pieces), ColumnValue.Text => new Cell(pack.Say("Opening balance"), null), _ => Cell.Empty,
             })], null));
         }
 
@@ -153,7 +154,7 @@ internal sealed class BookKeeper(IEnumerable<IBookSource> sources, IOrderNames o
         }
 
         var totals = sheet.Columns.Select(c => Sum(c.Value, lines) is { } sum ? new Cell(null, sum)
-            : c.Value == ColumnValue.Balance ? new Cell(null, opening.Concat(lines).Sum(l => l.In - l.Out)) : c.Value == ColumnValue.QuantityBalance ? new Cell(null, opening.Concat(lines).Sum(l => l.QuantityIn - l.QuantityOut))
+            : c.Value == ColumnValue.Balance ? new Cell(null, opening.Concat(lines).Sum(l => l.In - l.Out)) : c.Value == ColumnValue.QuantityBalance ? new Cell(null, Pieces([.. opening, .. lines]))
             : Cell.Empty).ToList();
         return new FilledSheet(sheet.Title, sheet.Note, [.. sheet.Columns.Select(c => c.Title)], filled, totals);
 
@@ -181,15 +182,22 @@ internal sealed class BookKeeper(IEnumerable<IBookSource> sources, IOrderNames o
                 ColumnValue.Account => isOne || sheet.By == RowBy.Account ? new Cell(pack.Say(first.Account), null) : Cell.Empty,
                 ColumnValue.Product => isOne || sheet.By == RowBy.Product ? new Cell(first.Product, null) : Cell.Empty,
                 ColumnValue.Sku => isOne || sheet.By == RowBy.Product ? new Cell(first.Sku, null) : Cell.Empty,
+                ColumnValue.Unit => isOne || sheet.By == RowBy.Product ? new Cell(pack.Say(SignOf(first.Unit)), null) : Cell.Empty,
                 ColumnValue.TaxRate => isOne || sheet.By == RowBy.TaxRate ? new Cell(null, first.TaxRate) : Cell.Empty,
                 ColumnValue.Balance => new Cell(null, balance),
-                ColumnValue.QuantityBalance => new Cell(null, pieces),
+                ColumnValue.QuantityBalance => new Cell(null, isMixed && isRunning ? null : pieces),
                 _ => new Cell(null, Sum(value, row)),
             };
         }
     }
 
-    private static decimal? Sum(ColumnValue value, IEnumerable<BookLine> lines) => value switch
+    /// <summary>Nobody can add books and kilograms.</summary>
+    private static decimal? Pieces(List<BookLine> lines, Func<BookLine, decimal>? of = null) =>
+        lines.Select(l => l.Unit).Distinct().Count() > 1 ? null : lines.Sum(of ?? (l => l.QuantityIn - l.QuantityOut));
+
+    private static string SignOf(UnitOfMeasure unit) => unit switch { UnitOfMeasure.Kilogram => "kg", UnitOfMeasure.Meter => "m", UnitOfMeasure.Liter => "l", _ => "piece" };
+
+    private static decimal? Sum(ColumnValue value, List<BookLine> lines) => value switch
     {
         ColumnValue.Net => lines.Sum(l => l.Net),
         ColumnValue.Tax => lines.Sum(l => l.Tax),
@@ -197,8 +205,8 @@ internal sealed class BookKeeper(IEnumerable<IBookSource> sources, IOrderNames o
         ColumnValue.Cost => lines.Sum(l => l.Cost),
         ColumnValue.In => lines.Sum(l => l.In),
         ColumnValue.Out => lines.Sum(l => l.Out),
-        ColumnValue.QuantityIn => lines.Sum(l => l.QuantityIn),
-        ColumnValue.QuantityOut => lines.Sum(l => l.QuantityOut),
+        ColumnValue.QuantityIn => Pieces(lines, l => l.QuantityIn),
+        ColumnValue.QuantityOut => Pieces(lines, l => l.QuantityOut),
         _ => null,
     };
 }

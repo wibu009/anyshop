@@ -37,9 +37,10 @@ public sealed record VariantInfo(
     /// <summary>What the quantities, the price and the cost are about.</summary>
     public UnitOfMeasure Unit { get; init; }
 
+    /// <param name="quantity">What somebody sent, not what the database keeps with its decimals.</param>
     /// <returns>What is wrong with half a piece, or null.</returns>
-    public Error? CheckQuantity(decimal? quantity) => Unit != UnitOfMeasure.Piece || quantity is null || decimal.IsInteger(quantity.Value) ? null
-        : Error.InvalidField("lines", $"\"{Label}\" is counted by pieces, so its quantity is a whole number.");
+    public Error? CheckQuantity(decimal? quantity) => Unit != UnitOfMeasure.Piece || quantity is null || Quantity.IsWhole(quantity.Value) ? null
+        : Error.InvalidField("lines", $"\"{Label}\" is counted by pieces, so its quantity is a whole number, without dots or commas.");
 
     public Guid ProductId { get; init; }
 

@@ -62,7 +62,7 @@ export function ReceivePage() {
   const done = () => {
     setSaved(true)
     setTurn((n) => n + 1)
-    setArrived(rows.map((row) => `${row.variantId}~${catalog.find(row.variantId)?.hasSerials ? splitValues(row.serials).length : Math.min(9999, Math.ceil(Number(row.quantity) || 0))}`).join(','))
+    setArrived(rows.map((row) => `${row.variantId}~${catalog.find(row.variantId)?.hasSerials ? splitValues(row.serials).length : Math.min(9999, Math.ceil(Number(readQuantity(row.quantity)) || 0))}`).join(','))
     setReference('')
     // The products stay chosen, because the next delivery is often the same.
     setRows((all) => all.map((row) => ({ ...emptyRow(row.id), variantId: row.variantId })))

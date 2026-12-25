@@ -1,5 +1,5 @@
 import { AmountField } from '../components/amount-field'
-import { formatQuantity, isDivided, type Unit } from '../../shared/lib/units'
+import { formatQuantity, isDivided, signOf, type Unit } from '../../shared/lib/units'
 import { useState } from 'react'
 import { NotFound } from './not-found'
 import { addToCart } from '../cart'
@@ -106,8 +106,8 @@ function BuyForm({ product }: { product: Product }) {
       <div className="buy-row">
         {(most > 1 || (most > 0 && isDivided(product.unit))) && (
           <label className="amount">
-            <span>{t('Quantity')}</span>
-            <AmountField unit={product.unit} value={quantity} most={most} onChange={setQuantity} />
+            <span>{isDivided(product.unit) ? t('Quantity in {unit}', { unit: signOf(product.unit) }) : t('Quantity')}</span>
+            <AmountField unit={product.unit} value={Math.min(quantity, most)} most={most} onChange={setQuantity} />
           </label>
         )}
         <button className="button" disabled={!variant || most === 0 || toChoose !== ''}>

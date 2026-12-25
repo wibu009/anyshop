@@ -15,6 +15,9 @@ public static class OrderErrors
     public static Error AlreadyReturned(string productName) =>
         Error.Conflict("already_returned", $"\"{productName}\" was already returned.");
 
+    public static Error OnlyWholePieces(string product) =>
+        Error.InvalidField("lines", $"\"{product}\" is counted by pieces, so its quantity is a whole number, without dots or commas.");
+
     public static Error ReturnTooLarge(string productName, decimal left) =>
         Error.Conflict("return_too_large", $"Only {DecimalText.Format(left)} of \"{productName}\" can still come back.");
 

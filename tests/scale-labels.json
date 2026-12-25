@@ -1,0 +1,15 @@
+[
+  {"code": "2100042012509", "prefix": "21", "product": "00042", "quantity": "1.25"},
+  {"code": "2100042003552", "prefix": "21", "product": "00042", "quantity": "0.355"},
+  {"code": "2999999000017", "prefix": "29", "product": "99999", "quantity": "0.001"},
+  {"code": "2012345999992", "prefix": "20", "product": "12345", "quantity": "99.999"},
+  {"code": "2100042010000", "prefix": "21", "product": "00042", "quantity": "1"},
+  {"code": "2100042012500", "prefix": "21", "product": null, "quantity": null},
+  {"code": "2100042000001", "prefix": "21", "product": null, "quantity": null},
+  {"code": "2200042012506", "prefix": "21", "product": null, "quantity": null},
+  {"code": "2100042012509", "prefix": "Off", "product": null, "quantity": null},
+  {"code": "210004201250", "prefix": "21", "product": null, "quantity": null},
+  {"code": "21000420125090", "prefix": "21", "product": null, "quantity": null},
+  {"code": "210004201250x", "prefix": "21", "product": null, "quantity": null},
+  {"code": "", "prefix": "21", "product": null, "quantity": null}
+]

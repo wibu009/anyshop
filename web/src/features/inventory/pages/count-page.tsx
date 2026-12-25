@@ -1,4 +1,4 @@
-import { formatQuantity, readQuantity } from '../../../shared/lib/units'
+import { formatQuantity, readQuantity, writeQuantity } from '../../../shared/lib/units'
 import { useRef, useState } from 'react'
 import type { Count, CountLine } from '../types'
 import { useCatalog } from '../../catalog/use-catalog'
@@ -11,7 +11,7 @@ import { ErrorBox } from '../../../shared/ui/error-box'
 import { t } from '../../../shared/i18n/t'
 import { say } from '../../../shared/i18n/say'
 
-const saved = (line: CountLine) => (line.countedSerials?.length === 0 ? '0' : line.countedSerials?.join('\n')) ?? line.counted ?? ''
+const saved = (line: CountLine) => (line.countedSerials?.length === 0 ? '0' : line.countedSerials?.join('\n')) ?? writeQuantity(line.counted ?? '')
 
 export function CountPage({ id }: { id: string }) {
   const count = useLoad<Count>(`/stock-counts/${id}`)

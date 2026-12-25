@@ -4,7 +4,7 @@ import type { Actor, Decimal } from '../../../shared/api/types'
 import { api } from '../../../shared/api/client'
 import { useAction } from '../../../shared/hooks/use-action'
 import { useLoad } from '../../../shared/hooks/use-load'
-import { formatNumber, formatTime } from '../../../shared/lib/format'
+import { formatTime } from '../../../shared/lib/format'
 import { ActorName } from '../../../shared/ui/actor-name'
 import { ErrorBox } from '../../../shared/ui/error-box'
 import { t } from '../../../shared/i18n/t'
@@ -61,7 +61,7 @@ export function ReorderPage() {
       </td>
       <td className="number">
         {formatQuantity(s.onHand)}
-        {s.reserved !== '0' && <div className="muted">{t('{reserved} reserved', { reserved: formatNumber(s.reserved) })}</div>}
+        {s.reserved !== '0' && <div className="muted">{t('{reserved} reserved', { reserved: formatQuantity(s.reserved) })}</div>}
       </td>
       <td className="number">
         <strong>{formatQuantity(s.quantity)}</strong>

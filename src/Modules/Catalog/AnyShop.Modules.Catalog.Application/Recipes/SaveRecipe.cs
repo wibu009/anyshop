@@ -78,9 +78,9 @@ internal sealed class SaveRecipeCommandHandler(IRecipeRepository recipes, IProdu
                 return RecipeErrors.NotAnIngredient(ingredient.Product.Name);
             }
 
-            if (ingredient.Product.Type.Unit == UnitOfMeasure.Piece && !decimal.IsInteger(item.Amount!.Value))
+            if (ingredient.Product.Type.Unit == UnitOfMeasure.Piece && !Quantity.IsWhole(item.Amount!.Value))
             {
-                return Error.InvalidField("items", $"\"{ingredient.Product.Name}\" is counted by pieces, so its amount is a whole number.");
+                return Error.InvalidField("items", $"\"{ingredient.Product.Name}\" is counted by pieces, so its amount is a whole number, without dots or commas.");
             }
         }
 

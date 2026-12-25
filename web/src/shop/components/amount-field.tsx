@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { formatQuantity, isDivided, readQuantity, roundQuantity, signOf, type Unit } from '../../shared/lib/units'
+import { isDivided, readQuantity, roundQuantity, signOf, writeQuantity, type Unit } from '../../shared/lib/units'
+import { t } from '../../shared/i18n/t'
 
 interface Props {
   unit: Unit | undefined
@@ -22,14 +23,17 @@ export function AmountField({ unit, value, most, onChange }: Props) {
         ))}
       </select>
     )
+  const wanted = typed === undefined ? value : roundQuantity(Number(readQuantity(typed)))
+  const isWrong = !(wanted > 0)
+  // What nobody can read stays and is marked, and the form around it does not go on. The earlier amount would be a surprise.
   const finish = () => {
-    const wanted = roundQuantity(Number(readQuantity(typed ?? '')))
-    if (wanted > 0) onChange(Math.min(wanted, most))
+    if (isWrong) return
+    if (typed !== undefined) onChange(Math.min(wanted, most))
     setTyped(undefined)
   }
   return (
     <span className="amount-typed">
-      <input value={typed ?? formatQuantity(String(value))} inputMode="decimal" size={6} onChange={(e) => setTyped(e.target.value)} onBlur={finish} onKeyDown={(e) => e.key === 'Enter' && finish()} />
+      <input ref={(input) => input?.setCustomValidity(isWrong ? t('Write a number, such as {example}.', { example: writeQuantity('0.5') }) : '')} aria-invalid={isWrong} value={typed ?? writeQuantity(String(value))} inputMode="decimal" size={6} onChange={(e) => setTyped(e.target.value)} onBlur={finish} onKeyDown={(e) => e.key === 'Enter' && finish()} />
       <span aria-hidden="true">{signOf(unit)}</span>
     </span>
   )

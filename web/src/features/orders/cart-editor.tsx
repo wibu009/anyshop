@@ -243,6 +243,7 @@ export function CartLines({ cart, onChange, catalog, locationId, quote, offline,
                     </button>
                     <input
                       aria-label={t('Quantity of {name}', { name })}
+                      data-quantity=""
                       value={line.quantity}
                       inputMode="decimal"
                       // Only a new line of something that is weighed has none.

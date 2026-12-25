@@ -1,3 +1,5 @@
+using AnyShop.Common.Domain;
+
 namespace AnyShop.Modules.Accounting.Contracts;
 
 /// <summary>
@@ -93,6 +95,8 @@ public sealed record BookLine(Book Book, DateTimeOffset At, string Document, str
     /// <summary>Money, or the value of goods.</summary>
     public decimal In { get; init; }
     public decimal Out { get; init; }
+    /// <summary>What the quantities count.</summary>
+    public UnitOfMeasure Unit { get; init; }
     public decimal QuantityIn { get; init; }
     public decimal QuantityOut { get; init; }
 }

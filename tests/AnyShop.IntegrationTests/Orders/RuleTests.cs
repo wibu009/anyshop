@@ -39,7 +39,7 @@ public sealed class RuleTests : IAsyncLifetime
             Assert.Empty(problems);
             // What a till gets means the same.
             Assert.All(rules, r => Assert.Equal(JsonSerializer.Serialize(r), JsonSerializer.Serialize(RuleFile.Read(r!.Key, RuleFile.Write(r), currency, problems))));
-            var outcome = RuleBook.Apply(rules!, c.Lines.ConvertAll(l => new RuleLine(l.Kind, l.Product, l.Quantity, l.UnitPrice)),
+            var outcome = RuleBook.Apply(rules!, c.Lines.ConvertAll(l => new RuleLine(l.Kind, l.Product, l.Quantity, l.UnitPrice, l.IsDivided)),
                 new RuleMoment(Enum.Parse<RulePlace>(c.Moment.Place, ignoreCase: true), c.Moment.Day, c.Moment.Date, TimeOnly.Parse(c.Moment.Time)), currency);
             Assert.Equal(c.Discounts, outcome.Discounts);
             Assert.Equal(c.Applied.Select(a => (a.Key, a.Amount)), outcome.Applied.Select(a => (a.Rule.Key, a.Amount)));
@@ -322,7 +322,7 @@ public sealed class RuleTests : IAsyncLifetime
 
     private sealed record KeyedRule(string Key, JsonObject Value);
 
-    private sealed record CaseLine(string Kind, Guid Product, decimal Quantity, decimal UnitPrice);
+    private sealed record CaseLine(string Kind, Guid Product, decimal Quantity, decimal UnitPrice, bool IsDivided = false);
 
     private sealed record CaseMoment(string Place, DateOnly Day, DateOnly Date, string Time);
 

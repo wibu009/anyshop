@@ -1,4 +1,4 @@
-import { isDivided, readQuantity } from '../../shared/lib/units'
+import { isDivided, readQuantity, writeQuantity } from '../../shared/lib/units'
 import type { SaleLine } from './types'
 import type { CatalogItem } from '../catalog/use-catalog'
 import { readDiscount } from '../../shared/lib/discount'
@@ -40,7 +40,7 @@ export function addToCart(cart: Cart, item: SellItem, serial = '', weighed = '')
     return { ...cart, lines: cart.lines.map((l) => (l === existing ? { ...l, quantity } : l)) }
   }
   const id = Math.max(-1, ...cart.lines.map((l) => l.id)) + 1
-  const line = { id, variantId: item.id, hasSerials: item.hasSerials, quantity: isDivided(item.unit) ? weighed : '1', serial, discount: '' }
+  const line = { id, variantId: item.id, hasSerials: item.hasSerials, quantity: isDivided(item.unit) ? writeQuantity(weighed) : '1', serial, discount: '' }
   return { ...cart, lines: [...cart.lines, line] }
 }
 

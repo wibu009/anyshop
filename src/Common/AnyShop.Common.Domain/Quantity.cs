@@ -16,5 +16,8 @@ public static class Quantity
         checks.That(quantity is null || IsFine(quantity.Value), field, $"A quantity can have at most {Decimals} decimals.");
     }
 
+    /// <summary>What people send about pieces. In half of the world 1.000 is a thousand, so nobody may read it as one.</summary>
+    public static bool IsWhole(decimal typed) => typed.Scale == 0;
+
     public static bool IsFine(decimal quantity) => decimal.Round(quantity, Decimals) == quantity;
 }
