@@ -115,9 +115,9 @@ export function NewOrderPage() {
   const asked = useMemo(
     () =>
       lines.length > 0 && lines.every((l) => l.quantity.trim())
-        ? { lines, delivery, ...(delivery === 'Delivery' && ward && { ward, province }), ...(discount.trim() && { discount: readDiscount(discount) }), ...(code && { code }) }
+        ? { lines, delivery, ...(delivery === 'Delivery' && ward && { ward, province }), ...(discount.trim() && { discount: readDiscount(discount) }), ...(code && { code, ...(contact.phone.trim() && { phone: contact.phone }) }) }
         : undefined,
-    [lines, delivery, ward, province, discount, code],
+    [lines, delivery, ward, province, discount, code, code && contact.phone],
   )
 
   // A refused order asks again, because a price, the stock or the fee may have changed.

@@ -109,4 +109,10 @@ internal sealed class CounterSeller(
 }
 
 /// <param name="Rules">What the rules of the shop did to the lines, and what they ask for.</param>
-internal sealed record PricedSale(IReadOnlyList<OrderLine> Lines, RuleOutcome Rules);
+internal sealed record PricedSale(IReadOnlyList<OrderLine> Lines, RuleOutcome Rules)
+{
+    /// <summary>The same sale without the code of the customer, to see whether it is worth anything.</summary>
+    public PricedSale? WithoutCode { get; init; }
+
+    public decimal Goods => Lines.Sum(l => l.LineTotal);
+}

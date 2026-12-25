@@ -16,6 +16,6 @@ internal sealed class PlaceOrderCommandHandler(OrderPlacer placer) : ICommandHan
             Lines = command.Lines!.OrderBy(l => l.VariantId), command.Delivery, command.Payment, contact, tracking, command.ExpectedTotal, command.Code,
         });
         return placer.PlaceAsync(new OrderRequest(command.Id, command.Lines!, command.Delivery!.Value, command.Payment!.Value, contact, command.TrackingToken!,
-            command.ExpectedTotal!.Value, command.ConfirmedRules, fingerprint, Actor.Customer, Code: command.Code), ct);
+            command.ExpectedTotal!.Value, command.ConfirmedRules, fingerprint, Actor.Customer, Code: command.Code, Visitor: command.Visitor), ct);
     }
 }

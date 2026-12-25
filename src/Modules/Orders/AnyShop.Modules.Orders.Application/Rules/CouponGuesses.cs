@@ -13,8 +13,15 @@ internal sealed class CouponGuesses(ITemporaryNotes notes)
     private const int MostCodes = 20;
     private static readonly TimeSpan Window = TimeSpan.FromMinutes(10);
 
+    /// <summary>Somebody who has a code can take their time with the order.</summary>
+    private static readonly TimeSpan Remembered = TimeSpan.FromHours(12);
+
+    /// <summary>In the cart.</summary>
     /// <param name="visitor">The network that asks.</param>
-    public async Task<bool> MayTryAsync(string visitor, string? typed, CancellationToken ct)
+    public Task<bool> MayTryAsync(string visitor, string? typed, CancellationToken ct) => MayTryAsync(visitor, typed, phoneKey: "", ct);
+
+    /// <summary>With an order. Another phone number is another try, because the answer says whether it used the code.</summary>
+    public async Task<bool> MayTryAsync(string visitor, string? typed, string phoneKey, CancellationToken ct)
     {
         if (RuleCoupon.Read(typed) is not { } code)
         {
@@ -22,7 +29,7 @@ internal sealed class CouponGuesses(ITemporaryNotes notes)
         }
 
         // The address itself is nobody's business.
-        var (who, what) = (Hash(visitor), Hash($"{visitor} {code}"));
+        var (who, what) = (Hash(visitor), Hash($"{visitor} {code} {phoneKey}"));
         if (await notes.FindLatestAsync(Known, what, ct) is not null)
         {
             return true;
@@ -33,7 +40,7 @@ internal sealed class CouponGuesses(ITemporaryNotes notes)
             return false;
         }
 
-        await notes.AddAsync(Known, what, null, Window, most: 1, ct);
+        await notes.AddAsync(Known, what, null, Remembered, most: 1, ct);
         return true;
     }
 

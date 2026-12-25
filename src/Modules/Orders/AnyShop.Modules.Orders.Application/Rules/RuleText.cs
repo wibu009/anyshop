@@ -18,7 +18,7 @@ internal sealed class RuleText(ICatalog catalog, IConfigurationReader configurat
         var kinds = await configuration.GetItemsAsync(ProductTypes, ct);
         return rules.ToDictionary(r => r.Key, r => new RuleSentence(When(r), string.Join(" and ", r.If.Select(Condition)), Effect(r)));
 
-        string Of(RuleGoods of) => of.ProductId is { } id ? names.GetValueOrDefault(id, "a product that does not exist")
+        string Of(RuleGoods of) => of.ProductId is { } id ? (names.TryGetValue(id, out var name) ? $"“{name}”" : "a product that does not exist")
             : of.Kind is { } kind ? $"“{kinds.GetValueOrDefault(kind)?["name"] ?? kind}”" : "";
 
         string Condition(RuleCondition c)
@@ -65,13 +65,8 @@ internal sealed class RuleText(ICatalog catalog, IConfigurationReader configurat
         if (rule.Coupon is { } coupon)
         {
             parts.Add($"with the code {coupon.Code}");
-            parts.Add((coupon.MostUses, coupon.MostPerCustomer) switch
-            {
-                ({ } all, { } each) => $"for {Orders(all)} and {each} of one customer",
-                ({ } all, _) => $"for {Orders(all)}",
-                (_, { } each) => $"for {Orders(each)} of one customer",
-                _ => "",
-            });
+            parts.Add(coupon.MostUses is { } all ? $"for {Orders(all)}" : "");
+            parts.Add(coupon.MostPerCustomer is { } each ? $"for {Orders(each)} of one customer" : "");
         }
 
         if (rule.Days.Count > 0)

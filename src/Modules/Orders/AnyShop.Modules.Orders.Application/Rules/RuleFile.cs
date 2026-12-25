@@ -78,6 +78,7 @@ public static class RuleFile
         Check(rule.UsesPerCustomer is null or (>= 1 and <= 1_000_000), "usesPerCustomer", "A code can be used at least once. Leave the number out for no limit.");
         Check(rule.Code is not null || (rule.Uses is null && rule.UsesPerCustomer is null), "uses", "Only a code has a limit.");
         Check(rule.Code is null || rule.Then?.Do is null or RuleAction.Percent or RuleAction.Amount or RuleAction.CheapestFree or RuleAction.FreeDelivery, "code", "A code can only make something cheaper or free.");
+        Check(rule.Code is null || rule.Then?.Do != RuleAction.FreeDelivery || rule.Where == RulePlace.Web, "where", "A code for a free delivery only counts in the web shop. Choose the web shop.");
         return problems.Count > before ? null : new ShopRule(key, rule.Name!.Trim(), rule.Where, from, to, [.. days.Select(d => Week.Single(w => w.Key == d).Day)], after, until,
             [.. conditions.Select(c => new RuleCondition(c!.What!.Value, new RuleGoods(c.Kind, c.Product), c.AtLeast, c.AtMost))],
             new RuleEffect(rule.Then!.Do!.Value, new RuleGoods(rule.Then.Kind, rule.Then.Product), rule.Then.Percent, rule.Then.Amount, rule.Then.Every, rule.Then.Text?.Trim()),

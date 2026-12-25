@@ -194,7 +194,7 @@ export function RuleBuilder({ ruleKey, start, taken, onCancel }: { ruleKey?: str
           <Part word={t('For whom')}>
             <div className="rule-row">
               <Field label={t('Code. Empty means everybody.')}>
-                <input value={rule.code ?? ''} maxLength={30} pattern="[A-Za-z0-9\\-]{3,30}" title={t('3 to 30 letters from A to Z, digits and hyphens')} onChange={(e) => change({ code: e.target.value.toUpperCase(), ...(!e.target.value && { uses: undefined, usesPerCustomer: undefined }) })} />
+                <input value={rule.code ?? ''} maxLength={30} pattern="[A-Za-z0-9\-]{3,30}" title={t('3 to 30 letters from A to Z, digits and hyphens')} onChange={(e) => change({ code: e.target.value.toUpperCase(), ...(!e.target.value && { uses: undefined, usesPerCustomer: undefined }) })} />
               </Field>
               {rule.code && (
                 <>
@@ -247,7 +247,7 @@ export function RuleBuilder({ ruleKey, start, taken, onCancel }: { ruleKey?: str
         </Part>
         <Part word={t('Then')}>
           <div className="rule-condition">
-            <select aria-label={t('What happens')} value={then.do} onChange={(e) => change({ alone: false, ...(['refuse', 'confirm', 'remind'].includes(e.target.value) && { code: undefined, uses: undefined, usesPerCustomer: undefined }), then: firstEffect(e.target.value as RuleEffect['do'], { kind: then.kind, product: then.product }) })}>
+            <select aria-label={t('What happens')} value={then.do} onChange={(e) => change({ alone: false, ...(['refuse', 'confirm', 'remind'].includes(e.target.value) && { code: undefined, uses: undefined, usesPerCustomer: undefined }), ...(e.target.value === 'freeDelivery' && { where: 'web' as const }), then: firstEffect(e.target.value as RuleEffect['do'], { kind: then.kind, product: then.product }) })}>
               {Object.entries(effects).map(([key, text]) => (
                 <option key={key} value={key}>
                   {text}

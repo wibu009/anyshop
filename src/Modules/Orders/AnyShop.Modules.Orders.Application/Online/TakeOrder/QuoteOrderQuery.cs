@@ -12,7 +12,7 @@ namespace AnyShop.Modules.Orders.Application.Online.TakeOrder;
 
 /// <summary>What an order costs that somebody of the shop is writing down. Saves and reserves nothing.</summary>
 [Requires(Permission.ManageOnlineOrders)]
-public sealed record QuoteOrderQuery(List<CartLine>? Lines, DeliveryMethod? Delivery, string? Ward = null, string? Province = null, Discount? Discount = null, string? Code = null)
+public sealed record QuoteOrderQuery(List<CartLine>? Lines, DeliveryMethod? Delivery, string? Ward = null, string? Province = null, Discount? Discount = null, string? Code = null, string? Phone = null)
     : IQuery<CartResponse>;
 
 internal sealed class QuoteOrderQueryValidator(Currency currency) : IValidator<QuoteOrderQuery>
@@ -28,5 +28,5 @@ internal sealed class QuoteOrderQueryValidator(Currency currency) : IValidator<Q
 internal sealed class QuoteOrderQueryHandler(CartQuoter quoter, ICurrentActor currentActor) : IQueryHandler<QuoteOrderQuery, CartResponse>
 {
     public Task<Result<CartResponse>> HandleAsync(QuoteOrderQuery query, CancellationToken ct) =>
-        quoter.QuoteAsync(new QuoteCartQuery(query.Lines, query.Delivery, query.Ward, query.Province, $"staff:{currentActor.Get().Id}", query.Code), new StaffSale(query.Discount), ct);
+        quoter.QuoteAsync(new QuoteCartQuery(query.Lines, query.Delivery, query.Ward, query.Province, $"staff:{currentActor.Get().Id}", query.Code), new StaffSale(query.Discount), ct, query.Phone);
 }

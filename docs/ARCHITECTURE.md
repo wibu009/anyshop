@@ -172,7 +172,7 @@ The server validates attribute values against the product type. A test must be a
 
 - A counter sale saves its order, lines, payment and movements in one transaction.
 - Every operation that changes stock first locks the rows of its variants, in ID order. This also protects the stock levels and the moving average cost. A row version on `stock_levels` and `stock_units` makes the save fail if code ever forgets that lock.
-- Rows are locked in one order everywhere: the customer, the order, its variants, the books, the cash shift, the daily refund limit, the payments. Sales share the lock on the shift. Closing it, and taking cash out of it, waits for them.
+- Rows are locked in one order everywhere: the customer, the order, its variants, the code of a coupon, the books, the cash shift, the daily refund limit, the payments. Sales share the lock on the shift. Closing it, and taking cash out of it, waits for them.
 - Database triggers reject updates and deletes on the ledger, payments, refunds and other finished documents.
 - Calls to gateways, carriers and invoice providers happen after the transaction commits, through an outbox table: the request is saved with the business change, then sent and retried by a background worker.
 - Every external call can be repeated safely.

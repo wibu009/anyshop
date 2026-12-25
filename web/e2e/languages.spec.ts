@@ -19,9 +19,10 @@ test('a rule of the shop is said in one language, however long it is', () => {
   for (const [text, translation] of [
     ['Everywhere, with the code WELCOME10, for 1 order of one customer: 10% off everything.', 'Mọi nơi, với mã WELCOME10, cho 1 đơn của mỗi khách: giảm 10% cho mọi thứ.'],
     [
-      'In the web shop, with the code TET-27, for 1000 orders and 2 of one customer, on Mon, Tue, from 14:00 to 17:00, until Dec 31, 2026: if the goods cost at least 300,000 VND, the delivery is free.',
-      'Trên web, với mã TET-27, cho 1000 đơn, mỗi khách 2 đơn, vào T2, T3, từ 14:00 đến 17:00, đến Dec 31, 2026: nếu tổng giá hàng ít nhất 300,000 VND thì miễn phí giao hàng.',
+      'In the web shop, with the code TET-27, for 1000 orders, for 2 orders of one customer, on Mon, Tue, from 14:00 to 17:00, until Dec 31, 2026: if the goods cost at least 300,000 VND, the delivery is free.',
+      'Trên web, với mã TET-27, cho 1000 đơn, cho 2 đơn của mỗi khách, vào T2, T3, từ 14:00 đến 17:00, đến Dec 31, 2026: nếu tổng giá hàng ít nhất 300,000 VND thì miễn phí giao hàng.',
     ],
+    ['Everywhere: if the goods cost at least 300,000 VND and “Milk, fresh and cold” costs at least 100 VND together, 10% off everything.', 'Mọi nơi: nếu tổng giá hàng ít nhất 300,000 VND và “Milk, fresh and cold” có tổng giá ít nhất 100 VND thì giảm 10% cho mọi thứ.'],
     ['At the counter: if there are at least 3 pieces of “Cups, from 2 to 3”, 10% off everything.', 'Tại quầy: nếu có ít nhất 3 cái “Cups, from 2 to 3” thì giảm 10% cho mọi thứ.'],
   ] as const)
     expect(say(text)).toBe(translation)
@@ -56,6 +57,6 @@ test('texts inside of other texts are translated if they are texts of AnyShop', 
 
 test('a long text never stops the page', () => {
   const begin = performance.now()
-  for (const text of ['a to '.repeat(4000), '"a" '.repeat(140), 'x, '.repeat(190)]) say(text)
+  for (const text of ['a to '.repeat(4000), '"a" '.repeat(140), 'x, '.repeat(190), '“'.repeat(600), '“'.repeat(300) + '”'.repeat(300), '“”'.repeat(300)]) say(text)
   expect(performance.now() - begin).toBeLessThan(300)
 })

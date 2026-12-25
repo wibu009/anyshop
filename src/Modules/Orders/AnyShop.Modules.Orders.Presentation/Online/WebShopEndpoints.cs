@@ -30,9 +30,9 @@ internal sealed class WebShopEndpoints : IEndpoint
             (await handler.HandleAsync(query with { Visitor = NetworkOf(context.Connection.RemoteIpAddress) }, ct)).ToOk())
             .RequireRateLimiting(RateLimits.Read);
         shop.MapPost("/orders", async (
-            PlaceOrderCommand command, ICommandHandler<PlaceOrderCommand, SaveOutcome> handler,
+            PlaceOrderCommand command, HttpContext context, ICommandHandler<PlaceOrderCommand, SaveOutcome> handler,
             IQueryHandler<TrackOrderQuery, TrackedOrderResponse> orders, CancellationToken ct) =>
-            await (await handler.HandleAsync(command, ct)).ToSavedAsync(
+            await (await handler.HandleAsync(command with { Visitor = NetworkOf(context.Connection.RemoteIpAddress) }, ct)).ToSavedAsync(
                 () => orders.HandleAsync(new TrackOrderQuery(command.TrackingToken), ct), "/api/web-shop/orders/track"))
             .RequireRateLimiting(RateLimits.Order);
 

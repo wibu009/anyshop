@@ -48,6 +48,8 @@ export function CodeField({ code, onChange, problem, name }: Props) {
           autoComplete="off"
           autoCapitalize="characters"
           onChange={(e) => setTyped(e.target.value)}
+          // Whoever goes on without the button wants the code, too.
+          onBlur={use}
           onKeyDown={(e) => {
             if (e.key !== 'Enter') return
             // The order itself waits for its own button.

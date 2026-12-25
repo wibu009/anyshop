@@ -53,7 +53,8 @@ test('a code from a template works in the web shop and at the counter', async ({
   await customer.getByRole('button', { name: 'Remove the code' }).click()
   await customer.getByText('I have a code').click()
   await customer.getByLabel('Code', { exact: true }).fill(code.toLowerCase())
-  await customer.getByRole('button', { name: 'Use' }).click()
+  // Whoever forgets the button gets it, too.
+  await customer.getByRole('heading', { name: 'Cart' }).click()
   await expect(customer.getByText(`AI - Welcome ${id}, already taken off`)).toBeVisible()
   // The checkout knows it, too.
   await customer.getByRole('link', { name: 'Order now' }).click()
@@ -72,6 +73,13 @@ test('a code from a template works in the web shop and at the counter', async ({
   await page.getByText('I have a code').click()
   await page.getByLabel('Code', { exact: true }).fill(code)
   await page.getByLabel('Code', { exact: true }).press('Enter')
+  await expect(page.getByText('Total: 54,000 VND')).toBeVisible()
+  // The sale waits with its code, and the next customer has none.
+  await page.getByRole('button', { name: 'Hold this sale' }).click()
+  await page.locator('.tile').click()
+  await expect(page.getByText('Total: 60,000 VND')).toBeVisible()
+  await page.getByRole('button', { name: `Remove ${name}` }).click()
+  await page.getByRole('button', { name: `Go on with ${name}` }).click()
   await expect(page.getByText('Total: 54,000 VND')).toBeVisible()
   await page.getByRole('button', { name: 'Take cash and complete sale' }).click()
   await expect(page.getByText('Sold.')).toBeVisible()

@@ -2099,5 +2099,6 @@
   "Orders of one customer": "Số đơn của một khách",
   "Customers type it in the cart, and cashiers at the counter. A till without a connection does not know codes. One customer is one phone number, which nobody checks in the web shop.": "Khách nhập mã trong giỏ hàng, thu ngân nhập ở quầy. Quầy đang mất mạng thì không dùng được mã. Mỗi khách tính theo một số điện thoại, mà trên web không ai kiểm tra số đó.",
   "Used {uses} times": "Đã dùng {uses} lần",
-  "As if every customer had the code. In fact, fewer do.": "Tính như thể khách nào cũng có mã. Thực tế sẽ ít hơn."
+  "As if every customer had the code. In fact, fewer do.": "Tính như thể khách nào cũng có mã. Thực tế sẽ ít hơn.",
+  "This sale has a code. Go on with it when there is a connection.": "Đơn này có mã giảm giá. Hãy bán tiếp khi có mạng."
 }

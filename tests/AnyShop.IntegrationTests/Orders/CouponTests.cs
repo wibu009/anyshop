@@ -3,12 +3,15 @@ using AnyShop.IntegrationTests.Abstractions;
 using AnyShop.Modules.Configuration.Application.Drafts.GetDraft;
 using AnyShop.Modules.Orders.Application.CounterSales.QuoteSale;
 using AnyShop.Modules.Orders.Application.Online.QuoteCart;
+using AnyShop.Modules.Orders.Application.Orders.GetOrder;
+using AnyShop.Modules.Orders.Application.Orders.GetOrders;
 using AnyShop.Modules.Orders.Application.Rules.GetRules;
+using AnyShop.Modules.Orders.Application.Rules.TryRule;
 using static AnyShop.IntegrationTests.Abstractions.WebShopClient;
 
 namespace AnyShop.IntegrationTests.Orders;
 
-/// <summary>Rules that need a code (rule 2.9).</summary>
+/// <summary>Rules that need a code (rule 2.12).</summary>
 public sealed class CouponTests : IAsyncLifetime
 {
     private Shop _shop = null!;
@@ -42,7 +45,9 @@ public sealed class CouponTests : IAsyncLifetime
         var rule = Assert.Single(await _shop.GetAsync<List<ShopRuleResponse>>("/api/rules"));
         Assert.Equal((3, "Everywhere, with the code SUMMER10: 10% off everything."), (rule.Uses, rule.Sentence));
         // A till without a connection cannot count, so it does not know it.
-        Assert.Equal(0, await _shop.CountAsync("order_rules", "code IS NULL"));
+        await _shop.Owner.ConfirmAsync();
+        var order = (await _shop.GetAsync<List<OrderSummaryResponse>>("/api/orders"))[0];
+        Assert.Equal("SUMMER10", Assert.Single((await _shop.GetAsync<OrderResponse>($"/api/orders/{order.Id}")).Rules).Code);
         await _shop.CheckBooksAsync();
     }
 
@@ -113,6 +118,71 @@ public sealed class CouponTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Two_orders_of_one_phone_number_do_not_share_its_only_use()
+    {
+        await PublishAsync(new { name = "Welcome", code = "WELCOME", usesPerCustomer = 1, then = new { @do = "percent", percent = 10 } });
+        var other = await _shop.AddBookAsync(price: 100_000, stock: 9);
+        var replies = await _shop.Database.OverlapAsync("SELECT pg_advisory_xact_lock(hashtextextended('phone:912345678', 0))",
+            () => PlaceAsync(90_000, "WELCOME", phone: "0912345678"), () => PlaceAsync(90_000, "WELCOME", phone: "+84 912 345 678", variant: other));
+        Assert.Equal("coupon_used_by_customer", Assert.Single(replies, r => r.Status != HttpStatusCode.Created).ErrorCode);
+    }
+
+    [Fact]
+    public async Task A_code_that_is_worth_nothing_in_the_end_is_not_used_up()
+    {
+        await _shop.SetAsync("web-delivery-fee", 30_000);
+        await _shop.Owner.PublishAsync(
+            new Change("rules", "free", new { name = "Free", code = "FREESHIP", uses = 1, where = "web", then = new { @do = "freeDelivery" } }),
+            new Change("rules", "less", new { name = "Less", code = "LESS5", where = "web", then = new { @do = "percent", percent = 5 } }));
+        // Nobody brings it, so there is nothing to save.
+        Assert.NotNull((await CartAsync("FREESHIP")).CodeProblem);
+        Assert.Equal("coupon_does_nothing", (await PlaceAsync(100_000, "FREESHIP")).ErrorCode);
+        // Before the customer says how they want it, the code can still be right.
+        Assert.Null((await CartAsync("FREESHIP", delivery: null)).CodeProblem);
+        Assert.Equal((100_000m, null), await CartAsync("FREESHIP", "Delivery") is var free ? (free.Total, free.CodeProblem) : default);
+
+        // Without the code, the delivery is free. With it, the customer would pay for the delivery again.
+        await _shop.SetAsync("web-free-delivery-from", 100_000);
+        Assert.Equal(100_000, await CartAsync("LESS5", "Delivery") is { CodeProblem: not null } less ? less.Total : 0);
+        Assert.Equal(95_000, (await CartAsync("LESS5")).Total);
+        Assert.NotNull((await CartAsync("FREESHIP", "Delivery")).CodeProblem);
+        Assert.Equal(0, await _shop.CountAsync("order_rules"));
+    }
+
+    [Fact]
+    public async Task A_till_without_a_connection_and_the_trial_of_another_rule_know_no_codes()
+    {
+        await PublishAsync(new { name = "Half", code = "HALF", alone = true, then = new { @do = "percent", percent = 50 } });
+        await _shop.SellOkAsync(_book, total: 100_000);
+        var trial = (await _shop.PostAsync("/api/rules/try", new { name = "Ten", then = new { @do = "percent", percent = 10 } })).Read<RuleTrial>();
+        Assert.Equal((1, 10_000m), (trial.Hits, trial.Discount));
+        var till = Guid.NewGuid();
+        await _shop.Owner.ConfirmAsync();
+        var allowed = await _shop.PostAsync("/api/offline-tills", new { id = till, name = "Till", locationId = _shop.LocationId });
+        Assert.True((int)allowed.Status < 300, allowed.Body);
+        Assert.DoesNotContain("HALF", (await _shop.Owner.SendAsync(HttpMethod.Get, $"/api/offline-tills/{till}/price-list")).Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_repeated_order_is_answered_and_a_return_keeps_the_use()
+    {
+        await PublishAsync(new { name = "Once", code = "ONCE", uses = 1, then = new { @do = "percent", percent = 10 } });
+        await _shop.SetAsync("return-days", 7);
+        var id = Guid.NewGuid();
+        object body = new { id, locationId = _shop.LocationId, expectedTotal = 90_000, lines = new[] { new { variantId = _book, quantity = 1 } }, code = "ONCE" };
+        var first = await _shop.PostAsync("/api/counter-sales", body);
+        Assert.Equal(HttpStatusCode.Created, first.Status);
+        Assert.Equal(HttpStatusCode.OK, (await _shop.PostAsync("/api/counter-sales", body)).Status);
+        await _shop.ReturnAsync(Guid.NewGuid(), first.Read<OrderResponse>());
+        Assert.Equal("coupon_used_up", (await SellAsync(90_000, "ONCE")).ErrorCode);
+
+        // The same code in another rule later begins with its old uses, and whoever publishes it reads that.
+        var draft = await _shop.PostAsync("/api/configuration/drafts",
+            new { title = "Again", changes = new object[] { new { section = "rules", key = "again", value = new { name = "Again", code = "ONCE", uses = 5, then = new { @do = "percent", percent = 5 } } }, new { section = "rules", key = "coupon", value = (object?)null } } });
+        Assert.Contains("used 1 times before", draft.Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Strangers_cannot_try_codes_until_one_works()
     {
         await PublishAsync(new { name = "Secret", code = "SECRET", then = new { @do = "percent", percent = 90 } });
@@ -124,7 +194,15 @@ public sealed class CouponTests : IAsyncLifetime
         // Now even the right one says nothing, and the cart still has its price.
         Assert.Equal((100_000m, "You tried many codes. Try again in ten minutes."), await CartAsync("SECRET") is var cart ? (cart.Total, cart.CodeProblem) : default);
         Assert.Contains("no such code", (await CartAsync("GUESS1")).CodeProblem, StringComparison.Ordinal);
+        Assert.Equal("too_many_codes", (await PlaceAsync(1, "SECRET")).ErrorCode);
         _shop.Factory.Clock.Skip(TimeSpan.FromMinutes(11));
+        Assert.Equal(10_000, (await CartAsync("SECRET")).Total);
+        // Whoever has the code can take their time, whatever others in the same network try.
+        for (var i = 0; i < 25; i++)
+        {
+            await CartAsync($"AGAIN{i}");
+        }
+
         Assert.Equal(10_000, (await CartAsync("SECRET")).Total);
     }
 
@@ -134,6 +212,7 @@ public sealed class CouponTests : IAsyncLifetime
     [InlineData("""{"name":"x","uses":5,"then":{"do":"percent","percent":10}}""", "Only a code has a limit")]
     [InlineData("""{"name":"x","code":"ABC","uses":0,"then":{"do":"percent","percent":10}}""", "at least once")]
     [InlineData("""{"name":"x","code":"ABC","then":{"do":"remind","text":"Hi"}}""", "cheaper or free")]
+    [InlineData("""{"name":"x","code":"ABC","then":{"do":"freeDelivery"}}""", "only counts in the web shop")]
     [InlineData("""{"name":"x","code":"taken","then":{"do":"percent","percent":10}}""", "has this code already")]
     public async Task A_code_that_makes_no_sense_never_counts(string rule, string message)
     {
@@ -152,9 +231,9 @@ public sealed class CouponTests : IAsyncLifetime
         return reply.Read<QuoteResponse>();
     }
 
-    private async Task<CartResponse> CartAsync(string? code)
+    private async Task<CartResponse> CartAsync(string? code, string? delivery = "Pickup")
     {
-        var reply = await _shop.Factory.CreateBrowser().SendAsync(HttpMethod.Post, "/api/web-shop/cart", new { lines = new[] { new { variantId = _book, quantity = 1 } }, delivery = "Pickup", code });
+        var reply = await _shop.Factory.CreateBrowser().SendAsync(HttpMethod.Post, "/api/web-shop/cart", new { lines = new[] { new { variantId = _book, quantity = 1 } }, delivery, code });
         Assert.True(reply.Status == HttpStatusCode.OK, reply.Body);
         return reply.Read<CartResponse>();
     }

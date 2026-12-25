@@ -22,6 +22,9 @@ public sealed record RuleOutcome(IReadOnlyList<decimal> Discounts, IReadOnlyList
     /// <summary>Why the code of the customer does nothing.</summary>
     public Error? CouponProblem { get; init; }
 
+    /// <summary>The rule of the code, if it did something.</summary>
+    public ShopRule? Coupon => Applied.FirstOrDefault(a => a.Rule.Coupon is not null)?.Rule;
+
     public bool HasFreeDelivery => Applied.Any(a => a.Rule.Then.Do == RuleAction.FreeDelivery);
 
     public ShopRule? Refusal => Applied.FirstOrDefault(a => a.Rule.Then.Do == RuleAction.Refuse)?.Rule;

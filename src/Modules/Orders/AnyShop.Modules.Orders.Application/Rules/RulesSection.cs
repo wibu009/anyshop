@@ -1,14 +1,16 @@
 using System.Collections.ObjectModel;
 using System.Text.Json.Nodes;
+using AnyShop.Common.Application.Data;
 using AnyShop.Common.Domain;
 using AnyShop.Modules.Catalog.Contracts;
 using AnyShop.Modules.Configuration.Contracts;
 using AnyShop.Modules.Orders.Domain.Rules;
+using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Orders.Application.Rules;
 
 /// <summary>The rules that a shop makes itself, as a part of the configuration. So they have drafts, approval, versions and a way back.</summary>
-internal sealed class RulesSection(RuleText text, ICatalog catalog, IConfigurationReader configuration, Currency currency) : IConfigurationSection
+internal sealed class RulesSection(RuleText text, ICatalog catalog, IConfigurationReader configuration, IReadDb db, Currency currency) : IConfigurationSection
 {
     public const string SectionName = "rules";
     private const int MostRules = 100;
@@ -71,6 +73,11 @@ internal sealed class RulesSection(RuleText text, ICatalog catalog, IConfigurati
             if (current.Then is { Do: RuleAction.Percent, Percent: >= 50 })
             {
                 warnings.Add($"{current.Then.Percent}% is a lot. Check that this is not a typing mistake.");
+            }
+
+            if (current.Coupon?.Code is { } code && code != old?.Coupon?.Code && await db.Query<OrderRule>().CountAsync(r => r.Code == code, ct) is > 0 and var uses)
+            {
+                warnings.Add($"The code {code} was used {uses} times before, and these uses count for its limit. Choose a new code for a new offer.");
             }
 
             if (current is { Coupon: { MostUses: null, MostPerCustomer: null }, To: null })
