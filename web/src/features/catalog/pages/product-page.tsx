@@ -22,10 +22,12 @@ function VariantRow({ item, onSaved }: { item: CatalogItem; onSaved: () => Promi
   const { busy, error, run } = useAction()
   // What the fields showed at first. Only a field that a person changed is sent, so an old page never undoes the
   // work of someone else.
-  const [shown, setShown] = useState({ price: '', barcode: '' })
+  const [shown, setShown] = useState({ price: '', barcode: '', weight: '' })
+  const [weight, setWeight] = useState('')
   const edit = () => {
-    const now = { price: item.price, barcode: item.barcode ?? '' }
+    const now = { price: item.price, barcode: item.barcode ?? '', weight: item.weight?.toString() ?? '' }
     setShown(now)
+    setWeight(now.weight)
     setPrice(now.price)
     setBarcode(now.barcode)
     setEditing(true)
@@ -36,6 +38,10 @@ function VariantRow({ item, onSaved }: { item: CatalogItem; onSaved: () => Promi
         if (barcode !== shown.barcode) {
           await api.put<Variant>(`/variants/${item.id}/barcode`, { barcode })
           setShown((all) => ({ ...all, barcode }))
+        }
+        if (weight !== shown.weight) {
+          await api.put<Variant>(`/variants/${item.id}/weight`, { weight: weight.trim() === '' ? null : Number(weight) })
+          setShown((all) => ({ ...all, weight }))
         }
         if (price !== shown.price) await api.put<Variant>(`/variants/${item.id}/price`, { price })
         setEditing(false)
@@ -57,6 +63,13 @@ function VariantRow({ item, onSaved }: { item: CatalogItem; onSaved: () => Promi
           <input aria-label={t('Barcode of {sku}', { sku: item.sku })} value={barcode} onChange={(e) => setBarcode(e.target.value)} maxLength={64} />
         ) : (
           (item.barcode ?? '—')
+        )}
+      </td>
+      <td className="number">
+        {editing ? (
+          <input className="short" aria-label={t('Weight of {sku} in grams', { sku: item.sku })} inputMode="numeric" pattern="[0-9]*" value={weight} onChange={(e) => setWeight(e.target.value.replace(/\D/g, ''))} maxLength={7} />
+        ) : (
+          (item.weight ?? '—')
         )}
       </td>
       <td className="number">
@@ -154,6 +167,7 @@ export function ProductPage({ id }: { id: string }) {
               <th>{type.options.map((o) => o.name).join(', ') || t('Variant')}</th>
               <th>{t('SKU')}</th>
               <th>{t('Barcode')}</th>
+              <th className="number">{t('Weight (g)')}</th>
               <th className="number">{t('Price ({shopCurrency})', { shopCurrency: shopCurrency() })}</th>
               <th />
             </tr>

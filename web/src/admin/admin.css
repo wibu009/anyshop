@@ -590,3 +590,10 @@ a.button { display: inline-flex; align-items: center; justify-content: center; m
 .tile-shelves { flex-wrap: nowrap; overflow-x: auto; margin-block: .5rem; }
 .tile-shelves button { flex: none; white-space: nowrap; }
 input[type='file'] + .card, input[type='file'] + .success { margin-top: 1rem; }
+
+/* A few short numbers of one thing */
+.fields-in-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: 0 .75rem; align-items: end; }
+input.short { width: 6rem; text-align: right; }
+.card details > summary + * { margin-top: .75rem; }
+.fields-in-row + p { margin-top: 0; }
+.check + label, .check + .field { margin-top: .75rem; }

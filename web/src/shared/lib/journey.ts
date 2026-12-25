@@ -30,6 +30,7 @@ const names: Record<string, string> = {
   Packed: t('Packed'),
   Sent: t('Left the shop'),
   AtPlace: t('Arrived at a place on the way'),
+  Moving: t('On the road, between the places of the carrier'),
   OutForDelivery: t('On the way to the door'),
   Delayed: t('It takes longer than planned'),
   Failed: t('Nobody could take the goods'),

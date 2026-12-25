@@ -87,6 +87,17 @@ public sealed partial class ImportTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task What_a_piece_weighs_comes_from_the_file_and_an_attribute_with_this_name_stays_one()
+    {
+        const string File = "Type;Name;SKU;Price;Fabric;Size;Color;Weight;Weight (g)\nTee;Heavy shirt;HEAVY;90000;cotton;S;Red;180;";
+        await ImportOkAsync(File + "250\n");
+        var product = (await ProductsAsync()).Single(p => p.Name == "Heavy shirt");
+        Assert.Equal((250, "180"), (product.Variants.Single().Weight, product.Attributes["weight"]!.ToString()));
+        Assert.Contains(await PreviewAsync(File + "300\n") is var changed ? changed.Effects : [], e => e is { What: "Weight", Before: "250", After: "300" });
+        Assert.Equal("Weight (g)", Assert.Single((await PreviewAsync(File + "2.5\n")).Problems).Heading);
+    }
+
+    [Fact]
     public async Task An_export_comes_back_with_changes()
     {
         await ImportOkAsync("Type,Name,SKU,Price,Fabric,Size,Description\nTee,Basic,B1,100000,Cotton,S,\"Soft, and \"\"light\"\"\"\nTee,Basic,B1,110000,Cotton,M,\nTee,Other,O1,90000,Linen,,");

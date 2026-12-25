@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Data;
+using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Inventory.Application.Stock;
 using AnyShop.Modules.Inventory.Contracts;
@@ -122,10 +123,10 @@ internal sealed class InventoryService(
     }
 
     public async Task<Result> IssueReservedAsync(
-        Guid orderId, Guid locationId, IReadOnlyCollection<StockLine> lines, CancellationToken ct)
+        Guid orderId, Guid locationId, IReadOnlyCollection<StockLine> lines, CancellationToken ct, Actor? actor = null)
     {
         await reservations.ReleaseAsync(orderId, ct);
-        var taken = await keeper.TakeOutAsync(MovementReason.Sale, orderId, locationId, lines, UnitStatus.Sold, leaveReserved: false, ct);
+        var taken = await keeper.TakeOutAsync(MovementReason.Sale, orderId, locationId, lines, UnitStatus.Sold, leaveReserved: false, ct, actor);
         if (taken.IsSuccess)
         {
             await unitOfWork.SaveChangesAsync(ct);

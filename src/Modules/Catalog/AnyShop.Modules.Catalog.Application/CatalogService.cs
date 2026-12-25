@@ -57,7 +57,7 @@ internal sealed class CatalogService(IProductRepository products, IReadDb db, Sa
         return new VariantInfo(v.Id, v.Product.Name, v.Sku, v.Price, v.AverageCost, type.DescribeOptions(v.OptionValues), type.TaxRate,
             type.TrackingMode == TrackingMode.Serial, v.IsArchived, v.Product.IsOnline)
         {
-            ProductId = v.Product.Id, Kind = type.Key, CounterPrice = sale.AtCounter(v.Price, type.Key, v.Product.Id), WebPrice = sale.InWebShop(v.Price, type.Key, v.Product.Id),
+            ProductId = v.Product.Id, Kind = type.Key, Weight = v.Weight, CounterPrice = sale.AtCounter(v.Price, type.Key, v.Product.Id), WebPrice = sale.InWebShop(v.Price, type.Key, v.Product.Id),
         };
     }
 }

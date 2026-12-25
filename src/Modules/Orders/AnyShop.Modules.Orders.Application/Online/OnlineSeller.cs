@@ -5,6 +5,7 @@ using AnyShop.Modules.Configuration.Contracts;
 using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Inventory.Contracts;
 using AnyShop.Modules.Orders.Application.CounterSales;
+using AnyShop.Modules.Orders.Application.Online.Carriers;
 using AnyShop.Modules.Orders.Application.Rules;
 using AnyShop.Modules.Orders.Domain.Online;
 using AnyShop.Modules.Orders.Domain.Orders;
@@ -73,7 +74,8 @@ internal sealed class OnlineSeller(IInventory inventory, ShopRules rules, ISetti
         return lines.IsSuccess ? new PricedSale(lines.Value, outcome) : lines.Error;
     }
 
-    public async Task<decimal> GetDeliveryFeeAsync(DeliveryMethod? delivery, PricedSale sale, CancellationToken ct)
+    /// <param name="quote">What a carrier asks for it, if the shop is connected to one.</param>
+    public async Task<decimal> GetDeliveryFeeAsync(DeliveryMethod? delivery, PricedSale sale, DeliveryQuote? quote, CancellationToken ct)
     {
         if (sale.Rules.HasFreeDelivery)
         {
@@ -82,7 +84,8 @@ internal sealed class OnlineSeller(IInventory inventory, ShopRules rules, ISetti
 
         var goodsTotal = sale.Lines.Sum(l => l.LineTotal);
         var freeFrom = await settings.GetAsync(WebShop.FreeDeliveryFrom, ct);
-        return delivery != DeliveryMethod.Delivery || (freeFrom > 0 && goodsTotal >= freeFrom) ? 0 : await settings.GetAsync(WebShop.DeliveryFee, ct);
+        return delivery != DeliveryMethod.Delivery || (freeFrom > 0 && goodsTotal >= freeFrom) ? 0
+            : quote is not null && await settings.GetAsync(WebShop.CarrierFee, ct) ? quote.Fee : await settings.GetAsync(WebShop.DeliveryFee, ct);
     }
 
     public async Task<IReadOnlyList<DeliveryMethod>> GetDeliveryMethodsAsync(CancellationToken ct) =>

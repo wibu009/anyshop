@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { BookForm, BookingCard, type Parcel } from './carrier-booking'
 import type { GatewayPayment, OnlineOrder, Shipment } from './types'
 import { useSensitiveAction } from '../account/use-sensitive-action'
 import { can, useUser } from '../account/user-context'
@@ -95,6 +96,32 @@ function SendForm(props: Props) {
   const [courierId, setCourierId] = useState('')
   const [arriveUntil, setArriveUntil] = useState('')
   const { busy, error, unanswered, notice, send } = useOrderRequest('shipment', '/shipments', props)
+  // Carriers that AnyShop can ask by itself come first, and the one whose fee the customer paid is the first of them.
+  const parcel = useLoad<Parcel>(`/online-orders/${order.id}/parcel`).data
+  const [chosen, setChosen] = useState<string>()
+  const carrierId = chosen ?? parcel?.carriers[0]?.id ?? ''
+  if (!parcel) return null
+  const choice = parcel.carriers.length > 0 && (
+    <Field label={t('Who brings it')}>
+      <select value={carrierId} onChange={(e) => setChosen(e.target.value)}>
+        {parcel.carriers.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.name}
+          </option>
+        ))}
+        <option value="">{t('Another carrier, or somebody of the shop')}</option>
+      </select>
+    </Field>
+  )
+  if (carrierId) {
+    return (
+      <section className="card">
+        <h3>{t('Send it')}</h3>
+        {choice}
+        <BookForm key={carrierId} order={order} online={online} parcel={parcel} carrierId={carrierId} onChanged={props.onChanged} />
+      </section>
+    )
+  }
   return (
     <form
       className="card"
@@ -105,9 +132,10 @@ function SendForm(props: Props) {
       }}
     >
       <h3>{t('Send it')}</h3>
+      {choice}
       {notice}
       {online.due !== '0' && <p>{t('The carrier has to collect {due}.', { due: formatMoney(online.due, order.currency) })}</p>}
-      <CourierSelect locationId={order.locationId} label={t('Who brings it')} nobody={t('A carrier')} value={courierId} onChange={setCourierId} error={fieldError(error, 'courierId')} />
+      <CourierSelect locationId={order.locationId} label={choice ? t('Somebody of the shop') : t('Who brings it')} nobody={t('A carrier')} value={courierId} onChange={setCourierId} error={fieldError(error, 'courierId')} />
       {!courierId && (
         <>
           <Field label={t('Carrier')} error={fieldError(error, 'carrier')}>
@@ -461,6 +489,7 @@ export function OnlineWork(props: Props) {
   const { order, online, onChanged } = props
   const user = useUser()
   const { contact } = online
+  const refresh = useCallback(() => void api.get<Order>(`/orders/${order.id}`).then(onChanged, () => undefined), [order.id, onChanged])
   const isPacked = order.fulfillmentStatus !== 'Unfulfilled'
   const isOpen = order.status === 'Confirmed'
   const waitsForMoney = online.payment !== 'OnReceipt' && online.due !== '0'
@@ -521,7 +550,10 @@ export function OnlineWork(props: Props) {
       {contact.isMasked && !contact.isRemoved && <p className="muted">{t('Your role does not show the full contact details.')}</p>}
       <div className="columns">
         {online.confirmBefore && manages && <KeepCard {...props} />}
-        {isOpen && !isPacked && !waitsForMoney && manages && (online.delivery === 'Delivery' ? <SendForm {...props} /> : <HandOverForm {...props} />)}
+        {online.bookings.map((booking) => (
+          <BookingCard key={booking.id} order={order} booking={booking} onChanged={onChanged} onRefresh={refresh} />
+        ))}
+        {isOpen && !isPacked && !online.isBooked && !waitsForMoney && manages && (online.delivery === 'Delivery' ? <SendForm {...props} /> : <HandOverForm {...props} />)}
         {online.shipments.map((shipment) => (
           <ShipmentCard key={shipment.id} {...props} shipment={shipment} />
         ))}
@@ -537,7 +569,7 @@ export function OnlineWork(props: Props) {
         <BankRefunds order={order} onChanged={onChanged} canAsk={canUseBank} />
       </div>
       <Way {...props} />
-      {isOpen && !isPacked && manages && <CancelForm {...props} />}
+      {isOpen && !isPacked && !online.isBooked && manages && <CancelForm {...props} />}
       {!isOpen && !contact.isRemoved && can(user, 'ViewContacts') && <RemoveDetails order={order} onChanged={onChanged} />}
     </>
   )

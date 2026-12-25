@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
 
 namespace AnyShop.Modules.Inventory.Contracts;
@@ -67,7 +68,8 @@ public interface IInventory
     /// <summary>
     /// Takes goods out of stock that the order holds. Refused if they turned out to be broken or lost in the meantime.
     /// </summary>
-    Task<Result> IssueReservedAsync(Guid orderId, Guid locationId, IReadOnlyCollection<StockLine> lines, CancellationToken ct);
+    /// <param name="actor">A carrier that took them, if nobody of the shop said so.</param>
+    Task<Result> IssueReservedAsync(Guid orderId, Guid locationId, IReadOnlyCollection<StockLine> lines, CancellationToken ct, Actor? actor = null);
 
     /// <summary>Puts returned goods back into stock at their original cost, unless they are damaged (rules 4.4 and 7.2).</summary>
     Task<Result> TakeBackAsync(

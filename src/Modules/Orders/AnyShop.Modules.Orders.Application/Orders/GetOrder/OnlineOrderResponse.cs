@@ -12,7 +12,13 @@ public sealed record OnlineOrderResponse(
     string Delivery, string Payment, decimal DeliveryFee, DateTimeOffset? PayBefore, DateTimeOffset? ConfirmBefore, bool IsOnTheWay, decimal Due,
     DateTimeOffset? CancelledAt, string? CancelReason, ContactResponse Contact, IReadOnlyList<ShipmentResponse> Shipments,
     IReadOnlyList<GatewayPaymentInfo> GatewayPayments, IReadOnlyList<GatewayRefundResponse> GatewayRefunds,
-    ExpectedDays? Arrives, bool IsLate, IReadOnlyList<JourneyStep> Journey);
+    ExpectedDays? Arrives, bool IsLate, IReadOnlyList<JourneyStep> Journey, IReadOnlyList<BookingResponse> Bookings, bool IsBooked);
+
+/// <summary>What the shop agreed with a connected carrier.</summary>
+/// <param name="Problem">What went wrong, or the words of the carrier.</param>
+public sealed record BookingResponse(
+    Guid Id, string Carrier, bool IsTest, string Status, string Stage, string? TrackingCode, decimal ToCollect, decimal? Fee, string? Problem, Guid? ShipmentId,
+    DateTimeOffset? PaidOutAt, DateTimeOffset CreatedAt, ActorResponse Actor);
 
 /// <param name="NeedsPerson">The gateway gives no clear answer, so somebody has to look into its portal.</param>
 public sealed record GatewayRefundResponse(

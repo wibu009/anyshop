@@ -12,6 +12,10 @@ internal static class WebShopErrors
 
     public static readonly Error DeliveryNotOffered = Error.InvalidField("delivery", "The shop does not offer this at the moment. Choose again.");
 
+    public static readonly Error NoPlace = Error.InvalidField("contact.ward", "Choose the province and the ward, so the carrier finds it.");
+
+    public static readonly Error QuoteOver = Error.Conflict("quote_over", "The delivery fee was calculated some time ago, so it was asked again. Look at the total, and order again.");
+
     public static readonly Error PaymentNotOffered = Error.InvalidField("payment", "The shop does not offer this at the moment. Choose again.");
 
     public static readonly Error TooManyGuesses = Error.Conflict("too_many_guesses",

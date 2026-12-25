@@ -74,6 +74,7 @@ The admin area is not part of the configuration. It is neutral on purpose, becau
 
 - **Known gateway:** choose it on the page "Payment gateways", enter its keys, make a test payment, then let customers use it. The security delay applies. VNPAY is the first one.
 - **Unknown gateway:** write a class that implements `IPaymentGateway`: start a payment, check it, refund, check the refund, and read a signed message. Make a test class like `VnpayContractTests`, so the contract tests run against it, and register it in `PaymentsModule`. The page, the limits, the delays and the repeated tries then work without more code. Connectors that run as separate services come with the plugins.
+- **Carriers:** GHN and GHTK are on the page "Carriers". Another one needs a class that implements `ICarrier`, and the same tests as they have.
 
 ## An AI that sees what it designs
 

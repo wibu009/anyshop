@@ -5,6 +5,8 @@ using AnyShop.Modules.Catalog.Contracts;
 using AnyShop.Modules.Configuration.Contracts;
 using AnyShop.Modules.Orders.Application.Rules;
 using AnyShop.Modules.Inventory.Contracts;
+using AnyShop.Modules.Orders.Application.Online.Carriers;
+using AnyShop.Modules.Orders.Application.Online.Places;
 using AnyShop.Modules.Orders.Domain.Online;
 using AnyShop.Modules.Orders.Domain.Pricing;
 using AnyShop.Modules.Payments.Contracts;
@@ -14,7 +16,7 @@ using Microsoft.EntityFrameworkCore;
 namespace AnyShop.Modules.Orders.Application.Online.QuoteCart;
 
 internal sealed class QuoteCartQueryHandler(
-    OnlineSeller seller, DeliveryDates dates, ICatalog catalog, IInventory inventory, IAvailability availability, ISettings settings, IWebShop shop, IGatewayPayments gateway, Currency currency) : IQueryHandler<QuoteCartQuery, CartResponse>
+    OnlineSeller seller, DeliveryQuotes quotes, DeliveryDates dates, ICatalog catalog, IInventory inventory, IAvailability availability, ISettings settings, IWebShop shop, IGatewayPayments gateway, Currency currency) : IQueryHandler<QuoteCartQuery, CartResponse>
 {
     public async Task<Result<CartResponse>> HandleAsync(QuoteCartQuery query, CancellationToken ct)
     {
@@ -53,7 +55,14 @@ internal sealed class QuoteCartQueryHandler(
         }
 
         var goods = priced.Value.Lines.Sum(l => l.LineTotal);
-        var fee = await seller.GetDeliveryFeeAsync(query.Delivery, priced.Value, ct);
+        // Only a cart with a problem has nothing to weigh, and then nobody can order either.
+        var isDelivery = (query.Delivery ?? DeliveryMethod.Delivery) == DeliveryMethod.Delivery;
+        var carriers = isDelivery ? await quotes.GetCarriersAsync(ct) : [];
+        var to = query is { Ward: { } ward, Province: { } province } && PlaceList.Has(province, ward) ? new Destination(ward, province) : null;
+        var quote = carriers.Count > 0 && to is not null
+            ? (await quotes.AskAsync(carriers, to, await quotes.PackAsync(query.Lines!.Select(l => (variants.Value[l.VariantId], l.Quantity!.Value)), ct), goods, ct)).Quote : null;
+        var needsPlace = carriers.Count > 0 && to is null;
+        var fee = await seller.GetDeliveryFeeAsync(query.Delivery, priced.Value, quote, ct);
         var freeFrom = await settings.GetAsync(WebShop.FreeDeliveryFrom, ct);
         var problems = query.Lines!.Where(l => l.Quantity > available[l.VariantId])
             .Select(l => (Variant: variants.Value[l.VariantId], Left: available[l.VariantId]))
@@ -66,11 +75,12 @@ internal sealed class QuoteCartQueryHandler(
                 available[g.Key], g.First().UnitPrice, g.Sum(l => l.LineTotal)))],
             goods, priced.Value.Lines.Sum(l => l.TaxAmount), includeTax, fee, goods + fee,
             // Without a fee, there is nothing to save.
-            freeFrom > 0 && !priced.Value.Rules.HasFreeDelivery && await settings.GetAsync(WebShop.DeliveryFee, ct) > 0 ? freeFrom : null,
+            freeFrom > 0 && !priced.Value.Rules.HasFreeDelivery && (carriers.Count > 0 || await settings.GetAsync(WebShop.DeliveryFee, ct) > 0) ? freeFrom : null,
             await seller.GetDeliveryMethodsAsync(ct), await seller.GetPaymentChoicesAsync(ct), await settings.GetAsync(WebShop.HoursToPay, ct), [.. problems],
             await gateway.FindNameAsync(ct), RuleResponse.From(priced.Value.Rules),
-            await dates.ForOrderAsync(query.Delivery ?? DeliveryMethod.Delivery, ct),
-            await settings.GetAsync(WebShop.Pickup, ct) && await inventory.GetPlaceAsync(location.Value, ct) is var place ? new PickupPlace(place.Name, place.Address) : null);
+            quote?.ArriveOn is { } day ? await dates.ForCarrierAsync(day, ct) : await dates.ForOrderAsync(query.Delivery ?? DeliveryMethod.Delivery, ct),
+            await settings.GetAsync(WebShop.Pickup, ct) && await inventory.GetPlaceAsync(location.Value, ct) is var place ? new PickupPlace(place.Name, place.Address) : null,
+            carriers.Count > 0, needsPlace, quote?.Carrier);
 
         bool IsSold(Guid id) => variants.Value[id] is { IsOnline: true, IsArchived: false };
     }

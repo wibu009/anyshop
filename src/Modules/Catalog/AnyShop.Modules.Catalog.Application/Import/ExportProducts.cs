@@ -20,7 +20,7 @@ public sealed record ExportProductsQuery(bool IsTemplate) : IQuery<byte[]>;
 
 internal sealed class ExportProductsQueryHandler(IReadDb db) : IQueryHandler<ExportProductsQuery, byte[]>
 {
-    private static readonly string[] Always = [ImportFields.Type, ImportFields.Name, ImportFields.Sku, ImportFields.Barcode, ImportFields.Price, ImportFields.Category, ImportFields.Description, ImportFields.Online];
+    private static readonly string[] Always = [ImportFields.Type, ImportFields.Name, ImportFields.Sku, ImportFields.Barcode, ImportFields.Price, ImportFields.Weight, ImportFields.Category, ImportFields.Description, ImportFields.Online];
     private static readonly string[] Opening = [ImportFields.Stock, ImportFields.Cost, ImportFields.Serials];
 
     private static readonly string[] Help =
@@ -30,6 +30,7 @@ internal sealed class ExportProductsQueryHandler(IReadDb db) : IQueryHandler<Exp
         "Lines with a SKU that the shop has change that product. All other lines add a new one. Nothing is ever deleted.",
         "An empty cell changes nothing.",
         "Category: a new name makes a new category. Write \"Drinks > Tea\" for one inside of another one.",
+        "Weight (g): one piece with its box. Carriers charge by weight.",
         "In the web shop: yes or no.",
         "Stock and Cost: only for new products, as the first goods of the shop. Later, use the pages \"Receive goods\" and \"Count stock\".",
         "Every option and attribute of a product type has a column with its name.",
@@ -68,6 +69,7 @@ internal sealed class ExportProductsQueryHandler(IReadDb db) : IQueryHandler<Exp
         // As a text, because a spreadsheet would cut the zeros at its beginning.
         ImportFields.Barcode => Text(variant.Barcode),
         ImportFields.Price => new Cell(null, variant.Price),
+        ImportFields.Weight => variant.Weight is { } grams ? new Cell(null, grams) : Cell.Empty,
         ImportFields.Category => Text(categories.Find(c => c.Id == product.CategoryId)?.PathIn(categories)),
         ImportFields.Description => Text(product.Description),
         _ => Text(product.IsOnline ? "yes" : "no"),

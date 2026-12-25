@@ -33,6 +33,7 @@ tests/AnyShop.IntegrationTests/       Business rules against PostgreSQL, one fol
 web/src/shop/                         The web shop for customers, at /
 web/src/admin/                        The frame of the admin area and the counter, at /admin/
 web/src/features/<feature>/           React pages and types of one feature of the admin area
+tests/AnyShop.CarrierSimulator/       Plays the carriers GHN and GHTK, for development and tests
 tests/AnyShop.VnpaySimulator/         Plays the payment gateway VNPAY, for development and tests
 ops/                                  Backup, restore and other work on the server
 web/src/shared/                       API client, hooks and UI used by several features
@@ -68,6 +69,7 @@ Project references enforce most of this, so code that breaks it does not compile
 - **Secrets** are encrypted by `ISecretBox`. Its key comes from the configuration of the server and is not in the database.
 - **Settings:** something that shops decide differently is a `YesNoSetting`, `NumberSetting`, `TextSetting` or `ChoiceSetting` that its module registers. It gets a default, checks, a preview, rollback and a field on the page "Shop settings" without more code. What must stay true when an order is old, such as the last day to return goods, is copied to the order. Rules about money and stock are not settings.
 - **Rules of the shop** are the section `rules`. `RuleFile` reads one, `RuleText` says it in words, and `RuleBook` applies them; `SalePricing` takes the result before all other discounts. `web/src/features/offline/rules.ts` is the only copy of `RuleBook`, for tills without a connection, and both are tested with `tests/rules.json`. A new fact or action needs a line in each of them. Rules are a closed list on purpose: no formulas and no scripts, so every rule can be explained, tried and undone.
+- **Carriers:** `ICarrier` translates between the shop and one company: places where it fetches goods, a quote, a booking, news, cancelling and the label. `DeliveryQuotes` asks for fees outside the transaction and writes them down, so saving an order never waits for a carrier. `CarrierBookingWorker` accompanies every parcel through the outbox, and a message of the carrier only wakes it up. A new carrier is a class next to `GhnCarrier`. The provinces and wards are in `vn.places.json`. They were compared between two independent lists in December 2026 and change by law about once in years.
 - **Books:** every module that has something for the accountant implements `IBookSource` and gives its lines from its own ledgers. `BookKeeper` puts them into the form of a pack. The packs are the files `*.books.json` in the accounting module, and a shop can have its own in the section `books`, so a new country needs no code. A pack can only choose, group, add up and take a percentage. The sales report and the books count what came back with the same query, `ReturnedGoods`. `Workbook` writes the file for spreadsheets.
 - **Languages:** the English text is the key. `t('Save {name}', { name })` in `web/src/shared/i18n` finds the translation in `vi.json`, and a text without one stays English. The server always writes English, because AIs read it and because many of its texts are kept for years, such as the audit log. `say()` translates them where people see them, with the patterns in `vi.server.json`. A name inside of a text stays as somebody typed it, unless the pattern says that this place has a text of AnyShop (`{=0}`). For another language, add two files and one name in `language.ts`; `npm run lint` lists what is missing, and also texts in the pages that nobody put into `t()`.
 - **Theme and pages:** `ThemeDefinition` and `BlockDefinition` list every field once, with its kind, limits and default. The checks, the preview, the MCP schema and the forms of the designer all follow from that list. A new field needs one line there and the CSS or component that uses it.
@@ -132,7 +134,8 @@ The rules behind these tables are in [BUSINESS_RULES.md](BUSINESS_RULES.md). Tab
 | `returns`, `return_lines` | Returned quantity, condition and amount, linked to order lines | Yes |
 | `order_contacts` | Name, phone and address of an online order, and the hash of its tracking link. Can be emptied | M5 |
 | `shipments` | Who carries an order, and how it ended | M5 |
-| `delivery_steps`, `carrier_links` | What happened on the way to the customer, and carriers that report it by themselves | M21 |
+| `delivery_steps`, `carrier_links` | What happened on the way to the customer, and connected carriers with their encrypted keys | M21 |
+| `carrier_bookings` | What the shop asked a carrier to fetch, the size and the cash of the parcel, and how far it is. One open booking for each order | M26 |
 | `transfer_references` | What the bank wrote next to a transfer. Apart from the payment, so it can be removed | M5 |
 | `refund_requests` | Refunds to a bank account, who asked and who decided | M5 |
 | `delivery_settlements`, `delivery_settlement_payments` | Payouts of carriers and the payments they cover | M5 |

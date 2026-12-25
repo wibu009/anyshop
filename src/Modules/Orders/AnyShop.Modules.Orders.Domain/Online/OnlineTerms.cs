@@ -6,6 +6,7 @@ namespace AnyShop.Modules.Orders.Domain.Online;
 /// <param name="ReturnDays">Counted from the day the customer gets the goods. 0 means they can always come back.</param>
 /// <param name="TrackingHash">The hash of the secret in the customer's link (rule 10.1).</param>
 /// <param name="ArriveUntil">The day until which the goods should be with the customer, or ready to be picked up.</param>
+/// <param name="CarrierId">Whose fee the customer pays, if the shop asked a carrier for it.</param>
 public sealed record OnlineTerms(
     DeliveryMethod Delivery, PaymentChoice Payment, decimal DeliveryFee, bool PricesIncludeTax, DateTimeOffset? PayBefore, DateTimeOffset? ConfirmBefore,
-    int ReturnDays, string TrackingHash, DateOnly? ArriveFrom = null, DateOnly? ArriveUntil = null);
+    int ReturnDays, string TrackingHash, DateOnly? ArriveFrom = null, DateOnly? ArriveUntil = null, Guid? CarrierId = null);

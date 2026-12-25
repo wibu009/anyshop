@@ -7,6 +7,8 @@ const database =
 export const owner = { email: 'e2e.owner@example.test', password: 'e2e-owner-password' }
 const api = 'http://localhost:5081'
 const web = 'http://localhost:5174'
+/** Plays the carriers GHN and GHTK. */
+export const carriers = 'http://localhost:5096'
 
 export default defineConfig({
   testDir: 'e2e',
@@ -17,7 +19,8 @@ export default defineConfig({
   use: { baseURL: web, screenshot: 'only-on-failure', actionTimeout: 10_000 },
   webServer: [
     {
-      command: `dotnet run --project ../src/API/AnyShop.Api -- --urls ${api}`,
+      // The launch profile sets the simulator of somebody who develops, and only an argument is stronger.
+      command: `dotnet run --project ../src/API/AnyShop.Api -- --urls ${api} --Carriers:Simulator ${carriers}`,
       url: `${api}/api/auth/me`,
       timeout: 120_000,
       env: {
@@ -30,6 +33,7 @@ export default defineConfig({
         RateLimits__Read: '5000',
       },
     },
+    { command: `dotnet run --project ../tests/AnyShop.CarrierSimulator -- --urls ${carriers}`, url: carriers, timeout: 120_000 },
     { command: 'npx vite build && npx vite preview --port 5174', url: web, env: { ANYSHOP_API: api } },
   ],
 })

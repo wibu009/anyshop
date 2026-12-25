@@ -1,5 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <EmbeddedResource Include="Online/Places/*.places.json" LogicalName="$(RootNamespace).Online.Places.%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../../Accounting/AnyShop.Modules.Accounting.Contracts/AnyShop.Modules.Accounting.Contracts.csproj" />
     <ProjectReference Include="../../../Common/AnyShop.Common.Application/AnyShop.Common.Application.csproj" />
     <ProjectReference Include="../AnyShop.Modules.Orders.Domain/AnyShop.Modules.Orders.Domain.csproj" />

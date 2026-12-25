@@ -70,6 +70,13 @@ public sealed class Order
 
     /// <summary>A carrier has the goods. They left the stock, but the customer does not have them yet.</summary>
     public bool IsOnTheWay { get; private set; }
+
+    /// <summary>A carrier was asked to come for the goods, which are still in the shop. Until that is cancelled, nothing else can happen to them.</summary>
+    public bool IsBooked { get; private set; }
+
+    /// <summary>The carrier whose fee the customer paid, if the shop asked one.</summary>
+    public Guid? CarrierId { get; private set; }
+
     /// <summary>When the customer got the goods. Reports count the sale on this day.</summary>
     public DateTimeOffset? HandedOverAt { get; private set; }
     public DateTimeOffset? CancelledAt { get; private set; }
@@ -119,7 +126,7 @@ public sealed class Order
             Id = id, Number = number, Channel = OrderChannel.Online, LocationId = locationId, Status = OrderStatus.Confirmed,
             PaymentStatus = PaymentStatus.Unpaid, FulfillmentStatus = FulfillmentStatus.Unfulfilled, Currency = currency.Code,
             PricesIncludeTax = terms.PricesIncludeTax, Delivery = terms.Delivery, PaymentChoice = terms.Payment, DeliveryFee = terms.DeliveryFee,
-            PayBefore = terms.PayBefore, ConfirmBefore = terms.ConfirmBefore, ReturnDays = terms.ReturnDays, ArriveFrom = terms.ArriveFrom, ArriveUntil = terms.ArriveUntil, TrackingHash = terms.TrackingHash,
+            PayBefore = terms.PayBefore, ConfirmBefore = terms.ConfirmBefore, ReturnDays = terms.ReturnDays, ArriveFrom = terms.ArriveFrom, ArriveUntil = terms.ArriveUntil, CarrierId = terms.CarrierId, TrackingHash = terms.TrackingHash,
             CreatedAt = now, Actor = Actor.Customer, Fingerprint = fingerprint,
         };
         order._lines.AddRange(lines);
@@ -140,13 +147,51 @@ public sealed class Order
             return OnlineOrderErrors.HandedOver;
         }
 
+        if (IsBooked)
+        {
+            return OnlineOrderErrors.IsBooked;
+        }
+
         Close(reason, now);
         return Result.Success;
     }
 
+    /// <summary>A carrier will come for the goods. The order does not end by itself any more.</summary>
+    /// <param name="due">What the customer still has to pay.</param>
+    public Result Book(decimal due)
+    {
+        var ready = CanLeave(due);
+        if (ready.IsSuccess)
+        {
+            (IsBooked, ConfirmBefore) = (true, null);
+        }
+
+        return ready;
+    }
+
+    /// <summary>The carrier does not come after all.</summary>
+    public void Unbook() => IsBooked = false;
+
     /// <summary>The goods leave with a carrier. The caller takes them out of stock.</summary>
     /// <param name="due">What the customer still has to pay.</param>
-    public Result HandToCarrier(decimal due)
+    /// <param name="asBooked">The carrier that was asked to come has them now.</param>
+    public Result HandToCarrier(decimal due, bool asBooked = false)
+    {
+        if (asBooked)
+        {
+            Unbook();
+        }
+
+        var ready = CanLeave(due);
+        if (ready.IsSuccess)
+        {
+            (FulfillmentStatus, IsOnTheWay, ConfirmBefore) = (FulfillmentStatus.Fulfilled, true, null);
+        }
+
+        return ready;
+    }
+
+    private Result CanLeave(decimal due)
     {
         if (Status != OrderStatus.Confirmed || FulfillmentStatus != FulfillmentStatus.Unfulfilled)
         {
@@ -158,8 +203,7 @@ public sealed class Order
             return OnlineOrderErrors.NotPaid;
         }
 
-        (FulfillmentStatus, IsOnTheWay, ConfirmBefore) = (FulfillmentStatus.Fulfilled, true, null);
-        return Result.Success;
+        return IsBooked ? OnlineOrderErrors.IsBooked : Result.Success;
     }
 
     /// <summary>The customer takes the goods at the counter. The caller takes them out of stock and records the payment.</summary>

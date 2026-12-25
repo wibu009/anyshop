@@ -6,6 +6,7 @@ namespace AnyShop.Modules.Catalog.Domain.Products;
 public sealed class Variant
 {
     public const int MaxSkuLength = 64;
+    public const int MaxWeight = 1_000_000;
 
     private Variant()
     {
@@ -29,6 +30,9 @@ public sealed class Variant
 
     /// <summary>Points to at most one active variant (rule 2.6).</summary>
     public string? Barcode { get; private set; }
+
+    /// <summary>What one piece weighs with its box, in grams. Carriers charge by weight. Empty if nobody knows it.</summary>
+    public int? Weight { get; private set; }
 
     /// <summary>The value of each option by its key, such as size M.</summary>
     public IReadOnlyDictionary<string, string> OptionValues { get; private set; } = ReadOnlyDictionary<string, string>.Empty;
@@ -64,6 +68,11 @@ public sealed class Variant
     public void ChangeAverageCost(decimal averageCost) => AverageCost = averageCost;
 
     public void ChangeBarcode(string? barcode) => Barcode = barcode;
+
+    public static void CheckWeight(int? weight, InputChecks checks) =>
+        checks.That(weight is null or (> 0 and <= MaxWeight), "weight", "The weight is a whole number of grams, at most 1000000.");
+
+    public void ChangeWeight(int? weight) => Weight = weight;
 
     public void Archive() => IsArchived = true;
 

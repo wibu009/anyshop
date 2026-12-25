@@ -35,6 +35,10 @@ export interface OnlineOrderSummary {
   isWaitingForMoney: boolean
   /** The goods it holds are gone, for example sold without a connection. */
   missesGoods: boolean
+  /** A carrier comes for the goods. */
+  isBooked: boolean
+  /** The carrier says that it brought them back. */
+  isBackFromCarrier: boolean
   /** The status of the last shipment. */
   shipment: Shipment['status'] | null
 }
@@ -95,6 +99,26 @@ export interface OnlineOrder {
   arrives: { from: string; until: string } | null
   isLate: boolean
   journey: JourneyStep[]
+  /** What the shop agreed with connected carriers. */
+  bookings: Booking[]
+  /** A carrier comes for the goods, so nothing else can happen to them. */
+  isBooked: boolean
+}
+
+export interface Booking {
+  id: string
+  carrier: string
+  isTest: boolean
+  status: 'Waiting' | 'Booked' | 'Cancelling' | 'Gone' | 'Cancelled' | 'Refused'
+  stage: string
+  trackingCode: string | null
+  toCollect: Decimal
+  fee: Decimal | null
+  problem: string | null
+  shipmentId: string | null
+  paidOutAt: string | null
+  createdAt: string
+  actor: Actor
 }
 
 /** One try to pay through a gateway. */
@@ -135,6 +159,10 @@ export interface OwedDeliveryCash {
   locationId: string
   /** Who of the shop has the cash, if no carrier does. */
   courier: Actor | null
+  /** When the carrier paid it out, as it says itself. */
+  paidOutAt: string | null
+  /** What the carrier charges for this parcel, and may have kept back. */
+  carrierFee: Decimal | null
 }
 
 /** A payout of a carrier. */

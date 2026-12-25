@@ -15,6 +15,7 @@ using AnyShop.Modules.Identity.Infrastructure.Security;
 using AnyShop.Modules.Inventory.Application.Locations;
 using AnyShop.Modules.Inventory.Infrastructure;
 using AnyShop.Modules.Orders.Infrastructure;
+using AnyShop.Modules.Orders.Infrastructure.Online.Carriers;
 using AnyShop.Modules.Payments.Infrastructure;
 using AnyShop.Modules.Payments.Infrastructure.Gateways;
 using AnyShop.Modules.Storefront.Infrastructure;
@@ -58,13 +59,19 @@ if (vnpay.Simulator is not null && !builder.Environment.IsDevelopment() && !buil
     throw new InvalidOperationException("Gateways:Vnpay:Simulator plays a payment gateway. Anyone could pay with it for free, so it is allowed only in Development.");
 }
 
+var carriers = builder.Configuration.GetSection("Carriers").Get<CarrierOptions>() ?? new CarrierOptions();
+if (carriers.Simulator is not null && !builder.Environment.IsDevelopment() && !builder.Environment.IsEnvironment("Testing"))
+{
+    throw new InvalidOperationException("Carriers:Simulator plays a carrier. Nobody would ever come for a parcel, so it is allowed only in Development.");
+}
+
 builder.Services
     .AddConfigurationModule(webUrl)
     .AddStorefrontModule(webUrl, localAi)
     .AddCatalogModule()
     .AddInventoryModule(new InventorySettings(identity.AiAgentAccounts ? ["Main shop", AiAgentAccounts.LocationName] : ["Main shop"]))
     .AddPaymentsModule(vnpay, webUrl)
-    .AddOrdersModule(webUrl)
+    .AddOrdersModule(webUrl, carriers)
     .AddAccountingModule()
     // After inventory, because the sample staff account needs a location.
     .AddIdentityModule(identity, builder.Configuration.GetSection("Mail").Get<MailSettings>() ?? new MailSettings(), webUrl,

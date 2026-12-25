@@ -10,6 +10,7 @@ using AnyShop.Modules.Orders.Application.Customers;
 using AnyShop.Modules.Orders.Application.Offline;
 using AnyShop.Modules.Orders.Application.Online;
 using AnyShop.Modules.Orders.Application.Online.Carriers;
+using AnyShop.Modules.Orders.Application.Online.Carriers.Bookings;
 using AnyShop.Modules.Orders.Application.Online.Courier;
 using AnyShop.Modules.Orders.Application.Online.RemoveContact;
 using AnyShop.Modules.Orders.Application.Online.WhereIsIt;
@@ -45,6 +46,11 @@ public static class DependencyInjection
             .AddScoped<OfflineBooks>()
             .AddScoped<OnlineSeller>()
             .AddScoped<DeliveryDates>()
+            .AddScoped<CarrierAccounts>()
+            .AddScoped<CarrierDoor>()
+            .AddScoped<DeliveryQuotes>()
+            .AddScoped<BookingDesk>()
+            .AddScoped<IOutboxHandler, CarrierBookingWorker>()
             .AddScoped<DeliveryReporter>()
             .AddScoped<DeliveryMaps>()
             .AddScoped<OwnDeliveries>()

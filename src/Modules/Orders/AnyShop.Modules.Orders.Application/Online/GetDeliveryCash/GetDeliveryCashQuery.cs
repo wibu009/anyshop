@@ -11,5 +11,8 @@ public sealed record GetDeliveryCashQuery : IQuery<IReadOnlyList<OwedDeliveryCas
 
 /// <param name="LocationId">Where the order belongs, so the cash goes into a drawer there.</param>
 /// <param name="Courier">Who of the shop has the cash, if no carrier does.</param>
+/// <param name="PaidOutAt">When the carrier paid it out, as it says itself. Nobody has checked that in the shop yet.</param>
+/// <param name="CarrierFee">What the carrier charges for this parcel, and may have kept back.</param>
 public sealed record OwedDeliveryCash(
-    Guid PaymentId, Guid OrderId, string Number, string Carrier, string? TrackingCode, string Currency, decimal Amount, DateTimeOffset CollectedAt, Guid LocationId, ActorResponse? Courier);
+    Guid PaymentId, Guid OrderId, string Number, string Carrier, string? TrackingCode, string Currency, decimal Amount, DateTimeOffset CollectedAt, Guid LocationId, ActorResponse? Courier,
+    DateTimeOffset? PaidOutAt, decimal? CarrierFee);

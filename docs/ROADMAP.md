@@ -264,10 +264,11 @@ The goal is one thin, working path. It may look plain.
 
 ## Milestone 26: Real carriers
 
-- [ ] Connect GHN and GHTK with the keys of the shop's own account
-- [ ] The fee and the expected day of arrival come from the carrier while the customer orders
-- [ ] One click orders the pick-up, saves the tracking code and prints the label of the carrier
-- [ ] The carrier reports every step by itself, and its cash on delivery is owed as before
+- [x] Connect GHN and GHTK with the keys of the shop's own account
+- [x] The fee and the expected day of arrival come from the carrier while the customer orders. GHTK only says the day after the order, so before that it comes from the settings
+- [x] Products have a weight, also in the import and the export, and customers choose the province and the ward from lists
+- [x] One click orders the pick-up, saves the tracking code and prints the label of the carrier
+- [x] The carrier reports every step by itself, and its cash on delivery is owed as before
 
 **Fits with:** delivery methods and fees, shipments, the journey of an order, cash on delivery and payouts, failed deliveries, secrets, the test and real environments of payment gateways, and own deliveries.
 

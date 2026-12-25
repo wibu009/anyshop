@@ -142,6 +142,12 @@ export interface CartQuote {
   /** Who takes the payment if the customer pays online. */
   gatewayName: string | null
   arrives: { from: string; until: string }
+  /** A carrier brings the goods, so the customer chooses the province and the ward from lists. */
+  asksForPlace: boolean
+  /** Until then, nobody can say what the delivery costs. */
+  needsPlace: boolean
+  /** Who said the fee and the day. */
+  carrier: string | null
   pickupAt: { name: string; address: string | null } | null
   /** What the rules of the shop did, and what the customer has to confirm. */
   rules: { key: string; name: string; do: string; amount: Decimal; text: string | null }[]

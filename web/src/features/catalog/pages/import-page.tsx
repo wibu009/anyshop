@@ -29,18 +29,18 @@ interface Preview {
 }
 
 const fields: Record<string, string> = {
-  '': t('Does not matter'), type: t('Product type'), name: t('Name'), sku: t('SKU'), variant: t('SKU of the variant'), barcode: t('Barcode'), price: t('Price'), category: t('Category'), description: t('Description'), online: t('In the web shop'),
+  '': t('Does not matter'), type: t('Product type'), name: t('Name'), sku: t('SKU'), variant: t('SKU of the variant'), barcode: t('Barcode'), price: t('Price'), weight: t('Weight (g)'), category: t('Category'), description: t('Description'), online: t('In the web shop'),
   stock: t('Stock'), cost: t('Cost per piece'), serials: t('Serial numbers'), own: t('Its own option or attribute'),
 }
 const effects: Record<string, string> = {
-  NewProduct: t('New product'), NewVariant: t('New variant'), Name: t('Name'), Price: t('Price'), Barcode: t('Barcode'), Category: t('Category'), Description: t('Description'), Online: t('In the web shop'), Stock: t('Stock'),
+  NewProduct: t('New product'), NewVariant: t('New variant'), Name: t('Name'), Price: t('Price'), Barcode: t('Barcode'), Weight: t('Weight (g)'), Category: t('Category'), Description: t('Description'), Online: t('In the web shop'), Stock: t('Stock'),
 }
 /**
  * How the headings of other systems name the fields in the language of the reader. The server knows the English ones. This is
  * a list of words for guessing, so another language may have other ones: only the field goes to the server.
  */
 const headings: Record<string, string> = {
-  type: t('type, product type#headings'), name: t('name, product name#headings'), sku: t('sku, product code#headings'), variant: t('variant sku#headings'), barcode: t('barcode#headings'), price: t('price, selling price#headings'), category: t('category, group#headings'),
+  type: t('type, product type#headings'), name: t('name, product name#headings'), sku: t('sku, product code#headings'), variant: t('variant sku#headings'), barcode: t('barcode#headings'), price: t('price, selling price#headings'), weight: t('weight, weight in grams#headings'), category: t('category, group#headings'),
   description: t('description#headings'), online: t('in the web shop, online#headings'), stock: t('stock, quantity#headings'), cost: t('cost, purchase price#headings'), serials: t('serial numbers#headings'),
 }
 const plain = (text: string) => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replaceAll('đ', 'd').replace(/[^\p{L}\p{N}]/gu, '')
