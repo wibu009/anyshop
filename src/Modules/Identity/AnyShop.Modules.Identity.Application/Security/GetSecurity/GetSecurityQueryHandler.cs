@@ -28,7 +28,7 @@ internal sealed class GetSecurityQueryHandler(
         var sent = await db.Query<Notification>().Where(n => !db.Query<User>().Any(u => u.Email == n.Recipient && !u.IsOwner))
             .OrderByDescending(n => n.CreatedAt).Take(MaxItems)
             .Select(n => new MessageResponse(n.Id, n.Subject, n.Body, n.CreatedAt, n.SentAt)).ToListAsync(ct);
-        var copy = await db.Query<AuditCopy>().SingleOrDefaultAsync(ct);
+        var copy = await db.Query<AuditCopy>().SingleOrDefaultAsync(c => c.StorageHash == storage.AddressHash, ct);
         return new SecurityResponse(limit, await messages.GetAddressAsync(ct), channel.IsConfigured, await shop.HasStartedAsync(ct),
             await payout.GetAsync(ct),
             changes.ConvertAll(c => new PendingChangeResponse(

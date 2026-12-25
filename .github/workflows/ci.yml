@@ -61,6 +61,19 @@ jobs:
           dotnet tool restore
           dotnet ef migrations has-pending-model-changes --project src/API/AnyShop.Api --no-build
 
+  packages:
+    # Apart from the others, because a new warning about a package says nothing about a change.
+    name: Known problems of packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v5
+      # Only what visitors get. Dependabot looks at the rest, and "dotnet build" at the packages of the server.
+      - run: npm audit --omit=dev --audit-level=high
+
   web:
     name: Web build and browser checks
     runs-on: ubuntu-latest
@@ -91,8 +104,6 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
-      # Only what visitors get. Packages for building are looked at by Dependabot.
-      - run: npm audit --omit=dev --audit-level=high
       - run: npm run lint
       - run: npm run build
       - run: npx playwright install --with-deps chromium

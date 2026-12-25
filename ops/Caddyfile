@@ -4,7 +4,7 @@
 
 (pages) {
 	header {
-		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com; worker-src 'self'; object-src 'self' blob:; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "SAMEORIGIN"
 		Referrer-Policy "strict-origin-when-cross-origin"
@@ -18,7 +18,8 @@
 	root * {$WEB_FILES:/srv/anyshop}
 
 	# After the first visit, a browser never tries this address without HTTPS again.
-	header Strict-Transport-Security "max-age=31536000"
+	@public not host localhost 127.0.0.1
+	header @public Strict-Transport-Security "max-age=31536000"
 	header -Server
 
 	handle /api/* {
@@ -35,7 +36,9 @@
 		file_server
 	}
 
-	handle /admin* {
+	# Only below /admin/, the application also opens without a connection.
+	redir /admin /admin/
+	handle /admin/* {
 		import pages
 		header Cache-Control "no-cache"
 		try_files {path} /admin/index.html

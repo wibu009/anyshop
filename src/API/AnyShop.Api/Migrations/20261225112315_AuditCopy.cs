@@ -16,7 +16,10 @@ namespace AnyShop.Api.Migrations
                 columns: table => new
                 {
                     id = table.Column<int>(type: "integer", nullable: false),
+                    storage_hash = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
                     last_entry_id = table.Column<long>(type: "bigint", nullable: false),
+                    next_entry_id = table.Column<long>(type: "bigint", nullable: true),
+                    next_after = table.Column<long>(type: "bigint", nullable: true),
                     sent_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                     failing_since = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                     was_reported = table.Column<bool>(type: "boolean", nullable: false)

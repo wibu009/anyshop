@@ -56,9 +56,9 @@ public static class IdentityModule
             var origin = webUrl.GetLeftPart(UriPartial.Authority);
             options.ValidateOrigin = context => ValueTask.FromResult(!context.CrossOrigin && context.Origin == origin);
         });
-        // A redirect could lead the key somewhere else.
+        // A redirect could lead the key somewhere else, and an address with a secret must not be in the log.
         services.AddHttpClient<IAuditStorage, HttpAuditStorage>(http => http.Timeout = TimeSpan.FromSeconds(20))
-            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false }).RemoveAllLoggers();
         return services
             .AddIdentityApplication()
             .AddEndpoints(Presentation.AssemblyReference.Assembly)
@@ -90,6 +90,7 @@ public static class IdentityModule
             .AddScoped<ICurrentAccess, CurrentAccess>()
             .AddScoped<ICurrentActor, CurrentActor>()
             .AddScoped<IUserSession, CookieSession>()
+            .AddHostedService<AuditCopyService>()
             .AddHostedService<SecurityWorkerService>();
     }
 }

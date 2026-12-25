@@ -50,11 +50,6 @@ public sealed class AuditCopyTests : IAsyncLifetime
         await shop.Owner.ConfirmAsync();
         await shop.Owner.AddPasskeyAsync(new SoftwareAuthenticator());
         await shop.Owner.SetRefundLimitAsync(5);
-        // Other work may still be on its way to the database with a lower number.
-        await CopyAsync(shop);
-        Assert.Empty(_received);
-
-        shop.Factory.Clock.Skip(TimeSpan.FromMinutes(2));
         foreach (var refusal in new[] { 500, 401, 302 })
         {
             _status = refusal;
@@ -96,10 +91,70 @@ public sealed class AuditCopyTests : IAsyncLifetime
             INSERT INTO audit_entries (created_at, actor_type, actor_id, action, subject_type, subject_id, summary)
             SELECT now() - interval '1 day', 'System', gen_random_uuid(), 'test', 'Test', n::text, 'Entry ' || n FROM generate_series(1, 1200) n
             """);
-        shop.Factory.Clock.Skip(TimeSpan.FromMinutes(2));
         await CopyAsync(shop);
         Assert.Equal([500, 500], _received.Take(2).Select(r => r.Lines.Length));
         Assert.Equal(await shop.CountAsync("audit_entries"), _received.SelectMany(r => r.Lines).Distinct().Count());
+    }
+
+    /// <summary>An entry has its number before it is saved, so a lower number can come last, however long that takes.</summary>
+    [Fact]
+    public async Task An_entry_that_is_saved_late_is_not_forgotten()
+    {
+        await using var shop = await StartAsync();
+        await CopyAsync(shop);
+        _received.Clear();
+        const string Insert = "INSERT INTO audit_entries (created_at, actor_type, actor_id, action, subject_type, subject_id, summary) VALUES (now(), 'System', gen_random_uuid(), 'test', 'Test', '1', '{0}')";
+        await using var connection = new Npgsql.NpgsqlConnection(shop.Database.ConnectionString);
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        await using (var transaction = await connection.BeginTransactionAsync(TestContext.Current.CancellationToken))
+        {
+            await using var slow = new Npgsql.NpgsqlCommand(string.Format(System.Globalization.CultureInfo.InvariantCulture, Insert, "slow"), connection, transaction);
+            await slow.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+            await shop.Database.ExecuteAsync(string.Format(System.Globalization.CultureInfo.InvariantCulture, Insert, "quick"));
+            shop.Factory.Clock.Skip(TimeSpan.FromHours(1));
+            await CopyAsync(shop);
+            Assert.Empty(_received);
+            await transaction.CommitAsync(TestContext.Current.CancellationToken);
+        }
+
+        await CopyAsync(shop);
+        Assert.Equal(["slow", "quick"], _received.SelectMany(r => r.Lines).Select(l => JsonNode.Parse(l)!["summary"]!.GetValue<string>()));
+    }
+
+    [Fact]
+    public async Task Large_entries_never_block_the_ones_behind_them()
+    {
+        await using var shop = await StartAsync();
+        await shop.Database.ExecuteAsync(
+            """
+            INSERT INTO audit_entries (created_at, actor_type, actor_id, action, subject_type, subject_id, summary, after)
+            SELECT now(), 'System', gen_random_uuid(), 'test', 'Test', n::text, 'Large', to_jsonb(repeat('ă', CASE n WHEN 3 THEN 600000 ELSE 200000 END)) FROM generate_series(1, 5) n
+            """);
+        await CopyAsync(shop);
+        Assert.All(_received, r => Assert.True(r.Lines.Sum(l => System.Text.Encoding.UTF8.GetByteCount(l) + 1) <= 1_000_000));
+        var large = _received.SelectMany(r => r.Lines).Select(l => JsonNode.Parse(l)!).Where(e => e["summary"]!.GetValue<string>() == "Large").ToList();
+        Assert.Equal([false, false, true, false, false], large.Select(e => e["valuesLeftOut"]!.GetValue<bool>()));
+        Assert.Equal(200_000, large[0]["after"]!.GetValue<string>().Length);
+    }
+
+    [Fact]
+    public async Task Another_storage_gets_the_whole_log()
+    {
+        await using var shop = await StartAsync();
+        await CopyAsync(shop);
+        var all = _received.Sum(r => r.Lines.Length);
+        _received.Clear();
+        await using var moved = new ShopFactory(shop.Database.ConnectionString) { Settings = new() { ["Audit:SendTo"] = $"{_storage.Urls.Single()}/log?new" } };
+        await CopyAsync(moved);
+        Assert.Equal(all, _received.Sum(r => r.Lines.Length));
+    }
+
+    [Fact]
+    public async Task A_key_that_cannot_be_sent_is_refused_at_the_start()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var factory = new ShopFactory(database.ConnectionString) { Settings = new() { ["Audit:SendTo"] = "https://logs.example.test", ["Audit:Key"] = "a\nb" } };
+        Assert.Contains("Audit:Key", Assert.ThrowsAny<Exception>(factory.CreateBrowser).ToString());
     }
 
     [Theory]
@@ -127,11 +182,13 @@ public sealed class AuditCopyTests : IAsyncLifetime
 
     private Task<Shop> StartAsync() => Shop.StartAsync(new() { ["Audit:SendTo"] = $"{_storage.Urls.Single()}/log", ["Audit:Key"] = "write-only" });
 
-    private static async Task CopyAsync(Shop shop)
+    private static Task CopyAsync(Shop shop) => CopyAsync(shop.Factory);
+
+    private static async Task CopyAsync(ShopFactory factory)
     {
         for (var hasMore = true; hasMore;)
         {
-            await using var scope = shop.Factory.Services.CreateAsyncScope();
+            await using var scope = factory.Services.CreateAsyncScope();
             hasMore = await scope.ServiceProvider.GetRequiredService<ISecurityWorker>().CopyAuditLogAsync(CancellationToken.None);
         }
     }

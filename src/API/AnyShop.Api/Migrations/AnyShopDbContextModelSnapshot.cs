@@ -916,9 +916,23 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("last_entry_id");
 
+                    b.Property<long?>("NextAfter")
+                        .HasColumnType("bigint")
+                        .HasColumnName("next_after");
+
+                    b.Property<long?>("NextEntryId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("next_entry_id");
+
                     b.Property<DateTimeOffset?>("SentAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("sent_at");
+
+                    b.Property<string>("StorageHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("storage_hash");
 
                     b.Property<bool>("WasReported")
                         .HasColumnType("boolean")

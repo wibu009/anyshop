@@ -114,7 +114,7 @@ Outside bots that prove their identity may read public products within limits. U
 - `ops/Caddyfile` is a ready web server with HTTPS. Its headers let a page load programs only from the shop itself, frames only from YouTube and Vimeo, and nobody else can put the shop into a frame. So a text that somebody smuggled into a page cannot run, and a fake page cannot hide the real one under its buttons. The browser checks run with the same headers.
 - Pictures may come from any address with HTTPS, because the shop can choose the server for its maps. Styles inside of pages are allowed, because labels and the designer need them.
 - Answers of the API are never stored by browsers, except pictures and the list of wards.
-- Dependabot looks for packages with known problems, the build fails if one is in use, and code scanning looks at every change. GitHub refuses commits with secrets that it knows.
+- Dependabot looks for packages with known problems. The build fails if the server uses one with a serious problem, and a check on GitHub fails if a page does. Code scanning looks at every change. The settings of the repository decide about two more: security fixes by themselves, and refusing commits with secrets that GitHub knows.
 
 ## Pages and plugins
 

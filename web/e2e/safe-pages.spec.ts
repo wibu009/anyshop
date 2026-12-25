@@ -24,6 +24,18 @@ test('no page needs more than the headers allow', async ({ browser }) => {
   expect(refused).toEqual([])
 })
 
+test('maps and videos may come from outside, and nothing else', async ({ page }) => {
+  const refused = await watch(page)
+  await page.goto('/')
+  const add = (kind: string, address: string) =>
+    page.evaluate(([k, src]) => document.body.append(Object.assign(document.createElement(k!), { src })), [kind, address])
+  await add('img', 'https://tile.openstreetmap.org/0/0/0.png')
+  await add('iframe', 'https://www.youtube-nocookie.com/embed/abcdef')
+  await add('iframe', 'https://player.vimeo.com/video/1234')
+  await add('iframe', 'https://example.com/')
+  await expect.poll(() => refused).toEqual([expect.stringContaining('https://example.com')])
+})
+
 test('a program that was smuggled into a page does not run, and nobody else can frame the shop', async ({ page, request }) => {
   const refused = await watch(page)
   await page.goto('/')

@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using AnyShop.Modules.Identity.Application.Security;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -13,37 +12,29 @@ internal sealed partial class SecurityWorkerService(IServiceScopeFactory scopes,
     private static readonly TimeSpan Pause = TimeSpan.FromSeconds(5);
 
     private static readonly TimeSpan BetweenCleanings = TimeSpan.FromHours(1);
-    private static readonly TimeSpan BetweenCopies = TimeSpan.FromMinutes(1);
-    private readonly Stopwatch _sinceCleaning = new();
-    private readonly Stopwatch _sinceCopy = new();
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        while (!stoppingToken.IsCancellationRequested)
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) => Task.WhenAll(
+        RepeatAsync(Pause, async () =>
         {
             // Apart from each other, so a change that fails never keeps a warning from being sent.
             await TryAsync(SendMessagesAsync, stoppingToken);
             await TryAsync(ApplyChangesAsync, stoppingToken);
-            await NowAndThenAsync(_sinceCopy, BetweenCopies, CopyAuditLogAsync, stoppingToken);
-            await NowAndThenAsync(_sinceCleaning, BetweenCleanings, ForgetOldSessionsAsync, stoppingToken);
+        }, stoppingToken),
+        RepeatAsync(BetweenCleanings, () => TryAsync(ForgetOldSessionsAsync, stoppingToken), stoppingToken));
 
+    private static async Task RepeatAsync(TimeSpan pause, Func<Task> work, CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            await work();
             try
             {
-                await Task.Delay(Pause, stoppingToken);
+                await Task.Delay(pause, ct);
             }
             catch (OperationCanceledException)
             {
                 return;
             }
-        }
-    }
-
-    private async Task NowAndThenAsync(Stopwatch since, TimeSpan pause, Func<CancellationToken, Task> work, CancellationToken ct)
-    {
-        if (!since.IsRunning || since.Elapsed > pause)
-        {
-            since.Restart();
-            await TryAsync(work, ct);
         }
     }
 
@@ -74,17 +65,6 @@ internal sealed partial class SecurityWorkerService(IServiceScopeFactory scopes,
     {
         await using var scope = scopes.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<ISecurityWorker>().ForgetOldSessionsAsync(ct);
-    }
-
-    private async Task CopyAuditLogAsync(CancellationToken ct)
-    {
-        // At most a few parts in a row, so a long log at the beginning does not keep warnings waiting.
-        var hasMore = true;
-        for (var part = 0; hasMore && part < 10; part++)
-        {
-            await using var scope = scopes.CreateAsyncScope();
-            hasMore = await scope.ServiceProvider.GetRequiredService<ISecurityWorker>().CopyAuditLogAsync(ct);
-        }
     }
 
     private async Task SendMessagesAsync(CancellationToken ct)

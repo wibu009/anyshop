@@ -1,4 +1,5 @@
 using System.Net.Http.Headers;
+using System.Security.Cryptography;
 using System.Text;
 using AnyShop.Modules.Identity.Application.Auditing;
 using Microsoft.Extensions.Logging;
@@ -8,6 +9,8 @@ namespace AnyShop.Modules.Identity.Infrastructure.Auditing;
 internal sealed partial class HttpAuditStorage(HttpClient http, AuditCopySettings settings, ILogger<HttpAuditStorage> logger) : IAuditStorage
 {
     public string? Host => settings.SendTo?.Host;
+
+    public string AddressHash { get; } = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(settings.SendTo?.ToString() ?? "")));
 
     public async Task<bool> SendAsync(string lines, CancellationToken ct)
     {
@@ -31,7 +34,7 @@ internal sealed partial class HttpAuditStorage(HttpClient http, AuditCopySetting
 
             return response.IsSuccessStatusCode;
         }
-        catch (Exception e) when (!ct.IsCancellationRequested && e is HttpRequestException or OperationCanceledException)
+        catch (Exception e) when (!ct.IsCancellationRequested)
         {
             LogAway(settings.SendTo!.Host, e.GetType().Name);
             return false;

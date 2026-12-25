@@ -1,4 +1,5 @@
-# Security fixes come at once, everything else once a month in few pull requests.
+# New versions come once a month in few pull requests. Security fixes come at once if "Dependabot security updates" is on
+# in the settings of the repository.
 version: 2
 updates:
   - package-ecosystem: nuget

@@ -4,6 +4,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- A package with a serious known problem stops the build. Dependabot reports the others. -->
+    <NuGetAuditLevel>high</NuGetAuditLevel>
     <!-- Windows only finds time zones such as Asia/Ho_Chi_Minh with its language data. The API sets the neutral culture itself. -->
     <InvariantGlobalization Condition="!$([MSBuild]::IsOSPlatform('Windows'))">true</InvariantGlobalization>
   </PropertyGroup>
