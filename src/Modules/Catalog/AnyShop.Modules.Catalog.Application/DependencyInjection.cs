@@ -1,4 +1,5 @@
 using AnyShop.Common.Application;
+using AnyShop.Modules.Catalog.Application.Import;
 using AnyShop.Modules.Catalog.Application.ProductTypes;
 using AnyShop.Modules.Catalog.Application.Products;
 using AnyShop.Modules.Catalog.Contracts;
@@ -14,6 +15,7 @@ public static class DependencyInjection
             .AddHandlers(typeof(DependencyInjection).Assembly)
             .AddScoped<IStartupTask, ProductIndexer>()
             .AddScoped<SalePrices>()
+            .AddScoped<ProductImporter>()
             .AddScoped<ICatalog, CatalogService>()
             .AddScoped<IConfigurationSection, ProductTypesSection>();
 }

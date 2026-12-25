@@ -27,12 +27,14 @@ const standard = { background: 'none', space: 'normal', width: 'normal' }
 
 /** A shop that has not designed a start page yet still shows its name and its products. */
 function PlainHome() {
-  const { kinds } = useShop()
+  const { kinds, categories } = useShop()
   useTitle()
   const blocks: Block[] = [
     { ...standard, type: 'hero', eyebrow: '', title: shopName(), text: '', button: t('See all products'), link: '/products', layout: 'type', height: 'normal' },
     { ...standard, type: 'products', title: t('New'), kind: '', sort: 'newest', count: 12, layout: 'theme', button: '' },
-    ...(kinds.length > 1
+    ...(categories.length > 1
+      ? [{ ...standard, type: 'kinds', show: 'categories', title: t('What are you looking for?'), layout: 'chips', items: [] }]
+      : kinds.length > 1
       ? [{ ...standard, type: 'kinds', title: t('What are you looking for?'), layout: 'chips', items: kinds.map((k) => ({ kind: k.key, label: k.name })) }]
       : []),
   ]

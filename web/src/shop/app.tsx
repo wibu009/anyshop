@@ -15,7 +15,7 @@ import { useLocation } from './router'
 import { isSharedDraft, loadSharedDraft } from './shared-draft'
 import { ShopContext, useShop, type ShopState } from './shop-context'
 import { loadFonts, themeAttributes, themeStyle } from './theme'
-import type { Front, Kind } from './types'
+import type { Category, Front, Kind } from './types'
 import { api, ApiError } from '../shared/api/client'
 import { setShopFormat } from '../shared/lib/format'
 import { ErrorBoundary } from '../shared/ui/error-boundary'
@@ -84,18 +84,18 @@ function useShopState() {
     const load = async () => {
       if (isSharedDraft) {
         // The shop itself can still be closed, and then it has no products to show.
-        const [{ draft, endsAt }, kinds] = await Promise.all([loadSharedDraft(), api.get<Kind[]>('/web-shop/kinds').catch(() => [])])
+        const [{ draft, endsAt }, kinds, categories] = await Promise.all([loadSharedDraft(), api.get<Kind[]>('/web-shop/kinds').catch(() => []), api.get<Category[]>('/web-shop/categories').catch(() => [])])
         if (isGone) return
         setShopFormat(draft.front)
-        setState({ front: draft.front, kinds, draftPages: draft.pages, draftEndsAt: endsAt })
+        setState({ front: draft.front, kinds, categories, draftPages: draft.pages, draftEndsAt: endsAt })
         // Somebody works on it right now.
         again(10_000)
         return
       }
-      const [front, kinds] = await Promise.all([api.get<Front>('/web-shop'), api.get<Kind[]>('/web-shop/kinds')])
+      const [front, kinds, categories] = await Promise.all([api.get<Front>('/web-shop'), api.get<Kind[]>('/web-shop/kinds'), api.get<Category[]>('/web-shop/categories')])
       if (isGone) return
       setShopFormat(front)
-      setState({ front, kinds })
+      setState({ front, kinds, categories })
       // An open page changes with the shop. Not all visitors in the same second, and never in a hurry if a clock is wrong.
       const wait = front.changesAt ? Date.parse(front.changesAt) - Date.now() + 1000 + Math.random() * 9000 : longest
       again(Math.min(longest, Math.max(30_000, wait)))

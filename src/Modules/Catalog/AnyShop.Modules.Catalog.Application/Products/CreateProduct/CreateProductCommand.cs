@@ -9,7 +9,7 @@ namespace AnyShop.Modules.Catalog.Application.Products.CreateProduct;
 [Requires(Permission.ManageProducts)]
 public sealed record CreateProductCommand(
     Guid ProductTypeId, string? Name, Dictionary<string, JsonElement>? Attributes, Dictionary<string, List<string>>? Options, string? Sku,
-    string? Barcode, decimal? Price) : ICommand<ProductResponse>, ITransactionalCommand
+    string? Barcode, decimal? Price, Guid? CategoryId = null) : ICommand<ProductResponse>, ITransactionalCommand
 {
     string ITransactionalCommand.LockKey => $"sku:{Sku?.Trim().ToUpperInvariant()}";
 }

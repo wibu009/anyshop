@@ -11,5 +11,8 @@ public interface IProductTypeRepository
 
     Task LockAsync(IReadOnlyCollection<string> keys, CancellationToken ct);
 
+    /// <summary>For a file, which can have products of every type.</summary>
+    Task LockAllAsync(CancellationToken ct);
+
     void Add(ProductType type);
 }

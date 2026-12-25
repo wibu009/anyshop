@@ -66,6 +66,7 @@ public sealed record BlockDefinition(string Type, string Name, string Descriptio
             Pick("layout", "Layout", ("theme", "Like the product list"), ("scroll", "One row to scroll"), ("feature", "One large, the others small"))),
         Block("kinds", "Kinds of products", "Ways into the shop.",
             Line("title", "Title"),
+            Pick("show", "What", ("kinds", "Kinds of products"), ("categories", "Categories of the shop")),
             new ListField("items", "Kinds", "Content", "Without any, all kinds of the shop are shown.", 12, [new ProductTypeField("kind", "Kind of product", "Content", ""), Line("label", "Name", 60), Image()]),
             Pick("layout", "Layout", ("tiles", "Tiles"), ("circles", "Circles"), ("list", "Large words"), ("chips", "Small buttons"))),
         Block("gallery", "Gallery", "Several pictures.",

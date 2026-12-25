@@ -20,6 +20,9 @@ public sealed class Product
     public ProductType Type { get; private set; } = null!;
     public string Name { get; private set; } = null!;
 
+    /// <summary>Where customers and staff look for it. It can be in none.</summary>
+    public Guid? CategoryId { get; private set; }
+
     /// <summary>What the owner typed. The SKUs of the variants start with it.</summary>
     public string Sku { get; private set; } = null!;
     public JsonObject Attributes { get; private set; } = null!;
@@ -109,6 +112,48 @@ public sealed class Product
         UpdateSearch();
     }
 
+    public void PutInto(Guid? categoryId) => CategoryId = categoryId;
+
+    /// <summary>The variant with exactly these options.</summary>
+    public Variant? FindVariant(IReadOnlyDictionary<string, string> options) => _variants.FirstOrDefault(v => v.HasOptions(options));
+
+    /// <summary>
+    /// The variants that these options can mean. Usually it is one or none. If the type does not offer an option any more,
+    /// there can be several that only differ in it.
+    /// </summary>
+    public IReadOnlyList<Variant> FindVariants(IReadOnlyDictionary<string, string> options)
+    {
+        if (FindVariant(options) is { } exact)
+        {
+            return [exact];
+        }
+
+        var offered = Type.Options.Where(o => !o.IsArchived).Select(o => o.Key).ToList();
+        var all = _variants.Where(v => offered.All(key => string.Equals(v.OptionValues.GetValueOrDefault(key), options.GetValueOrDefault(key), StringComparison.OrdinalIgnoreCase))).ToList();
+        return all.Where(v => !v.IsArchived).ToList() is [var active] ? [active] : all;
+    }
+
+    /// <summary>Changes some attributes. All other ones stay as they are, whatever the type asks for by now.</summary>
+    public Result ChangeAttributes(IReadOnlyDictionary<string, JsonElement> changed)
+    {
+        var asked = Type.Attributes.Where(a => !a.IsArchived && changed.ContainsKey(a.Key)).ToList();
+        var checks = new InputChecks();
+        var values = AttributeValues.Validate(asked, changed, checks);
+        if (checks.Error is { } error)
+        {
+            return error;
+        }
+
+        foreach (var (key, value) in Attributes.Where(a => asked.All(o => o.Key != a.Key)))
+        {
+            values[key] = value?.DeepClone();
+        }
+
+        Attributes = values;
+        UpdateSearch();
+        return Result.Success;
+    }
+
     /// <param name="slug">One that no other product has.</param>
     public void SetSlug(string slug)
     {
@@ -137,7 +182,7 @@ public sealed class Product
         {
             var sku = OptionValues.Sku(Sku, values, taken);
             taken.Add(sku);
-            _variants.Add(new Variant(this, sku, values, price));
+            _variants.Add(new Variant(this, sku, values, price, _variants.Count));
         }
 
         UpdateSearch();

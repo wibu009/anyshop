@@ -378,6 +378,8 @@ main > .inner { padding-block: clamp(1.5rem, 4vw, 3rem); }
 .two-columns > aside { position: sticky; top: 6rem; }
 .list-tools { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; align-items: center; margin-block: 1.25rem; }
 .chips { display: flex; flex-wrap: wrap; gap: .5rem; margin-right: auto; }
+/* The parts of a category are a row of their own, below everything else. */
+.list-tools > .inner-shelves { flex: 1 0 100%; order: 1; }
 .inline { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; }
 .shop .inline select { width: auto; }
 .shop :is([type=checkbox], [type=radio]) { width: 1.15rem; height: 1.15rem; accent-color: var(--accent); flex: none; }
@@ -501,6 +503,7 @@ main > .inner { padding-block: clamp(1.5rem, 4vw, 3rem); }
   .transfer { grid-template-columns: 1fr; }
   /* Many kinds are one line to push, not five lines of buttons. */
   .list-tools > .chips { flex-wrap: nowrap; flex: 1 0 100%; overflow-x: auto; scrollbar-width: none; margin-inline: calc(-1 * var(--pad)); padding-inline: var(--pad); }
+  .list-tools > .inner-shelves { order: 0; }
   .chips button { flex: none; }
 }
 /* A tablet has room for two columns. Only a phone has not. */

@@ -27,6 +27,17 @@ public sealed class VariantTests(Shop shop) : IClassFixture<Shop>
     }
 
     [Fact]
+    public async Task Sizes_stay_in_the_order_in_which_somebody_entered_them()
+    {
+        // All of them are created in the same moment.
+        string[] sizes = [.. Enumerable.Range(0, 20).Select(i => $"{40 - i}")];
+        var shirt = await AddShirtAsync("ORDER", new { size = sizes });
+        Assert.Equal(sizes, shirt.Variants.Select(v => v.Options["size"]));
+        await AddVariantsAsync(shirt.Id, new { size = new[] { "10" } });
+        Assert.Equal([.. sizes, "10"], (await shop.GetAsync<List<ProductResponse>>("/api/products")).Single(p => p.Id == shirt.Id).Variants.Select(v => v.Options["size"]));
+    }
+
+    [Fact]
     public async Task Values_that_look_the_same_in_a_sku_still_get_different_skus()
     {
         var shirt = await AddShirtAsync("SAME", new { color = new[] { "Do", "Đỏ", "红", "蓝" } });

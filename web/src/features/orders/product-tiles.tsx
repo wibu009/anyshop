@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { Cart, SellItem } from './cart'
+import { isIn, useCategories } from '../catalog/category-select'
 import { pictureUrl } from '../design/pictures'
 import { formatMoney } from '../../shared/lib/format'
 import { t } from '../../shared/i18n/t'
@@ -10,8 +11,11 @@ const plain = (text: string) => text.toLowerCase().replaceAll('đ', 'd').normali
 /** For products without a barcode: find them with a few letters, and tap. */
 export function ProductTiles({ items, cart, onChoose }: { items: SellItem[]; cart?: Cart; onChoose: (item: SellItem) => void }) {
   const [text, setText] = useState('')
+  const [categoryId, setCategoryId] = useState('')
+  // A till without a connection has none, and then shows everything.
+  const categories = useCategories().data ?? []
   const words = plain(text).split(/\s+/).filter(Boolean)
-  const found = items.filter((item) => !item.isArchived && words.every((word) => plain(`${item.name} ${item.sku}`).includes(word)))
+  const found = items.filter((item) => !item.isArchived && isIn(categories, item.product.categoryId ?? null, categoryId) && words.every((word) => plain(`${item.name} ${item.sku}`).includes(word)))
   return (
     <section aria-label={t('Products to tap')}>
       <input type="search" aria-label={t('Find a product to tap')} placeholder={t('Find a product')} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => {
@@ -23,6 +27,15 @@ export function ProductTiles({ items, cart, onChoose }: { items: SellItem[]; car
             setText('')
           }
         }} />
+      {categories.length > 0 && (
+        <div className="tabs tile-shelves" role="group" aria-label={t('Category')}>
+          {[{ id: '', path: t('All') }, ...categories].map((c) => (
+            <button key={c.id} type="button" className="secondary" aria-pressed={categoryId === c.id} onClick={() => setCategoryId(c.id)}>
+              {c.path}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="tiles">
         {found.slice(0, most).map((item) => {
           const image = item.product.imageIds[0]

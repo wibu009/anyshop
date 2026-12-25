@@ -605,3 +605,24 @@ a.button { display: inline-flex; align-items: center; justify-content: center; m
 .buyer > .warning { margin: .25rem 0; padding: .375rem .625rem; }
 .buyer > button { justify-self: start; }
 .buyer-open { justify-self: start; }
+
+/* Labels with barcodes */
+.labels { overflow-x: auto; }
+.label-page { display: grid; grid-template-columns: repeat(var(--label-columns), var(--label-width)); width: max-content; background: #fff; color: #000; margin-bottom: 1rem; }
+.label { box-sizing: border-box; width: var(--label-width); height: var(--label-height); padding: 1.5mm 2mm; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .5mm; outline: 1px dashed #bbb; font-size: 2.6mm; line-height: 1.15; text-align: center; }
+.label-name { max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.label .barcode { flex: 1 1 auto; min-height: 6mm; width: 100%; }
+.label .barcode.square { width: auto; max-width: 100%; object-fit: contain; }
+.label-code { font-size: 2.3mm; white-space: pre; font-variant-numeric: tabular-nums; }
+.label strong { font-size: 3.6mm; }
+@media print {
+  .labels { overflow: visible; }
+  .label { outline: none; }
+  .label-page { margin: 0; break-after: page; }
+  /* Every row has its place, also on a sheet that is not full: labels lie exactly where the paper is cut. */
+  .label-page[data-sheet] { box-sizing: border-box; width: 210mm; height: 297mm; overflow: hidden; justify-content: center; align-content: center; grid-template-rows: repeat(var(--label-rows), var(--label-height)); }
+  .label-page:last-child { break-after: auto; }
+}
+.tile-shelves { flex-wrap: nowrap; overflow-x: auto; margin-block: .5rem; }
+.tile-shelves button { flex: none; white-space: nowrap; }
+input[type='file'] + .card, input[type='file'] + .success { margin-top: 1rem; }

@@ -122,8 +122,8 @@ function Products({ block, isFirst }: Props) {
 }
 
 /** A look into the shelf behind a tile that has no picture of its own. */
-function Peek({ kind }: { kind?: string }) {
-  const { data } = useLoad<ProductList>(`/web-shop/products?size=3${kind ? `&kind=${encodeURIComponent(kind)}` : ''}`)
+function Peek({ of }: { of: string }) {
+  const { data } = useLoad<ProductList>(`/web-shop/products?size=3&${of}`)
   return (
     <span className="peek" aria-hidden="true">
       {data?.products.map((product) => <ProductPicture key={product.slug} id={product.imageIds[0]} name={product.name} />)}
@@ -131,8 +131,32 @@ function Peek({ kind }: { kind?: string }) {
   )
 }
 
+/** The categories that are in no other one. */
+function Shelves({ block, isFirst }: Omit<Props, 'describe'>) {
+  const { categories } = useShop()
+  const layout = text(block, 'layout')
+  return (
+    <>
+      <Title block={block} isFirst={isFirst} />
+      <ul className="kinds" data-layout={layout}>
+        {categories
+          .filter((c) => c.parent === null)
+          .map((c) => (
+            <li key={c.slug}>
+              <Link href={`/products?category=${c.slug}`}>
+                {layout !== 'chips' && <Peek of={`category=${encodeURIComponent(c.slug)}`} />}
+                <span className="kind-name">{c.name}</span>
+              </Link>
+            </li>
+          ))}
+      </ul>
+    </>
+  )
+}
+
 function Kinds({ block, describe, isFirst }: Props) {
-  const { kinds } = useShop()
+  const { kinds, categories } = useShop()
+  if (text(block, 'show') === 'categories' && categories.length > 0) return <Shelves block={block} isFirst={isFirst} />
   const items: BlockItem[] = block.items?.length ? block.items : kinds.map((k) => ({ kind: k.key }))
   return (
     <>
@@ -141,7 +165,7 @@ function Kinds({ block, describe, isFirst }: Props) {
         {items.map((item, i) => (
           <li key={i}>
             <Link href={item.kind ? `/products?kind=${item.kind}` : '/products'}>
-              {item.image || !['tiles', 'list'].includes(text(block, 'layout')) ? <Picture id={item.image} text={describe(item.image)} /> : <Peek kind={item.kind} />}
+              {item.image || !['tiles', 'list'].includes(text(block, 'layout')) ? <Picture id={item.image} text={describe(item.image)} /> : <Peek of={item.kind ? `kind=${encodeURIComponent(item.kind)}` : ''} />}
               <span className="kind-name">{item.label || kinds.find((k) => k.key === item.kind)?.name || t('All products')}</span>
             </Link>
           </li>

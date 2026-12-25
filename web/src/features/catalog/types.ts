@@ -64,4 +64,16 @@ export interface Product {
   imageIds: string[]
   /** Its address in the web shop. */
   slug: string | null
+  categoryId: string | null
+}
+
+/** A shelf on which people look for products. */
+export interface Category {
+  id: string
+  name: string
+  /** With the one that it is in, such as "Drinks > Tea". */
+  path: string
+  parentId: string | null
+  slug: string
+  position: number
 }

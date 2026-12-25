@@ -1,7 +1,9 @@
 using AnyShop.Common.Presentation.Endpoints;
 using AnyShop.Modules.Catalog.Application;
+using AnyShop.Modules.Catalog.Domain.Categories;
 using AnyShop.Modules.Catalog.Domain.ProductTypes;
 using AnyShop.Modules.Catalog.Domain.Products;
+using AnyShop.Modules.Catalog.Infrastructure.Categories;
 using AnyShop.Modules.Catalog.Infrastructure.ProductTypes;
 using AnyShop.Modules.Catalog.Infrastructure.Products;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,5 +17,7 @@ public static class CatalogModule
             .AddCatalogApplication()
             .AddEndpoints(Presentation.AssemblyReference.Assembly)
             .AddScoped<IProductTypeRepository, ProductTypeRepository>()
+            .AddScoped<ICategoryRepository, CategoryRepository>()
+            .AddScoped<IProductImportRepository, ProductImportRepository>()
             .AddScoped<IProductRepository, ProductRepository>();
 }

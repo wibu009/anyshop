@@ -1,36 +1,11 @@
-import { expect, test, type Browser, type Page } from '@playwright/test'
-import { approveAndPublish, open, openAsOwner, openShift, sandbox, signIn, stockOf } from './helpers'
+import { expect, test, type Page } from '@playwright/test'
+import { approveAndPublish, open, openAsOwner, openShift, openWebShop, sandbox, signIn, stockOf } from './helpers'
 
 // The milestone 5 acceptance check in docs/ROADMAP.md: the web shop and the counter share their stock, and goods that
 // could not be delivered come back into stock only when they are really there.
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
 let shopName = ''
-
-/** A person opens the shop: only they may publish and choose which stock it sells. */
-async function openWebShop(browser: Browser) {
-  const page = await openAsOwner(browser)
-  await open(page, 'Quick start')
-  await page.getByRole('button', { name: 'Set up a book shop' }).click()
-  await expect(page.getByRole('heading', { name: 'Decide' })).toBeVisible()
-  if (await page.getByRole('button', { name: 'Approve this revision' }).isEnabled()) await approveAndPublish(page)
-
-  await open(page, 'Shop settings')
-  shopName = `Shop ${Date.now().toString(36)}`
-  await page.getByLabel(/^Shop name/).fill(shopName)
-  await page.getByRole('button', { name: 'Save as draft' }).click()
-  await approveAndPublish(page)
-
-  await open(page, 'Web shop')
-  await page.getByRole('button', { name: sandbox }).click()
-  await expect(page.getByRole('button', { name: sandbox })).toHaveAttribute('aria-pressed', 'true')
-  const start = page.getByRole('button', { name: 'Open the web shop' })
-  if (await start.isVisible()) {
-    await start.click()
-    await approveAndPublish(page)
-  }
-  await page.context().close()
-}
 
 /** A product with stock, a picture and a place in the web shop. Returns its address there. */
 async function sellOnline(page: Page, name: string, stock: string) {
@@ -69,7 +44,7 @@ const fillContact = async (page: Page) => {
 
 test('the web shop and the counter share the last pieces, and a failed delivery returns only what came back', async ({ browser, page }) => {
   test.slow()
-  await openWebShop(browser)
+  shopName = await openWebShop(browser)
   await signIn(page)
   await openShift(page)
   const name = `AI - Shared ${Date.now().toString(36)}`
@@ -136,7 +111,7 @@ test('the web shop and the counter share the last pieces, and a failed delivery 
 
 test('a customer picks an order up and pays at the counter', async ({ browser, page }) => {
   test.slow()
-  await openWebShop(browser)
+  shopName = await openWebShop(browser)
   await signIn(page)
   await openShift(page)
   const name = `AI - Pickup ${Date.now().toString(36)}`
@@ -162,7 +137,7 @@ test('a customer picks an order up and pays at the counter', async ({ browser, p
 
 test('an AI agent designs the shop, a person publishes it, and only then visitors see it', async ({ browser, page }) => {
   test.slow()
-  await openWebShop(browser)
+  shopName = await openWebShop(browser)
   await signIn(page)
   const heading = `Hello ${Date.now().toString(36)}`
   await open(page, 'Design')

@@ -21,7 +21,7 @@ internal sealed class GetShopProductQueryHandler(IReadDb db, IWebShop shop, IAva
         }
 
         var product = query.Slug.Contains('\0') ? null : await db.Query<Product>().Include(p => p.Type).Include(p => p.Variants).SingleOrDefaultAsync(p => p.Slug == query.Slug && p.IsOnline, ct);
-        var variants = product?.Variants.Where(v => !v.IsArchived).OrderBy(v => v.Id).ToList() ?? [];
+        var variants = product?.Variants.Where(v => !v.IsArchived).OrderBy(v => v.Position).ToList() ?? [];
         if (variants.Count == 0)
         {
             return ShopErrors.ProductNotFound;

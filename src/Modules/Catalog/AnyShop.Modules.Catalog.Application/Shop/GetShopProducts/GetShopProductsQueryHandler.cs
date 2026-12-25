@@ -2,6 +2,7 @@ using AnyShop.Common.Application.Data;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Catalog.Contracts;
+using AnyShop.Modules.Catalog.Domain.Categories;
 using AnyShop.Modules.Catalog.Domain.Products;
 using AnyShop.Modules.Storefront.Contracts;
 using Microsoft.EntityFrameworkCore;
@@ -21,7 +22,7 @@ internal sealed class GetShopProductsQueryHandler(IReadDb db, IWebShop shop, IAv
         }
 
         // PostgreSQL cannot compare with a NUL character, and nothing contains one.
-        if (query.Kind?.Contains('\0') == true || query.Filters.Any(f => f.Contains('\0')))
+        if (query.Kind?.Contains('\0') == true || query.Category?.Contains('\0') == true || query.Filters.Any(f => f.Contains('\0')))
         {
             return new ShopProductsResponse(0, []);
         }
@@ -35,6 +36,12 @@ internal sealed class GetShopProductsQueryHandler(IReadDb db, IWebShop shop, IAv
         if (!string.IsNullOrWhiteSpace(query.Kind))
         {
             products = products.Where(p => p.Type.Key == query.Kind);
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.Category))
+        {
+            var shelf = db.Query<Category>().Where(c => c.Slug == query.Category).Select(c => c.Id);
+            products = products.Where(p => db.Query<Category>().Any(c => c.Id == p.CategoryId && (shelf.Contains(c.Id) || shelf.Contains(c.ParentId!.Value))));
         }
 
         foreach (var word in ProductSearch.Plain(query.Search?[..Math.Min(query.Search.Length, 100)] ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(8))

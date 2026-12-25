@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { can, useUser } from '../../account/user-context'
+import { CategorySelect, isIn, useCategories } from '../../catalog/category-select'
 import type { Product, Variant } from '../../catalog/types'
 import { useCatalog } from '../../catalog/use-catalog'
 import { inTransitId, type Location, type StockLevel } from '../types'
@@ -8,6 +9,7 @@ import { useAction } from '../../../shared/hooks/use-action'
 import { useLoad } from '../../../shared/hooks/use-load'
 import { formatMoney, formatNumber, shopCurrency } from '../../../shared/lib/format'
 import { ErrorBox } from '../../../shared/ui/error-box'
+import { Field } from '../../../shared/ui/field'
 import { MoneyInput } from '../../../shared/ui/money-input'
 import { t } from '../../../shared/i18n/t'
 
@@ -55,6 +57,11 @@ export function StockPage() {
   const catalog = useCatalog()
   const locations = useLoad<Location[]>('/locations')
   const levels = useLoad<StockLevel[]>('/stock-levels')
+  const categories = useCategories().data ?? []
+  const [text, setText] = useState('')
+  const [categoryId, setCategoryId] = useState('')
+  const words = text.toLowerCase().split(/\s+/).filter(Boolean)
+  const items = catalog.items.filter((i) => isIn(categories, i.product.categoryId, categoryId) && words.every((word) => `${i.name} ${i.sku} ${i.barcode ?? ''}`.toLowerCase().includes(word)))
 
   const has = (id: string) => levels.data?.some((l) => l.locationId === id && l.onHand !== '0')
   const places = [
@@ -82,6 +89,15 @@ export function StockPage() {
           {t('There are no products yet. Set the shop up with a {link}, or start with a {link2} of your own.', { link: <a href="#/quick-start">{t('quick start')}</a>, link2: <a href="#/product-types">{t('product type')}</a> })}
         </p>
       )}
+      {catalog.items.length > 0 && (
+        <div className="row">
+          <Field label={t('Find a product')}>
+            <input type="search" value={text} onChange={(e) => setText(e.target.value)} />
+          </Field>
+          <CategorySelect value={categoryId} onChange={setCategoryId} none={t('All categories')} />
+        </div>
+      )}
+      {catalog.items.length > 0 && items.length === 0 && <p>{t('No product fits.')}</p>}
       <div className="table">
         <table>
           <thead>
@@ -98,7 +114,7 @@ export function StockPage() {
             </tr>
           </thead>
           <tbody>
-            {catalog.items.map((item) => (
+            {items.map((item) => (
               <tr key={item.id}>
                 <td>
                   <a href={`#/products/${item.product.id}`}>{item.name}</a>

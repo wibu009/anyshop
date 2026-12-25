@@ -13,7 +13,7 @@ internal sealed class ChangeProductEndpoint : IEndpoint
     public void Map(IEndpointRouteBuilder api) =>
         api.MapPut("/products/{id:guid}", async (
             Guid id, ChangeRequest body, ICommandHandler<ChangeProductCommand, ProductResponse> handler, CancellationToken ct) =>
-            (await handler.HandleAsync(new ChangeProductCommand(id, body.Name, body.Description, body.IsOnline, body.ImageIds), ct)).ToOk());
+            (await handler.HandleAsync(new ChangeProductCommand(id, body.Name, body.Description, body.IsOnline, body.ImageIds, body.CategoryId), ct)).ToOk());
 
-    private sealed record ChangeRequest(string? Name, string? Description, bool IsOnline, List<Guid>? ImageIds);
+    private sealed record ChangeRequest(string? Name, string? Description, bool IsOnline, List<Guid>? ImageIds, Guid? CategoryId);
 }

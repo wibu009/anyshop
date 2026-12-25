@@ -64,7 +64,7 @@ async function request<T>(method: string, path: string, body?: unknown, timeout 
 
 export const api = {
   get: <T>(path: string, timeout?: number) => request<T>('GET', path, undefined, timeout),
-  post: <T>(path: string, body?: unknown) => request<T>('POST', path, body),
+  post: <T>(path: string, body?: unknown, timeout?: number) => request<T>('POST', path, body, timeout),
   /** Large books take a while. */
   file: (path: string, body: unknown) => request<Blob>('POST', path, body, 180_000, true),
   put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),

@@ -21,7 +21,7 @@ public sealed class StolenStaffTests(Shop shop) : IClassFixture<Shop>
         "POST /api/auth/sign-out", "POST /api/auth/confirm/start", "POST /api/auth/confirm", "POST /api/auth/end-other-sessions",
         "PUT /api/auth/password", "GET /api/auth/passkeys", "POST /api/auth/passkeys/start", "POST /api/auth/passkeys",
         "POST /api/auth/passkeys/{id:guid}/remove", "POST /api/security/cancel-by-link", "GET /api/shop", "GET /api/configuration/settings",
-        "GET /api/locations", "GET /api/product-types", "GET /api/products", "GET /api/stock-levels",
+        "GET /api/categories", "GET /api/locations", "GET /api/product-types", "GET /api/products", "GET /api/stock-levels",
     ];
 
     [Fact]
