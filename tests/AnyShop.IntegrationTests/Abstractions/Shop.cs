@@ -108,6 +108,16 @@ public sealed class Shop : IAsyncLifetime
         return variantId;
     }
 
+    /// <summary>Adds something that is made when somebody orders it. Returns the ID of its variant.</summary>
+    public async Task<Guid> AddCoffeeAsync(decimal price = 30_000)
+    {
+        var type = (await GetAsync<List<ProductTypeResponse>>("/api/product-types")).SingleOrDefault(t => t.Key == "drink")
+            ?? await AddTypeAsync("drink", new { name = "Drink", trackingMode = "None", attributes = Array.Empty<object>() });
+        var reply = await PostAsync("/api/products", new { productTypeId = type.Id, name = "Coffee", sku = $"C-{Guid.NewGuid():N}", price });
+        Assert.True(reply.Status == HttpStatusCode.Created, reply.Body);
+        return reply.Read<ProductResponse>().Variants.Single().Id;
+    }
+
     public Task<Reply> ReceiveAsync(Guid variantId, decimal quantity, decimal unitCost, Guid? id = null, Guid? locationId = null) =>
         PostAsync("/api/goods-receipts", new
         {

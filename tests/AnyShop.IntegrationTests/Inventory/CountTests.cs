@@ -116,15 +116,17 @@ public sealed class CountTests(Shop shop) : IClassFixture<Shop>
     }
 
     /// <summary>Otherwise the shop would have stock without a single piece that can be sold.</summary>
-    [Fact]
-    public async Task A_count_from_before_the_product_got_serial_numbers_is_refused()
+    [Theory]
+    [InlineData("tablet", "Serial")]
+    [InlineData("juice", "None")]
+    public async Task A_count_from_before_the_product_was_counted_in_another_way_is_refused(string key, string mode)
     {
-        object Type(string mode) => new { name = "Tablet", trackingMode = mode, attributes = Array.Empty<object>() };
-        var type = await shop.AddTypeAsync("tablet", Type("Quantity"));
-        var tablet = (await shop.PostAsync("/api/products", new { productTypeId = type.Id, name = "T", sku = "TAB", price = 1 })).Read<ProductResponse>().Variants[0].Id;
+        object Type(string counted) => new { name = key, trackingMode = counted, attributes = Array.Empty<object>() };
+        var type = await shop.AddTypeAsync(key, Type("Quantity"));
+        var tablet = (await shop.PostAsync("/api/products", new { productTypeId = type.Id, name = "T", sku = key, price = 1 })).Read<ProductResponse>().Variants[0].Id;
         var count = await StartAsync(tablet);
         await EnterAsync(count, new { variantId = tablet, counted = 3 });
-        await shop.AddTypeAsync("tablet", Type("Serial"));
+        await shop.AddTypeAsync(key, Type(mode));
 
         Assert.Equal("tracking_changed", (await PostAsync(count)).ErrorCode);
         Assert.Equal(0, await shop.OnHandAsync(tablet));

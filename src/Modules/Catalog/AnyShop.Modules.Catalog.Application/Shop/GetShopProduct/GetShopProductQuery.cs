@@ -18,4 +18,5 @@ public sealed record ShopOption(string Key, string Name, IReadOnlyList<string> V
 
 /// <param name="RegularPrice">What it costs without the sale. Empty if it is not cheaper now.</param>
 /// <param name="Available">At most as many as one customer can order, because the stock is a secret of the shop.</param>
-public sealed record ShopVariant(Guid Id, IReadOnlyDictionary<string, string> Options, decimal Price, decimal? RegularPrice, decimal Available);
+/// <param name="IsLimited">There is less than one customer can order. Otherwise "only 3 left" would be wrong.</param>
+public sealed record ShopVariant(Guid Id, IReadOnlyDictionary<string, string> Options, decimal Price, decimal? RegularPrice, decimal Available, bool IsLimited);

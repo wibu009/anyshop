@@ -136,7 +136,7 @@ export function StockPage() {
                   const level = levels.data?.find((x) => x.variantId === item.id && x.locationId === l.id)
                   return (
                     <td key={l.id} className="number">
-                      {formatNumber(level?.onHand ?? '0')}
+                      {item.hasStock ? formatNumber(level?.onHand ?? '0') : <span className="muted">{t('Made to order')}</span>}
                       {level && level.reserved !== '0' && <div className="muted">{t('{reserved} reserved', { reserved: formatNumber(level.reserved) })}</div>}
                     </td>
                   )

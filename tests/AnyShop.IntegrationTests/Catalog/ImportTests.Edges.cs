@@ -26,6 +26,18 @@ public sealed partial class ImportTests
         Assert.Equal(("B1-S-BLUE", "Price", "120", "7"), (one.Sku, one.What, one.Before, one.After));
     }
 
+    /// <summary>Rule 2.13. Other systems write a 0 for everything that they do not count.</summary>
+    [Fact]
+    public async Task A_menu_can_come_with_zeros_but_not_with_stock()
+    {
+        await _shop.AddTypeAsync("drink", new { name = "Drink", trackingMode = "None", attributes = Array.Empty<object>() });
+        const string Head = "Type,Name,SKU,Price,Stock,Cost,Serial numbers\nDrink,Coffee,K1,30000,";
+        Assert.Empty((await PreviewAsync(Head + "0,0,")).Problems);
+        Assert.Empty((await PreviewAsync(Head + ",,")).Problems);
+        Assert.Contains("has no stock", Assert.Single((await PreviewAsync(Head + "5,1,")).Problems).Message);
+        Assert.Contains("has no stock", Assert.Single((await PreviewAsync(Head + ",,X1")).Problems).Message);
+    }
+
     [Fact]
     public async Task Lines_that_contradict_each_other_are_mistakes()
     {

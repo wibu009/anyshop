@@ -10,6 +10,9 @@ public sealed record VariantInfo(
     Guid Id, string ProductName, string Sku, decimal Price, decimal AverageCost, string Options, decimal TaxRate, bool HasSerials,
     bool IsArchived, bool IsOnline)
 {
+    /// <summary>False for what is made when somebody orders it. Then it never moves in the stock and is never sold out.</summary>
+    public bool HasStock { get; init; } = true;
+
     public Guid ProductId { get; init; }
 
     /// <summary>The key of the product type.</summary>

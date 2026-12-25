@@ -373,7 +373,6 @@
   "Create key": "Tạo khóa",
   "Create product": "Tạo sản phẩm",
   "Create role": "Tạo vai trò",
-  "Created “{name}”{variants}. {link} or": "Đã tạo “{name}”{variants}. {link} hoặc",
   "Ctrl K": "Ctrl K",
   "Current sale": "Đơn đang bán",
   "Customer": "Khách hàng",
@@ -2174,5 +2173,9 @@
   "Remove passkeys and apps that are not yours on the page {link}, and choose a new password.": "Gỡ khóa truy cập và ứng dụng không phải của bạn ở trang {link}, và đặt mật khẩu mới.",
   "Did somebody change prices or rules? You can put a price right now, and bring back an older version on the page {link}.": "Có ai đổi giá hoặc quy tắc không? Bạn sửa giá được ngay bây giờ, và lấy lại phiên bản cũ ở trang {link}.",
   "Your account has only a password, so a thief who knows it can start everything again. The person who runs the server can give you a new one at once: see “The owner cannot sign in any more” in docs/OPERATIONS.md.": "Tài khoản của bạn chỉ có mật khẩu, nên kẻ trộm biết mật khẩu có thể mở lại tất cả. Người quản lý máy chủ có thể đặt mật khẩu mới cho bạn ngay: xem “The owner cannot sign in any more” trong docs/OPERATIONS.md.",
-  "Sign everybody out once more": "Đăng xuất mọi người lần nữa"
+  "Sign everybody out once more": "Đăng xuất mọi người lần nữa",
+  "Made to order": "Làm khi khách gọi",
+  "Nothing: it is made when somebody orders it, such as a coffee": "Không đếm: làm khi khách gọi, như ly cà phê",
+  "Created “{name}”{variants}. {link}": "Đã tạo “{name}”{variants}. {link}",
+  "or": "hoặc"
 }

@@ -53,7 +53,7 @@ function SendForm({ onSent }: { onSent: () => void }) {
     void run(async () => {
       const wanted = code.trim()
       if (!wanted) return
-      const item = catalog.items.find((i) => i.barcode === wanted) ?? catalog.items.find((i) => i.sku === wanted.toUpperCase())
+      const item = catalog.stocked.find((i) => i.barcode === wanted) ?? catalog.stocked.find((i) => i.sku === wanted.toUpperCase())
       if (item) add(item.id)
       else {
         const pieces = await api.get<Piece[]>(`/stock-units?${new URLSearchParams({ inStock: 'true', serial: wanted })}`)
@@ -116,7 +116,7 @@ function SendForm({ onSent }: { onSent: () => void }) {
           <Field label={t('Add a product')}>
             <select value="" onChange={(e) => add(e.target.value)}>
               <option value="">{t('Choose…')}</option>
-              {catalog.items.map((v) => (
+              {catalog.stocked.map((v) => (
                 <option key={v.id} value={v.id}>
                   {v.name} ({v.sku})
                 </option>

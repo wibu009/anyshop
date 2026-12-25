@@ -32,6 +32,9 @@ public static class StockErrors
     public static Error SerialsRequired(string product) =>
         Error.InvalidField("lines", $"\"{product}\" is counted by serial number. Give the serial number of every piece.");
 
+    public static Error HasNone(string product) =>
+        Error.InvalidField("lines", $"\"{product}\" is made when somebody orders it, so it has no stock.");
+
     public static Error SerialsNotUsed(string product) => Error.InvalidField("lines", $"\"{product}\" has no serial numbers.");
 
     public static Error Archived(string product) =>

@@ -92,6 +92,11 @@ internal sealed class GoodsReceiver(
     private async Task<Result> AddAsync(
         ReceiveGoodsCommand command, ReceiptLine line, VariantInfo variant, List<StockLine> stockLines, CancellationToken ct)
     {
+        if (!variant.HasStock)
+        {
+            return StockErrors.HasNone(variant.Label);
+        }
+
         if (variant.IsArchived)
         {
             return StockErrors.Archived(variant.Label);

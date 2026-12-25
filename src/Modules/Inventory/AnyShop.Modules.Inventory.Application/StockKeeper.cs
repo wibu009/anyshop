@@ -22,6 +22,7 @@ internal sealed class StockKeeper(IStockRepository stock, ICatalog catalog, ICur
         MovementReason reason, Guid sourceId, Guid locationId, IReadOnlyCollection<StockLine> lines, UnitStatus unitStatus,
         bool leaveReserved, CancellationToken ct, Actor? actor = null)
     {
+        lines = OnlyStocked(lines);
         var levels = await GetLevelsAsync(lines, ct);
         var units = await GetUnitsAsync(lines, ct);
         foreach (var line in lines)
@@ -48,6 +49,7 @@ internal sealed class StockKeeper(IStockRepository stock, ICatalog catalog, ICur
     public async Task<IReadOnlyList<string>> TakeOutInAnyCaseAsync(
         Guid orderId, Guid locationId, IReadOnlyCollection<StockLine> lines, CancellationToken ct)
     {
+        lines = OnlyStocked(lines);
         var levels = (await GetLevelsAsync(lines, ct)).ToList();
         var units = await GetUnitsAsync(lines, ct);
         var problems = new List<string>();
@@ -124,6 +126,7 @@ internal sealed class StockKeeper(IStockRepository stock, ICatalog catalog, ICur
     public async Task BringInAsync(
         MovementReason reason, Guid sourceId, Guid locationId, IReadOnlyCollection<StockLine> lines, CancellationToken ct)
     {
+        lines = OnlyStocked(lines);
         var levels = (await GetLevelsAsync(lines, ct)).ToList();
         var averages = lines.Select(l => l.Variant).DistinctBy(v => v.Id).ToDictionary(v => v.Id, v => v.AverageCost);
         foreach (var line in lines)
@@ -158,6 +161,9 @@ internal sealed class StockKeeper(IStockRepository stock, ICatalog catalog, ICur
 
     private Task<IReadOnlyList<StockLevel>> GetLevelsAsync(IEnumerable<StockLine> lines, CancellationToken ct) =>
         stock.GetLevelsAsync([.. lines.Select(l => l.Variant.Id).Distinct()], ct);
+
+    /// <summary>What is made when somebody orders it never was in the stock, so a sale or a return moves nothing (rule 2.13).</summary>
+    private static List<StockLine> OnlyStocked(IReadOnlyCollection<StockLine> lines) => [.. lines.Where(l => l.Variant.HasStock)];
 
     private void Record(StockLine line, Guid locationId, decimal quantity, MovementReason reason, Guid sourceId, Actor? actor = null)
     {

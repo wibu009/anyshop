@@ -61,7 +61,7 @@ export function WriteOffPage() {
             required
           >
             <option value="">{t('Choose…')}</option>
-            {catalog.items.map((v) => (
+            {catalog.stocked.map((v) => (
               <option key={v.id} value={v.id}>
                 {v.name} ({v.sku})
               </option>

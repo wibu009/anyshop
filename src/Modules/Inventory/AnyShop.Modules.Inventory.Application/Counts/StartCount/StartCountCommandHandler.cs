@@ -47,6 +47,11 @@ internal sealed class StartCountCommandHandler(
             return variants.Error;
         }
 
+        if (variants.Value.Values.FirstOrDefault(v => !v.HasStock) is { } made)
+        {
+            return StockErrors.HasNone(made.Label);
+        }
+
         var levels = (await stock.GetLevelsAsync(ids, ct)).Where(l => l.LocationId == command.LocationId).ToDictionary(l => l.VariantId, l => l.OnHand);
         var serials = await counts.GetSerialsInStockAsync(command.LocationId, ids, ct);
         counts.Add(StockCount.Start(command.Id, command.LocationId,

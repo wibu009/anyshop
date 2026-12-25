@@ -21,7 +21,7 @@ function Stock({ variant }: { variant: ProductVariant }) {
   const { theme } = useShop().front
   const left = Number(variant.available)
   if (left === 0) return <p className="stock none">{t('Sold out')}</p>
-  return <p className="stock">{theme.showStock === true && left <= few ? t('Only {left} left', { left }) : t('In stock')}</p>
+  return <p className="stock">{theme.showStock === true && variant.isLimited && left <= few ? t('Only {left} left', { left }) : t('In stock')}</p>
 }
 
 function BuyForm({ product }: { product: Product }) {

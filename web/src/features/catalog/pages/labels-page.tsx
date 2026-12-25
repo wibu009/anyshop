@@ -147,7 +147,7 @@ export function LabelsPage({ chosen }: { chosen?: string }) {
           <button type="button" className="secondary" onClick={() => setCounts((all) => ({ ...all, ...Object.fromEntries(found.map((i) => [i.id, '1'])) }))}>
             {t('One of each in this list')}
           </button>{' '}
-          <button type="button" className="secondary" onClick={() => setCounts((all) => ({ ...all, ...Object.fromEntries(found.map((i) => [i.id, String(inStock(i.id))])) }))}>
+          <button type="button" className="secondary" onClick={() => setCounts((all) => ({ ...all, ...Object.fromEntries(found.filter((i) => i.hasStock).map((i) => [i.id, String(inStock(i.id))])) }))}>
             {t('As many as in stock')}
           </button>
         </p>
@@ -171,7 +171,7 @@ export function LabelsPage({ chosen }: { chosen?: string }) {
                   </td>
                   <td>{i.barcode ?? '—'}</td>
                   <td className="number">{formatMoney(i.price)}</td>
-                  <td className="number">{inStock(i.id)}</td>
+                  <td className="number">{i.hasStock ? inStock(i.id) : <span className="muted">{t('Made to order')}</span>}</td>
                   <td className="number">
                     <input
                       type="number"

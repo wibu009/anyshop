@@ -42,7 +42,8 @@ BEGIN
         UNION ALL
         SELECT 'online orders that hold other goods than they wait for', count(*) FROM orders o
             WHERE (CASE WHEN o.channel = 'Online' AND o.status = 'Confirmed' AND o.fulfillment_status = 'Unfulfilled'
-                    THEN (SELECT coalesce(sum(quantity), 0) FROM order_lines WHERE order_id = o.id) ELSE 0 END)
+                    THEN (SELECT coalesce(sum(l.quantity), 0) FROM order_lines l JOIN variants v ON v.id = l.variant_id JOIN products p ON p.id = v.product_id
+                        JOIN product_types t ON t.id = p.product_type_id WHERE l.order_id = o.id AND t.tracking_mode <> 'None') ELSE 0 END)
                 <> (SELECT coalesce(sum(quantity), 0) FROM stock_reservations WHERE order_id = o.id AND closed_at IS NULL)
         UNION ALL
         SELECT 'pieces that are free although an order waits for them, or the other way round', count(*) FROM stock_units u

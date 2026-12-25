@@ -66,7 +66,7 @@ export function ProductTypesPage() {
                     .map((o) => o.name)
                     .join(', ') || '—'}
                 </td>
-                <td>{type.trackingMode === 'Serial' ? t('Serial number') : t('Pieces')}</td>
+                <td>{type.trackingMode === 'Serial' ? t('Serial number') : type.trackingMode === 'None' ? t('Made to order') : t('Pieces')}</td>
                 <td className="number">{formatNumber(type.taxRate)}%</td>
                 <td>
                   {published[type.key] && (

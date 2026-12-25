@@ -57,6 +57,18 @@ public sealed class OfflineSaleTests : IAsyncLifetime
         await _shop.CheckBooksAsync();
     }
 
+    /// <summary>Rule 2.13: there is no stock that could become negative, so nobody has to look at it.</summary>
+    [Fact]
+    public async Task A_coffee_that_was_sold_without_a_connection_needs_no_review()
+    {
+        var coffee = await _shop.AddCoffeeAsync();
+        var sale = Sale([Line(coffee, 3, unitPrice: 30_000)], 90_000);
+        Assert.Equal(HttpStatusCode.NoContent, (await SyncAsync(sale)).Status);
+        Assert.Empty(await SalesAsync(open: true));
+        Assert.Equal(0, await _shop.CountAsync("stock_movements"));
+        await _shop.CheckBooksAsync();
+    }
+
     /// <summary>Rule 8.1: the customer has paid, so the server writes down what happened and says what does not fit.</summary>
     [Fact]
     public async Task What_the_customer_paid_counts_and_every_difference_is_shown()

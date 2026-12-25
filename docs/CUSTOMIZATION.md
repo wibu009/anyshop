@@ -20,7 +20,7 @@ Approval applies to one exact version of a draft. Editing it afterwards cancels 
 
 A preset is a complete starting point for one kind of shop: product types with their attributes, options and the way stock is counted, and the settings that fit. The page "Quick start" puts one into a draft, and from there it takes the same path as every other change. Applying a second preset adds to the first; where both set the same thing, the later one wins, and the preview shows it.
 
-There are presets for a book shop, a clothing shop and a phone shop, each with a theme, a start page and a help page. They leave the tax rate at 0, because it depends on the country. To add one, add a file `<name>.preset.json` next to the others in the configuration module. A test publishes every listed preset and receives, sells and returns its products.
+There are presets for a book shop, a clothing shop, a phone shop and a café, each with a theme, a start page and a help page. They leave the tax rate at 0, because it depends on the country. To add one, add a file `<name>.preset.json` next to the others in the configuration module. A test publishes every listed preset and receives, sells and returns its products. What is made to order is only sold and returned.
 
 A preset with `"kind": "Look"` only sets the theme, and one with `"kind": "Page"` only the start page. The designer offers 20 looks and 8 start pages, and every look goes with every page. They are made for very different customers and goods: toys, a pharmacy with older customers, jewellery, games, a café, cosmetics, furniture, handmade things, sports, the weeks before the Lunar New Year and more. Their texts are examples that the shop replaces. A test checks that all of them are valid and can be read.
 
