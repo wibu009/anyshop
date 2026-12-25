@@ -15,7 +15,7 @@ using AnyShop.Modules.Inventory.Domain.WriteOffs;
 namespace AnyShop.Modules.Inventory.Application.Transfers.ReceiveTransfer;
 
 internal sealed class ReceiveTransferCommandHandler(
-    ITransferRepository transfers, IWriteOffRepository writeOffs, StockKeeper keeper, Reservations reservations, IInventory inventory, ICatalog catalog, ICurrentActor currentActor, ICurrentAccess access, IAuditLog audit,
+    ITransferRepository transfers, IWriteOffRepository writeOffs, StockKeeper keeper, Batches batches, Reservations reservations, IInventory inventory, ICatalog catalog, ICurrentActor currentActor, ICurrentAccess access, IAuditLog audit,
     TimeProvider clock) : ICommandHandler<ReceiveTransferCommand, Guid>
 {
     public async Task<Result<Guid>> HandleAsync(ReceiveTransferCommand command, CancellationToken ct)
@@ -66,6 +66,8 @@ internal sealed class ReceiveTransferCommandHandler(
 
         var units = await keeper.GetUnitsAsync(transfer.Lines.Select(l => new StockLine(variants.Value[l.VariantId], l.Quantity, 0, l.UnitId)), ct);
         transfer.Receive(arrived, command.CameBack, currentActor.Get(), clock.GetUtcNow());
+        // What arrives is what this transfer sent, and not what another one has on the road.
+        var sent = await batches.FindSentAsync(transfer.Id, [], transfer.Lines.Select(l => new StockLine(variants.Value[l.VariantId], l.Quantity, 0)), Location.InTransitId, ct);
         var moved = await keeper.MoveAsync(transfer.Id, Location.InTransitId, placeId, Lines(l => l.Arrived!.Value), ct);
         if (!moved.IsSuccess)
         {
@@ -104,7 +106,7 @@ internal sealed class ReceiveTransferCommandHandler(
         List<StockLine> Lines(Func<StockTransferLine, decimal> quantity) =>
         [
             .. transfer.Lines.Where(l => quantity(l) > 0).Select(l => new StockLine(variants.Value[l.VariantId], quantity(l),
-                l.UnitId is { } unitId ? units[unitId].UnitCost : variants.Value[l.VariantId].AverageCost, l.UnitId)),
+                l.UnitId is { } unitId ? units[unitId].UnitCost : variants.Value[l.VariantId].AverageCost, l.UnitId)).SelectMany(sent.Split),
         ];
     }
 }

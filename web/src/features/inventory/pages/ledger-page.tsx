@@ -5,7 +5,7 @@ import { locationName } from '../location-select'
 import type { Location, Movement } from '../types'
 import { useLoad } from '../../../shared/hooks/use-load'
 import { usePages } from '../../../shared/hooks/use-pages'
-import { formatMoney, formatTime } from '../../../shared/lib/format'
+import { formatDate, formatMoney, formatTime } from '../../../shared/lib/format'
 import { ActorName } from '../../../shared/ui/actor-name'
 import { ErrorBox } from '../../../shared/ui/error-box'
 import { OlderButton } from '../../../shared/ui/older-button'
@@ -42,7 +42,10 @@ export function LedgerPage() {
             {movements.items?.map((m) => (
               <tr key={m.id}>
                 <td>{formatTime(m.createdAt)}</td>
-                <td>{catalog.find(m.variantId)?.name}</td>
+                <td>
+                  {catalog.find(m.variantId)?.name}
+                  {m.batch && <div className="muted">{[m.batch.code, m.batch.expiresOn && t('expires on {day}', { day: formatDate(m.batch.expiresOn) })].filter(Boolean).join(', ')}</div>}
+                </td>
                 <td>{locationName(locations.data, m.locationId)}</td>
                 <td>
                   {(m.reason === 'Sale' && can(user, 'Sell', 'TakeReturns', 'ViewOrders')) ||

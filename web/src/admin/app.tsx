@@ -62,6 +62,7 @@ import { ReceiptPage } from '../features/orders/pages/receipt-page'
 import { CustomerPage } from '../features/customers/pages/customer-page'
 import { CustomersPage } from '../features/customers/pages/customers-page'
 import { PayPage } from '../features/customers/pages/pay-page'
+import { ExpiryPage } from '../features/inventory/pages/expiry-page'
 import { ReportsPage } from '../features/reports/pages/reports-page'
 import { RulesPage } from '../features/orders/pages/rules-page'
 import { GiftCardsPage } from '../features/payments/pages/gift-cards-page'
@@ -134,6 +135,8 @@ function Page({ path, onAccountChanged }: { path: string[]; onAccountChanged: ()
       return <LabelsPage key={id} chosen={id} />
     case 'money':
       return <MoneyPage />
+    case 'expiry':
+      return <ExpiryPage />
     case 'reorder':
       return <ReorderPage />
     case 'ai':

@@ -6,6 +6,9 @@ public enum TrackingMode
 {
     Quantity,
 
+    /// <summary>A quantity too, but everything that arrives has a batch and an expiry date, such as food and medicine (rule 2.16).</summary>
+    Batch,
+
     /// <summary>Every piece has a serial number, such as a phone.</summary>
     Serial,
 

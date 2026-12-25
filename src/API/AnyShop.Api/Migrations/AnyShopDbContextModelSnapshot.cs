@@ -2209,6 +2209,62 @@ namespace AnyShop.Api.Migrations
                     b.ToTable("reorder_suggestions", (string)null);
                 });
 
+            modelBuilder.Entity("AnyShop.Modules.Inventory.Domain.Stock.StockBatch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateOnly>("ExpiresOn")
+                        .HasColumnType("date")
+                        .HasColumnName("expires_on");
+
+                    b.Property<Guid>("LocationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("location_id");
+
+                    b.Property<decimal>("OnHand")
+                        .HasPrecision(28, 4)
+                        .HasColumnType("numeric(28,4)")
+                        .HasColumnName("on_hand");
+
+                    b.Property<Guid>("VariantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("variant_id");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_stock_batches");
+
+                    b.HasIndex("ExpiresOn")
+                        .HasDatabaseName("ix_stock_batches_expires_on")
+                        .HasFilter("on_hand <> 0");
+
+                    b.HasIndex("LocationId")
+                        .HasDatabaseName("ix_stock_batches_location_id");
+
+                    b.HasIndex("VariantId", "LocationId", "Code", "ExpiresOn")
+                        .IsUnique()
+                        .HasDatabaseName("ix_stock_batches_variant_id_location_id_code_expires_on");
+
+                    b.ToTable("stock_batches", (string)null);
+                });
+
             modelBuilder.Entity("AnyShop.Modules.Inventory.Domain.Stock.StockLevel", b =>
                 {
                     b.Property<Guid>("VariantId")
@@ -2252,6 +2308,10 @@ namespace AnyShop.Api.Migrations
                         .HasColumnName("id");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid?>("BatchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("batch_id");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -2310,6 +2370,9 @@ namespace AnyShop.Api.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_stock_movements");
+
+                    b.HasIndex("BatchId")
+                        .HasDatabaseName("ix_stock_movements_batch_id");
 
                     b.HasIndex("LocationId")
                         .HasDatabaseName("ix_stock_movements_location_id");
@@ -5972,6 +6035,16 @@ namespace AnyShop.Api.Migrations
                         .HasConstraintName("fk_reorder_suggestions_locations_location_id");
                 });
 
+            modelBuilder.Entity("AnyShop.Modules.Inventory.Domain.Stock.StockBatch", b =>
+                {
+                    b.HasOne("AnyShop.Modules.Inventory.Domain.Locations.Location", null)
+                        .WithMany()
+                        .HasForeignKey("LocationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_stock_batches_locations_location_id");
+                });
+
             modelBuilder.Entity("AnyShop.Modules.Inventory.Domain.Stock.StockLevel", b =>
                 {
                     b.HasOne("AnyShop.Modules.Inventory.Domain.Locations.Location", null)
@@ -5984,6 +6057,12 @@ namespace AnyShop.Api.Migrations
 
             modelBuilder.Entity("AnyShop.Modules.Inventory.Domain.Stock.StockMovement", b =>
                 {
+                    b.HasOne("AnyShop.Modules.Inventory.Domain.Stock.StockBatch", null)
+                        .WithMany()
+                        .HasForeignKey("BatchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_stock_movements_stock_batches_batch_id");
+
                     b.HasOne("AnyShop.Modules.Inventory.Domain.Locations.Location", null)
                         .WithMany()
                         .HasForeignKey("LocationId")

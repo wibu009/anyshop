@@ -31,6 +31,12 @@ internal sealed class StockRepository(AnyShopDbContext db) : IStockRepository
         await db.Set<StockMovement>().AsNoTracking()
             .Where(m => m.VariantId == variantId && m.LocationId == locationId && m.Id > movementId).ToListAsync(ct);
 
+    public async Task<IReadOnlyList<StockBatch>> GetBatchesAsync(IReadOnlyCollection<Guid> variantIds, CancellationToken ct) =>
+        await db.Set<StockBatch>().Where(b => variantIds.Contains(b.VariantId)).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<StockMovement>> GetMovementsOfAsync(IReadOnlyCollection<Guid> sourceIds, IReadOnlyCollection<Guid> variantIds, CancellationToken ct) =>
+        await db.Set<StockMovement>().AsNoTracking().Where(m => variantIds.Contains(m.VariantId) && sourceIds.Contains(m.SourceId)).ToListAsync(ct);
+
     public async Task<IReadOnlyList<StockReservation>> GetActiveReservationsAsync(Guid orderId, CancellationToken ct) =>
         await db.Set<StockReservation>().Where(r => r.OrderId == orderId && r.ClosedAt == null).ToListAsync(ct);
 
@@ -40,6 +46,8 @@ internal sealed class StockRepository(AnyShopDbContext db) : IStockRepository
     public void Add(StockLevel level) => db.Add(level);
 
     public void Add(StockUnit unit) => db.Add(unit);
+
+    public void Add(StockBatch batch) => db.Add(batch);
 
     public void Add(StockMovement movement) => db.Add(movement);
 

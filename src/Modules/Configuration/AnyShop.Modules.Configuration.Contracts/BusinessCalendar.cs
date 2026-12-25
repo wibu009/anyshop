@@ -13,6 +13,9 @@ public sealed record BusinessCalendar(TimeZoneInfo Zone, int DayStartHour)
 
     public DateOnly DayOf(DateTimeOffset moment) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(moment, Zone).DateTime.AddHours(-DayStartHour));
 
+    /// <summary>What a calendar on the wall shows. A box does not know when this shop begins its day.</summary>
+    public DateOnly DateOf(DateTimeOffset moment) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(moment, Zone).DateTime);
+
     /// <summary>The first moment of a day. The end of a day is the start of the next one.</summary>
     public DateTimeOffset StartOf(DateOnly day)
     {

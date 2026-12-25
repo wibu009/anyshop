@@ -16,6 +16,9 @@ public sealed class StockMovement
     /// <summary>The piece with a serial number, if the variant has them.</summary>
     public Guid? UnitId { get; private set; }
 
+    /// <summary>The batch, if the variant has them.</summary>
+    public Guid? BatchId { get; private set; }
+
     /// <summary>Negative when goods leave.</summary>
     public decimal Quantity { get; private set; }
 
@@ -30,10 +33,10 @@ public sealed class StockMovement
 
     public static StockMovement Create(
         Guid variantId, Guid locationId, Guid? unitId, decimal quantity, decimal unitCost, MovementReason reason, Guid sourceId,
-        Actor actor, DateTimeOffset now) =>
+        Actor actor, DateTimeOffset now, Guid? batchId = null) =>
         new()
         {
-            VariantId = variantId, LocationId = locationId, UnitId = unitId, Quantity = quantity, UnitCost = unitCost,
+            VariantId = variantId, LocationId = locationId, UnitId = unitId, BatchId = batchId, Quantity = quantity, UnitCost = unitCost,
             Reason = reason, SourceId = sourceId, Actor = actor, CreatedAt = now,
         };
 }

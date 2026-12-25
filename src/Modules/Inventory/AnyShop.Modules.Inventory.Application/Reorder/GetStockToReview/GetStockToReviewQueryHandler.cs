@@ -3,6 +3,7 @@ using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Catalog.Contracts;
+using AnyShop.Modules.Inventory.Application.Stock;
 using AnyShop.Modules.Inventory.Domain.Locations;
 using AnyShop.Modules.Inventory.Domain.Reorder;
 using AnyShop.Modules.Inventory.Domain.Stock;
@@ -11,7 +12,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Inventory.Application.Reorder.GetStockToReview;
 
-internal sealed class GetStockToReviewQueryHandler(IReadDb db, ICatalog catalog, TimeProvider clock) : IQueryHandler<GetStockToReviewQuery, StockToReview>
+internal sealed class GetStockToReviewQueryHandler(IReadDb db, ICatalog catalog, Batches batches, TimeProvider clock) : IQueryHandler<GetStockToReviewQuery, StockToReview>
 {
     private const int PageSize = 200;
 
@@ -51,6 +52,9 @@ internal sealed class GetStockToReviewQueryHandler(IReadDb db, ICatalog catalog,
             .SelectMany(t => t.Lines, (t, line) => new { t.ToId, line.VariantId, line.Quantity }).Where(l => ids.Contains(l.VariantId))
             .GroupBy(l => new { l.VariantId, l.ToId }).Select(g => new { g.Key, Quantity = g.Sum(l => l.Quantity) })
             .ToDictionaryAsync(g => (g.Key.VariantId, g.Key.ToId), g => g.Quantity, ct);
+        var today = await batches.GetTodayAsync(ct);
+        var expired = await db.Query<StockBatch>().Where(b => ids.Contains(b.VariantId) && b.ExpiresOn < today).GroupBy(b => new { b.VariantId, b.LocationId })
+            .Select(g => new { g.Key, Quantity = g.Sum(b => b.OnHand) }).ToDictionaryAsync(g => (g.Key.VariantId, g.Key.LocationId), g => g.Quantity, ct);
         var levels = await db.Query<StockLevel>().Where(l => ids.Contains(l.VariantId))
             .Join(db.Query<Location>().Where(l => l.Id != Location.InTransitId && l.ClosedAt == null), l => l.LocationId, l => l.Id, (level, location) => new { Level = level, location.Name })
             .OrderBy(x => x.Level.VariantId).ThenBy(x => x.Name).ToListAsync(ct);
@@ -63,7 +67,7 @@ internal sealed class GetStockToReviewQueryHandler(IReadDb db, ICatalog catalog,
                 var variant = variants.Value[level.VariantId];
                 return new ProductToReview(level.VariantId, level.LocationId, variant.Label, variant.Sku, x.Name, level.OnHand, level.Reserved,
                     Math.Max(0, sold.GetValueOrDefault(key)), first.GetValueOrDefault(key).First, first.GetValueOrDefault(key).Last, last.GetValueOrDefault(key),
-                    onItsWay.GetValueOrDefault(key), variant.Unit);
+                    onItsWay.GetValueOrDefault(key), variant.Unit, expired.GetValueOrDefault(key));
             }),
         ], ids.Count == PageSize ? ids[^1] : null);
     }

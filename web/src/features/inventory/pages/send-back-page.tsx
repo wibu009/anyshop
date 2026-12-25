@@ -1,3 +1,4 @@
+import { BatchSelect } from '../batches'
 import { readQuantity } from '../../../shared/lib/units'
 import { useState } from 'react'
 import { LocationSelect } from '../location-select'
@@ -16,6 +17,7 @@ interface Row {
   variantId: string
   /** A quantity, or a serial number. */
   what: string
+  batchId: string
 }
 
 /** Goods that go back to a supplier leave the stock, and the shop owes less. */
@@ -28,14 +30,14 @@ export function SendBackPage() {
   const [supplierId, setSupplierId] = useState('')
   const [credit, setCredit] = useState('')
   const [note, setNote] = useState('')
-  const [rows, setRows] = useState<Row[]>([{ id: 0, variantId: '', what: '' }])
+  const [rows, setRows] = useState<Row[]>([{ id: 0, variantId: '', what: '', batchId: '' }])
   const [saved, setSaved] = useState(false)
   const change = (id: number, patch: Partial<Row>) => setRows((all) => all.map((row) => (row.id === id ? { ...row, ...patch } : row)))
   const done = () => {
     setSaved(true)
     setCredit('')
     setNote('')
-    setRows([{ id: 0, variantId: '', what: '' }])
+    setRows([{ id: 0, variantId: '', what: '', batchId: '' }])
   }
   const { error } = parcel
   return (
@@ -49,7 +51,7 @@ export function SendBackPage() {
         onSubmit={(e) => {
           e.preventDefault()
           setSaved(false)
-          const lines = rows.map((r) => ({ variantId: r.variantId, ...(catalog.find(r.variantId)?.hasSerials ? { serial: r.what } : { quantity: readQuantity(r.what) }) }))
+          const lines = rows.map((r) => ({ variantId: r.variantId, ...(catalog.find(r.variantId)?.hasSerials ? { serial: r.what } : { quantity: readQuantity(r.what), ...(r.batchId && { batchId: r.batchId }) }) }))
           void parcel.submit({ supplierId, locationId, lines, ...(credit && { credit }), ...(note.trim() && { note }) }, done)
         }}
       >
@@ -69,7 +71,7 @@ export function SendBackPage() {
           return (
             <div className="row" key={row.id}>
               <Field label={t('Product')}>
-                <select value={row.variantId} onChange={(e) => change(row.id, { variantId: e.target.value, what: '' })} required>
+                <select value={row.variantId} onChange={(e) => change(row.id, { variantId: e.target.value, what: '', batchId: '' })} required>
                   <option value="">{t('Choose…')}</option>
                   {catalog.stocked.map((v) => (
                     <option key={v.id} value={v.id}>
@@ -78,6 +80,7 @@ export function SendBackPage() {
                   ))}
                 </select>
               </Field>
+              {catalog.find(row.variantId)?.hasBatches && locationId && <BatchSelect key={`${row.variantId} ${locationId}`} variantId={row.variantId} locationId={locationId} value={row.batchId} onChange={(batchId) => change(row.id, { batchId })} />}
               <Field label={hasSerials ? t('Serial number') : t('Quantity')} error={fieldError(error, `lines.${index}.${hasSerials ? 'serial' : 'quantity'}`)}>
                 <input value={row.what} onChange={(e) => change(row.id, { what: e.target.value })} required inputMode={hasSerials ? 'text' : 'decimal'} />
               </Field>
@@ -90,7 +93,7 @@ export function SendBackPage() {
           )
         })}
         <p>
-          <button type="button" className="secondary" onClick={() => setRows((all) => [...all, { id: Math.max(...all.map((r) => r.id)) + 1, variantId: '', what: '' }])}>
+          <button type="button" className="secondary" onClick={() => setRows((all) => [...all, { id: Math.max(...all.map((r) => r.id)) + 1, variantId: '', what: '', batchId: '' }])}>
             {t('Add another product')}
           </button>
         </p>

@@ -22,7 +22,7 @@ internal sealed class ReceiveGoodsCommandHandler(GoodsReceiver receiver) : IComm
 /// <summary>Puts goods into stock at their cost. Call it inside of a transaction.</summary>
 internal sealed class GoodsReceiver(
     IGoodsReceiptRepository receipts, ISupplierRepository suppliers, IStockRepository stock, Reservations reservations, StockKeeper keeper, IInventory inventory,
-    ICatalog catalog, ISupplierPayments payments, Currency currency, ICurrentAccess access, ICurrentActor currentActor, TimeProvider clock)
+    ICatalog catalog, Batches batches, ISupplierPayments payments, Currency currency, ICurrentAccess access, ICurrentActor currentActor, TimeProvider clock)
 {
     public async Task<Result<SaveOutcome>> ReceiveAsync(ReceiveGoodsCommand command, CancellationToken ct)
     {
@@ -114,7 +114,22 @@ internal sealed class GoodsReceiver(
                 return StockErrors.SerialsNotUsed(variant.Label);
             }
 
-            stockLines.Add(new StockLine(variant, line.Quantity!.Value, line.CostOfOne));
+            if (!variant.HasBatches && (line.ExpiresOn is not null || !string.IsNullOrWhiteSpace(line.Batch)))
+            {
+                return StockErrors.BatchesNotUsed(variant.Label);
+            }
+
+            if (variant.HasBatches && line.ExpiresOn is null)
+            {
+                return Error.InvalidField($"lines.{command.Lines!.IndexOf(line)}.expiresOn", $"\"{variant.Label}\" needs the last day on which it may be sold.");
+            }
+
+            if (line.ExpiresOn < await batches.GetTodayAsync(ct))
+            {
+                return Error.InvalidField($"lines.{command.Lines!.IndexOf(line)}.expiresOn", "These goods have expired already. Send them back.");
+            }
+
+            stockLines.Add(new StockLine(variant, line.Quantity!.Value, line.CostOfOne) { Lot = line.ExpiresOn is { } day ? new Lot(line.Batch?.Trim() ?? "", day) : null });
             return Result.Success;
         }
 

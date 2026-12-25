@@ -21,7 +21,7 @@ internal sealed class WriteOffStockCommandValidator : IValidator<WriteOffStockCo
             return;
         }
 
-        checks.That(lines.DistinctBy(l => (l.VariantId, l.Serial is null ? null : SerialNumber.Clean(l.Serial))).Count() == lines.Count, "lines",
+        checks.That(lines.DistinctBy(l => (l.VariantId, l.Serial is null ? null : SerialNumber.Clean(l.Serial), l.BatchId)).Count() == lines.Count, "lines",
             "A product appears twice.");
         foreach (var (index, line) in lines.Index())
         {

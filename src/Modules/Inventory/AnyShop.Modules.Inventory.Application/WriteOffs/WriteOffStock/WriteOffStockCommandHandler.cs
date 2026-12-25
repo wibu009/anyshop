@@ -19,7 +19,7 @@ internal sealed class WriteOffStockCommandHandler(
         var fingerprint = RequestFingerprint.Of(new
         {
             command.LocationId, Reason = command.Reason.ToString(), command.Note,
-            Lines = lines.OrderBy(l => l.VariantId).ThenBy(l => l.Serial, StringComparer.Ordinal),
+            Lines = lines.OrderBy(l => l.VariantId).ThenBy(l => l.Serial, StringComparer.Ordinal).ThenBy(l => l.BatchId),
         });
         if (await writeOffs.FindAsync(command.Id, ct) is { } existing)
         {
@@ -48,6 +48,11 @@ internal sealed class WriteOffStockCommandHandler(
             return StockErrors.HasNone(made.Label);
         }
 
+        if (lines.FirstOrDefault(l => l.BatchId is not null && !variants.Value[l.VariantId].HasBatches) is { } whole)
+        {
+            return StockErrors.BatchesNotUsed(variants.Value[whole.VariantId].Label);
+        }
+
         if (lines.FirstOrDefault(l => variants.Value[l.VariantId].HasSerials != l.Serial is not null) is { } wrong)
         {
             var variant = variants.Value[wrong.VariantId];
@@ -68,7 +73,7 @@ internal sealed class WriteOffStockCommandHandler(
             var variant = variants.Value[l.VariantId];
             return l.Serial is not null && units.Value[new SerialNumber(l.VariantId, l.Serial)] is var unit
                 ? new StockLine(variant, 1, unit.UnitCost, unit.Id)
-                : new StockLine(variant, l.Quantity!.Value, variant.AverageCost);
+                : new StockLine(variant, l.Quantity!.Value, variant.AverageCost) { BatchId = l.BatchId };
         });
         writeOffs.Add(StockWriteOff.Create(command.Id, command.LocationId, command.Reason!.Value, command.Note?.Trim(),
             stockLines.Select(l => StockWriteOffLine.Create(l.Variant.Id, l.UnitId, l.Quantity, l.UnitCost)), currentActor.Get(), fingerprint,

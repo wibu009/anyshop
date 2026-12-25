@@ -24,10 +24,11 @@ public sealed class StockLevel
     public void Add(decimal quantity) => OnHand += quantity;
 
     /// <summary>Refuses to go below zero (rule 3.4).</summary>
+    /// <param name="expired">What is there and must not be sold.</param>
     /// <param name="leaveReserved">Sales leave the goods of online orders alone. Broken and lost goods are gone in any case.</param>
-    public bool TryRemove(decimal quantity, bool leaveReserved)
+    public bool TryRemove(decimal quantity, bool leaveReserved, decimal expired = 0)
     {
-        if ((leaveReserved ? Available : OnHand) < quantity)
+        if ((leaveReserved ? Available : OnHand) - expired < quantity)
         {
             return false;
         }
@@ -39,9 +40,9 @@ public sealed class StockLevel
     /// <summary>The goods are gone, whatever the books say (rule 8.2).</summary>
     public void RemoveInAnyCase(decimal quantity) => OnHand -= quantity;
 
-    public bool TryReserve(decimal quantity)
+    public bool TryReserve(decimal quantity, decimal expired = 0)
     {
-        if (Available < quantity)
+        if (Available - expired < quantity)
         {
             return false;
         }

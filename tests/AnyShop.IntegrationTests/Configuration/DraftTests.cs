@@ -203,7 +203,7 @@ public sealed class DraftTests : IAsyncLifetime
     [InlineData("""{"name":"X","attributes":[{"key":"a","name":"A","kind":"Text"},{"key":"a","name":"B","kind":"Text"}]}""", "attributes.1")]
     [InlineData("""{"name":"X","attributes":[{"key":"a","name":"A","kind":"Choice"}]}""", "attributes.0")]
     [InlineData("""{"name":"X","attributes":[{"key":"a","name":"A","kind":"Colour"}]}""", "")]
-    [InlineData("""{"name":"X","trackingMode":"Batch","attributes":[]}""", "")]
+    [InlineData("""{"name":"X","trackingMode":"Weight","attributes":[]}""", "")]
     [InlineData("""{"name":"X","attributes":[],"taxRate":101}""", "taxRate")]
     [InlineData("""{"name":"X","attributes":[],"options":[{"key":"a","name":"A"},{"key":"b","name":"a"}]}""", "options.1")]
     [InlineData("""{"name":"X","attributes":[],"price":5}""", "")]

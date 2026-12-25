@@ -10,6 +10,8 @@ export interface CatalogItem extends Variant {
   name: string
   hasSerials: boolean
   unit: Unit
+  /** Everything that arrives has an expiry date. */
+  hasBatches: boolean
   /** False for what is made when somebody orders it. */
   hasStock: boolean
   /** What a customer can choose for one piece. */
@@ -35,6 +37,7 @@ export function useCatalog() {
             name: [product.name, ...Object.values(variant.options)].join(', '),
             hasSerials: typeOf(types.data!, product)?.trackingMode === 'Serial',
             unit: typeOf(types.data!, product)?.unit ?? 'Piece',
+            hasBatches: typeOf(types.data!, product)?.trackingMode === 'Batch',
             hasStock: typeOf(types.data!, product)?.trackingMode !== 'None',
             extras: typeOf(types.data!, product)?.extras ?? [],
             isIngredient: typeOf(types.data!, product)?.isIngredient ?? false,

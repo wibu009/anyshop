@@ -50,6 +50,7 @@ export interface Movement {
   sourceId: string
   createdAt: string
   actor: Actor
+  batch: { code: string; expiresOn: string | null } | null
 }
 
 /** One piece with a serial number. */

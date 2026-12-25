@@ -66,6 +66,7 @@ export function ProductTypeForm(props: {
   const { initial, retiredKeys = [], busy, submitLabel, onSubmit, children } = props
   const [name, setName] = useState(initial?.name ?? '')
   const [trackingMode, setTrackingMode] = useState(initial?.trackingMode ?? 'Quantity')
+  const isCounted = trackingMode === 'Quantity' || trackingMode === 'Batch'
   const [unit, setUnit] = useState<Unit>(initial?.unit ?? 'Piece')
   const [isIngredient, setIsIngredient] = useState(initial?.isIngredient ?? false)
   const [taxRate, setTaxRate] = useState(String(initial?.taxRate ?? 0))
@@ -103,8 +104,8 @@ export function ProductTypeForm(props: {
       name,
       trackingMode,
       taxRate: Number(taxRate),
-      ...(isDivided(unit) && trackingMode === 'Quantity' && { unit }),
-      ...(isIngredient && trackingMode === 'Quantity' && { isIngredient }),
+      ...(isDivided(unit) && isCounted && { unit }),
+      ...(isIngredient && isCounted && { isIngredient }),
       attributes: withKeys(rows, retiredKeys, 'attribute').map((row) => {
         const choices = row.kind === 'Choice' ? row.choices.split('\n').filter((c) => c.trim()) : undefined
         return { key: row.key, name: row.name, kind: row.kind, required: row.required, ...(choices && { choices }) }
@@ -136,11 +137,12 @@ export function ProductTypeForm(props: {
       <Field label={t('Stock is counted by')}>
         <select value={trackingMode} onChange={(e) => setTrackingMode(e.target.value)}>
           <option value="Quantity">{t('Its quantity')}</option>
+          <option value="Batch">{t('Its quantity, with batches and expiry dates, such as food')}</option>
           <option value="Serial">{t('Serial number of every piece, such as phones')}</option>
           <option value="None">{t('Nothing: it is made when somebody orders it, such as a coffee')}</option>
         </select>
       </Field>
-      {trackingMode === 'Quantity' && (
+      {isCounted && (
         <Field label={t('Sold by')}>
           <select value={unit} onChange={(e) => setUnit(e.target.value as Unit)}>
             <option value="Piece">{t('The piece')}</option>
@@ -150,7 +152,7 @@ export function ProductTypeForm(props: {
           </select>
         </Field>
       )}
-      {trackingMode === 'Quantity' && (
+      {isCounted && (
         <label className="check">
           <input type="checkbox" checked={isIngredient} onChange={(e) => setIsIngredient(e.target.checked)} />{' '}
           {t('Only an ingredient, such as milk. Nobody sells it, and its stock is counted in grams, milliliters or pieces')}

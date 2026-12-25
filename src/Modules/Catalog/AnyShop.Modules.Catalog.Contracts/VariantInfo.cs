@@ -16,6 +16,9 @@ public sealed record VariantInfo(
     /// <summary>False for what is made when somebody orders it. Then it never moves in the stock and is never sold out.</summary>
     public bool HasStock { get; init; } = true;
 
+    /// <summary>Its stock is kept by batch and expiry date (rule 2.16).</summary>
+    public bool HasBatches { get; init; }
+
     /// <summary>What a customer can choose for one piece.</summary>
     public IReadOnlyList<ExtraGroupInfo> Extras { get; init; } = [];
 

@@ -35,6 +35,13 @@ public static class StockErrors
     public static Error HasNone(string product) =>
         Error.InvalidField("lines", $"\"{product}\" is made when somebody orders it, so it has no stock.");
 
+    public static readonly Error BatchNotFound = Error.NotFound("This batch does not exist.");
+
+    public static Error NotInBatch(string product, decimal requested) =>
+        Error.Conflict("insufficient_stock", $"This batch of \"{product}\" does not have {DecimalText.Format(requested)} any more.");
+
+    public static Error BatchesNotUsed(string product) => Error.InvalidField("lines", $"\"{product}\" has no batches.");
+
     public static Error SerialsNotUsed(string product) => Error.InvalidField("lines", $"\"{product}\" has no serial numbers.");
 
     public static Error Archived(string product) =>

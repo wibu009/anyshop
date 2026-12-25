@@ -13,7 +13,7 @@ using Microsoft.EntityFrameworkCore;
 namespace AnyShop.Modules.Inventory.Application;
 
 internal sealed class InventoryService(
-    StockKeeper keeper, Reservations reservations, IStockRepository stock, ILocationRepository locations, ICurrentAccess access, IReadDb db, IUnitOfWork unitOfWork) : IInventory
+    StockKeeper keeper, Batches batches, Reservations reservations, IStockRepository stock, ILocationRepository locations, ICurrentAccess access, IReadDb db, IUnitOfWork unitOfWork) : IInventory
 {
     public async Task<Result> CheckLocationAsync(Guid locationId, CancellationToken ct, bool alsoClosed = false) =>
         await locations.FindAsync(locationId, ct) is not { } location ? LocationErrors.NotChosen
@@ -99,12 +99,16 @@ internal sealed class InventoryService(
         }
     }
 
-    public async Task<IReadOnlyCollection<Guid>> GetOrdersWithMissingGoodsAsync(IReadOnlyCollection<Guid> orderIds, CancellationToken ct) =>
-        await db.Query<StockReservation>().Where(r => r.ClosedAt == null && orderIds.Contains(r.OrderId))
+    public async Task<IReadOnlyCollection<Guid>> GetOrdersWithMissingGoodsAsync(IReadOnlyCollection<Guid> orderIds, CancellationToken ct)
+    {
+        var today = await batches.GetTodayAsync(ct);
+        return await db.Query<StockReservation>().Where(r => r.ClosedAt == null && orderIds.Contains(r.OrderId))
             .Where(r => r.UnitId != null
                 ? db.Query<StockUnit>().Any(u => u.Id == r.UnitId && (u.Status != UnitStatus.Reserved || u.OrderId != r.OrderId))
-                : db.Query<StockLevel>().Any(l => l.VariantId == r.VariantId && l.LocationId == r.LocationId && l.OnHand < l.Reserved))
+                : db.Query<StockLevel>().Any(l => l.VariantId == r.VariantId && l.LocationId == r.LocationId
+                    && l.OnHand - db.Query<StockBatch>().Where(b => b.VariantId == l.VariantId && b.LocationId == l.LocationId && b.ExpiresOn < today).Sum(b => b.OnHand) < l.Reserved))
             .Select(r => r.OrderId).Distinct().ToListAsync(ct);
+    }
 
     public Task<Guid?> FindOnlineLocationAsync(CancellationToken ct) =>
         db.Query<Location>().Where(l => l.SellsOnline).Select(l => (Guid?)l.Id).SingleOrDefaultAsync(ct);
@@ -147,7 +151,7 @@ internal sealed class InventoryService(
     }
 
     public async Task<Result> TakeBackAsync(
-        Guid returnId, Guid orderId, Guid locationId, IReadOnlyCollection<TakenBackLine> lines, CancellationToken ct)
+        Guid returnId, Guid orderId, IReadOnlyCollection<Guid> earlierReturnIds, Guid locationId, IReadOnlyCollection<TakenBackLine> lines, CancellationToken ct)
     {
         var units = await keeper.GetUnitsAsync(lines.Select(l => l.Line), ct);
         foreach (var (line, isResellable, isLost) in lines)
@@ -164,9 +168,12 @@ internal sealed class InventoryService(
             await reservations.HoldAgainAsync(units[line.UnitId!.Value], ct);
         }
 
+        // Goods go back into the batch that they came from.
+        var sent = await batches.FindSentAsync(orderId, earlierReturnIds, lines.Select(l => l.Line), roadId: null, ct);
+
         // A piece from an offline sale that the books did not know. The shop receives it again, so it gets a cost.
         await keeper.BringInAsync(MovementReason.Return, returnId, locationId,
-            [.. lines.Where(l => l.IsResellable && (l.Line.UnitId is not null || !l.Line.Variant.HasSerials)).Select(l => l.Line)], ct);
+            [.. lines.Where(l => l.IsResellable && (l.Line.UnitId is not null || !l.Line.Variant.HasSerials)).SelectMany(l => sent.Split(l.Line))], ct);
         await unitOfWork.SaveChangesAsync(ct);
         return Result.Success;
     }

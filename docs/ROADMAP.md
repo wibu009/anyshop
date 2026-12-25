@@ -349,7 +349,9 @@ A customer writes a message or calls, and somebody of the shop makes the order.
 
 ## Milestone 36: Batches and expiry dates
 
-- [ ] Goods with a batch and a date, what expires first is sold first, and nothing expired is sold
+- [x] Goods with a batch and a date, what expires first is sold first, and nothing expired is sold
+
+**Acceptance check:** two batches arrive, a sale takes the one that expires first, and a return puts it back there. The next day after its date, nobody can sell the rest of it, at the counter or in the web shop, and somebody writes it off. The shop finds every order that got something of a batch.
 
 ## Milestone 37: Bundles, deposits and pre-orders
 

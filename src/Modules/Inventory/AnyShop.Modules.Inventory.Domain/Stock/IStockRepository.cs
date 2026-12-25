@@ -22,6 +22,12 @@ public interface IStockRepository
     /// <summary>What moved at the location after the given ledger entry.</summary>
     Task<IReadOnlyList<StockMovement>> GetMovementsAfterAsync(Guid variantId, Guid locationId, long movementId, CancellationToken ct);
 
+    /// <summary>The batches of the variants at every location, also empty ones. Lock the variants before changing one.</summary>
+    Task<IReadOnlyList<StockBatch>> GetBatchesAsync(IReadOnlyCollection<Guid> variantIds, CancellationToken ct);
+
+    /// <summary>What moved because of these orders, returns or transfers.</summary>
+    Task<IReadOnlyList<StockMovement>> GetMovementsOfAsync(IReadOnlyCollection<Guid> sourceIds, IReadOnlyCollection<Guid> variantIds, CancellationToken ct);
+
     /// <summary>What an order holds now.</summary>
     Task<IReadOnlyList<StockReservation>> GetActiveReservationsAsync(Guid orderId, CancellationToken ct);
 
@@ -30,6 +36,7 @@ public interface IStockRepository
 
     void Add(StockLevel level);
     void Add(StockUnit unit);
+    void Add(StockBatch batch);
     void Add(StockMovement movement);
     void Add(StockReservation reservation);
 }

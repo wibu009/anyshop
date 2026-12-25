@@ -6,7 +6,7 @@ using AnyShop.Modules.Inventory.Domain.Stock;
 namespace AnyShop.Modules.Inventory.Application.Stock;
 
 /// <summary>Holds goods for online orders. Every caller has locked the variants before. The caller saves the changes.</summary>
-internal sealed class Reservations(IStockRepository stock, TimeProvider clock)
+internal sealed class Reservations(IStockRepository stock, Batches batches, TimeProvider clock)
 {
     /// <summary>
     /// Refused if there is not enough left (rule 3.4). Pieces that were chosen before the variants were locked are
@@ -16,6 +16,7 @@ internal sealed class Reservations(IStockRepository stock, TimeProvider clock)
     {
         var levels = await stock.GetLevelsAsync([.. lines.Select(l => l.Variant.Id).Distinct()], ct);
         var units = await GetUnitsAsync(lines.Select(l => l.UnitId), ct);
+        var shelf = await batches.OpenAsync(lines, ct);
         foreach (var line in lines.Where(l => l.Variant.HasStock))
         {
             if (line.UnitId is { } unitId && (await stock.FindActiveReservationAsync(unitId, ct) is not null || !units[unitId].TryReserve(locationId, orderId)))
@@ -24,9 +25,10 @@ internal sealed class Reservations(IStockRepository stock, TimeProvider clock)
             }
 
             var level = levels.SingleOrDefault(l => l.VariantId == line.Variant.Id && l.LocationId == locationId);
-            if (level?.TryReserve(line.Quantity) != true)
+            var expired = line.Variant.HasBatches ? shelf.ExpiredAt(line.Variant.Id, locationId) : 0;
+            if (level?.TryReserve(line.Quantity, expired) != true)
             {
-                return StockErrors.NotEnoughToReserve(line.Variant.Label, Math.Max(0, level?.Available ?? 0));
+                return StockErrors.NotEnoughToReserve(line.Variant.Label, Math.Max(0, (level?.Available ?? 0) - expired));
             }
 
             stock.Add(StockReservation.Create(orderId, line.Variant.Id, locationId, line.UnitId, line.Quantity, clock.GetUtcNow()));
