@@ -103,7 +103,8 @@ export function SellPage() {
     return read && { ...read, ...(lines.length > 0 && { tabId: tab?.id }) }
   }, [cart, ordered, tab?.id])
 
-  const usedPoints = buyer?.points ?? 0
+  // What a table orders is paid later, and then the guests decide.
+  const usedPoints = isAdding ? 0 : (buyer?.points ?? 0)
   // The server calculates the total. A refused sale asks again, because a price may have changed.
   useEffect(() => {
     let current = true
@@ -227,7 +228,7 @@ export function SellPage() {
             isReady={Boolean(quote && locationId && !quote.codeProblem) && !isScanning}
             done={sold && <SoldNotice order={sold} />}
             tab={tab ? <TabLines key={tab.id} tab={tab} paying={paying} onPaying={setPaying} isAdding={isAdding} onChanged={() => void tabs.reload()} onMoved={(name) => void tabs.reload().then(() => setTable(name))} /> : table !== undefined && !sold && cart.lines.length === 0 ? <p className="muted">{t('Tap what {table} orders.', { table })}</p> : undefined}
-            earns={quote?.earnsPoints}
+            earns={isAdding ? undefined : quote?.earnsPoints}
             payingTable={tab && !isAdding ? tab.name : undefined}
             writeDown={isAdding ? (
               <button

@@ -11,6 +11,8 @@ import { t } from '../../../shared/i18n/t'
 const figureNames: Record<string, string> = {
   Sales: t('Sales'),
   'Discounts by hand': t('Discounts by hand'),
+  'Points of customers used': t('Points of customers used'),
+  'Points given to customers': t('Points given to customers'),
   'Taken off tabs': t('Taken off tabs'),
   'Money paid back': t('Money paid back'),
   'Cash taken out of a drawer': t('Cash taken out of a drawer'),

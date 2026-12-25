@@ -47,6 +47,7 @@ function Points({ id, data, onDone }: { id: string; data: CustomerHistory; onDon
   const [points, setPoints] = useState('')
   const [reason, setReason] = useState('')
   const [requestId, setRequestId] = useState(() => crypto.randomUUID())
+  const user = useUser()
   const { busy, error, run } = useAction()
   return (
     <>
@@ -66,7 +67,7 @@ function Points({ id, data, onDone }: { id: string; data: CustomerHistory; onDon
           </li>
         ))}
       </ul>
-      {!data.isRemoved && (
+      {!data.isRemoved && user.type === 'Human' && (
         <details>
           <summary>{t('Change the points')}</summary>
           <form

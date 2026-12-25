@@ -1741,5 +1741,7 @@
   "A customer whom the shop knows earns one point for every amount like this that they pay at the counter. 0 turns points off.": "Khách quen được một điểm cho mỗi khoản tiền này khi mua tại quầy. 0 là tắt tích điểm.",
   "What one point is worth": "Một điểm đáng giá bao nhiêu",
   "So much cheaper is a sale for every point that the customer uses. 0 means that nobody can use points yet.": "Mỗi điểm khách dùng thì đơn giảm chừng này. 0 nghĩa là chưa cho dùng điểm.",
-  "Changed the points of a customer by {0}: {1}": "Đã chỉnh điểm của một khách {0}: {1}"
+  "{0} used points of customers {1} times in the last 24 hours, {2} together. The shop sells about {3} on an average day. Maybe somebody else uses this account: look at what it did. The page \"Staff\" leads there, and the page \"Security\" for your own account.": "{0} đã dùng điểm của khách {1} lần trong 24 giờ qua, tổng cộng {2}. Cửa hàng bán khoảng {3} mỗi ngày. Có thể người khác đang dùng tài khoản này: hãy xem nó đã làm gì. Trang \"Nhân viên\" dẫn đến đó, còn tài khoản của bạn thì ở trang \"Bảo mật\".",
+  "{0} gave points to customers {1} times in the last 24 hours, {2} together. The shop sells about {3} on an average day. Maybe somebody else uses this account: look at what it did. The page \"Staff\" leads there, and the page \"Security\" for your own account.": "{0} đã cộng điểm cho khách {1} lần trong 24 giờ qua, tổng cộng {2}. Cửa hàng bán khoảng {3} mỗi ngày. Có thể người khác đang dùng tài khoản này: hãy xem nó đã làm gì. Trang \"Nhân viên\" dẫn đến đó, còn tài khoản của bạn thì ở trang \"Bảo mật\".",
+  "Changed the points of a customer by {0}": "Đã chỉnh điểm của một khách {0}"
 }

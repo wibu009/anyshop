@@ -138,10 +138,10 @@ function Chosen({ buyer, onChange, total, payable, currency, refusal }: Props & 
         </p>
       )}
       {data && data.points !== 0 && <p className="muted">{t('Has {points} points.', { points: formatNumber(String(data.points)) })}</p>}
-      {(most > 0 || Boolean(buyer.points)) && (
+      {data && Number(data.pointWorth) > 0 && (data.points > 0 || Boolean(buyer.points)) && (
         <label className="check">
-          <input type="checkbox" checked={Boolean(buyer.points)} onChange={(e) => onChange({ ...buyer, points: e.target.checked ? most : 0 })} />{' '}
-          {buyer.points ? t('Uses {points} points', { points: formatNumber(String(buyer.points)) }) : t('Use {points} points, {worth} less', { points: formatNumber(String(most)), worth: formatMoney(String(most * Number(data?.pointWorth ?? 0)), currency) })}
+          <input type="checkbox" checked={Boolean(buyer.points)} disabled={most === 0 && !buyer.points} onChange={(e) => onChange({ ...buyer, points: e.target.checked ? most : 0 })} />{' '}
+          {buyer.points ? t('Uses {points} points', { points: formatNumber(String(buyer.points)) }) : most > 0 ? t('Use {points} points, {worth} less', { points: formatNumber(String(most)), worth: formatMoney(String(most * Number(data.pointWorth)), currency) }) : t('Use points')}
         </label>
       )}
       {(mayOwe || buyer.later) && total !== undefined && total !== '0' && (

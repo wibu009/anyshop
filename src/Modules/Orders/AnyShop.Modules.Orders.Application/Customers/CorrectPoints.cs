@@ -36,6 +36,11 @@ internal sealed class CorrectPointsCommandHandler(ICustomerRepository customers,
             return error;
         }
 
+        if (!actor.Get().IsHuman)
+        {
+            return CustomerErrors.PeopleOnly;
+        }
+
         if (await customers.LockAsync(command.CustomerId, ct) is not { } customer)
         {
             return CustomerErrors.NotFound;
@@ -52,7 +57,8 @@ internal sealed class CorrectPointsCommandHandler(ICustomerRepository customers,
         }
 
         customers.Add(PointMove.Correct(command.Id, customer.Id, command.Points!.Value, reason, actor.Get(), clock.GetUtcNow()));
-        audit.Record(new AuditEvent("customer.points_corrected", "Customer", customer.Id.ToString(), $"Changed the points of a customer by {command.Points}: {reason}"));
+        // The log names nobody, because it stays when the customer asks to be forgotten. The reason is with the points.
+        audit.Record(new AuditEvent("customer.points_corrected", "Customer", customer.Id.ToString(), $"Changed the points of a customer by {command.Points}"));
         return command.Id;
     }
 }

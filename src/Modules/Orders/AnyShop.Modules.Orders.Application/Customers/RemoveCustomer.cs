@@ -45,6 +45,7 @@ internal sealed class RemoveCustomerCommandHandler(ICustomerRepository customers
             }
         }
 
+        await customers.ForgetReasonsAsync(customer.Id, ct);
         customer.Remove(clock.GetUtcNow());
         audit.Record(new AuditEvent("customer.removed", "Customer", customer.Id.ToString(), "Removed the personal details of a customer"));
         return customer.Id;

@@ -1869,7 +1869,6 @@
   "The shop still has to pay {amount} to its {link}.": "Cửa hàng còn nợ {link} {amount}.",
   "suppliers": "nhà cung cấp",
   "Let customers take goods and pay later, up to the limit of each customer": "Cho khách mua nợ, trong hạn mức của từng khách",
-  "Change customers, see everything they bought, and decide how much they may owe": "Sửa khách hàng, xem mọi thứ họ đã mua và quyết định được nợ bao nhiêu",
   "Customer: a part of the name, the phone number or its last 3 digits": "Khách hàng: một phần tên, cả số điện thoại hoặc 3 số cuối",
   "Category": "Danh mục",
   "Part of the category": "Nhóm con của danh mục",
@@ -2337,5 +2336,14 @@
   "What happened to the points": "Lịch sử điểm",
   "Change the points": "Chỉnh điểm",
   "Save the points": "Lưu điểm",
-  "How many more, or −50 to take 50 away": "Cộng thêm bao nhiêu, hoặc −50 để trừ 50"
+  "How many more, or −50 to take 50 away": "Cộng thêm bao nhiêu, hoặc −50 để trừ 50",
+  "Points of customers used": "Dùng điểm của khách",
+  "Points given to customers": "Cộng điểm cho khách",
+  "Points used": "Điểm đã dùng",
+  "{points} points for {discount}": "{points} điểm, giảm {discount}",
+  "Points earned": "Điểm được cộng",
+  "{earned}, and the customer has {balance} now": "{earned}, khách hiện có {balance}",
+  "The points of the customer changed too: they have {balance} now.": "Điểm của khách cũng thay đổi: hiện có {balance}.",
+  "Change customers, see everything they bought, correct their points, and decide how much they may owe": "Sửa khách hàng, xem mọi thứ họ đã mua, chỉnh điểm và quyết định được nợ bao nhiêu",
+  "Use points": "Dùng điểm"
 }

@@ -1,6 +1,8 @@
 using System.Net;
+using System.Text.Json;
 using AnyShop.Common.Application.Access;
 using AnyShop.IntegrationTests.Abstractions;
+using AnyShop.Modules.Identity.Application.Staff.GetAccountWork;
 using AnyShop.Modules.Orders.Application.CounterSales.QuoteSale;
 using AnyShop.Modules.Orders.Application.Customers;
 using AnyShop.Modules.Orders.Application.Orders.GetOrder;
@@ -52,6 +54,52 @@ public sealed class PointTests : IAsyncLifetime
         Assert.Equal(-19, await BalanceAsync());
         Assert.Equal("too_few_points", (await SellAsync(79_000, points: 1)).ErrorCode);
         await _shop.CheckBooksAsync();
+    }
+
+    /// <summary>Otherwise somebody gets points back for goods that cost nothing, and points are worth money.</summary>
+    [Theory]
+    [InlineData(0, 50, 150)]
+    [InlineData(1, 100, 150)]
+    public async Task Every_line_gives_back_the_points_that_it_took(int first, long after, long atTheEnd)
+    {
+        await CorrectAsync(Guid.NewGuid(), 150);
+        var dear = await _shop.AddBookAsync(price: 100_000, stock: 5);
+        var reply = await _shop.PostAsync("/api/counter-sales", new
+        {
+            id = Guid.NewGuid(), locationId = _shop.LocationId, customerId = _mai, points = 150, expectedTotal = 0,
+            lines = new object[] { new { variantId = dear, quantity = 1, discount = new { percent = 50 } }, new { variantId = dear, quantity = 1 } },
+        });
+        Assert.True(reply.Status == HttpStatusCode.Created, reply.Body);
+        var order = reply.Read<OrderResponse>();
+        Assert.Equal(HttpStatusCode.Created, (await _shop.ReturnPartAsync(order, 1, line: first)).Status);
+        Assert.Equal(after, await BalanceAsync());
+        Assert.Equal(HttpStatusCode.Created, (await _shop.ReturnPartAsync(order, 1, line: 1 - first)).Status);
+        Assert.Equal(atTheEnd, await BalanceAsync());
+        await _shop.CheckBooksAsync();
+    }
+
+    /// <summary>Tax comes on top of what is left after the points.</summary>
+    [Fact]
+    public async Task Points_make_the_tax_smaller()
+    {
+        await _shop.SetAsync("prices-include-tax", false);
+        await _shop.Owner.PublishAsync(new Change("productTypes", "book", new { name = "Book", taxRate = 10, attributes = new[] { new { key = "a1", name = "Author", kind = "Text", required = true } } }));
+        await CorrectAsync(Guid.NewGuid(), 30);
+        var order = await SellOkAsync(55_000, points: 30);
+        Assert.Equal((5_000m, 5L), (order.Tax, order.Points!.Earned));
+        Assert.Equal(HttpStatusCode.BadRequest, (await SellAsync(0, points: 5, discount: new { percent = 100 })).Status);
+        await _shop.CheckBooksAsync();
+    }
+
+    /// <summary>The owner hears about points, and not about discounts that nobody gave.</summary>
+    [Fact]
+    public async Task What_an_account_did_tells_points_from_discounts()
+    {
+        await CorrectAsync(Guid.NewGuid(), 40);
+        await SellOkAsync(50_000, points: 30);
+        var me = (await _shop.GetAsync<JsonElement>("/api/auth/me")).GetProperty("id").GetGuid();
+        var figures = (await _shop.GetAsync<AccountWorkResponse>($"/api/accounts/{me}/work?days=1")).Figures.ToDictionary(f => f.Name, f => (f.Count, f.Amount));
+        Assert.Equal(((0, 0m), (1, 30_000m), (1, 40_000m)), (figures["Discounts by hand"], figures["Points of customers used"], figures["Points given to customers"]));
     }
 
     [Fact]
@@ -125,6 +173,13 @@ public sealed class PointTests : IAsyncLifetime
         Assert.Equal("too_few_points", (await CorrectAsync(Guid.NewGuid(), -6)).ErrorCode);
         var history = await _shop.GetAsync<CustomerHistory>($"/api/customers/{_mai}");
         Assert.Equal((5L, "Corrected", "Welcome"), (history.Points, Assert.Single(history.PointMoves).Kind, history.PointMoves[0].Reason));
+        // Nobody changes a correction, and only its reason goes away when the customer asks for it.
+        await Assert.ThrowsAnyAsync<Exception>(() => _shop.Database.ExecuteAsync("UPDATE point_moves SET points = 9, reason = NULL"));
+        await Assert.ThrowsAnyAsync<Exception>(() => _shop.Database.ExecuteAsync("DELETE FROM point_moves"));
+        await _shop.Owner.ConfirmAsync();
+        Assert.Equal(HttpStatusCode.NoContent, (await _shop.PostAsync($"/api/customers/{_mai}/remove", new { })).Status);
+        Assert.Equal((5L, null), (await _shop.GetAsync<CustomerHistory>($"/api/customers/{_mai}")).PointMoves.Select(m => (m.Points, m.Reason)).Single());
+        Assert.Equal(0, await _shop.CountAsync("audit_entries", "row(audit_entries.*)::text LIKE '%Welcome%'"));
         var cashier = await _shop.AddStaffAsync([Permission.Sell]);
         Assert.Equal(HttpStatusCode.Forbidden, (await cashier.Client.SendAsync(HttpMethod.Post, $"/api/customers/{_mai}/points", new { id = Guid.NewGuid(), points = 1, reason = "x" })).Status);
     }

@@ -169,9 +169,11 @@ test('a customer earns points, uses them, and a return takes them back', async (
   // The goods come back, and so do the points that were used.
   await open(page, 'Orders')
   await page.getByRole('link', { name: /^C-/ }).first().click()
+  await expect(page.getByText('35 points for 3,500 VND')).toBeVisible()
   await page.getByRole('checkbox', { name: `Return ${tea}` }).check()
   await page.getByRole('button', { name: 'Take back and refund cash' }).click()
   await expect(page.getByText('Goods are taken back')).toBeVisible()
+  await expect(page.getByText('they have 35 now.')).toBeVisible()
   await open(page, 'Customers')
   await page.getByRole('link', { name }).click()
   const moves = page.getByRole('list', { name: 'What happened to the points' })

@@ -82,9 +82,10 @@ internal sealed class PointsDesk(IReadDb db, ICustomerRepository customers, ISet
         var spent = -moves.GetValueOrDefault(PointMoveKind.Spent);
         if (spent > 0)
         {
-            // By the prices before discounts, because points can have paid for everything.
-            var prices = order.Lines.ToDictionary(l => l.Id, l => l.UnitPrice);
-            var (back, all) = (returned.Sum(l => l.Quantity * prices[l.OrderLineId]), order.Lines.Sum(l => l.Quantity * l.UnitPrice));
+            // The same way in which the points were spread over the lines: by their prices after all other discounts.
+            var pieces = returned.ToLookup(l => l.OrderLineId, l => l.Quantity);
+            var weights = order.Lines.Select(l => (Weight: currency.Round(l.UnitPrice * l.Quantity) - l.Discount, l.Quantity, Back: pieces[l.Id].Sum())).ToList();
+            var (back, all) = (weights.Sum(w => w.Weight * w.Back / w.Quantity), weights.Sum(w => w.Weight));
             Add(order, customerId, PointMoveKind.GivenBack, (long)Math.Floor(spent * back / all) - moves.GetValueOrDefault(PointMoveKind.GivenBack), returnId);
         }
     }

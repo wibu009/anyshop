@@ -81,7 +81,19 @@ namespace AnyShop.Api.Migrations
                 table: "point_moves",
                 column: "return_id");
 
-            migrationBuilder.Sql("CREATE TRIGGER append_only BEFORE UPDATE OR DELETE OR TRUNCATE ON point_moves FOR EACH STATEMENT EXECUTE FUNCTION reject_change();");
+            // Only the reason of a correction can go away, when the customer asks to be forgotten.
+            migrationBuilder.Sql(
+                """
+                CREATE FUNCTION reject_change_except_reason() RETURNS trigger LANGUAGE plpgsql AS $$
+                BEGIN
+                    IF NEW.reason IS NOT NULL OR to_jsonb(NEW) - 'reason' IS DISTINCT FROM to_jsonb(OLD) - 'reason' THEN
+                        RAISE EXCEPTION 'Rows of % are never changed. Add a new one that reverses the old one.', TG_TABLE_NAME;
+                    END IF;
+                    RETURN NEW;
+                END $$;
+                CREATE TRIGGER only_forgets BEFORE UPDATE ON point_moves FOR EACH ROW EXECUTE FUNCTION reject_change_except_reason();
+                CREATE TRIGGER no_delete BEFORE DELETE OR TRUNCATE ON point_moves FOR EACH STATEMENT EXECUTE FUNCTION reject_change();
+                """);
         }
 
         /// <inheritdoc />
@@ -89,6 +101,8 @@ namespace AnyShop.Api.Migrations
         {
             migrationBuilder.DropTable(
                 name: "point_moves");
+
+            migrationBuilder.Sql("DROP FUNCTION reject_change_except_reason();");
 
             migrationBuilder.DropColumn(
                 name: "points_discount",
