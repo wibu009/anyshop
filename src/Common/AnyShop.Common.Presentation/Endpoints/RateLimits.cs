@@ -12,6 +12,9 @@ public static class RateLimits
     /// <summary>Pictures. One page can show many.</summary>
     public const string Picture = "public-picture";
 
+    /// <summary>What a page is about. The web server asks for every page that somebody opens, so all visitors share this one.</summary>
+    public const string PageHead = "page-head";
+
     /// <summary>Placing or cancelling an order.</summary>
     public const string Order = "public-order";
 

@@ -1324,7 +1324,6 @@
   "Weight of headings": "Độ đậm của tiêu đề",
   "What customers say": "Khách nói gì",
   "What gets cheaper": "Cái gì được giảm",
-  "What search engines show below the title.": "Chữ công cụ tìm kiếm hiện dưới tiêu đề.",
   "Where and when to find the shop.": "Cửa hàng ở đâu và mở lúc nào.",
   "Where should the order go?": "Giao hàng đến đâu?",
   "Where the maps for deliveries come from. The standard is the free server of OpenStreetMap, which is only meant for few visitors. Enter the address of another server with {z}, {x} and {y} in it, or nothing for a map without streets.": "Nguồn hình bản đồ giao hàng. Mặc định là máy chủ miễn phí của OpenStreetMap, chỉ dành cho ít khách xem. Nhập địa chỉ máy chủ khác có {z}, {x} và {y}, hoặc để trống để có bản đồ không có đường phố.",
@@ -1743,5 +1742,8 @@
   "So much cheaper is a sale for every point that the customer uses. 0 means that nobody can use points yet.": "Mỗi điểm khách dùng thì đơn giảm chừng này. 0 nghĩa là chưa cho dùng điểm.",
   "{0} used points of customers {1} times in the last 24 hours, {2} together. The shop sells about {3} on an average day. Maybe somebody else uses this account: look at what it did. The page \"Staff\" leads there, and the page \"Security\" for your own account.": "{0} đã dùng điểm của khách {1} lần trong 24 giờ qua, tổng cộng {2}. Cửa hàng bán khoảng {3} mỗi ngày. Có thể người khác đang dùng tài khoản này: hãy xem nó đã làm gì. Trang \"Nhân viên\" dẫn đến đó, còn tài khoản của bạn thì ở trang \"Bảo mật\".",
   "{0} gave points to customers {1} times in the last 24 hours, {2} together. The shop sells about {3} on an average day. Maybe somebody else uses this account: look at what it did. The page \"Staff\" leads there, and the page \"Security\" for your own account.": "{0} đã cộng điểm cho khách {1} lần trong 24 giờ qua, tổng cộng {2}. Cửa hàng bán khoảng {3} mỗi ngày. Có thể người khác đang dùng tài khoản này: hãy xem nó đã làm gì. Trang \"Nhân viên\" dẫn đến đó, còn tài khoản của bạn thì ở trang \"Bảo mật\".",
-  "Changed the points of a customer by {0}": "Đã chỉnh điểm của một khách {0}"
+  "Changed the points of a customer by {0}": "Đã chỉnh điểm của một khách {0}",
+  "What search engines show below the title, and apps next to a link that somebody shares.": "Phần hiện dưới tiêu đề trên công cụ tìm kiếm, và cạnh link khi có người chia sẻ.",
+  "Picture for shared links": "Ảnh khi chia sẻ link",
+  "Without one, it is the first picture on the page, or the logo.": "Nếu để trống sẽ dùng ảnh đầu tiên trên trang, hoặc logo."
 }

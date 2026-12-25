@@ -17,7 +17,8 @@ public static class PageDefinition
     public static readonly IReadOnlyList<Field> Fields =
     [
         new TextField("title", "Title", "Page", "In the menu and in the browser tab.", 80),
-        new TextField("description", "Description", "Page", "What search engines show below the title.", 200),
+        new TextField("description", "Description", "Page", "What search engines show below the title, and apps next to a link that somebody shares.", 200),
+        new ImageField("picture", "Picture for shared links", "Page", "Without one, it is the first picture on the page, or the logo."),
         new YesNoField("inMenu", "Show in the menu", "Page", "", true),
         new YesNoField("inFooter", "Show in the footer", "Page", "", false),
         new NumberField("position", "Position in the menu", "Page", "Small numbers come first.", 10, 0, 100),
@@ -79,9 +80,10 @@ public static class PageDefinition
         return complete;
     }
 
+    /// <summary>The picture for shared links comes first.</summary>
     public static IEnumerable<Guid> Images(JsonObject page) =>
-        (page[BlocksField] as JsonArray ?? []).OfType<JsonObject>()
-            .SelectMany(block => FindBlock(block) is { } definition ? FieldSet.Images(definition.Fields, block) : []);
+        FieldSet.Images(Fields, page).Concat((page[BlocksField] as JsonArray ?? []).OfType<JsonObject>()
+            .SelectMany(block => FindBlock(block) is { } definition ? FieldSet.Images(definition.Fields, block) : []));
 
     public static BlockDefinition? FindBlock(JsonObject block) =>
         block[TypeField] is JsonValue value && value.TryGetValue(out string? type) ? BlockDefinition.All.FirstOrDefault(b => b.Type == type) : null;

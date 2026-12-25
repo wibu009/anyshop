@@ -1,4 +1,5 @@
 using AnyShop.Modules.Catalog.Application.Recipes;
+using AnyShop.Modules.Catalog.Application.Shop;
 using AnyShop.Common.Application;
 using AnyShop.Modules.Catalog.Application.Import;
 using AnyShop.Modules.Catalog.Application.ProductTypes;
@@ -19,5 +20,6 @@ public static class DependencyInjection
             .AddScoped<RecipeBook>()
             .AddScoped<ProductImporter>()
             .AddScoped<ICatalog, CatalogService>()
+            .AddScoped<IShownGoods, ShownGoods>()
             .AddScoped<IConfigurationSection, ProductTypesSection>();
 }

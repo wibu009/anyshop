@@ -4,10 +4,16 @@ import { changePage } from './transition'
 
 const listeners = new Set<() => void>()
 const notify = () => listeners.forEach((listener) => listener())
-window.addEventListener('popstate', notify)
+/** What the server wrote about the first page is not true for the next one, and some browsers share its address. */
+const forgetHead = () => document.querySelectorAll('[data-head]').forEach((tag) => tag.remove())
+window.addEventListener('popstate', () => {
+  forgetHead()
+  notify()
+})
 window.addEventListener('hashchange', notify)
 
 export function navigate(to: string, replace = false) {
+  forgetHead()
   if (replace) {
     history.replaceState(null, '', to)
     notify()

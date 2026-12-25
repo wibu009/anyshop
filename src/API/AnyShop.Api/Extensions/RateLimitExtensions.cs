@@ -17,6 +17,7 @@ internal static class RateLimitExtensions
         {
             Add(RateLimits.Read, Limit("Read", 240));
             Add(RateLimits.Picture, Limit("Picture", 1200));
+            Add(RateLimits.PageHead, Limit("PageHead", 6000));
             Add(RateLimits.Order, Limit("Order", 10));
             Add(RateLimits.Guess, Limit("Guess", 10));
             Add(RateLimits.Table, Limit("Table", 120));

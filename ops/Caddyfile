@@ -45,10 +45,38 @@
 		file_server
 	}
 
+	# Search engines ask for them at the root of the address.
+	@robots path /robots.txt /sitemap.xml
+	handle @robots {
+		rewrite * /api/web-shop{path}
+		reverse_proxy {$API_ADDRESS:127.0.0.1:5080}
+	}
+
 	handle {
 		import pages
 		header Cache-Control "no-cache"
 		try_files {path} /index.html
+		# Puts the title, the description and the picture of the page into the document. Apps in which people share links run no scripts.
+		templates {
+			mime text/html
+			between "<!--{" "}-->"
+		}
 		file_server
+	}
+
+	# The page works without them, for example while the application starts.
+	handle_errors {
+		@page {
+			not path /api/* /admin/* /assets/* /robots.txt /sitemap.xml
+			expression {http.error.status_code} >= 500
+		}
+		handle @page {
+			import pages
+			header Cache-Control "no-cache"
+			rewrite * /index.html
+			file_server {
+				status 200
+			}
+		}
 	}
 }
