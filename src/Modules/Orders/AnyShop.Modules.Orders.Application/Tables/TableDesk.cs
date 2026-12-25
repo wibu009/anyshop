@@ -11,6 +11,9 @@ internal sealed class TableDesk(ITableRepository tables, IInventory inventory, I
     /// <summary>Longer than anybody waits for a coffee. A phone shows its answer for as long.</summary>
     public static readonly TimeSpan Remembered = TimeSpan.FromHours(6);
 
+    /// <summary>One request of a table after another, so many phones at once cannot fill the list of the counter.</summary>
+    public static string LockOf(string code) => $"table-requests:{code.Replace("\0", "", StringComparison.Ordinal)}";
+
     public async Task<bool> IsOnAsync(CancellationToken ct) =>
         await settings.GetAsync(ShopFormat.UsesTableCodes, ct) && await settings.GetAsync(OrderSettings.UsesTabs, ct);
 

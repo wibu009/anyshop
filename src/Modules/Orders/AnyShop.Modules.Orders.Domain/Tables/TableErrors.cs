@@ -15,8 +15,6 @@ public static class TableErrors
 
     public static readonly Error TooMany = Error.Conflict("table_waits", "Your table waits for an answer already. Please wait a moment, or ask at the counter.");
 
-    public static Error SoldOut(string product) => Error.Conflict("sold_out", $"\"{product}\" is sold out. Take it off and send the rest.");
-
     public static readonly Error OffMenu = Error.Conflict("off_menu", "Something of this is not on the menu any more. Load the page again and choose once more.");
 
     public static readonly Error PriceChanged = Error.Conflict("total_changed", "A price has changed in the meantime. Look at the new total and send it again.");

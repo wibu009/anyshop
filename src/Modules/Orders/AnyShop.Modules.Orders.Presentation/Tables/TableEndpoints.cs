@@ -13,13 +13,13 @@ internal sealed class TableEndpoints : IEndpoint
 {
     public void Map(IEndpointRouteBuilder api)
     {
-        var guests = api.MapGroup("/tables/{code}").AllowAnonymous().RequireRateLimiting(RateLimits.Table);
+        var guests = api.MapGroup("/tables/{code}").AllowAnonymous();
         guests.MapGet("", async (string code, IQueryHandler<GetTableMenuQuery, TableMenuResponse> handler, CancellationToken ct) =>
-            (await handler.HandleAsync(new GetTableMenuQuery(code), ct)).ToOk());
+            (await handler.HandleAsync(new GetTableMenuQuery(code), ct)).ToOk()).RequireRateLimiting(RateLimits.Table);
         guests.MapGet("/requests", async (string code, Guid[]? id, IQueryHandler<GetGuestAnswersQuery, IReadOnlyList<GuestAnswerResponse>> handler, CancellationToken ct) =>
-            (await handler.HandleAsync(new GetGuestAnswersQuery(code, id ?? []), ct)).ToOk());
+            (await handler.HandleAsync(new GetGuestAnswersQuery(code, id ?? []), ct)).ToOk()).RequireRateLimiting(RateLimits.TableAnswer);
         guests.MapPost("/requests", async (string code, SendBody body, ICommandHandler<SendGuestRequestCommand, SaveOutcome> handler, CancellationToken ct) =>
-            (await handler.HandleAsync(new SendGuestRequestCommand(code, body.Id, body.ExpectedTotal, body.Lines), ct)).ToNoContent());
+            (await handler.HandleAsync(new SendGuestRequestCommand(code, body.Id, body.ExpectedTotal, body.Lines), ct)).ToNoContent()).RequireRateLimiting(RateLimits.Table);
 
         api.MapGet("/table-codes", async (Guid locationId, IQueryHandler<GetTableCodesQuery, IReadOnlyList<TableCodeResponse>> handler, CancellationToken ct) =>
             (await handler.HandleAsync(new GetTableCodesQuery(locationId), ct)).ToOk());

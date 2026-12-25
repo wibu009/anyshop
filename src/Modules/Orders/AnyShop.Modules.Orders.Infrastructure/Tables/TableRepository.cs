@@ -26,6 +26,9 @@ internal sealed class TableRepository(AnyShopDbContext db) : ITableRepository
 
     public void Add(GuestRequest request) => db.Add(request);
 
+    public Task ForgetWaitingAsync(Guid tableCodeId, CancellationToken ct) =>
+        db.Set<GuestRequest>().Where(r => r.TableCodeId == tableCodeId && r.Status == GuestRequestStatus.Waiting).ExecuteDeleteAsync(ct);
+
     public Task ForgetRequestsAsync(DateTimeOffset before, CancellationToken ct) =>
         db.Set<GuestRequest>().Where(r => r.CreatedAt < before).ExecuteDeleteAsync(ct);
 }

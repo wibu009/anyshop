@@ -9,12 +9,11 @@ import { useLoad } from '../../shared/hooks/use-load'
 import { usePolling } from '../../shared/hooks/use-polling'
 import { useSafeSubmit } from '../../shared/hooks/use-safe-submit'
 import { addAmounts } from '../../shared/lib/amounts'
-import { describeExtras, lineKey, missingExtras, priceWith, type ExtraGroup } from '../../shared/lib/extras'
+import { describeExtras, isOutdated, lineKey, missingExtras, priceWith, type ExtraGroup } from '../../shared/lib/extras'
 import { formatMoney, shopName } from '../../shared/lib/format'
 import { local, readStored, store } from '../../shared/lib/storage'
 import { ErrorBox } from '../../shared/ui/error-box'
 import { ExtrasFields } from '../../shared/ui/extras-fields'
-import { UnansweredNotice } from '../../shared/ui/unanswered-notice'
 import { t } from '../../shared/i18n/t'
 
 interface MenuProduct {
@@ -130,21 +129,24 @@ const answers: Record<Answer['status'], string> = { Waiting: t('Waiting for an a
 /** What this phone asked for, with the answers of the counter. */
 function SentOrders({ code, sent }: { code: string; sent: Sent[] }) {
   const [known, setKnown] = useState<Record<string, Answer>>({})
+  const [hasEnded, setHasEnded] = useState(false)
   const ids = sent.map((s) => s.id).join('&id=')
   const reload = useCallback(async () => {
     try {
       const found = await api.get<Answer[]>(`/tables/${code}/requests?id=${ids}`)
       setKnown(Object.fromEntries(found.map((a) => [a.id, a])))
-    } catch {
-      // It asks again soon.
+    } catch (e) {
+      // Somebody replaced the code while the guests waited. After anything else, it asks again soon.
+      if (e instanceof ApiError && e.status === 404) setHasEnded(true)
     }
   }, [code, ids])
   useEffect(() => void reload(), [reload])
   // A phone in a pocket rests, and nobody asks when everything has an answer.
-  usePolling(reload, 8_000, sent.some((s) => (known[s.id]?.status ?? 'Waiting') === 'Waiting'))
+  usePolling(reload, 8_000, !hasEnded && sent.some((s) => (known[s.id]?.status ?? 'Waiting') === 'Waiting'))
   return (
     <section className="table-sent" aria-label={t('What you ordered')} aria-live="polite">
       <h2>{t('What you ordered')}</h2>
+      {hasEnded && <p className="notice">{t('This code does not work any more. Please ask at the counter about your order.')}</p>}
       <ul>
         {sent.map((s) => {
           const answer = known[s.id]
@@ -165,22 +167,34 @@ function SentOrders({ code, sent }: { code: string; sent: Sent[] }) {
   )
 }
 
+/** Phones often open a new tab for every scan, so all tabs of a table share what they know. */
+function useShared<T>(key: string) {
+  const read = useCallback(() => readStored<T[]>(local, key) ?? [], [key])
+  const [value, setValue] = useState(read)
+  useEffect(() => {
+    const update = (e: StorageEvent) => e.key === key && setValue(read())
+    window.addEventListener('storage', update)
+    return () => window.removeEventListener('storage', update)
+  }, [key, read])
+  const change = useCallback((update: (now: T[]) => T[]) => setValue((now) => {
+    const next = update(now)
+    store(local, key, next)
+    return next
+  }), [key])
+  return [value, change] as const
+}
+
 /** The menu for guests who scanned the code on their table (rule 5.24). */
 export function TablePage({ code }: { code: string }) {
   const path = encodeURIComponent(code)
   const { data: menu, error, reload } = useLoad<Menu>(`/tables/${path}`)
   const { front } = useShop()
-  const cartKey = `anyshop.table.${code}`
-  const sentKey = `anyshop.table-sent.${code}`
-  const [lines, setLines] = useState<Line[]>(() => readStored<Line[]>(local, cartKey) ?? [])
-  const [sent, setSent] = useState<Sent[]>(() => (readStored<Sent[]>(local, sentKey) ?? []).filter((s) => Date.now() - s.at < remembered))
+  const [lines, change] = useShared<Line>(`anyshop.table.${code}`)
+  const [allSent, changeSent] = useShared<Sent>(`anyshop.table-sent.${code}`)
+  const sent = allSent.filter((s) => Date.now() - s.at < remembered)
   const [choosing, setChoosing] = useState<MenuProduct>()
-  const request = useSafeSubmit<Body, void>(`table ${code}`, `/tables/${path}/requests`)
+  const request = useSafeSubmit<Body, void>(`table ${code}`, `/tables/${path}/requests`, { isPersonal: true })
   useTitle(menu?.table)
-  const change = (next: Line[]) => {
-    setLines(next)
-    store(local, cartKey, next)
-  }
   const groups = useMemo(() => {
     const all = new Map<string, MenuProduct[]>()
     for (const product of menu?.products ?? []) all.set(product.group, [...(all.get(product.group) ?? []), product])
@@ -197,22 +211,38 @@ export function TablePage({ code }: { code: string }) {
   }
   if (!menu) return <div className="loading" aria-busy="true" />
 
-  // What left the menu since the last visit is not in the list any more.
-  const chosen = lines.flatMap((line) => {
-    const product = menu.products.find((p) => p.variants.some((v) => v.id === line.variantId && !v.isSoldOut))
-    const variant = product?.variants.find((v) => v.id === line.variantId)
-    return product && variant ? [{ line, product, text: [product.name, variant.options, describeExtras(product.extras, line.extras), line.note && `“${line.note}”`].filter(Boolean).join(', '), price: times(priceWith(variant.price, product.extras, line.extras), line.quantity) }] : []
+  const find = (variantId: string) => {
+    const product = menu.products.find((p) => p.variants.some((v) => v.id === variantId))
+    const variant = product?.variants.find((v) => v.id === variantId)
+    return product && variant && { product, variant }
+  }
+  const describe = (line: { variantId: string; extras: string[]; note?: string | null }) => {
+    const { product, variant } = find(line.variantId) ?? {}
+    return product && variant ? [product.name, variant.options, describeExtras(product.extras, line.extras), line.note && `“${line.note}”`].filter(Boolean).join(', ') : t('Not on the menu any more')
+  }
+  const chosen = lines.map((line) => {
+    const { product, variant } = find(line.variantId) ?? {}
+    // The menu can change between two visits. The guests decide what to do then.
+    const isGone = !product || !variant || variant.isSoldOut || isOutdated(product.extras, line.extras) || missingExtras(product.extras, line.extras).length > 0
+    return { line, text: describe(line), isGone, price: isGone ? '0' : times(priceWith(variant.price, product.extras, line.extras), line.quantity) }
   })
   const total = addAmounts(chosen.map((c) => c.price))
-  const add = (line: Line) => {
-    const same = lines.find((l) => lineKey(l) === lineKey(line) && l.quantity + line.quantity <= most)
-    change(same ? lines.map((l) => (l === same ? { ...l, quantity: l.quantity + line.quantity } : l)) : [...lines, line])
-  }
+  const add = (line: Line) =>
+    change((now) => {
+      const same = now.find((l) => lineKey(l) === lineKey(line) && l.quantity + line.quantity <= most)
+      return same ? now.map((l) => (l === same ? { ...l, quantity: l.quantity + line.quantity } : l)) : [...now, line]
+    })
   const done = (_: void, body: Body) => {
-    const next = [{ id: (body as Body & { id: string }).id, at: Date.now(), texts: chosen.map((c) => `${c.line.quantity} × ${c.text}`) }, ...sent].slice(0, 20)
-    setSent(next)
-    store(local, sentKey, next)
-    change([])
+    changeSent((now) => [{ id: (body as Body & { id: string }).id, at: Date.now(), texts: body.lines.map((l) => `${l.quantity} × ${describe(l)}`) }, ...now].slice(0, 20))
+    // Something that was added since then stays.
+    change((now) => {
+      const gone = [...body.lines]
+      return now.filter((line) => {
+        const i = gone.findIndex((l) => lineKey({ ...l, note: l.note ?? '' }) === lineKey(line) && Number(l.quantity) === line.quantity)
+        if (i >= 0) gone.splice(i, 1)
+        return i < 0
+      })
+    })
     window.scrollTo(0, 0)
   }
   return (
@@ -226,7 +256,20 @@ export function TablePage({ code }: { code: string }) {
         {front.theme.brightness !== false && <BrightnessButton />}
       </header>
       <div className="inner">
-        {request.unanswered && <UnansweredNotice what={t('order')} onRetry={() => void request.retry(done)} onDiscard={request.discard} />}
+        {request.unanswered && (
+          <div className="notice" role="alert">
+            <h2>{t('Did your order arrive?')}</h2>
+            <p>{t('The connection broke while you were ordering, so we do not know. Send it again: it never becomes a second order.')}</p>
+            <p>
+              <button type="button" className="button" onClick={() => void request.retry(done)}>
+                {t('Send again')}
+              </button>{' '}
+              <button type="button" className="plain" onClick={request.discard}>
+                {t('Forget it')}
+              </button>
+            </p>
+          </div>
+        )}
         {sent.length > 0 && <SentOrders code={path} sent={sent} />}
         {groups.length === 0 && <p className="notice">{t('The menu is empty. Please order at the counter.')}</p>}
         {groups.map(([group, products]) => (
@@ -262,13 +305,13 @@ export function TablePage({ code }: { code: string }) {
           }}
         >
           <ul>
-            {chosen.map(({ line, text, price }, i) => (
+            {chosen.map(({ line, text, price, isGone }, i) => (
               <li key={i}>
                 <span>
                   {line.quantity} × {text}
                 </span>
-                <strong>{formatMoney(price)}</strong>
-                <button type="button" className="plain" aria-label={t('Remove {name}', { name: text })} onClick={() => change(lines.filter((l) => l !== line))}>
+                <strong>{isGone ? t('Not available now') : formatMoney(price)}</strong>
+                <button type="button" className="plain" aria-label={t('Remove {name}', { name: text })} onClick={() => change((now) => now.filter((l) => l !== line))}>
                   {t('Remove')}
                 </button>
               </li>
@@ -281,8 +324,8 @@ export function TablePage({ code }: { code: string }) {
               {t('Load the menu again')}
             </button>
           )}
-          <button className="button wide" disabled={request.busy || request.unanswered}>
-            {t('Send the order, {total}', { total: formatMoney(total) })}
+          <button className="button wide" disabled={request.busy || request.unanswered || chosen.some((c) => c.isGone)}>
+            {chosen.some((c) => c.isGone) ? t('Remove what is not available') : t('Send the order, {total}', { total: formatMoney(total) })}
           </button>
           <p className="muted">{menu.pricesIncludeTax ? t('You pay later, at the counter.') : t('You pay later, at the counter. The bill also has the tax.')}</p>
         </form>

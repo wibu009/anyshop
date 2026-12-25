@@ -47,7 +47,7 @@ function Page() {
   })
   if (rest.length > 0) return <NotFound />
   if (name === 'product' && item) return <ProductPage key={`${item} ${during}`} slug={item} />
-  if (name === 'table' && item) return <TablePage key={item} code={item} />
+  if (name === 'table' && item) return isSharedDraft ? <NoOrders /> : <TablePage key={item} code={item} />
   if (name === 'paid' && item) return <PaidPage key={item} number={item} />
   if (item) return <NotFound />
   switch (name) {

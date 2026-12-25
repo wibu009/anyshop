@@ -85,14 +85,14 @@ internal sealed class MakeTableCodesCommandHandler(ITableRepository tables, Tabl
     }
 }
 
-/// <summary>Ends a code, so the printed one does nothing any more. Make a new one for the table if it needs one. Safe to repeat.</summary>
+/// <summary>Ends a code, so the printed one does nothing any more, and forgets what waits for an answer. Make a new one for the table if it needs one. Safe to repeat.</summary>
 [Requires(Permission.PrepareConfiguration)]
 public sealed record EndTableCodeCommand(Guid Id) : ICommand<Guid>, ITransactionalCommand
 {
     string ITransactionalCommand.LockKey => $"table-code:{Id}";
 }
 
-internal sealed class EndTableCodeCommandHandler(ITableRepository tables, IAuditLog audit, ICurrentAccess access, TimeProvider clock) : ICommandHandler<EndTableCodeCommand, Guid>
+internal sealed class EndTableCodeCommandHandler(ITableRepository tables, IUnitOfWork unitOfWork, IAuditLog audit, ICurrentAccess access, TimeProvider clock) : ICommandHandler<EndTableCodeCommand, Guid>
 {
     public async Task<Result<Guid>> HandleAsync(EndTableCodeCommand command, CancellationToken ct)
     {
@@ -103,7 +103,10 @@ internal sealed class EndTableCodeCommandHandler(ITableRepository tables, IAudit
 
         if (code.EndedAt is null)
         {
+            // What somebody sends right now arrives before, or finds no code any more.
+            await unitOfWork.LockAsync(TableDesk.LockOf(code.Code), ct);
             code.End(clock.GetUtcNow());
+            await tables.ForgetWaitingAsync(code.Id, ct);
             audit.Record(new AuditEvent("table_code.ended", "TableCode", code.Id.ToString(), $"Ended the code of the table \"{code.Name}\""));
         }
 

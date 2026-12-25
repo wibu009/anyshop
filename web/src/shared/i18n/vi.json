@@ -917,7 +917,6 @@
   "Options: what makes variants, such as size and color": "Tùy chọn: tạo ra phiên bản, ví dụ cỡ và màu",
   "Or: why did it fail?": "Hoặc: vì sao không thành?",
   "Order": "Đơn hàng",
-  "order": "đơn hàng",
   "Order now": "Đặt hàng",
   "Order number, such as W-000123": "Số đơn, ví dụ W-000123",
   "Order numbers": "Số đơn hàng",
@@ -2274,5 +2273,10 @@
   "Replace or end the code of {name}": "Đổi hoặc hủy mã của {name}",
   "Codes on the tables": "Mã trên bàn",
   "Guests scan the code, choose from the menu and send their order. It waits on the page “Sell” until somebody accepts it. The code is no secret: whoever has a picture of it can ask, but nobody else decides. Replace it if somebody misuses it.": "Khách quét mã, chọn món rồi gửi. Yêu cầu nằm chờ ở trang “Bán hàng” cho tới khi có người nhận. Mã không phải bí mật: ai có ảnh chụp cũng gửi yêu cầu được, nhưng chỉ quầy mới quyết định. Hãy đổi mã nếu có người phá.",
-  "You opened the shop as {host}, which phones cannot reach. Open this page with the real address of the shop before you print.": "Bạn đang mở cửa hàng ở {host}, điện thoại không vào được địa chỉ này. Hãy mở trang này bằng địa chỉ thật của cửa hàng trước khi in."
+  "You opened the shop as {host}, which phones cannot reach. Open this page with the real address of the shop before you print.": "Bạn đang mở cửa hàng ở {host}, điện thoại không vào được địa chỉ này. Hãy mở trang này bằng địa chỉ thật của cửa hàng trước khi in.",
+  "This code does not work any more. Please ask at the counter about your order.": "Mã này không còn dùng được. Vui lòng hỏi quầy về món bạn đã gọi.",
+  "Not on the menu any more": "Không còn trong thực đơn",
+  "Not available now": "Hiện không có",
+  "Remove what is not available": "Hãy bỏ món hiện không có",
+  "order": "đơn hàng"
 }

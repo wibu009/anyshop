@@ -68,7 +68,7 @@ public sealed record AcceptGuestsCommand(Guid Id, List<ConfirmedRule>? Confirmed
     string ITransactionalCommand.LockKey => $"guest-request:{Id}";
 }
 
-internal sealed class AcceptGuestsCommandHandler(ITableRepository tables, TabDesk tabs, IInventory inventory, ICatalog catalog, ShopRules rules, ICurrentAccess access, ICurrentActor actor, TimeProvider clock)
+internal sealed class AcceptGuestsCommandHandler(ITableRepository tables, TableDesk desk, TabDesk tabs, IInventory inventory, ICatalog catalog, ShopRules rules, ICurrentAccess access, ICurrentActor actor, TimeProvider clock)
     : ICommandHandler<AcceptGuestsCommand, Guid>
 {
     public async Task<Result<Guid>> HandleAsync(AcceptGuestsCommand command, CancellationToken ct)
@@ -93,6 +93,11 @@ internal sealed class AcceptGuestsCommandHandler(ITableRepository tables, TabDes
         if (!location.IsSuccess)
         {
             return location.Error;
+        }
+
+        if (!await desk.IsOnAsync(ct))
+        {
+            return TableErrors.Off;
         }
 
         var variants = await catalog.GetVariantsAsync([.. request.Lines.Select(l => l.VariantId).Distinct()], ct);
@@ -120,7 +125,10 @@ internal sealed class AcceptGuestsCommandHandler(ITableRepository tables, TabDes
             return tab.Error;
         }
 
-        var added = tab.Value.Add(TabRound.Create(request.Id, actor.Get(), request.Fingerprint, clock.GetUtcNow()), [.. items.Select(TabLine.Create)]);
+        var added = tab.Value.Add(
+            // Not the ID that the phone chose: something else could have it already.
+            TabRound.Create(Guid.CreateVersion7(), actor.Get(), request.Fingerprint, clock.GetUtcNow()),
+            [.. items.Select(TabLine.Create)]);
         return added.IsSuccess ? command.Id : added.Error;
     }
 }

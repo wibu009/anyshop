@@ -112,7 +112,7 @@ public sealed class TableCodeTests : IAsyncLifetime
         foreach (var (total, line, code) in new (decimal, object, string)[]
         {
             (1, Tea(1), "total_changed"), (30_000, new { variantId = _tea, quantity = 1 }, "extras_missing"), (0, new { variantId = hidden, quantity = 1 }, "off_menu"),
-            (10_000, new { variantId = phone, quantity = 1 }, "off_menu"), (0, new { variantId = Guid.NewGuid(), quantity = 1 }, "off_menu"), (160_000, new { variantId = book, quantity = 2 }, "sold_out"),
+            (10_000, new { variantId = phone, quantity = 1 }, "off_menu"), (0, new { variantId = Guid.NewGuid(), quantity = 1 }, "off_menu"), (160_000, new { variantId = book, quantity = 2 }, "insufficient_stock"),
             (630_000, Tea(21), "validation"), (0, Tea(0), "validation"), (30_000, Tea(1, new string('x', 201)), "validation"),
         })
         {
@@ -120,12 +120,15 @@ public sealed class TableCodeTests : IAsyncLifetime
             Assert.True(code == "validation" ? reply.Status == HttpStatusCode.BadRequest : reply.ErrorCode == code, $"{code}: {reply.Body}");
         }
 
-        // One phone cannot fill the list of the counter.
-        for (var i = 0; i < 8; i++)
+        // Phones cannot fill the list of the counter, also not all at once.
+        for (var i = 0; i < 6; i++)
         {
             Assert.Equal(HttpStatusCode.NoContent, (await SendAsync(Guid.NewGuid(), 30_000, Tea(1))).Status);
         }
 
+        var replies = await _shop.Database.OverlapAsync($"SELECT pg_advisory_xact_lock(hashtextextended('table-requests:{_code.Path[7..]}', 0))",
+            [.. Enumerable.Range(0, 4).Select(_ => (Func<Task<Reply>>)(() => SendAsync(Guid.NewGuid(), 30_000, Tea(1))))]);
+        Assert.Equal(2, replies.Count(r => r.Status == HttpStatusCode.NoContent));
         Assert.Equal("table_waits", (await SendAsync(Guid.NewGuid(), 30_000, Tea(1))).ErrorCode);
         var refused = (await WaitingAsync())[0].Id;
         Assert.Equal(HttpStatusCode.BadRequest, (await RefuseAsync(refused, " ")).Status);
@@ -148,6 +151,9 @@ public sealed class TableCodeTests : IAsyncLifetime
         Assert.Equal("[]", (await _guest.SendAsync(HttpMethod.Get, $"/api/tables/{other.Path[7..]}/requests?id={id}")).Body);
 
         Assert.Equal(HttpStatusCode.NoContent, (await _shop.PostAsync($"/api/table-codes/{_code.Id}/end", new { })).Status);
+        // Nobody has to refuse what somebody sent with a misused code.
+        Assert.Empty(await WaitingAsync());
+        Assert.Equal(HttpStatusCode.NotFound, (await AcceptAsync(id)).Status);
         Assert.Equal(HttpStatusCode.NotFound, (await _guest.SendAsync(HttpMethod.Get, Api(""))).Status);
         Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(Guid.NewGuid(), 30_000, Tea(1))).Status);
         Assert.Equal(HttpStatusCode.NotFound, (await _guest.SendAsync(HttpMethod.Get, "/api/tables/nothing")).Status);
@@ -164,6 +170,58 @@ public sealed class TableCodeTests : IAsyncLifetime
         await _shop.SetAsync("uses-table-codes", false);
         Assert.Equal(HttpStatusCode.NotFound, (await _guest.SendAsync(HttpMethod.Get, Api(""))).Status);
         Assert.Equal("table_codes_off", (await _shop.PostAsync("/api/table-codes", new { locationId = _shop.LocationId, names = new[] { "9" } })).ErrorCode);
+    }
+
+    /// <summary>A request that cannot be accepted now still waits afterwards, so nobody loses it.</summary>
+    [Fact]
+    public async Task What_stops_an_accept_leaves_the_request_as_it_was()
+    {
+        var id = Guid.NewGuid();
+        await SendAsync(id, 30_000, Tea(1));
+        await _shop.SetAsync("uses-tabs", false);
+        Assert.Equal("table_codes_off", (await AcceptAsync(id)).ErrorCode);
+        await _shop.SetAsync("uses-tabs", true);
+
+        var lines = Enumerable.Range(0, 200).Select(_ => new { variantId = _tea, quantity = 1, extras = new[] { "sugar/less" } });
+        Assert.Equal(HttpStatusCode.NoContent, (await _shop.PostAsync("/api/tabs/rounds", new { id = Guid.NewGuid(), tabId = Guid.NewGuid(), locationId = _shop.LocationId, name = "Table 4", lines })).Status);
+        Assert.Equal("tab_too_long", (await AcceptAsync(id)).ErrorCode);
+        Assert.Equal("Waiting", (await AnswerAsync(id))?.Status);
+        var tab = Assert.Single(await TabsAsync());
+
+        // The table moves while somebody accepts, so the request opens a new tab.
+        Assert.Equal(HttpStatusCode.NoContent, (await _shop.PostAsync($"/api/tabs/{tab.Id}/name", new { name = "Terrace" })).Status);
+        Assert.Equal(HttpStatusCode.NoContent, (await AcceptAsync(id)).Status);
+        Assert.Equal(["Table 4", "Terrace"], (await TabsAsync()).Select(t => t.Name).Order());
+    }
+
+    /// <summary>The menu shows what is left where the guests sit, not where the web shop sells from.</summary>
+    [Fact]
+    public async Task The_menu_knows_the_stock_of_its_location_and_the_way_to_write_prices()
+    {
+        var elsewhere = await _shop.AddLocationAsync();
+        var book = await _shop.AddBookAsync(stock: 3);
+        Assert.Equal(HttpStatusCode.NoContent, (await _shop.PostAsync("/api/table-codes", new { locationId = elsewhere, names = new[] { "1" } })).Status);
+        var here = _code;
+        _code = Assert.Single(await _shop.GetAsync<List<TableCodeResponse>>($"/api/table-codes?locationId={elsewhere}"));
+        Assert.True((await MenuAsync()).Products.Single(p => p.Name == "Dune").Variants.Single().IsSoldOut);
+        Assert.Equal("insufficient_stock", (await SendAsync(Guid.NewGuid(), 80_000, new { variantId = book, quantity = 1 })).ErrorCode);
+        _code = here;
+        Assert.False((await MenuAsync()).Products.Single(p => p.Name == "Dune").Variants.Single().IsSoldOut);
+        Assert.Equal(HttpStatusCode.NoContent, (await SendAsync(Guid.NewGuid(), 80_000, new { variantId = book, quantity = 1 })).Status);
+        await _shop.SetAsync("prices-include-tax", false);
+        Assert.False((await MenuAsync()).PricesIncludeTax);
+
+        // Two shelves can have the same name in different places.
+        foreach (var (parent, product) in new[] { ("Coffee", "Dune"), ("Tea", "Milk tea") })
+        {
+            var (above, hot) = (Guid.NewGuid(), Guid.NewGuid());
+            await _shop.Owner.SendAsync(HttpMethod.Put, $"/api/categories/{above}", new { name = parent, position = 0 });
+            await _shop.Owner.SendAsync(HttpMethod.Put, $"/api/categories/{hot}", new { name = "Hot", parentId = above, position = 0 });
+            var id = (await MenuAsync()).Products.Single(p => p.Name == product).Id;
+            Assert.Equal(HttpStatusCode.OK, (await _shop.Owner.SendAsync(HttpMethod.Put, $"/api/products/{id}", new { name = product, description = "", isOnline = true, imageIds = Array.Empty<Guid>(), categoryId = hot })).Status);
+        }
+
+        Assert.Equal(["Coffee > Hot", "Tea > Hot"], (await MenuAsync()).Products.Select(p => p.Group));
     }
 
     [Fact]

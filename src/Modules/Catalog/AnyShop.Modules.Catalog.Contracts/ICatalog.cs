@@ -38,4 +38,7 @@ public interface ICatalog
 
 /// <param name="Group">The category, or the kind of product if it has none.</param>
 /// <param name="Variants">At least one.</param>
-public sealed record MenuProduct(Guid Id, string Name, string Description, string Group, Guid? ImageId, IReadOnlyList<VariantInfo> Variants);
+public sealed record MenuProduct(Guid Id, string Name, string Description, string Group, Guid? ImageId, IReadOnlyList<ExtraGroupInfo> Extras, bool TakesNote, IReadOnlyList<MenuVariant> Variants);
+
+/// <param name="Price">What it costs at the counter now.</param>
+public sealed record MenuVariant(Guid Id, string Options, decimal Price);

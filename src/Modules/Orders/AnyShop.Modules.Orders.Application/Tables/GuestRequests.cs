@@ -7,6 +7,7 @@ using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Catalog.Contracts;
 using AnyShop.Modules.Configuration.Contracts;
+using AnyShop.Modules.Orders.Domain.Orders;
 using AnyShop.Modules.Orders.Domain.Pricing;
 using AnyShop.Modules.Orders.Domain.Tables;
 using Microsoft.EntityFrameworkCore;
@@ -40,8 +41,8 @@ internal sealed class GetTableMenuQueryHandler(TableDesk desk, ICatalog catalog,
         var left = await availability.GetAsync([.. menu.SelectMany(p => p.Variants).Select(v => v.Id)], ct, table.Value.LocationId);
         return new TableMenuResponse(table.Value.Name, await settings.GetAsync(OrderSettings.PricesIncludeTax, ct),
         [
-            .. menu.Select(p => new MenuProductResponse(p.Id, p.Name, p.Description, p.Group, p.ImageId, p.Variants[0].Extras, p.Variants[0].TakesNote,
-                [.. p.Variants.Select(v => new MenuVariantResponse(v.Id, v.Options, v.CounterPrice, left.GetValueOrDefault(v.Id) < 1))])),
+            .. menu.Select(p => new MenuProductResponse(p.Id, p.Name, p.Description, p.Group, p.ImageId, p.Extras, p.TakesNote,
+                [.. p.Variants.Select(v => new MenuVariantResponse(v.Id, v.Options, v.Price, left.GetValueOrDefault(v.Id) < 1))])),
         ]);
     }
 }
@@ -53,7 +54,7 @@ internal sealed class GetTableMenuQueryHandler(TableDesk desk, ICatalog catalog,
 public sealed record SendGuestRequestCommand(string Code, Guid Id, decimal? ExpectedTotal, List<GuestRequestLine>? Lines) : ICommand<SaveOutcome>, ITransactionalCommand
 {
     // One table after another, so nobody can fill the list of the counter from many phones at once.
-    string ITransactionalCommand.LockKey => $"table-requests:{Code}";
+    string ITransactionalCommand.LockKey => TableDesk.LockOf(Code);
 }
 
 public sealed record GuestRequestLine(Guid VariantId, decimal? Quantity, List<string>? Extras = null, string? Note = null)
@@ -106,20 +107,21 @@ internal sealed class SendGuestRequestCommandHandler(TableDesk desk, ITableRepos
             return TableErrors.TooMany;
         }
 
-        var menu = (await catalog.GetMenuAsync(ct)).SelectMany(p => p.Variants).ToDictionary(v => v.Id);
+        var variants = await catalog.GetVariantsAsync([.. lines.Select(l => l.VariantId).Distinct()], ct);
+        if (!variants.IsSuccess || variants.Value.Values.Any(v => !v.IsOnline || v.IsArchived || v.IsIngredient || v.HasSerials))
+        {
+            // Not even the name of something that guests must not know about.
+            return TableErrors.OffMenu;
+        }
+
         var left = await availability.GetAsync([.. lines.Select(l => l.VariantId).Distinct()], ct, table.Value.LocationId);
         var items = new List<PricedItem>();
         foreach (var line in lines)
         {
-            if (!menu.TryGetValue(line.VariantId, out var variant))
-            {
-                // Not even the name of something that guests must not know about.
-                return TableErrors.OffMenu;
-            }
-
+            var variant = variants.Value[line.VariantId];
             if (left.GetValueOrDefault(variant.Id) < lines.Where(l => l.VariantId == variant.Id).Sum(l => l.Quantity))
             {
-                return TableErrors.SoldOut(variant.Label);
+                return OrderErrors.NotEnough(variant.Label, left.GetValueOrDefault(variant.Id));
             }
 
             var (item, unclear) = line.Choice.AddTo(

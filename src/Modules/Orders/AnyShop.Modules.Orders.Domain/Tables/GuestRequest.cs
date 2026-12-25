@@ -15,7 +15,7 @@ public sealed class GuestRequest
     {
     }
 
-    /// <summary>Chosen by the phone, which finds its answer with it. It is also the ID of the round.</summary>
+    /// <summary>Chosen by the phone, which finds its answer with it.</summary>
     public Guid Id { get; private set; }
     public Guid TableCodeId { get; private set; }
     public Guid LocationId { get; private set; }
