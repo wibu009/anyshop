@@ -7,7 +7,7 @@ using AnyShop.Modules.Inventory.Contracts;
 
 namespace AnyShop.Modules.Orders.Application.CounterSales.ScanCode;
 
-internal sealed class ScanCodeQueryHandler(ICatalog catalog, IInventory inventory, ISettings settings) : IQueryHandler<ScanCodeQuery, ScanResponse>
+internal sealed class ScanCodeQueryHandler(ICatalog catalog, IPriceList prices, IInventory inventory, ISettings settings) : IQueryHandler<ScanCodeQuery, ScanResponse>
 {
     public async Task<Result<ScanResponse>> HandleAsync(ScanCodeQuery query, CancellationToken ct)
     {
@@ -41,7 +41,7 @@ internal sealed class ScanCodeQueryHandler(ICatalog catalog, IInventory inventor
             }
 
             return new ScanResponse(
-                variant.Id, variant.ProductName, variant.Options, variant.Sku, variant.CounterPrice, Serial: null, variant.HasSerials, label?.Kilograms);
+                variant.Id, variant.ProductName, variant.Options, variant.Sku, await GetPriceAsync(variant), Serial: null, variant.HasSerials, label?.Kilograms);
         }
 
         if (await inventory.FindUnitAsync(query.LocationId, code, ct) is not { } unit)
@@ -51,6 +51,8 @@ internal sealed class ScanCodeQueryHandler(ICatalog catalog, IInventory inventor
 
         var found = (await catalog.GetVariantsAsync([unit.VariantId], ct)).Value[unit.VariantId];
         return new ScanResponse(
-            found.Id, found.ProductName, found.Options, found.Sku, unit.Price ?? found.CounterPrice, unit.Serial, NeedsSerial: false);
+            found.Id, found.ProductName, found.Options, found.Sku, unit.Price ?? await GetPriceAsync(found), unit.Serial, NeedsSerial: false);
+
+        async Task<decimal> GetPriceAsync(VariantInfo item) => (await prices.GetAsync([new PricedQuantity(item, 0)], new PricePlace(query.LocationId), ct))[item.Id];
     }
 }

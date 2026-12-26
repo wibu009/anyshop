@@ -122,12 +122,14 @@ export function NewOrderPage() {
   useUnsavedWarning(lines.length > 0)
 
   const { province, ward } = contact
+  // Whoever it belongs to may have other prices. A half number belongs to nobody.
+  const phone = contact.phone.replace(/\D/g, '').length >= 8 ? contact.phone.trim() : ''
   const asked = useMemo(
     () =>
       lines.length > 0 && lines.every((l) => l.quantity.trim())
-        ? { lines: lines.map((l) => ({ ...l, quantity: readQuantity(l.quantity) })), delivery, ...(delivery === 'Delivery' && ward && { ward, province }), ...(discount.trim() && { discount: readDiscount(discount) }), ...(code && { code, ...(contact.phone.trim() && { phone: contact.phone }) }) }
+        ? { lines: lines.map((l) => ({ ...l, quantity: readQuantity(l.quantity) })), delivery, ...(delivery === 'Delivery' && ward && { ward, province }), ...(discount.trim() && { discount: readDiscount(discount) }), ...(code && { code }), ...(phone && { phone }) }
         : undefined,
-    [lines, delivery, ward, province, discount, code, code && contact.phone],
+    [lines, delivery, ward, province, discount, code, phone],
   )
 
   // A refused order asks again, because a price, the stock or the fee may have changed.

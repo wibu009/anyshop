@@ -17,6 +17,12 @@ public static class CustomerErrors
     public static readonly Error PointsNeedCustomer = Error.InvalidField("points", "Choose whose points they are.");
     public static readonly Error PointsOff = Error.Conflict("points_off", "Nobody can pay with points in this shop. The owner decides in the shop settings what a point is worth.");
 
+    public static readonly Error GroupTaken = Error.InvalidField("name", "Another group has this name already.");
+
+    public static readonly Error GroupNotFound = Error.InvalidField("groupId", "This group does not exist any more. Choose another one.");
+
+    public static Error TooManyGroups(int most) => Error.Conflict("too_many_groups", $"There can be at most {most} groups.");
+
     public static Error TooFewPoints(long left) => Error.Conflict("too_few_points", $"This customer has only {left} points.");
 
     public static Error OverLimit(decimal left) => Error.Conflict("credit_limit", left > 0

@@ -9,7 +9,7 @@ This is the full picture, not a to-do list for one release. The [roadmap](ROADMA
 | Area | Core | Toggle | Plugin |
 |---|---|---|---|
 | Products | Types, attributes, variants, images, categories, barcodes, things made to order, extras such as toppings, sale by weight, length and volume | Bundles, pre-orders, digital goods | |
-| Pricing | Sale price, cost, tax | Wholesale, group and location prices, scheduled prices | |
+| Pricing | Sale price, cost, tax | Prices for groups of customers, for larger quantities and for a location, scheduled prices | Group prices for signed-in customers of the web shop |
 | Stock | Receive, issue, count, reserve, damaged goods, several locations, transfers | Serials, batches with expiry dates, low-stock alerts | |
 | Purchasing | Suppliers, goods receipts, supplier debt, supplier returns | | |
 | Orders | Create, cancel, return, refund | Exchanges, deposits, split orders, quotes | |
@@ -18,7 +18,7 @@ This is the full picture, not a to-do list for one release. The [roadmap](ROADMA
 | Payments | Cash, cash on delivery, bank transfer QR | | Payment gateways, installments |
 | Delivery | Shipping fees, store pickup, expected days, steps on the way, own deliveries with a map, COD reconciliation | | GHN, GHTK, other carriers |
 | Promotions | Lower prices during an event, what others bought together, the shop's own rules such as buy X get Y, coupons | Gift cards and points at the counter | Both of them in the web shop |
-| Customers | Profile, order history, customer debt | Warranty, repairs with a link for the customer, groups, complaints | |
+| Customers | Profile, order history, customer debt | Groups, warranty, repairs with a link for the customer, complaints | |
 | Staff | Roles, permissions, audit log | Commission, timekeeping | |
 | AI assistant | | Prepares configuration drafts through MCP | |
 | AI workers | | Reorder suggestions, design of the web shop, product descriptions, reply drafts, unusual order alerts | |

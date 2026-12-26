@@ -34,6 +34,7 @@ public static class DependencyInjection
             .AddScoped<UnitDesk>()
             .AddScoped<IInventory, InventoryService>()
             .AddScoped<IStockHistory, StockHistory>()
+            .AddScoped<IPriceLocations, PriceLocations>()
             .AddScoped<IAvailability, Availability>()
             .AddScoped<IStartupTask, LocationSeeder>();
 }

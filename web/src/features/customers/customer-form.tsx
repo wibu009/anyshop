@@ -1,12 +1,31 @@
 import { useState } from 'react'
-import type { Customer } from './types'
+import type { Customer, CustomerGroup } from './types'
 import { can, useUser } from '../account/user-context'
 import { api } from '../../shared/api/client'
+import { useLoad } from '../../shared/hooks/use-load'
 import { useAction } from '../../shared/hooks/use-action'
 import { ErrorBox } from '../../shared/ui/error-box'
 import { Field, fieldError } from '../../shared/ui/field'
 import { MoneyInput } from '../../shared/ui/money-input'
 import { t } from '../../shared/i18n/t'
+
+/** Whose prices a customer pays. Nothing if the shop has no groups. */
+function GroupSelect({ value, onChange, error }: { value: string; onChange: (id: string) => void; error?: string }) {
+  const { data } = useLoad<CustomerGroup[]>('/customer-groups')
+  if (!data?.length) return null
+  return (
+    <Field label={t('Pays the prices of')} error={error}>
+      <select value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">{t('Everybody')}</option>
+        {data.map((group) => (
+          <option key={group.id} value={group.id}>
+            {group.name}
+          </option>
+        ))}
+      </select>
+    </Field>
+  )
+}
 
 /** The parts of a form are not a form, because at the counter they are inside of the sale. */
 export function CustomerForm({ initial, name: firstName = '', onSaved, onCancel }: { initial?: Customer; name?: string; onSaved: (customer: { id: string; name: string }) => void | Promise<void>; onCancel?: () => void }) {
@@ -17,10 +36,11 @@ export function CustomerForm({ initial, name: firstName = '', onSaved, onCancel 
   const [phone, setPhone] = useState(initial?.phone ?? '')
   const [note, setNote] = useState(initial?.note ?? '')
   const [limit, setLimit] = useState(initial && initial.creditLimit !== '0' ? initial.creditLimit : '')
+  const [groupId, setGroupId] = useState(initial?.groupId ?? '')
   const { busy, error, run } = useAction()
   const save = () =>
     void run(async () => {
-      await api.put(`/customers/${id}`, { name, phone, ...(mayManage && { note, creditLimit: limit.trim() || '0' }) })
+      await api.put(`/customers/${id}`, { name, phone, ...(mayManage && { note, creditLimit: limit.trim() || '0', ...(groupId && { groupId }) }) })
       const saved = { id, name: name.trim() }
       if (!initial) {
         setId(crypto.randomUUID())
@@ -28,6 +48,7 @@ export function CustomerForm({ initial, name: firstName = '', onSaved, onCancel 
         setPhone('')
         setNote('')
         setLimit('')
+        setGroupId('')
       }
       await onSaved(saved)
     })
@@ -51,6 +72,7 @@ export function CustomerForm({ initial, name: firstName = '', onSaved, onCancel 
           <Field label={t('May owe at most (optional)')} error={fieldError(error, 'creditLimit')}>
             <MoneyInput value={limit} onChange={setLimit} />
           </Field>
+          <GroupSelect value={groupId} onChange={setGroupId} error={fieldError(error, 'groupId')} />
           <Field label={t('Note for the shop (optional)')} error={fieldError(error, 'note')}>
             <input value={note} onChange={(e) => setNote(e.target.value)} onKeyDown={enter} maxLength={500} />
           </Field>

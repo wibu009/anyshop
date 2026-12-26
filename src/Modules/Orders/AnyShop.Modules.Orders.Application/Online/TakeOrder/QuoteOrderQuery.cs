@@ -28,5 +28,5 @@ internal sealed class QuoteOrderQueryValidator(Currency currency) : IValidator<Q
 internal sealed class QuoteOrderQueryHandler(CartQuoter quoter, ICurrentActor currentActor) : IQueryHandler<QuoteOrderQuery, CartResponse>
 {
     public Task<Result<CartResponse>> HandleAsync(QuoteOrderQuery query, CancellationToken ct) =>
-        quoter.QuoteAsync(new QuoteCartQuery(query.Lines, query.Delivery, query.Ward, query.Province, $"staff:{currentActor.Get().Id}", query.Code), new StaffSale(query.Discount), ct, query.Phone);
+        quoter.QuoteAsync(new QuoteCartQuery(query.Lines, query.Delivery, query.Ward, query.Province, $"staff:{currentActor.Get().Id}", query.Code), new StaffSale(query.Discount, OrderContact.KeyOf(query.Phone ?? "")), ct, query.Phone);
 }

@@ -10,7 +10,7 @@ internal sealed class QuoteSaleQueryHandler(CounterSeller seller, PointsDesk poi
 {
     public async Task<Result<QuoteResponse>> HandleAsync(QuoteSaleQuery query, CancellationToken ct)
     {
-        var sale = SaleContent.Create(query.Lines!, query.Discount, null) with { Code = query.Code, CustomerId = query.CustomerId, Points = query.Points ?? 0 };
+        var sale = SaleContent.Create(query.Lines!, query.Discount, null) with { Code = query.Code, CustomerId = query.CustomerId, Points = query.Points ?? 0, IsForTable = query.IsForTable };
         var filled = await tabs.FillInAsync(query.TabId, query.LocationId, sale, isForReal: false, ct);
         if (!filled.IsSuccess)
         {

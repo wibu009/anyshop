@@ -368,7 +368,9 @@ A customer writes a message or calls, and somebody of the shop makes the order.
 
 ## Milestone 39: Groups and wholesale prices
 
-- [ ] Customer groups, prices per group and quantity, and prices per location
+- [x] Customer groups, prices per group and quantity, and prices per location
+
+**Acceptance check:** resellers pay 10 percent less, and a shirt has a price of its own for them. Everybody pays less from 10 shirts on, in all sizes together, and the web shop says so. A second location sells it for more. The same shirt costs each of them what it should, at the counter, in an order by phone and in the web shop.
 
 ## Milestone 40: Accounts of customers
 

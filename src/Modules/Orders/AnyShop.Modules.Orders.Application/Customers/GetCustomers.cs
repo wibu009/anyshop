@@ -26,8 +26,9 @@ public sealed record GetCustomerMatchQuery(Guid Id) : IQuery<CustomerMatch>;
 /// <param name="Due">What this person still has to pay for earlier sales.</param>
 /// <param name="Points">What this person has. Below zero if goods came back whose points were spent.</param>
 /// <param name="PointWorth">What one point takes off a sale. 0 if nobody can use them.</param>
+/// <param name="Group">Whose prices they pay.</param>
 /// <param name="CreditLeft">How much more this person may owe.</param>
-public sealed record CustomerMatch(Guid Id, string Name, string Phone, decimal Due, decimal CreditLeft, long Points, decimal PointWorth);
+public sealed record CustomerMatch(Guid Id, string Name, string Phone, decimal Due, decimal CreditLeft, long Points, decimal PointWorth, string? Group);
 
 /// <summary>Who owes most comes first.</summary>
 /// <param name="OnlyOwing">Only people who have something to pay.</param>
@@ -38,7 +39,7 @@ public sealed record GetCustomersQuery(string? Text, bool OnlyOwing) : IQuery<Cu
 /// <param name="HasMore">There are more than the list shows. Search for a name then.</param>
 public sealed record CustomersResponse(decimal Due, bool HasMore, IReadOnlyList<CustomerResponse> Customers);
 
-public sealed record CustomerResponse(Guid Id, string Name, string Phone, string? Note, decimal CreditLimit, decimal Due, DateTimeOffset? OldestUnpaidAt);
+public sealed record CustomerResponse(Guid Id, string Name, string Phone, string? Note, decimal CreditLimit, decimal Due, DateTimeOffset? OldestUnpaidAt, Guid? GroupId);
 
 /// <summary>One person, with everything they bought at the counter and in the web shop.</summary>
 [Requires(Permission.ManageCustomers)]
@@ -62,9 +63,10 @@ internal static class CustomerSearch
     {
         var seesContacts = access.Get().Has(Permission.ViewContacts);
         var found = await customers.Select(c => new { c.Id, c.Name, c.Phone, c.CreditLimit, Due = db.Query<Order>().Where(o => o.CustomerId == c.Id).Sum(o => o.Due),
+            Group = db.Query<CustomerGroup>().Where(g => g.Id == c.GroupId).Select(g => g.Name).SingleOrDefault(),
             Points = db.Query<PointMove>().Where(m => m.CustomerId == c.Id).Sum(m => m.Points) }).ToListAsync(ct);
         var worth = await settings.GetAsync(OrderSettings.PointWorth, ct);
-        return found.ConvertAll(c => new CustomerMatch(c.Id, c.Name, seesContacts ? c.Phone : Mask.Phone(c.Phone), c.Due, Math.Max(0, c.CreditLimit - c.Due), c.Points, worth));
+        return found.ConvertAll(c => new CustomerMatch(c.Id, c.Name, seesContacts ? c.Phone : Mask.Phone(c.Phone), c.Due, Math.Max(0, c.CreditLimit - c.Due), c.Points, worth, c.Group));
     }
 
     /// <summary>By a part of the name or of the number, however people write it.</summary>
@@ -139,7 +141,7 @@ internal sealed class GetCustomersQueryHandler(IReadDb db, ICurrentAccess access
         });
         var found = await (query.OnlyOwing ? all.Where(x => x.Due > 0) : all).OrderByDescending(x => x.Due).ThenBy(x => x.Customer.Name).ThenBy(x => x.Customer.Id).Take(Most + 1).ToListAsync(ct);
         return new CustomersResponse(await db.Query<Order>().Where(o => o.Due > 0).SumAsync(o => o.Due, ct), found.Count > Most, [.. found.Take(Most).Select(x => new CustomerResponse(
-            x.Customer.Id, x.Customer.Name, seesContacts ? x.Customer.Phone : Mask.Phone(x.Customer.Phone), x.Customer.Note, x.Customer.CreditLimit, x.Due, x.OldestUnpaidAt))]);
+            x.Customer.Id, x.Customer.Name, seesContacts ? x.Customer.Phone : Mask.Phone(x.Customer.Phone), x.Customer.Note, x.Customer.CreditLimit, x.Due, x.OldestUnpaidAt, x.Customer.GroupId))]);
     }
 }
 
@@ -169,7 +171,7 @@ internal sealed class GetCustomerQueryHandler(IReadDb db, ISettings settings, IA
         var seesContacts = access.Has(Permission.ViewContacts);
         return new CustomerHistory(
             new CustomerResponse(customer.Id, customer.Name, seesContacts ? customer.Phone : Mask.Phone(customer.Phone), customer.Note, customer.CreditLimit,
-                await unpaid.SumAsync(o => o.Due, ct), await unpaid.MinAsync(o => (DateTimeOffset?)o.CreatedAt, ct)),
+                await unpaid.SumAsync(o => o.Due, ct), await unpaid.MinAsync(o => (DateTimeOffset?)o.CreatedAt, ct), customer.GroupId),
             !seesContacts, isRemoved, await orders.CountAsync(ct), page, payments.ConvertAll(p => new CustomerPaymentResponse(p.Id, p.Amount, p.CreatedAt, names[p.Actor])),
             await settings.GetAsync(OrderSettings.AmountForPoint, ct) > 0 || await settings.GetAsync(OrderSettings.PointWorth, ct) > 0, await points.SumAsync(m => m.Points, ct), moves.ConvertAll(m => new PointMoveResponse(m.Id, m.Kind.ToString(), m.Points, m.OrderId, m.Reason, m.CreatedAt, names[m.Actor])));
     }

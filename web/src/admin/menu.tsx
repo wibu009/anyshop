@@ -29,6 +29,7 @@ const sections: Section[] = [
       ['repairs', t('Repairs'), (u) => hasRepairs() && can(u, 'RepairGoods', 'Sell')],
       ['gift-cards', t('Gift cards'), (u) => takesGiftCards() && can(u, 'Sell', 'ConfirmPayments', 'KeepBooks')],
       ['customers', t('Customers'), (u) => can(u, 'ManageCustomers')],
+      ['customer-groups', t('Groups of customers'), (u) => can(u, 'ManageProducts', 'ManageCustomers')],
       ['cash', t('Cash shifts'), (u) => can(u, 'ManageCash')],
       ['till', t('Till without a connection'), (u) => can(u, 'Sell')],
       ['offline-sales', t('Offline sales'), (u) => isOwnerInPerson(u) || (u.type === 'Human' && can(u, 'ReviewOfflineSales'))],

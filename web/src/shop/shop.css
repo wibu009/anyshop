@@ -615,3 +615,6 @@ main > .inner { padding-block: clamp(1.5rem, 4vw, 3rem); }
 .repair-question { margin: 1.5rem 0; display: grid; gap: 1rem; }
 .repair-question > * { margin: 0; }
 .repair-question .plain { margin-left: .75rem; }
+
+/* Cheaper for whoever buys more */
+.steps-of-price { list-style: none; padding: .75rem 1rem; margin: 1rem 0; border: 1px solid var(--line); border-radius: var(--round, .5rem); display: grid; gap: .25rem; }

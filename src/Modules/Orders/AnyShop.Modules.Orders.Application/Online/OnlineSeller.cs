@@ -6,6 +6,7 @@ using AnyShop.Modules.Catalog.Contracts;
 using AnyShop.Modules.Configuration.Contracts;
 using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Inventory.Contracts;
+using AnyShop.Modules.Orders.Application.Customers;
 using AnyShop.Modules.Orders.Application.CounterSales;
 using AnyShop.Modules.Orders.Application.Online.Carriers;
 using AnyShop.Modules.Orders.Application.Rules;
@@ -21,7 +22,7 @@ using System.Collections.ObjectModel;
 namespace AnyShop.Modules.Orders.Application.Online;
 
 /// <summary>The steps that a cart and an online order have in common, so both show the same total (rule 1.3).</summary>
-internal sealed class OnlineSeller(IInventory inventory, ShopRules rules, ISettings settings, IWebShop shop, IPayoutAccount payout, IGatewayPayments gateway, ICurrentAccess access, Currency currency)
+internal sealed class OnlineSeller(IInventory inventory, IPriceList prices, PriceGroups groups, ShopRules rules, ISettings settings, IWebShop shop, IPayoutAccount payout, IGatewayPayments gateway, ICurrentAccess access, Currency currency)
 {
     /// <param name="staff">Set if somebody of the shop takes the order. That needs no open web shop.</param>
     public async Task<Result<Guid>> FindLocationAsync(StaffSale? staff, CancellationToken ct)
@@ -46,11 +47,16 @@ internal sealed class OnlineSeller(IInventory inventory, ShopRules rules, ISetti
     /// <summary>The limit keeps strangers from locking up the stock.</summary>
     public async Task<decimal> GetMostPiecesAsync(StaffSale? staff, CancellationToken ct) => staff is null ? await shop.GetMostPiecesAsync(ct) : Quantity.Max;
 
+    /// <summary>What each product costs now, for everybody or for the group of a customer whom the staff know.</summary>
+    public async Task<IReadOnlyDictionary<Guid, decimal>> GetPricesAsync(IReadOnlyList<CartLine> cart, IReadOnlyDictionary<Guid, VariantInfo> variants, StaffSale? staff, CancellationToken ct) =>
+        await prices.GetAsync([.. cart.Select(l => new PricedQuantity(variants[l.VariantId], l.Quantity!.Value))], new PricePlace(LocationId: null, await groups.OfPhoneAsync(staff?.PhoneKey, ct)), ct);
+
     /// <summary>Prices the products. For a real order, the variants must be locked.</summary>
     public async Task<Result<PricedSale>> PriceAsync(
         Guid locationId, IReadOnlyList<CartLine> cart, IReadOnlyDictionary<Guid, VariantInfo> variants, StaffSale? staff, CouponAsk? coupon, CancellationToken ct)
     {
         var most = await GetMostPiecesAsync(staff, ct);
+        var now = await GetPricesAsync(cart, variants, staff, ct);
         var items = new List<PricedItem>();
         var pieces = new Dictionary<Guid, Queue<UnitInfo>>();
         foreach (var line in cart)
@@ -67,7 +73,7 @@ internal sealed class OnlineSeller(IInventory inventory, ShopRules rules, ISetti
                 return WebShopErrors.TooManyPieces(variant.Label, most);
             }
 
-            var (item, unclear) = line.Choice.AddTo(new PricedItem(variant.Id, variant.ProductName, variant.Options, variant.Sku, null, null, quantity, variant.WebPrice,
+            var (item, unclear) = line.Choice.AddTo(new PricedItem(variant.Id, variant.ProductName, variant.Options, variant.Sku, null, null, quantity, now[variant.Id],
                 variant.AverageCost, variant.TaxRate, null), variant);
             if (unclear is not null)
             {

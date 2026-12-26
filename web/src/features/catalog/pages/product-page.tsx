@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { OptionFields } from '../option-fields'
 import { Recipes } from '../recipe-form'
 import { ShopWindowForm } from '../shop-window-form'
+import { SpecialPrices } from '../special-prices'
 import type { Variant } from '../types'
 import { useCatalog, type CatalogItem } from '../use-catalog'
 import { useSensitiveAction } from '../../account/use-sensitive-action'
@@ -183,6 +184,8 @@ export function ProductPage({ id }: { id: string }) {
           </tbody>
         </table>
       </div>
+
+      {!type.isIngredient && <SpecialPrices key={items.length} productId={id} items={items} />}
 
       {can(user, 'ManageProducts') && offered.length > 0 && !type.isArchived && (
         <form

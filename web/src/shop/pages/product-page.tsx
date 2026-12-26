@@ -1,5 +1,5 @@
 import { AmountField } from '../components/amount-field'
-import { formatQuantity, isDivided, signOf, type Unit } from '../../shared/lib/units'
+import { formatQuantity, isDivided, signOf, type Unit, formatPrice } from '../../shared/lib/units'
 import { useState } from 'react'
 import { NotFound } from './not-found'
 import { addToCart } from '../cart'
@@ -118,6 +118,15 @@ function BuyForm({ product }: { product: Product }) {
             ))}
           </ul>
         </div>
+      )}
+      {variant && variant.steps.length > 0 && (
+        <ul className="steps-of-price" aria-label={t('Cheaper from')}>
+          {variant.steps.map((step) => (
+            <li key={step.from}>
+              {t('From {quantity}: {price} each', { quantity: formatQuantity(step.from, product.unit), price: formatPrice(priceWith(step.price, product.extras, extras), product.unit) })}
+            </li>
+          ))}
+        </ul>
       )}
       {variant && (!product.takesNote || variant.isLimited) && <Stock variant={variant} unit={product.unit} />}
       {!variant && missing.length === 0 && <p className="stock none">{t('This combination does not exist. Choose another one.')}</p>}

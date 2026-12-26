@@ -14,8 +14,7 @@ public interface ICatalog
     /// changes stock calls this first. The result also has the ingredients of what is made to order (rule 2.15), locked in
     /// the same step. This also protects the stock levels, the units and the average cost.
     /// </summary>
-    /// <param name="pricesFrom">For a till without a connection: the prices of a sale count that was going on then.</param>
-    Task<Result<IReadOnlyDictionary<Guid, VariantInfo>>> LockVariantsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct, DateTimeOffset? pricesFrom = null);
+    Task<Result<IReadOnlyDictionary<Guid, VariantInfo>>> LockVariantsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct);
 
     /// <summary>The active variant with this barcode, or else the one with this SKU.</summary>
     Task<VariantInfo?> FindByCodeAsync(string code, CancellationToken ct);
@@ -40,7 +39,7 @@ public interface ICatalog
     Task SetAverageCostAsync(Guid variantId, decimal averageCost, CancellationToken ct);
 
     /// <summary>What guests can order at a table: everything that customers may see, except pieces with a serial number and what somebody has to weigh first.</summary>
-    Task<IReadOnlyList<MenuProduct>> GetMenuAsync(CancellationToken ct);
+    Task<IReadOnlyList<MenuProduct>> GetMenuAsync(Guid locationId, CancellationToken ct);
 }
 
 /// <param name="Group">The category, or the kind of product if it has none.</param>

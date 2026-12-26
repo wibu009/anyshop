@@ -20,7 +20,7 @@ namespace AnyShop.Modules.Orders.Application.CounterSales;
 
 /// <summary>The steps that a quote, a sale and an exchange have in common.</summary>
 internal sealed class CounterSeller(
-    IOrderRepository orders, PointsDesk points, ICatalog catalog, IInventory inventory, ShopRules rules, ISettings settings, ICurrentAccess access, IReadDb db, IUnitOfWork unitOfWork, ICurrentActor currentActor,
+    IOrderRepository orders, PointsDesk points, PriceGroups groups, ICatalog catalog, IPriceList prices, IInventory inventory, ShopRules rules, ISettings settings, ICurrentAccess access, IReadDb db, IUnitOfWork unitOfWork, ICurrentActor currentActor,
     Currency currency, TimeProvider clock)
 {
     /// <summary>Prices the sale. For a real sale, the variants must be locked.</summary>
@@ -50,13 +50,16 @@ internal sealed class CounterSeller(
             return units.Error;
         }
 
+        var asked = sale.Lines.Where(l => l.Ordered is null).ToList();
+        var group = sale.IsForTable ? null : sale.Exchanged is { } exchanged ? await groups.OfOrderAsync(exchanged, ct) : await groups.OfCustomerAsync(sale.CustomerId, ct);
+        var now = await prices.GetAsync([.. asked.Select(l => new PricedQuantity(variants[l.VariantId], sale.IsForTable ? 0 : l.Quantity ?? 1))], new PricePlace(locationId, group), ct);
         var items = sale.Lines.Select(line =>
         {
             var variant = variants[line.VariantId];
             var unit = line.Serial is null ? null : units.Value[new SerialNumber(line.VariantId, line.Serial)];
             return line.Ordered is { } ordered ? (Item: Extras.MadeOf(ordered.ToItem(line.Quantity!.Value, variant.AverageCost, variant.TaxRate, line.Discount), variant, ordered.Extras.Select(e => e.Id), [.. ordered.Parts.Select(p => p with { UnitCost = variants[p.VariantId].AverageCost })]), Problem: variant.CheckQuantity(line.Quantity))
                 : line.Choice.AddTo(new PricedItem(variant.Id, variant.ProductName, variant.Options, variant.Sku, unit?.Id, unit?.Serial, line.Quantity!.Value,
-                unit?.Price ?? variant.CounterPrice, unit?.UnitCost ?? variant.AverageCost, variant.TaxRate, line.Discount), variant);
+                unit?.Price ?? now[variant.Id], unit?.UnitCost ?? variant.AverageCost, variant.TaxRate, line.Discount), variant);
         }).ToList();
         if (items.Select(i => i.Problem).FirstOrDefault(p => p is not null) is { } unclear)
         {

@@ -51,6 +51,8 @@ public static class DependencyInjection
             .AddScoped<CounterSeller>()
             .AddScoped<CounterPayments>()
             .AddScoped<PointsDesk>()
+            .AddScoped<PriceGroups>()
+            .AddScoped<IPriceGroups>(provider => provider.GetRequiredService<PriceGroups>())
             .AddScoped<TabDesk>()
             .AddScoped<TableDesk>()
             .AddScoped<RepairDesk>()
