@@ -1,3 +1,4 @@
+using AnyShop.Modules.Inventory.Contracts;
 using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Data;
 using AnyShop.Common.Domain;
@@ -12,7 +13,7 @@ using Microsoft.EntityFrameworkCore;
 namespace AnyShop.Modules.Orders.Application.Orders.GetOrder;
 
 internal sealed class OnlineOrderReader(
-    IReadDb db, IPayments payments, IGatewayPayments gateway, DeliveryDates dates, IActorNames actorNames, ICurrentAccess currentAccess)
+    IReadDb db, IInventory inventory, IPayments payments, IGatewayPayments gateway, DeliveryDates dates, IActorNames actorNames, ICurrentAccess currentAccess)
 {
     /// <returns>Null for a counter sale.</returns>
     public async Task<OnlineOrderResponse?> ReadAsync(Order order, CancellationToken ct)
@@ -34,10 +35,12 @@ internal sealed class OnlineOrderReader(
         // People write phone numbers and door codes into it, but whoever packs the order needs it.
         var note = !isMasked || access.Has(Permission.ManageOnlineOrders) ? contact.Note : null;
         var paid = (await payments.GetBalanceAsync(order.Id, ct)).Paid;
+        var due = order.Status == OrderStatus.Cancelled ? 0 : Math.Max(0, order.Total - paid);
+        var missesGoods = (await inventory.GetOrdersWithMissingGoodsAsync([order.Id], ct)).Count > 0;
         var steps = await db.Query<DeliveryStep>().Where(s => s.OrderId == order.Id).ToListAsync(ct);
         var expected = Expectation.Of(order, steps, await dates.GetTodayAsync(ct));
         return new OnlineOrderResponse(order.Delivery!.Value.ToString(), order.PaymentChoice!.Value.ToString(), order.DeliveryFee, order.PayBefore,
-            order.ConfirmBefore, order.IsOnTheWay, order.Status == OrderStatus.Cancelled ? 0 : Math.Max(0, order.Total - paid), order.CancelledAt,
+            order.ConfirmBefore, order.IsOnTheWay, due, order.CancelledAt,
             order.CancelReason,
             isMasked
                 ? new ContactResponse(contact.Name, Mask.Phone(contact.Phone), null, null, note, true, contact.RemovedAt is not null)
@@ -50,6 +53,6 @@ internal sealed class OnlineOrderReader(
             bookings.ConvertAll(b => new BookingResponse(b.Booking.Id, b.Link.Name, b.Link.Environment != nameof(CarrierEnvironment.Live), b.Booking.Status.ToString(), b.Booking.Stage.ToString(), b.Booking.TrackingCode,
                 b.Booking.ToCollect, b.Booking.Fee, b.Booking.Problem, b.Booking.NeedsLook, b.Booking.ShipmentId, b.Booking.PaidOutAt, b.Booking.CreatedAt, names[b.Booking.Actor])), order.IsBooked, order.Source!.Value.ToString(),
             await db.Query<CustomerMessage>().Where(m => m.OrderId == order.Id).OrderBy(m => m.CreatedAt).ThenBy(m => m.Id)
-                .Select(m => new MessageResponse(m.Id, m.News.ToString(), m.Status.ToString(), m.Problem, m.CreatedAt, m.ClosedAt)).ToListAsync(ct));
+                .Select(m => new MessageResponse(m.Id, m.News.ToString(), m.Status.ToString(), m.Problem, m.CreatedAt, m.ClosedAt)).ToListAsync(ct), order.Deposit, order.IsDepositPaid, missesGoods ? order.WaitsFor : null, missesGoods, due > 0 ? Math.Max(0, due - (order.Total - order.InAdvance)) : 0);
     }
 }

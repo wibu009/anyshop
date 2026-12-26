@@ -6,6 +6,7 @@ using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Catalog.Contracts;
 using AnyShop.Modules.Configuration.Contracts;
 using AnyShop.Modules.Inventory.Contracts;
+using AnyShop.Modules.Orders.Application.CounterSales;
 using AnyShop.Modules.Orders.Application.Online.Carriers;
 using AnyShop.Modules.Orders.Application.Online.Messages;
 using AnyShop.Modules.Orders.Application.Rules;
@@ -49,7 +50,8 @@ internal sealed class OrderPlacer(
             return WebShopErrors.DeliveryNotOffered;
         }
 
-        if (!(await seller.GetPaymentChoicesAsync(request.Staff, ct)).Contains(payment))
+        var choices = await seller.GetPaymentChoicesAsync(request.Staff, ct);
+        if (!choices.Contains(payment))
         {
             return WebShopErrors.PaymentNotOffered;
         }
@@ -98,7 +100,7 @@ internal sealed class OrderPlacer(
         if (carriers.Count > 0)
         {
             // Written down when the customer looked at the total. Nobody asks a carrier while the products are locked.
-            var box = await quotes.PackAsync(request.Lines.Select(l => (variants.Value[l.VariantId], l.Quantity!.Value)), ct);
+            var box = await quotes.PackAsync(request.Lines.Select(l => (l.VariantId, l.Quantity!.Value)), variants.Value, ct);
             if (await quotes.FindAsync(carriers, new Destination(contact.Ward!, contact.Province!), box, goods, ct) is not { } note)
             {
                 return WebShopErrors.QuoteOver;
@@ -113,15 +115,21 @@ internal sealed class OrderPlacer(
         }
 
         var fee = await seller.GetDeliveryFeeAsync(delivery, lines.Value, quote, ct);
+        var deposit = request.Deposit ?? 0;
+        if (deposit > 0 && request.Staff is null && deposit != await seller.GetDepositAsync(goods + fee, ct))
+        {
+            return WebShopErrors.DepositChanged;
+        }
+
         var days = quote?.ArriveOn is { } day ? await dates.ForCarrierAsync(day, ct) : await dates.ForOrderAsync(delivery, ct);
         var terms = new OnlineTerms(delivery, payment, fee,
             await settings.GetAsync(OrderSettings.PricesIncludeTax, ct),
             // Nobody can pay a free order, so it waits for nothing.
-            goods + fee > 0 ? await seller.GetTimeToPayAsync(payment, request.Staff, ct) is { } time ? now + time : null : null,
+            goods + fee > 0 ? await seller.GetTimeToPayAsync(payment, deposit > 0, request.Staff, ct) is { } time ? now + time : null : null,
             hoursToConfirm > 0 ? now.AddHours(hoursToConfirm) : null,
             (int)await settings.GetAsync(OrderSettings.ReturnDays, ct), TrackingToken.Hash(request.TrackingToken), days.From, days.Until, quote?.CarrierId, request.Source,
             request.Staff?.Discount is null ? null : request.DiscountReason, contact.Email is not null,
-            contact.Email is not null && secrets.IsReady ? secrets.Close(CustomerMessenger.Purpose, request.TrackingToken) : null);
+            contact.Email is not null && secrets.IsReady ? secrets.Close(CustomerMessenger.Purpose, request.TrackingToken) : null, deposit);
         var order = Order.PlaceOnline(request.Id, await orders.NextNumberAsync("W", ct), location.Value, currency, lines.Value.Lines, terms, request.Actor, request.Fingerprint, now);
         order.Remember(lines.Value.Rules.Applied);
         if (order.Total != request.ExpectedTotal)
@@ -129,17 +137,48 @@ internal sealed class OrderPlacer(
             return OrderErrors.TotalChanged(order.Total, request.ExpectedTotal, currency.Code);
         }
 
+        if (deposit >= order.Total && deposit > 0)
+        {
+            return Error.InvalidField("deposit", "The deposit has to be less than the total.");
+        }
+
         orders.Add(order);
         online.Add(OrderContact.Create(order.Id, contact));
         await unitOfWork.SaveChangesAsync(ct);
         var reserved = await inventory.ReserveAsync(order.Id, order.LocationId,
-            [.. order.Lines.Select(l => new StockLine(variants.Value[l.VariantId], l.Quantity, l.UnitCost, l.UnitId))], ct);
-        return reserved.IsSuccess ? SaveOutcome.Created : reserved.Error;
+            // The parts of a bundle have to be there (rule 2.17), so they come first, and only what is sold alone can wait.
+            [.. order.Lines.OrderByDescending(l => l.GetParts().Any()).SelectMany(l => Ingredients.GoodsOf(l, l.Quantity, variants.Value).Select(g => l.GetParts().Any() ? g : g with { Beyond = g.Variant.PreorderMost }))], ct);
+        if (!reserved.IsSuccess)
+        {
+            return reserved.Error;
+        }
+
+        if (reserved.Value.Max(id => variants.Value[id].ExpectedOn) is { } goodsCome)
+        {
+            // Somebody else took the last ones since the customer looked.
+            if (!(request.WaitsFor >= goodsCome))
+            {
+                return WebShopErrors.GoodsNotThere;
+            }
+
+            if (request.Staff is null && order.InAdvance == 0 && await seller.GetDepositAsync(order.Total, ct) > 0 && choices.Any(c => c != PaymentChoice.OnReceipt))
+            {
+                return WebShopErrors.NeedsDeposit;
+            }
+
+            order.WaitFor(goodsCome);
+            var later = quote?.ArriveOn is { } arrival ? await dates.ForCarrierAsync(arrival, ct, goodsCome) : await dates.ForOrderAsync(delivery, ct, goodsCome);
+            order.Expect(later.From, later.Until);
+        }
+
+        return SaveOutcome.Created;
     }
 }
 
+/// <param name="Deposit">What the customer pays in advance, if it is not everything.</param>
+/// <param name="WaitsFor">The last day that the customer saw for goods that are not there yet. Empty if everything was there.</param>
 /// <param name="Visitor">The network of a customer, who can only try some codes.</param>
 /// <param name="Staff">Empty if the customer orders without help.</param>
 internal sealed record OrderRequest(
     Guid Id, IReadOnlyList<CartLine> Lines, DeliveryMethod Delivery, PaymentChoice Payment, ContactDetails Contact, string TrackingToken, decimal ExpectedTotal,
-    IReadOnlyCollection<ConfirmedRule>? ConfirmedRules, string Fingerprint, Actor Actor, OrderSource Source = OrderSource.Web, StaffSale? Staff = null, string? DiscountReason = null, string? Code = null, string? Visitor = null);
+    IReadOnlyCollection<ConfirmedRule>? ConfirmedRules, string Fingerprint, Actor Actor, OrderSource Source = OrderSource.Web, StaffSale? Staff = null, string? DiscountReason = null, string? Code = null, string? Visitor = null, decimal? Deposit = null, DateOnly? WaitsFor = null);

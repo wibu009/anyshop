@@ -108,7 +108,7 @@ internal sealed class SendGuestRequestCommandHandler(TableDesk desk, ITableRepos
         }
 
         var variants = await catalog.GetVariantsAsync([.. lines.Select(l => l.VariantId).Distinct()], ct);
-        if (!variants.IsSuccess || variants.Value.Values.Any(v => !v.IsOnline || v.IsArchived || v.IsIngredient || v.HasSerials || v.Unit != UnitOfMeasure.Piece))
+        if (!variants.IsSuccess || lines.Select(l => variants.Value[l.VariantId]).Any(v => !v.IsOnline || v.IsArchived || v.IsIngredient || v.HasSerials || v.Unit != UnitOfMeasure.Piece))
         {
             // Not even the name of something that guests must not know about.
             return TableErrors.OffMenu;

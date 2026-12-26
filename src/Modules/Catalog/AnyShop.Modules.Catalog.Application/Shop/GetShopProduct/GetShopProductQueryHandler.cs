@@ -5,6 +5,7 @@ using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Catalog.Application.ProductTypes;
+using AnyShop.Modules.Catalog.Application.Recipes;
 using AnyShop.Modules.Catalog.Contracts;
 using AnyShop.Modules.Catalog.Domain.ProductTypes;
 using AnyShop.Modules.Catalog.Domain.Products;
@@ -13,7 +14,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Catalog.Application.Shop.GetShopProduct;
 
-internal sealed class GetShopProductQueryHandler(IReadDb db, IWebShop shop, IAvailability availability, SalePrices sales) : IQueryHandler<GetShopProductQuery, ShopProductResponse>
+internal sealed class GetShopProductQueryHandler(IReadDb db, IWebShop shop, IAvailability availability, SalePrices sales, RecipeBook recipes) : IQueryHandler<GetShopProductQuery, ShopProductResponse>
 {
     public async Task<Result<ShopProductResponse>> HandleAsync(GetShopProductQuery query, CancellationToken ct)
     {
@@ -33,6 +34,8 @@ internal sealed class GetShopProductQueryHandler(IReadDb db, IWebShop shop, IAva
         var sale = await sales.LoadAsync(ct);
         var most = await shop.GetMostPiecesAsync(ct);
         var available = await availability.GetAsync([.. variants.Select(v => v.Id)], ct);
+        var preorders = await availability.GetPreordersAsync([.. variants.Select(v => v.Id)], ct);
+        var parts = type.TrackingMode == TrackingMode.Bundle ? await recipes.LoadAsync(variants, [], ct) : LoadedRecipes.None;
         return new ShopProductResponse(product.Slug!, product.Name, product.Description, type.Key, type.Name, product.ImageIds,
             [.. type.Attributes.Where(a => !a.IsArchived && product.Attributes[a.Key] is not null).Select(a => new ShopFact(a.Name, Show(product.Attributes[a.Key]!)))],
             [
@@ -44,8 +47,10 @@ internal sealed class GetShopProductQueryHandler(IReadDb db, IWebShop shop, IAva
             ],
             variants.ConvertAll(v =>
             {
-                var (price, left) = (sale.InWebShop(v.Price, type.Key, product.Id), available.GetValueOrDefault(v.Id));
-                return new ShopVariant(v.Id, v.OptionValues, price, price < v.Price ? v.Price : null, Math.Min(most, left), left < most);
+                var (price, inStock, preorder) = (sale.InWebShop(v.Price, type.Key, product.Id), available.GetValueOrDefault(v.Id), preorders.GetValueOrDefault(v.Id));
+                var left = inStock + (preorder?.Most ?? 0);
+                return new ShopVariant(v.Id, v.OptionValues, price, price < v.Price ? v.Price : null, Math.Min(most, left), left < most,
+                    [.. parts.Of(v).Select(p => new ShopPart(p.Name, p.Amount))], inStock > 0 ? null : preorder?.ExpectedOn);
             }), type.DescribeExtras(), type.TrackingMode == TrackingMode.None || type.Extras.Count > 0, type.Unit);
     }
 

@@ -38,6 +38,8 @@ export interface OnlineOrderSummary {
   missesGoods: boolean
   /** A carrier comes for the goods. */
   isBooked: boolean
+  /** The customer ordered before the goods were there. They should come on this day. */
+  waitsFor: string | null
   /** The carrier says that it brought them back. */
   isBackFromCarrier: boolean
   /** Something went wrong at the carrier that people have to decide. */
@@ -118,6 +120,15 @@ export interface OnlineOrder {
   bookings: Booking[]
   /** A carrier comes for the goods, so nothing else can happen to them. */
   isBooked: boolean
+  /** What the customer pays in advance. 0 without a deposit. */
+  deposit: Decimal
+  isDepositPaid: boolean
+  /** The part of what is due that comes before the goods. */
+  dueNow: Decimal
+  /** They are not there yet, or belong to orders that came earlier. */
+  missesGoods: boolean
+  /** Some of the goods should come into the shop on this day. */
+  waitsFor: string | null
 }
 
 export interface Booking {

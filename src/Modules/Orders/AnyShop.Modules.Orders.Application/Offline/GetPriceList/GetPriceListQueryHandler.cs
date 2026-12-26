@@ -44,7 +44,7 @@ internal sealed class GetPriceListQueryHandler(
             await settings.GetAsync(OrderSettings.ReceiptPaper, ct),
             [
                 .. (await catalog.GetAllAsync(ct)).Where(v => !v.Variant.IsIngredient).Select(v => new PriceListItem(v.Variant.Id, v.Variant.ProductName, v.Variant.Options, v.Variant.Sku, v.Barcode,
-                    v.Variant.CounterPrice, v.Variant.TaxRate, v.Variant.HasSerials, v.Variant.IsArchived, v.Variant.ProductId, v.Variant.Kind, v.Variant.Extras, v.Variant.HasStock, v.Variant.Unit)),
+                    v.Variant.CounterPrice, v.Variant.TaxRate, v.Variant.HasSerials, v.Variant.IsArchived, v.Variant.ProductId, v.Variant.Kind, v.Variant.Extras, v.Variant.HasStock, v.Variant.Unit, v.Variant.IsBundle)),
             ],
             [.. (await inventory.GetFreeUnitsAsync(till.LocationId, ct)).Select(u => new PriceListPiece(u.VariantId, u.Serial, u.Price))],
             [.. (await rules.GetAsync(ct)).Where(r => r.Coupon is null).Select(r => new PriceListRule(r.Key, RuleFile.Write(r)))], (int)await settings.GetAsync(ShopFormat.DayStart, ct),

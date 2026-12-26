@@ -22,5 +22,9 @@ public sealed record ShopOption(string Key, string Name, IReadOnlyList<string> V
 
 /// <param name="RegularPrice">What it costs without the sale. Empty if it is not cheaper now.</param>
 /// <param name="Available">At most as many as one customer can order, because the stock is a secret of the shop.</param>
+/// <param name="ExpectedOn">There is nothing left, but customers can order it now, and the goods should come on this day.</param>
 /// <param name="IsLimited">There is less than one customer can order. Otherwise "only 3 left" would be wrong.</param>
-public sealed record ShopVariant(Guid Id, IReadOnlyDictionary<string, string> Options, decimal Price, decimal? RegularPrice, decimal Available, bool IsLimited);
+public sealed record ShopVariant(Guid Id, IReadOnlyDictionary<string, string> Options, decimal Price, decimal? RegularPrice, decimal Available, bool IsLimited, IReadOnlyList<ShopPart> Parts, DateOnly? ExpectedOn);
+
+/// <summary>What is in one bundle (rule 2.17).</summary>
+public sealed record ShopPart(string Name, decimal Amount);

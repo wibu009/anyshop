@@ -25,6 +25,9 @@ public interface IProductRepository
     /// <summary>Whether customers of the web shop see a product of the type.</summary>
     Task<bool> AnyOnlineAsync(Guid productTypeId, CancellationToken ct);
 
+    /// <summary>Something that customers can order before it is there.</summary>
+    Task<bool> AnyPreorderAsync(Guid productTypeId, CancellationToken ct);
+
     Task<int> CountByTypeAsync(Guid productTypeId, CancellationToken ct);
 
     /// <summary>Whether a product of the type has a value for the attribute.</summary>

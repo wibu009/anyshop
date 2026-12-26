@@ -11,7 +11,9 @@ internal static class TabDates
     /// <returns>What is wrong, or null.</returns>
     public static async Task<Error?> CheckAsync(IAvailability availability, IReadOnlyCollection<PricedItem> items, IReadOnlyDictionary<Guid, VariantInfo> variants, Guid locationId, CancellationToken ct)
     {
-        var dated = items.Where(i => variants[i.VariantId].HasBatches).GroupBy(i => i.VariantId).ToList();
+        // The parts of a bundle have their own dates.
+        var dated = items.SelectMany(i => variants[i.VariantId].IsBundle ? i.Ingredients.Select(p => (p.VariantId, Quantity: p.Amount * i.Quantity)) : [(i.VariantId, i.Quantity)])
+            .Where(g => variants[g.VariantId].HasBatches).GroupBy(g => g.VariantId).ToList();
         if (dated.Count == 0)
         {
             return null;

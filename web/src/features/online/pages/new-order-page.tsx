@@ -14,7 +14,7 @@ import { api } from '../../../shared/api/client'
 import { useSafeSubmit } from '../../../shared/hooks/use-safe-submit'
 import { useUnsavedWarning } from '../../../shared/hooks/use-unsaved-warning'
 import { readDiscount, type Discount } from '../../../shared/lib/discount'
-import { formatMoney, formatTime } from '../../../shared/lib/format'
+import { formatMoney, formatTime, formatDate } from '../../../shared/lib/format'
 import { describeDays } from '../../../shared/lib/journey'
 import { newToken } from '../../../shared/lib/token'
 import { CodeField } from '../../../shared/ui/code-field'
@@ -23,6 +23,7 @@ import { ExtrasFields } from '../../../shared/ui/extras-fields'
 import { Field, fieldError } from '../../../shared/ui/field'
 import { PlaceFields, type Place } from '../../../shared/ui/place-fields'
 import { UnansweredNotice } from '../../../shared/ui/unanswered-notice'
+import { MoneyInput } from '../../../shared/ui/money-input'
 import { t } from '../../../shared/i18n/t'
 
 interface Line {
@@ -34,7 +35,7 @@ interface Line {
 
 interface Quote {
   currency: string
-  lines: { variantId: string; unitPrice: string; lineTotal: string }[]
+  lines: { variantId: string; unitPrice: string; lineTotal: string; expectedOn: string | null }[]
   goodsTotal: string
   deliveryFee: string
   total: string
@@ -58,6 +59,9 @@ interface OrderBody {
   expectedTotal: string
   discount?: Discount
   discountReason?: string
+  deposit?: string
+  /** The last day that the page shows for goods that are not there yet. */
+  waitsFor?: string
   confirmedRules?: ConfirmedRule[]
   code?: string
 }
@@ -109,6 +113,7 @@ export function NewOrderPage() {
   const [contact, setContact] = useState(noContact)
   const [discount, setDiscount] = useState('')
   const [reason, setReason] = useState('')
+  const [deposit, setDeposit] = useState('')
   const [code, setCode] = useState('')
   const [quote, setQuote] = useState<Quote>()
   const [quoteError, setQuoteError] = useState<unknown>()
@@ -178,6 +183,7 @@ export function NewOrderPage() {
     setConfirmed([])
   }
 
+  const waitsFor = quote?.lines.map((line) => line.expectedOn).filter((day) => day !== null).sort().at(-1)
   const isReady = quote && !quote.needsPlace && quote.problems.length === 0 && !quote.codeProblem && isAllowed(quote.rules, confirmed) && quote.paymentChoices.includes(payment)
   const error = order.error
   return (
@@ -202,6 +208,8 @@ export function NewOrderPage() {
               contact: Object.fromEntries(Object.entries(contact).filter(([key, value]) => value.trim() && (key === 'address' ? isSent : key === 'ward' || key === 'province' ? isSent && quote.asksForPlace : true))),
               expectedTotal: quote.total,
               ...(discount.trim() && { discount: readDiscount(discount), ...(reason.trim() && { discountReason: reason.trim() }) }),
+              ...(deposit.trim() && { deposit }),
+              ...(waitsFor && { waitsFor }),
               ...(code && { code }),
               ...(confirmed.length > 0 && { confirmedRules: confirmed }),
             },
@@ -312,8 +320,16 @@ export function NewOrderPage() {
                     ))}
                   </select>
                 </Field>
+                <Field label={t('Deposit in advance (optional, the rest is due with the goods)')} error={fieldError(error, 'deposit')}>
+                  <MoneyInput value={deposit} onChange={setDeposit} />
+                </Field>
               </div>
             )}
+            {[...new Map(quote?.lines.filter((line) => line.expectedOn).map((line) => [line.variantId, line])).values()].map((line) => (
+              <p className="notice" key={line.variantId}>
+                {t('{name} is not there yet. It should come on {day}.', { name: catalog.find(line.variantId)?.name, day: formatDate(line.expectedOn!) })}
+              </p>
+            ))}
             {quote?.problems.map((problem) => (
               <p className="notice" key={problem}>
                 {problem}

@@ -27,6 +27,7 @@ export interface DeliveryMap {
 const names: Record<string, string> = {
   Ordered: t('Ordered'),
   Paid: t('Paid'),
+  DepositPaid: t('Deposit paid'),
   Packed: t('Packed'),
   Sent: t('Left the shop'),
   AtPlace: t('Arrived at a place on the way'),

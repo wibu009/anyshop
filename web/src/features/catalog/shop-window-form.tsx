@@ -5,17 +5,21 @@ import { PicturePicker } from '../design/picture-picker'
 import { pictureUrl } from '../design/pictures'
 import { api } from '../../shared/api/client'
 import { useAction } from '../../shared/hooks/use-action'
+import { readQuantity, writeQuantity } from '../../shared/lib/units'
 import { ErrorBox } from '../../shared/ui/error-box'
 import { Field, fieldError } from '../../shared/ui/field'
 import { t } from '../../shared/i18n/t'
 
 /** What customers of the web shop see of a product. */
-export function ShopWindowForm({ product, isIngredient, onSaved }: { product: Product; isIngredient?: boolean; onSaved: () => Promise<void> }) {
+export function ShopWindowForm({ product, isIngredient, canWait, onSaved }: { product: Product; isIngredient?: boolean; /** It can be ordered before it is there. */ canWait?: boolean; onSaved: () => Promise<void> }) {
   const [name, setName] = useState(product.name)
   const [description, setDescription] = useState(product.description)
   const [isOnline, setIsOnline] = useState(product.isOnline)
   const [categoryId, setCategoryId] = useState(product.categoryId ?? '')
   const [imageIds, setImageIds] = useState(product.imageIds)
+  const [isEarly, setIsEarly] = useState(product.preorderMost !== null)
+  const [most, setMost] = useState(writeQuantity(product.preorderMost ?? ''))
+  const [expectedOn, setExpectedOn] = useState(product.expectedOn ?? '')
   const [isChoosing, setIsChoosing] = useState(false)
   const [isSaved, setIsSaved] = useState(false)
   const { busy, error, run } = useAction()
@@ -27,7 +31,7 @@ export function ShopWindowForm({ product, isIngredient, onSaved }: { product: Pr
       onSubmit={(e) => {
         e.preventDefault()
         void run(async () => {
-          await api.put<Product>(`/products/${product.id}`, { name, description, isOnline, imageIds, ...(categoryId && { categoryId }) })
+          await api.put<Product>(`/products/${product.id}`, { name, description, isOnline, imageIds, ...(categoryId && { categoryId }), ...(canWait && isEarly && { preorderMost: readQuantity(most), expectedOn }) })
           setIsSaved(true)
           await onSaved()
         })
@@ -64,6 +68,25 @@ export function ShopWindowForm({ product, isIngredient, onSaved }: { product: Pr
         </label>{' '}
         {product.isOnline && product.slug && <a href={`/product/${product.slug}`}>{t('Look at it')}</a>}
       </p>}
+      {canWait && (
+        <>
+          <p>
+            <label>
+              <input type="checkbox" checked={isEarly} onChange={(e) => setIsEarly(e.target.checked)} />{' '}{t('Customers can order it before the goods are there')}
+            </label>
+          </p>
+          {isEarly && (
+            <div className="row">
+              <Field label={t('How many can wait, of each variant')} error={fieldError(error, 'preorderMost')}>
+                <input value={most} onChange={(e) => setMost(e.target.value)} inputMode="decimal" required />
+              </Field>
+              <Field label={t('The goods should come on')} error={fieldError(error, 'expectedOn')}>
+                <input type="date" value={expectedOn} onChange={(e) => setExpectedOn(e.target.value)} required />
+              </Field>
+            </div>
+          )}
+        </>
+      )}
       <button disabled={busy}>{t('Save product')}</button>
       <ErrorBox error={error} />
       {isSaved && (

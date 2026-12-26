@@ -55,7 +55,7 @@ function usePriceList({ list, shop }: Remembered, sales: WaitingSale[]) {
   return useMemo(() => {
     const items: SellItem[] = list.items.map((item) => ({
       id: item.id, name: [item.productName, item.options].filter(Boolean).join(', '), sku: item.sku, price: item.price, hasSerials: item.hasSerials,
-      unit: item.unit ?? 'Piece', hasStock: item.hasStock ?? true, extras: item.extras ?? [],
+      unit: item.unit ?? 'Piece', hasStock: item.hasStock ?? true, isBundle: item.isBundle ?? false, extras: item.extras ?? [],
       isArchived: item.isArchived, product: { name: item.productName, imageIds: [] },
     }))
     const byId = new Map(items.map((item) => [item.id, item]))

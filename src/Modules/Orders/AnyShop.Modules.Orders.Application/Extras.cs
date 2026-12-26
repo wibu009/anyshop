@@ -26,9 +26,10 @@ internal sealed record Extras(IReadOnlyList<string>? Ids, string? Note)
     }
 
     /// <summary>Adds the ingredients and what they cost now, and what it is sold by.</summary>
-    public static PricedItem MadeOf(PricedItem item, VariantInfo variant, IEnumerable<string> extraIds)
+    /// <param name="parts">What a guest got already, if the bundle has something else in it by now.</param>
+    public static PricedItem MadeOf(PricedItem item, VariantInfo variant, IEnumerable<string> extraIds, IReadOnlyList<LineIngredient>? parts = null)
     {
-        var used = variant.UsedFor(extraIds).GroupBy(i => i.VariantId).Select(g => new LineIngredient(g.Key, g.Sum(i => i.Amount), g.First().UnitCost)).ToList();
+        var used = parts is { Count: > 0 } ? parts : variant.UsedFor(extraIds).GroupBy(i => i.VariantId).Select(g => new LineIngredient(g.Key, g.Sum(i => i.Amount), g.First().UnitCost, variant.IsBundle ? g.First().Name : null)).ToList();
         return item with { UnitCost = item.UnitCost + UnitCost.Round(used.Sum(i => i.Amount * i.UnitCost)), Ingredients = used, Unit = variant.Unit };
     }
 
@@ -38,7 +39,7 @@ internal sealed record Extras(IReadOnlyList<string>? Ids, string? Note)
     {
         var ids = Ids ?? [];
         var chosen = variant.Extras.SelectMany(g => g.Items.Select(i => new LineExtra($"{g.Key}/{i.Key}", g.Name, i.Name, i.Price))).Where(e => ids.Contains(e.Id)).ToList();
-        var problem = variant.CheckQuantity(item.Quantity) ?? (chosen.Count < ids.Count ? ExtraErrors.Changed(variant.Label) : null);
+        var problem = variant.CheckQuantity(item.Quantity) ?? (chosen.Count < ids.Count ? ExtraErrors.Changed(variant.Label) : variant is { IsBundle: true, Recipe.Count: 0 } ? ExtraErrors.NoParts(variant.Label) : null);
         foreach (var group in variant.Extras)
         {
             var count = chosen.Count(e => e.Id.StartsWith($"{group.Key}/", StringComparison.Ordinal));
@@ -56,6 +57,9 @@ internal static class ExtraErrors
 {
     public static Error Changed(string product) =>
         Error.Conflict("extras_changed", $"What a customer can choose for \"{product}\" has changed. Choose again.");
+
+    public static Error NoParts(string product) =>
+        Error.Conflict("bundle_empty", $"Nobody has said yet what is in \"{product}\". Its page has a place for it.");
 
     public static Error Missing(string product, string group) =>
         Error.Conflict("extras_missing", $"Choose \"{group}\" for \"{product}\".");

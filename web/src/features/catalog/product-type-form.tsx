@@ -140,6 +140,7 @@ export function ProductTypeForm(props: {
           <option value="Batch">{t('Its quantity, with batches and expiry dates, such as food')}</option>
           <option value="Serial">{t('Serial number of every piece, such as phones')}</option>
           <option value="None">{t('Nothing: it is made when somebody orders it, such as a coffee')}</option>
+          <option value="Bundle">{t('Its parts: a bundle such as a gift box')}</option>
         </select>
       </Field>
       {isCounted && (

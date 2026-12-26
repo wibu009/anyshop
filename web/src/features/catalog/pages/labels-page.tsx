@@ -171,7 +171,7 @@ export function LabelsPage({ chosen }: { chosen?: string }) {
                   </td>
                   <td>{i.barcode ?? '—'}</td>
                   <td className="number">{formatMoney(i.price)}</td>
-                  <td className="number">{i.hasStock ? inStock(i.id) : <span className="muted">{t('Made to order')}</span>}</td>
+                  <td className="number">{i.hasStock ? inStock(i.id) : <span className="muted">{i.isBundle ? t('Bundle') : t('Made to order')}</span>}</td>
                   <td className="number">
                     <input
                       type="number"

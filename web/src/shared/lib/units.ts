@@ -13,6 +13,9 @@ export const signOf = (unit?: Unit) => signs[unit ?? 'Piece']
 /** Such as "3" or "0.35 kg". */
 export const formatQuantity = (quantity: string, unit?: Unit) => `${formatNumber(quantity, 3)}${isDivided(unit) ? ` ${signs[unit!]}` : ''}`
 
+/** What is in a bundle, such as "2 × Tea, 1 × Cup". */
+export const describeParts = (parts: { name: string; amount: string }[]) => parts.map((p) => `${formatQuantity(p.amount)} × ${p.name}`).join(', ')
+
 /** Such as "20,000 / kg". */
 export const formatPrice = (price: string, unit?: Unit, currency?: string) => `${formatMoney(price, currency)}${isDivided(unit) ? ` / ${signs[unit!]}` : ''}`
 

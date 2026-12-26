@@ -74,6 +74,8 @@ export interface ProductSummary {
   /** What the cheapest variant costs without the sale. */
   regularPrice: Decimal | null
   isInStock: boolean
+  /** Nothing is left, but customers can order it before the goods are there. */
+  isPreorder: boolean
   unit: Unit
   /** Only if there is nothing to choose. */
   variantId: string | null
@@ -109,6 +111,10 @@ export interface ProductVariant {
   available: Decimal
   /** There is less than one customer can order. */
   isLimited: boolean
+  /** What is in one bundle. */
+  parts: { name: string; amount: Decimal }[]
+  /** Nothing is left, but customers can order it, and it should come on this day. */
+  expectedOn: string | null
 }
 
 export interface Product {
@@ -141,10 +147,14 @@ export interface CartQuote {
     unitPrice: Decimal
     lineTotal: Decimal
     note: string | null
+    /** Not all of it is there. The rest should come on this day. */
+    expectedOn: string | null
   }[]
   goodsTotal: Decimal
   tax: Decimal
   pricesIncludeTax: boolean
+  /** What the customer can pay in advance instead of everything. 0 if the shop does not offer it. */
+  deposit: Decimal
   deliveryFee: Decimal
   total: Decimal
   freeDeliveryFrom: Decimal | null
@@ -201,4 +211,10 @@ export interface TrackedOrder {
   isLate: boolean
   journey: JourneyStep[]
   pickupAt: { name: string; address: string | null } | null
+  /** What the customer pays in advance. 0 without a deposit. */
+  deposit: Decimal
+  /** What has to be paid before the shop goes on. */
+  dueNow: Decimal
+  /** Some of the goods should come into the shop on this day. */
+  waitsFor: string | null
 }

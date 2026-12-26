@@ -28,19 +28,22 @@ internal sealed class TrackOrderQueryHandler(IReadDb db, IPayments payments, IGa
         var steps = await db.Query<DeliveryStep>().Where(s => s.OrderId == order.Id).ToListAsync(ct);
         var balance = await payments.GetBalanceAsync(order.Id, ct);
         var due = order.Status == OrderStatus.Confirmed ? Math.Max(0, order.Total - balance.Paid) : 0;
-        var account = due > 0 && order.PaymentChoice == PaymentChoice.BankTransfer ? await payout.GetAsync(ct) : null;
+        // With a deposit, the rest is for later.
+        var dueNow = Math.Max(0, due - (order.Total - order.InAdvance));
+        var account = dueNow > 0 && order.PaymentChoice == PaymentChoice.BankTransfer ? await payout.GetAsync(ct) : null;
         var expected = Expectation.Of(order, steps, await dates.GetTodayAsync(ct));
         return new TrackedOrderResponse(order.Number, StageOf(order, shipment, expected.IsReady), order.Delivery!.Value.ToString(), order.PaymentChoice!.Value.ToString(),
             order.Currency, order.Total - order.DeliveryFee, order.DeliveryFee, order.Total, balance.Paid, balance.Refunded, due, order.CreatedAt,
             order.Status == OrderStatus.Confirmed ? order.PayBefore : null, order.ReturnableUntil, order.CancelReason, IsOwn(order, query.Token) && CanCancel(order, balance.Paid),
             contact.Name, Mask.Phone(contact.Phone),
-            account is null ? null : new TransferInstructions(account.BankName, account.AccountNumber, account.Holder, due, Message(order),
-                VietQr.Create(account.BankCode, account.AccountNumber, due, order.Currency, Message(order))),
+            account is null ? null : new TransferInstructions(account.BankName, account.AccountNumber, account.Holder, dueNow, Message(order),
+                VietQr.Create(account.BankCode, account.AccountNumber, dueNow, order.Currency, Message(order))),
             shipment is null ? null : new TrackedShipment(shipment.Carrier, shipment.TrackingCode, shipment.SentAt),
             [.. order.Lines.OrderBy(l => l.Position).Select(l => new TrackedLine(l.ProductName, l.Options, hasGoods ? l.Serial : null, l.Quantity, l.UnitPrice, l.LineTotal, IsOwn(order, query.Token) ? order.NoteOf(l) : null, l.Unit))],
-            due > 0 && order.PaymentChoice == PaymentChoice.Online ? await GetOnlineStateAsync(order.Id, ct) : null,
+            dueNow > 0 && order.PaymentChoice == PaymentChoice.Online ? await GetOnlineStateAsync(order.Id, ct) : null,
             expected.Days, expected.IsLate, Journey.Of(order, shipments, steps, (await payments.GetMoneyAsync(order.Id, ct)).Payments),
-            order.Delivery == DeliveryMethod.Pickup && await inventory.GetPlaceAsync(order.LocationId, ct) is var place ? new PickupPlace(place.Name, place.Address) : null);
+            order.Delivery == DeliveryMethod.Pickup && await inventory.GetPlaceAsync(order.LocationId, ct) is var place ? new PickupPlace(place.Name, place.Address) : null, order.Deposit, dueNow,
+            order.WaitsFor is not null && (await inventory.GetOrdersWithMissingGoodsAsync([order.Id], ct)).Count > 0 ? order.WaitsFor : null);
     }
 
     /// <summary>The order of a customer's link, or of the link that finding it again made.</summary>

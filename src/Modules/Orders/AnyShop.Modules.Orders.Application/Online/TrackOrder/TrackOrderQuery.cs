@@ -12,6 +12,9 @@ public sealed record TrackOrderQuery(string? Token) : IQuery<TrackedOrderRespons
 
 /// <summary>What a customer may see. No costs, no staff, and personal details only in part.</summary>
 /// <param name="AmountDue">What the customer still has to pay.</param>
+/// <param name="Deposit">What the customer pays in advance. 0 if there is no deposit.</param>
+/// <param name="DueNow">What has to be paid before the shop goes on. The rest is due when the goods are there.</param>
+/// <param name="WaitsFor">Some of the goods should come into the shop on this day.</param>
 /// <param name="Arrives">Empty as soon as the goods are there, and while the order waits for money.</param>
 /// <param name="IsLate">The goods should have arrived already.</param>
 /// <param name="Transfer">Where to send the money, while the order waits for it.</param>
@@ -19,7 +22,8 @@ public sealed record TrackedOrderResponse(
     string Number, string Stage, string Delivery, string Payment, string Currency, decimal GoodsTotal, decimal DeliveryFee, decimal Total,
     decimal AmountPaid, decimal AmountRefunded, decimal AmountDue, DateTimeOffset CreatedAt, DateTimeOffset? PayBefore, DateTimeOffset? ReturnableUntil,
     string? CancelReason, bool CanCancel, string ContactName, string ContactPhone, TransferInstructions? Transfer, TrackedShipment? Shipment,
-    IReadOnlyList<TrackedLine> Lines, OnlinePaymentState? Online, ExpectedDays? Arrives, bool IsLate, IReadOnlyList<JourneyStep> Journey, PickupPlace? PickupAt);
+    IReadOnlyList<TrackedLine> Lines, OnlinePaymentState? Online, ExpectedDays? Arrives, bool IsLate, IReadOnlyList<JourneyStep> Journey, PickupPlace? PickupAt,
+    decimal Deposit, decimal DueNow, DateOnly? WaitsFor);
 
 /// <summary>Only while the customer can still pay online.</summary>
 /// <param name="Gateway">Null if the shop turned it off in the meantime.</param>

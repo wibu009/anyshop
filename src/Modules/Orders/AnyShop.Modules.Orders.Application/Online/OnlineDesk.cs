@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using AnyShop.Common.Application.Access;
+using AnyShop.Common.Application.Data;
 using AnyShop.Common.Domain;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Catalog.Contracts;
@@ -13,7 +14,7 @@ namespace AnyShop.Modules.Orders.Application.Online;
 
 /// <summary>The steps that several commands for online orders have in common.</summary>
 internal sealed class OnlineDesk(
-    IOrderRepository orders, IOnlineOrderRepository online, ICatalog catalog, IInventory inventory, IPayments payments, OrderDebt debt, ICurrentAccess access,
+    IOrderRepository orders, IOnlineOrderRepository online, ICatalog catalog, IInventory inventory, IPayments payments, OrderDebt debt, IUnitOfWork unitOfWork, ICurrentAccess access,
     TimeProvider clock)
 {
     /// <summary>Locks an online order that the current account may work on.</summary>
@@ -89,8 +90,15 @@ internal sealed class OnlineDesk(
             return variants.Error;
         }
 
+        if (order.WaitsFor is not null)
+        {
+            // Before the goods move, because the database keeps the lines of a finished sale as they are.
+            order.KnowCosts(id => variants.Value[id] is { HasStock: true } variant ? variant.AverageCost : null);
+            await unitOfWork.SaveChangesAsync(ct);
+        }
+
         var issued = await inventory.IssueReservedAsync(order.Id, order.LocationId,
-            [.. order.Lines.Select(l => new StockLine(variants.Value[l.VariantId], l.Quantity, l.UnitCost, l.UnitId) { GoneSince = goneSince })], ct, actor);
+            Ingredients.GoodsOf(order, variants.Value, goneSince), ct, actor);
         if (issued.IsSuccess)
         {
             await inventory.UseIngredientsAsync(order.Id, order.LocationId, Ingredients.Of(order, variants.Value), ct, actor);
@@ -102,6 +110,9 @@ internal sealed class OnlineDesk(
     /// <summary>What the customer still has to pay.</summary>
     public async Task<decimal> GetDueAsync(Order order, CancellationToken ct) =>
         Math.Max(0, order.Total - (await payments.GetBalanceAsync(order.Id, ct)).Paid);
+
+    /// <summary>What the customer has to pay before the goods leave.</summary>
+    public async Task<decimal> GetDueNowAsync(Order order, CancellationToken ct) => Math.Max(0, await GetDueAsync(order, ct) - (order.Total - order.InAdvance));
 
     private Task<Result<IReadOnlyDictionary<Guid, VariantInfo>>> LockVariantsAsync(Order order, CancellationToken ct) =>
         catalog.LockVariantsAsync(Ingredients.ToLock(order), ct);

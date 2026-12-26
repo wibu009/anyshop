@@ -18,7 +18,7 @@ internal sealed class GetProductsQueryHandler(IReadDb db, ICurrentAccess access,
                 p.Variants.OrderBy(v => v.Position)
                     .Select(v => new VariantResponse(
                         v.Id, v.Sku, v.Price, seesCosts ? v.AverageCost : null, v.OptionValues, v.Barcode, v.IsArchived, null, v.Weight)).ToList(), p.Description, p.IsOnline,
-                p.ImageIds, p.Slug, p.CategoryId) })
+                p.ImageIds, p.Slug, p.CategoryId, p.PreorderMost, p.ExpectedOn) })
             .ToListAsync(ct);
         var sale = await sales.LoadAsync(ct);
         return products.ConvertAll(p => p.Response with

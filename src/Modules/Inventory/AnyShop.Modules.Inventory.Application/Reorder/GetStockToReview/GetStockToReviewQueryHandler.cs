@@ -66,7 +66,7 @@ internal sealed class GetStockToReviewQueryHandler(IReadDb db, ICatalog catalog,
                 var (level, key) = (x.Level, (x.Level.VariantId, x.Level.LocationId));
                 var variant = variants.Value[level.VariantId];
                 return new ProductToReview(level.VariantId, level.LocationId, variant.Label, variant.Sku, x.Name, level.OnHand, level.Reserved,
-                    Math.Max(0, sold.GetValueOrDefault(key)), first.GetValueOrDefault(key).First, first.GetValueOrDefault(key).Last, last.GetValueOrDefault(key),
+                    Math.Max(0, sold.GetValueOrDefault(key)), first.TryGetValue(key, out var came) ? came.First : null, first.GetValueOrDefault(key).Last, last.GetValueOrDefault(key),
                     onItsWay.GetValueOrDefault(key), variant.Unit, expired.GetValueOrDefault(key));
             }),
         ], ids.Count == PageSize ? ids[^1] : null);

@@ -122,7 +122,7 @@ export function NewProductPage() {
       {saved && (
         <div className="success" role="status">
           {t('Created “{name}”{variants}. {link}', { name: saved.name, variants: saved.variants.length > 1 && ' ' + t('with {variants} variants', { variants: saved.variants.length }), link: <a href={`#/products/${saved.id}`}>{t('See it')}</a> })}
-          {type?.trackingMode !== 'None' && <>{' '}{t('or')}{' '}<a href="#/receive">{t('receive stock')}</a></>}
+          {type?.trackingMode !== 'None' && type?.trackingMode !== 'Bundle' && <>{' '}{t('or')}{' '}<a href="#/receive">{t('receive stock')}</a></>}
         </div>
       )}
     </>

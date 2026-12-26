@@ -19,6 +19,9 @@ public static class StockErrors
     public static Error NotEnoughToReserve(string product, decimal available) =>
         Error.Conflict("insufficient_stock", available == 0 ? $"\"{product}\" is sold out." : $"There are only {DecimalText.Format(available)} of \"{product}\" left.");
 
+    public static Error PromisedToOthers(string product) =>
+        Error.Conflict("promised_to_others", $"The \"{product}\" that is there belongs to orders that came earlier. This order gets the next ones.");
+
     public static Error SerialNotInStock(string serial) =>
         Error.Conflict("serial_not_in_stock", $"The piece with serial number {serial} is not in stock at this location.");
 

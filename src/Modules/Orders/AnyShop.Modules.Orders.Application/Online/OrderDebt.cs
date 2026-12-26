@@ -29,7 +29,7 @@ internal sealed class OrderDebt(IReadDb db, IPayments payments, DeliveryDates da
         if (waitedForMoney && order is { IsExpected: true, Delivery: { } delivery })
         {
             // Nobody prepares goods before the money is there, so the days begin now. A later day that the shop promised stays.
-            var days = await dates.ForOrderAsync(delivery, ct);
+            var days = await dates.ForOrderAsync(delivery, ct, order.WaitsFor);
             if (order.ArriveUntil is null || days.Until > order.ArriveUntil)
             {
                 order.Expect(days.From, days.Until);

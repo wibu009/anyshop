@@ -13,8 +13,11 @@ public sealed record VariantInfo(
     Guid Id, string ProductName, string Sku, decimal Price, decimal AverageCost, string Options, decimal TaxRate, bool HasSerials,
     bool IsArchived, bool IsOnline)
 {
-    /// <summary>False for what is made when somebody orders it. Then it never moves in the stock and is never sold out.</summary>
+    /// <summary>False for what is made when somebody orders it, and for a bundle. Then it never moves in the stock and is never sold out.</summary>
     public bool HasStock { get; init; } = true;
+
+    /// <summary>Selling it takes its parts out of the stock, and those are the <see cref="Recipe"/> (rule 2.17).</summary>
+    public bool IsBundle { get; init; }
 
     /// <summary>Its stock is kept by batch and expiry date (rule 2.16).</summary>
     public bool HasBatches { get; init; }
@@ -35,7 +38,7 @@ public sealed record VariantInfo(
 
 
     /// <summary>It is made for the customer, who can say how.</summary>
-    public bool TakesNote => !HasStock || Extras.Count > 0;
+    public bool TakesNote => (!HasStock && !IsBundle) || Extras.Count > 0;
 
     /// <summary>What the quantities, the price and the cost are about.</summary>
     public UnitOfMeasure Unit { get; init; }
@@ -44,6 +47,12 @@ public sealed record VariantInfo(
     /// <returns>What is wrong with half a piece, or null.</returns>
     public Error? CheckQuantity(decimal? quantity) => Unit != UnitOfMeasure.Piece || quantity is null || Quantity.IsWhole(quantity.Value) ? null
         : Error.InvalidField("lines", $"\"{Label}\" is counted by pieces, so its quantity is a whole number, without dots or commas.");
+
+    /// <summary>How many can be ordered before the goods are there (rule 5.26). 0 for none.</summary>
+    public decimal PreorderMost { get; init; }
+
+    /// <summary>When those should come.</summary>
+    public DateOnly? ExpectedOn { get; init; }
 
     public Guid ProductId { get; init; }
 

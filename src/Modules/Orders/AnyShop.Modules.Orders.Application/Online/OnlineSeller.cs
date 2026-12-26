@@ -157,9 +157,16 @@ internal sealed class OnlineSeller(IInventory inventory, ShopRules rules, ISetti
         .. await settings.GetAsync(WebShop.Pickup, ct) ? [DeliveryMethod.Pickup] : Array.Empty<DeliveryMethod>(),
     ];
 
+    /// <summary>What a customer can pay in advance instead of everything (rule 5.25).</summary>
+    /// <returns>0 if the shop does not offer it.</returns>
+    public async Task<decimal> GetDepositAsync(decimal total, CancellationToken ct) =>
+        await settings.GetAsync(WebShop.Deposit, ct) is > 0 and var percent && currency.Round(total * percent / 100) is > 0 and var part && part < total ? part : 0;
+
     /// <returns>Null if the customer pays when the goods arrive.</returns>
-    public async Task<TimeSpan?> GetTimeToPayAsync(PaymentChoice payment, StaffSale? staff, CancellationToken ct) => payment switch
+    public async Task<TimeSpan?> GetTimeToPayAsync(PaymentChoice payment, bool hasDeposit, StaffSale? staff, CancellationToken ct) => payment switch
     {
+        // The customer brings the deposit to the counter.
+        PaymentChoice.OnReceipt when hasDeposit => TimeSpan.FromHours((double)await settings.GetAsync(WebShop.HoursToPay, ct)),
         // Whoever gets a link in a message does not read it at once. The short time is for somebody at the checkout.
         PaymentChoice.Online when staff is not null => TimeSpan.FromHours((double)await settings.GetAsync(WebShop.HoursToPay, ct)),
         PaymentChoice.BankTransfer => TimeSpan.FromHours((double)await settings.GetAsync(WebShop.HoursToPay, ct)),

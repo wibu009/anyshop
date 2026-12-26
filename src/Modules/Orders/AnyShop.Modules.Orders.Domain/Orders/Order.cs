@@ -53,6 +53,18 @@ public sealed class Order
     public PaymentChoice? PaymentChoice { get; private set; }
     public decimal DeliveryFee { get; private set; }
 
+    /// <summary>What the customer pays in advance. The rest is due when the goods are handed over (rule 5.25). 0 without a deposit.</summary>
+    public decimal Deposit { get; private set; }
+
+    /// <summary>That much money is there. It follows from the payments.</summary>
+    public bool IsDepositPaid { get; private set; }
+
+    /// <summary>The order waits for goods that should come on this day (rule 5.26).</summary>
+    public DateOnly? WaitsFor { get; private set; }
+
+    /// <summary>What has to be paid before the goods leave.</summary>
+    public decimal InAdvance => Deposit > 0 ? Deposit : PaymentChoice is null or Domain.Online.PaymentChoice.OnReceipt ? 0 : Total;
+
     /// <summary>Without the money, the order expires at this moment (rule 5.4). Empty once money arrived.</summary>
     public DateTimeOffset? PayBefore { get; private set; }
 
@@ -165,7 +177,7 @@ public sealed class Order
         {
             Id = id, Number = number, Channel = OrderChannel.Online, LocationId = locationId, Status = OrderStatus.Confirmed,
             PaymentStatus = PaymentStatus.Unpaid, FulfillmentStatus = FulfillmentStatus.Unfulfilled, Currency = currency.Code,
-            PricesIncludeTax = terms.PricesIncludeTax, Delivery = terms.Delivery, PaymentChoice = terms.Payment, DeliveryFee = terms.DeliveryFee,
+            PricesIncludeTax = terms.PricesIncludeTax, Delivery = terms.Delivery, PaymentChoice = terms.Payment, DeliveryFee = terms.DeliveryFee, Deposit = terms.Deposit,
             PayBefore = terms.PayBefore, ConfirmBefore = terms.ConfirmBefore, ReturnDays = terms.ReturnDays, ArriveFrom = terms.ArriveFrom, ArriveUntil = terms.ArriveUntil, CarrierId = terms.CarrierId, TrackingHash = terms.TrackingHash,
             Source = terms.Source, TellsCustomer = terms.TellsCustomer, SealedToken = terms.SealedToken, DiscountReason = terms.DiscountReason, CreatedAt = now, Actor = actor, Fingerprint = fingerprint,
         };
@@ -240,7 +252,7 @@ public sealed class Order
             return OnlineOrderErrors.Closed;
         }
 
-        if (PaymentChoice != Domain.Online.PaymentChoice.OnReceipt && due > 0)
+        if (due > Total - InAdvance)
         {
             return OnlineOrderErrors.NotPaid;
         }
@@ -292,13 +304,29 @@ public sealed class Order
     /// <summary>The customer chose to pay in advance, and not all of the money is there. Until then, nobody prepares the goods.</summary>
     public bool IsWaitingForMoney =>
         Status == OrderStatus.Confirmed && FulfillmentStatus == FulfillmentStatus.Unfulfilled && Total > 0
-        && PaymentChoice is not (null or Domain.Online.PaymentChoice.OnReceipt) && PaymentStatus is PaymentStatus.Unpaid or PaymentStatus.PartiallyPaid;
+        && (Deposit > 0 ? !IsDepositPaid : PaymentChoice is not (null or Domain.Online.PaymentChoice.OnReceipt) && PaymentStatus is PaymentStatus.Unpaid or PaymentStatus.PartiallyPaid);
 
     /// <summary>The customer waits for the goods, and nothing else holds them up.</summary>
     public bool IsExpected => Status == OrderStatus.Confirmed && !IsWaitingForMoney && (FulfillmentStatus == FulfillmentStatus.Unfulfilled || IsOnTheWay);
 
     /// <summary>What the customer can expect now.</summary>
     public void Expect(DateOnly from, DateOnly until) => (ArriveFrom, ArriveUntil) = (from, until);
+
+    /// <summary>The goods are not in the shop yet, and nobody can say it more exactly than this day.</summary>
+    public void WaitFor(DateOnly day) => WaitsFor = day;
+
+    /// <summary>The goods came, and they leave now. For everything that the customer had to wait for, the sale is today, and so is its cost.</summary>
+    /// <param name="costOf">What one piece of a variant costs now, or null for what never is in the stock.</param>
+    public void KnowCosts(Func<Guid, decimal?> costOf)
+    {
+        foreach (var line in _lines)
+        {
+            if (WaitsFor is not null && line.UnitId is null && costOf(line.VariantId) is { } cost)
+            {
+                line.KnowCost(cost);
+            }
+        }
+    }
 
     /// <summary>Adds a second link, for someone who knows the number and the phone number. The first link stays valid.</summary>
     public void AllowFinding(string hash) => FoundTrackingHash = hash;
@@ -386,14 +414,15 @@ public sealed class Order
     /// <remarks>An order that is paid and handed over is completed, and stays so (rule 5.2).</remarks>
     public void UpdatePaymentStatus(decimal paid, decimal refunded)
     {
-        var wasPaid = PaymentStatus == PaymentStatus.Paid;
+        var (wasPaid, wasDepositPaid) = (PaymentStatus == PaymentStatus.Paid, IsDepositPaid);
         PaymentStatus =
             refunded > 0 ? (refunded >= paid ? PaymentStatus.Refunded : PaymentStatus.PartiallyRefunded)
             : paid >= Total ? PaymentStatus.Paid
             : paid > 0 ? PaymentStatus.PartiallyPaid
             : PaymentStatus.Unpaid;
         // Whoever pays when the goods arrive is standing next to them, and money for a cancelled order goes back.
-        if (PaymentStatus == PaymentStatus.Paid && !wasPaid && Total > 0 && Status == OrderStatus.Confirmed && FulfillmentStatus == FulfillmentStatus.Unfulfilled)
+        IsDepositPaid = Deposit > 0 && paid - refunded >= Deposit;
+        if (((PaymentStatus == PaymentStatus.Paid && !wasPaid) || (IsDepositPaid && !wasDepositPaid)) && Total > 0 && Status == OrderStatus.Confirmed && FulfillmentStatus == FulfillmentStatus.Unfulfilled)
         {
             Tell(OrderNews.Paid);
         }

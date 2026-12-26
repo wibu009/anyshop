@@ -12,10 +12,12 @@ internal sealed class Reservations(IStockRepository stock, Batches batches, Time
     /// Refused if there is not enough left (rule 3.4). Pieces that were chosen before the variants were locked are
     /// checked again here.
     /// </summary>
-    public async Task<Result> ReserveAsync(Guid orderId, Guid locationId, IReadOnlyCollection<StockLine> lines, CancellationToken ct)
+    /// <returns>The variants that the order waits for, because the goods are not there yet.</returns>
+    public async Task<Result<IReadOnlyCollection<Guid>>> ReserveAsync(Guid orderId, Guid locationId, IReadOnlyCollection<StockLine> lines, CancellationToken ct)
     {
-        var levels = await stock.GetLevelsAsync([.. lines.Select(l => l.Variant.Id).Distinct()], ct);
+        var levels = (await stock.GetLevelsAsync([.. lines.Select(l => l.Variant.Id).Distinct()], ct)).ToList();
         var units = await GetUnitsAsync(lines.Select(l => l.UnitId), ct);
+        var awaited = new HashSet<Guid>();
         var shelf = await batches.OpenAsync(lines, ct, locationId);
         foreach (var line in lines.Where(l => l.Variant.HasStock))
         {
@@ -26,15 +28,27 @@ internal sealed class Reservations(IStockRepository stock, Batches batches, Time
 
             var level = levels.SingleOrDefault(l => l.VariantId == line.Variant.Id && l.LocationId == locationId);
             var expired = line.Variant.HasBatches ? shelf.ExpiredAt(line.Variant.Id, locationId) : 0;
-            if (level?.TryReserve(line.Quantity, expired) != true)
+            if (level is null && line.Beyond > 0)
             {
-                return StockErrors.NotEnoughToReserve(line.Variant.Label, Math.Max(0, (level?.Available ?? 0) - expired));
+                // The first ones ever are still on their way.
+                stock.Add(level = StockLevel.Empty(line.Variant.Id, locationId));
+                levels.Add(level);
+            }
+
+            if (level?.TryReserve(line.Quantity, expired, line.Beyond) != true)
+            {
+                return StockErrors.NotEnoughToReserve(line.Variant.Label, Math.Max(0, (level?.Available ?? 0) - expired + line.Beyond));
+            }
+
+            if (level.Available - expired < 0)
+            {
+                awaited.Add(line.Variant.Id);
             }
 
             stock.Add(StockReservation.Create(orderId, line.Variant.Id, locationId, line.UnitId, line.Quantity, clock.GetUtcNow()));
         }
 
-        return Result.Success;
+        return Result.From<IReadOnlyCollection<Guid>>(awaited);
     }
 
     /// <summary>Makes the goods of an order available again. Safe to repeat.</summary>

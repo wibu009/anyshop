@@ -1,3 +1,4 @@
+using AnyShop.Modules.Catalog.Application.Products;
 using System.Net;
 using System.Text.Json;
 using AnyShop.Common.Application.Access;
@@ -253,6 +254,28 @@ public sealed class TableCodeTests : IAsyncLifetime
 
         Assert.Equal(0, await _shop.CountAsync("guest_requests"));
         Assert.Single(await TabsAsync());
+    }
+
+    /// <summary>What is in a box can be something that guests cannot buy alone (rule 2.17).</summary>
+    [Fact]
+    public async Task Guests_get_a_box_with_what_is_in_it_now()
+    {
+        var (cup, spoon) = (await _shop.AddBookAsync(stock: 5), await _shop.AddBookAsync(stock: 5));
+        var type = await _shop.AddTypeAsync("gift", new { name = "Gift box", trackingMode = "Bundle", attributes = Array.Empty<object>() });
+        var box = (await _shop.PostAsync("/api/products", new { productTypeId = type.Id, name = "Box", sku = "BOX", price = 90_000 })).Read<ProductResponse>().Variants.Single().Id;
+        Task<Reply> FillAsync(Guid part) => _shop.Owner.SendAsync(HttpMethod.Put, "/api/recipes", new { variantId = box, items = new[] { new { ingredientId = part, amount = 1 } } });
+        Assert.True((await FillAsync(cup)).Status < HttpStatusCode.BadRequest);
+        await _shop.Database.ExecuteAsync($"UPDATE products SET is_online = false WHERE id = (SELECT product_id FROM variants WHERE id = '{cup}'); UPDATE products SET is_online = true WHERE name = 'Box'");
+        var id = Guid.NewGuid();
+        var sent = await SendAsync(id, 90_000, new { variantId = box, quantity = 1 });
+        Assert.True(sent.Status == HttpStatusCode.NoContent, sent.Body);
+        Assert.Equal(HttpStatusCode.NoContent, (await AcceptAsync(id)).Status);
+        Assert.True((await FillAsync(spoon)).Status < HttpStatusCode.BadRequest);
+        var tab = Assert.Single(await TabsAsync());
+        var paid = await _shop.PostAsync("/api/counter-sales", new { id = Guid.NewGuid(), tabId = tab.Id, locationId = _shop.LocationId, expectedTotal = 90_000, lines = tab.Lines.Select(l => new { variantId = l.VariantId, quantity = l.Open, tabLineId = l.Id }) });
+        Assert.True(paid.Status == HttpStatusCode.Created, paid.Body);
+        Assert.Equal((4m, 5m), (await _shop.OnHandAsync(cup), await _shop.OnHandAsync(spoon)));
+        await _shop.CheckBooksAsync();
     }
 
     private string Api(string rest) => $"/api/tables/{_code.Path[7..]}{rest}";

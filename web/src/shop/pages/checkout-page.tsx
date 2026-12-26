@@ -1,3 +1,4 @@
+import { formatDate, formatMoney } from '../../shared/lib/format'
 import { formatQuantity } from '../../shared/lib/units'
 import { useCallback, useEffect, useState } from 'react'
 import { Totals } from './cart-page'
@@ -45,6 +46,7 @@ export function CheckoutPage() {
   const [delivery, setDelivery] = useState<'Delivery' | 'Pickup'>('Delivery')
   const [payment, setPayment] = useState<PaymentChoice>('OnReceipt')
   const [contact, setContact] = useState(() => ({ ...noContact, ...readStored<typeof noContact>(session, contactKey) }))
+  const [paysPart, setPaysPart] = useState(false)
   const [confirmed, setConfirmed] = useState<string[]>([])
   const [pending, setPending] = useState(pendingOrder)
   const code = useCode()
@@ -120,6 +122,11 @@ export function CheckoutPage() {
 
   const set = (field: keyof typeof contact) => (e: { target: { value: string } }) => setContact((all) => ({ ...all, [field]: e.target.value }))
   const toConfirm = quote?.rules.filter((rule) => rule.do === 'Confirm') ?? []
+  // The last day on which the goods should come. The server refuses the order if it is a later one by now.
+  const waitsFor = quote?.lines.map((line) => line.expectedOn).filter((day) => day !== null).sort().at(-1)
+  const isEarly = waitsFor !== undefined
+  // Whoever pays on receipt pays nothing in advance.
+  const deposit = quote && quote.deposit !== '0' && payment !== 'OnReceipt' && paysPart ? quote.deposit : undefined
   const canOrder = quote && isCurrent && !quote.needsPlace && toConfirm.every((rule) => confirmed.includes(rule.key + rule.text)) && quote.problems.length === 0 && !quote.codeProblem && quote.deliveryMethods.length > 0 && quote.paymentChoices.length > 0
   return (
     <div className="inner checkout-page">
@@ -137,6 +144,8 @@ export function CheckoutPage() {
             payment,
             contact: Object.fromEntries(Object.entries(contact).filter(([key, value]) => value.trim() && (!['address', 'ward', 'province'].includes(key) || (delivery === 'Delivery' && (key === 'address' || quote.asksForPlace))))),
             expectedTotal: quote.total,
+            ...(deposit && { deposit }),
+            ...(waitsFor && { waitsFor }),
             ...(code && { code }),
             ...(toConfirm.length > 0 && { confirmedRules: toConfirm.map(({ key, text }) => ({ key, text })) }),
           }
@@ -178,6 +187,17 @@ export function CheckoutPage() {
             {quote?.paymentChoices.map((choice) => (
               <Choice key={choice} name="payment" value={choice} checked={payment === choice} onChange={() => setPayment(choice)} label={payNames[choice][delivery][0]} hint={choice === 'Online' && quote.gatewayName ? t('{part} The payment runs through {gatewayName}.', { part: payNames[choice][delivery][1], gatewayName: quote.gatewayName }) : payNames[choice][delivery][1]} />
             ))}
+            {quote && quote.deposit !== '0' && payment !== 'OnReceipt' && (
+              <label className="confirm-rule">
+                <input type="checkbox" checked={paysPart} onChange={(e) => setPaysPart(e.target.checked)} />
+                <span>
+                  {delivery === 'Pickup'
+                    ? t('Pay only {deposit} now, and the rest when you collect the goods', { deposit: formatMoney(quote.deposit, quote.currency) })
+                    : t('Pay only {deposit} now, and the rest when you get the goods', { deposit: formatMoney(quote.deposit, quote.currency) })}
+                </span>
+              </label>
+            )}
+            {isEarly && !quote?.paymentChoices.includes('OnReceipt') && <p className="muted">{t('Some of the goods are not there yet, so you pay for them in advance.')}</p>}
             {quote?.paymentChoices.length === 0 && <p className="notice">{t('The shop cannot take orders at the moment. Please contact it.')}</p>}
           </fieldset>
         </div>
@@ -188,6 +208,7 @@ export function CheckoutPage() {
                 {formatQuantity(line.quantity, line.unit)} × {line.productName}
                 {line.options && <span className="muted"> ({line.options})</span>}
                 {line.note && <span className="muted"> “{line.note}”</span>}
+                {line.expectedOn && <span className="muted"> {t('should come on {day}', { day: formatDate(line.expectedOn) })}</span>}
               </li>
             ))}
           </ul>

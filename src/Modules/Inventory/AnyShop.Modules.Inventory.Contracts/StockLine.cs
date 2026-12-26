@@ -16,6 +16,9 @@ public sealed record StockLine(VariantInfo Variant, decimal Quantity, decimal Un
     /// </summary>
     public DateTimeOffset? GoneSince { get; init; }
 
+    /// <summary>How many orders can hold in all before the goods are there (rule 5.26).</summary>
+    public decimal Beyond { get; init; }
+
     /// <summary>The batch that somebody took them from. Without it, what expires first leaves first.</summary>
     public Guid? BatchId { get; init; }
 }

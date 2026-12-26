@@ -1,4 +1,4 @@
-import { formatPrice, formatQuantity } from '../../shared/lib/units'
+import { describeParts, formatPrice, formatQuantity } from '../../shared/lib/units'
 import type { Order, OrderLine, Payment } from './types'
 import { methods } from '../payments/methods'
 import { formatMoney, formatNumber, formatTime, shopName } from '../../shared/lib/format'
@@ -17,7 +17,8 @@ export type ReceiptOrder = Pick<Order, 'number' | 'currency' | 'total' | 'create
   due?: Order['due']
   table?: Order['table']
   points?: Order['points']
-  lines: Pick<OrderLine, 'id' | 'productName' | 'options' | 'serial' | 'quantity' | 'unit' | 'unitPrice' | 'discount' | 'orderDiscount' | 'lineTotal' | 'note'>[]
+  /** Sales that a till saved before there were bundles have no parts. */
+  lines: (Pick<OrderLine, 'id' | 'productName' | 'options' | 'serial' | 'quantity' | 'unit' | 'unitPrice' | 'discount' | 'orderDiscount' | 'lineTotal' | 'note'> & { parts?: OrderLine['parts'] })[]
   payments: Pick<Payment, 'id' | 'method' | 'amount' | 'cashReceived' | 'change'>[]
 }
 
@@ -47,6 +48,7 @@ export function Receipt({ order, texts }: { order: ReceiptOrder; texts: ReceiptT
               <td>
                 {line.productName}
                 {line.options && <div>{line.options}</div>}
+                {line.parts && line.parts.length > 0 && <div>{describeParts(line.parts)}</div>}
                 {line.note && <div>{line.note}</div>}
                 {line.serial && <div>S/N {line.serial}</div>}
                 <div>

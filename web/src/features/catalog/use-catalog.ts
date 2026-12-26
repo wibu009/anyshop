@@ -14,6 +14,8 @@ export interface CatalogItem extends Variant {
   hasBatches: boolean
   /** False for what is made when somebody orders it. */
   hasStock: boolean
+  /** Selling it takes its parts out of the stock. */
+  isBundle: boolean
   /** What a customer can choose for one piece. */
   extras: ExtraGroup[]
   /** Only used to make other things. Nobody sells it. */
@@ -38,7 +40,8 @@ export function useCatalog() {
             hasSerials: typeOf(types.data!, product)?.trackingMode === 'Serial',
             unit: typeOf(types.data!, product)?.unit ?? 'Piece',
             hasBatches: typeOf(types.data!, product)?.trackingMode === 'Batch',
-            hasStock: typeOf(types.data!, product)?.trackingMode !== 'None',
+            hasStock: !['None', 'Bundle'].includes(typeOf(types.data!, product)?.trackingMode ?? ''),
+            isBundle: typeOf(types.data!, product)?.trackingMode === 'Bundle',
             extras: typeOf(types.data!, product)?.extras ?? [],
             isIngredient: typeOf(types.data!, product)?.isIngredient ?? false,
           })),

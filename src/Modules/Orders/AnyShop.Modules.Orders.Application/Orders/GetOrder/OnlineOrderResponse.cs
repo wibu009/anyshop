@@ -8,12 +8,15 @@ namespace AnyShop.Modules.Orders.Application.Orders.GetOrder;
 /// <summary>The part of an order that a counter sale does not have.</summary>
 /// <param name="Source">Where it came from. Everything but "Web" was written down by the staff.</param>
 /// <param name="IsLate">The goods should be with the customer already.</param>
+/// <param name="WaitsFor">Some of the goods should come into the shop on this day.</param>
+/// <param name="MissesGoods">They are not there yet, or belong to orders that came earlier.</param>
+/// <param name="DueNow">The part of it that comes before the goods, such as a deposit.</param>
 /// <param name="Due">What the customer still has to pay.</param>
 public sealed record OnlineOrderResponse(
     string Delivery, string Payment, decimal DeliveryFee, DateTimeOffset? PayBefore, DateTimeOffset? ConfirmBefore, bool IsOnTheWay, decimal Due,
     DateTimeOffset? CancelledAt, string? CancelReason, ContactResponse Contact, IReadOnlyList<ShipmentResponse> Shipments,
     IReadOnlyList<GatewayPaymentInfo> GatewayPayments, IReadOnlyList<GatewayRefundResponse> GatewayRefunds,
-    ExpectedDays? Arrives, bool IsLate, IReadOnlyList<JourneyStep> Journey, IReadOnlyList<BookingResponse> Bookings, bool IsBooked, string Source, IReadOnlyList<MessageResponse> Messages);
+    ExpectedDays? Arrives, bool IsLate, IReadOnlyList<JourneyStep> Journey, IReadOnlyList<BookingResponse> Bookings, bool IsBooked, string Source, IReadOnlyList<MessageResponse> Messages, decimal Deposit, bool IsDepositPaid, DateOnly? WaitsFor, bool MissesGoods, decimal DueNow);
 
 /// <summary>What the shop told the customer by email.</summary>
 public sealed record MessageResponse(Guid Id, string News, string Status, string? Problem, DateTimeOffset CreatedAt, DateTimeOffset? ClosedAt);

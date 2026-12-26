@@ -22,6 +22,12 @@ internal static class WebShopErrors
 
     public static readonly Error PaymentNotOffered = Error.InvalidField("payment", "The shop does not offer this at the moment. Choose again.");
 
+    public static readonly Error NeedsDeposit = Error.InvalidField("payment", "Some of the goods are not there yet, so the shop needs a deposit. Choose a way to pay in advance.");
+
+    public static readonly Error GoodsNotThere = Error.Conflict("goods_not_there", "Some of the goods are not there any more, and come later. Look at the days, and order again if that is fine.");
+
+    public static readonly Error DepositChanged = Error.Conflict("deposit_changed", "The deposit has changed. Look at it, and order again.");
+
     public static readonly Error TooManyGuesses = Error.Conflict("too_many_guesses",
         "Somebody looked for orders of this phone number too often. Use the link from the end of your order, or try again in an hour.");
 

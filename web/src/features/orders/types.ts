@@ -82,6 +82,8 @@ export interface OrderLine {
   serial: string | null
   quantity: Decimal
   unit?: Unit
+  /** What is in one bundle. */
+  parts: { name: string; amount: Decimal }[]
   unitPrice: Decimal
   discount: Decimal
   orderDiscount: Decimal

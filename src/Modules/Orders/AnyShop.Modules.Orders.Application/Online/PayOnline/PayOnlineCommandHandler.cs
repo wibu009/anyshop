@@ -30,7 +30,7 @@ internal sealed class PayOnlineCommandHandler(
         {
             var order = (await orders.LockAsync(orderId, ct))!;
             number = order.Number;
-            var (now, due) = (clock.GetUtcNow(), await desk.GetDueAsync(order, ct));
+            var (now, due) = (clock.GetUtcNow(), await desk.GetDueNowAsync(order, ct));
             if (order.Status != OrderStatus.Confirmed || order.PaymentChoice != PaymentChoice.Online || due == 0)
             {
                 return order.Status == OrderStatus.Cancelled ? WebShopErrors.PayingTimeOver : WebShopErrors.NothingToPay;

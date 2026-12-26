@@ -1,3 +1,4 @@
+using AnyShop.Modules.Orders.Application.Online.PayBack;
 using AnyShop.Common.Application.Idempotency;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Presentation.Endpoints;
@@ -19,6 +20,7 @@ using AnyShop.Modules.Orders.Application.Online.RequestRefund;
 using AnyShop.Modules.Orders.Application.Online.SendOrder;
 using AnyShop.Modules.Orders.Application.Online.QuoteCart;
 using AnyShop.Modules.Orders.Application.Online.SettleDeliveryCash;
+using AnyShop.Modules.Orders.Application.Online.TakeMoney;
 using AnyShop.Modules.Orders.Application.Online.TakeOrder;
 using AnyShop.Modules.Orders.Application.Orders.GetOrder;
 using AnyShop.Modules.Orders.Application.Returns;
@@ -44,6 +46,10 @@ internal sealed class OnlineOrderEndpoints : IEndpoint
             answer.AfterAsync(new CancelOrderCommand(id, body.Reason), ct));
         api.MapPost("/online-orders/{id:guid}/hand-over", (Guid id, HandOverBody body, Answer<HandOverOrderCommand> answer, CancellationToken ct) =>
             answer.AfterAsync(new HandOverOrderCommand(id, body.ExpectedAmount, body.CashShiftId, body.CashReceived, body.Transfer, body.GiftCards), ct));
+        api.MapPost("/online-orders/{id:guid}/money", (Guid id, MoneyBody body, Answer<TakeMoneyCommand> answer, CancellationToken ct) =>
+            answer.AfterAsync(new TakeMoneyCommand(id, body.Amount, body.ExpectedDue, body.CashShiftId, body.CashReceived, body.Transfer, body.GiftCards), ct));
+        api.MapPost("/online-orders/{id:guid}/pay-back", (Guid id, PayBackBody body, Answer<PayBackCommand> answer, CancellationToken ct) =>
+            answer.AfterAsync(new PayBackCommand(id, body.Amount, body.ExpectedOwed, body.CashShiftId, body.OnlyGiftCards), ct));
         api.MapPost("/online-orders/{id:guid}/remove-contact", (Guid id, Answer<RemoveContactCommand> answer, CancellationToken ct) =>
             answer.AfterAsync(new RemoveContactCommand(id), ct));
         api.MapPost("/online-orders/{id:guid}/keep", (Guid id, Answer<KeepOrderCommand> answer, CancellationToken ct) =>
@@ -76,6 +82,10 @@ internal sealed class OnlineOrderEndpoints : IEndpoint
     private sealed record DecideBody(bool IsPaidBack);
 
     private sealed record ReasonBody(string? Reason);
+
+    private sealed record MoneyBody(decimal? Amount, decimal? ExpectedDue, Guid? CashShiftId, decimal? CashReceived, TransferPart? Transfer = null, List<CardPart>? GiftCards = null);
+
+    private sealed record PayBackBody(decimal? Amount, decimal? ExpectedOwed, Guid? CashShiftId = null, bool OnlyGiftCards = false);
 
     private sealed record HandOverBody(decimal? ExpectedAmount, Guid? CashShiftId, decimal? CashReceived, TransferPart? Transfer = null, List<CardPart>? GiftCards = null);
 

@@ -14,4 +14,7 @@ public enum TrackingMode
 
     /// <summary>Made when somebody orders it, such as a coffee, or a service. There is no stock, so it is never sold out (rule 2.13).</summary>
     None,
+
+    /// <summary>Several products for one price, such as a gift box. It has no stock of its own: selling it takes its parts (rule 2.17).</summary>
+    Bundle,
 }

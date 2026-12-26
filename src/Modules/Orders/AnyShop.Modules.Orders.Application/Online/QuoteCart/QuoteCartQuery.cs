@@ -20,15 +20,17 @@ public sealed record QuoteCartQuery(List<CartLine>? Lines, DeliveryMethod? Deliv
 /// <param name="IsDeliveryFree">Free wherever it goes, so nobody has to ask.</param>
 /// <param name="CodeProblem">Why the code of the customer does nothing.</param>
 /// <param name="Carrier">Who said the fee and the day.</param>
+/// <param name="Deposit">What the customer can pay in advance instead of everything. 0 if the shop does not offer it.</param>
 /// <param name="FreeDeliveryFrom">Empty if the shop does not offer that.</param>
 public sealed record CartResponse(
     string Currency, IReadOnlyList<CartLineResponse> Lines, decimal GoodsTotal, decimal Tax, bool PricesIncludeTax, decimal DeliveryFee, decimal Total,
     decimal? FreeDeliveryFrom, IReadOnlyList<DeliveryMethod> DeliveryMethods, IReadOnlyList<PaymentChoice> PaymentChoices, decimal HoursToPay,
     IReadOnlyList<string> Problems, string? GatewayName, IReadOnlyList<RuleResponse> Rules, ExpectedDays Arrives, PickupPlace? PickupAt, bool AsksForPlace,
-    bool NeedsPlace, string? Carrier, bool IsDeliveryFree, string? CodeProblem = null);
+    bool NeedsPlace, string? Carrier, bool IsDeliveryFree, string? CodeProblem = null, decimal Deposit = 0);
 
 public sealed record PickupPlace(string Name, string? Address);
 
+/// <param name="ExpectedOn">Not all of it is there. The rest should come on this day.</param>
 /// <param name="Available">How many the customer can order at most.</param>
 public sealed record CartLineResponse(
-    Guid VariantId, string ProductName, string Options, decimal Quantity, decimal Available, decimal UnitPrice, decimal LineTotal, string? Note = null, UnitOfMeasure Unit = UnitOfMeasure.Piece);
+    Guid VariantId, string ProductName, string Options, decimal Quantity, decimal Available, decimal UnitPrice, decimal LineTotal, string? Note = null, UnitOfMeasure Unit = UnitOfMeasure.Piece, DateOnly? ExpectedOn = null);

@@ -182,7 +182,7 @@ export function CartPicker({ cart, onChange, onScanning, catalog, levels, locati
 }
 
 /** What is made for a customer can be made the way they like it. */
-export const takesNote = (item: SellItem) => item.extras.length > 0 || !item.hasStock
+export const takesNote = (item: SellItem) => item.extras.length > 0 || (!item.hasStock && !item.isBundle)
 
 const step = (quantity: string, by: number) => String(Math.max(1, Number(quantity) + by))
 

@@ -32,7 +32,7 @@ public sealed record ReturnEnd(DateTimeOffset SoldBefore, DateTimeOffset Until);
 
 public sealed record PriceListItem(
     Guid Id, string ProductName, string Options, string Sku, string? Barcode, decimal Price, decimal TaxRate, bool HasSerials, bool IsArchived, Guid ProductId, string Kind,
-    IReadOnlyList<ExtraGroupInfo> Extras, bool HasStock, UnitOfMeasure Unit);
+    IReadOnlyList<ExtraGroupInfo> Extras, bool HasStock, UnitOfMeasure Unit, bool IsBundle);
 
 /// <param name="Price">Only if the piece has a price of its own.</param>
 public sealed record PriceListPiece(Guid VariantId, string Serial, decimal? Price);

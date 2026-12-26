@@ -159,7 +159,7 @@ export function ProductPage({ id }: { id: string }) {
       {can(user, 'ManageProducts') && (
         <>
           {type.isIngredient ? <p className="muted">{t('This is an ingredient, so nobody sells it.')}</p> : <h2>{t('In the web shop')}</h2>}
-          <ShopWindowForm key={product.id} product={product} isIngredient={type.isIngredient} onSaved={catalog.reload} />
+          <ShopWindowForm key={product.id} product={product} isIngredient={type.isIngredient} canWait={!type.isIngredient && ['Quantity', 'Batch'].includes(type.trackingMode)} onSaved={catalog.reload} />
         </>
       )}
 
@@ -202,7 +202,7 @@ export function ProductPage({ id }: { id: string }) {
         </form>
       )}
 
-      {type.trackingMode === 'None' && can(user, 'ManageProducts') && <Recipes type={type} items={items} all={catalog.items} />}
+      {(type.trackingMode === 'None' || type.trackingMode === 'Bundle') && can(user, 'ManageProducts') && <Recipes type={type} items={items} all={catalog.items} />}
       {type.trackingMode === 'Serial' && can(user, 'ManageProducts') && items.map((item) => <PieceList key={item.id} item={item} />)}
     </>
   )
