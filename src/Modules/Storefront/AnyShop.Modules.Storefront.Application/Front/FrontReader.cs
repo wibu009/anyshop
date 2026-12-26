@@ -1,4 +1,3 @@
-using AnyShop.Modules.Identity.Contracts;
 using System.Collections.ObjectModel;
 using System.Text.Json.Nodes;
 using AnyShop.Common.Application.Data;
@@ -12,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 namespace AnyShop.Modules.Storefront.Application.Front;
 
 /// <summary>Turns the theme and the pages of a configuration into what the web shop shows.</summary>
-internal sealed class FrontReader(ISettings settings, IReadDb db, Currency currency, TimeProvider clock, IMail mail)
+internal sealed class FrontReader(ISettings settings, IReadDb db, Currency currency, TimeProvider clock)
 {
     /// <param name="shown">The event that lies over the normal look, if there is one.</param>
     public async Task<FrontResponse> ReadAsync(
@@ -32,7 +31,7 @@ internal sealed class FrontReader(ISettings settings, IReadDb db, Currency curre
             await settings.GetAsync(ShopFormat.CurrencyDisplay, ct), isOpen, theme, logoText, links,
             shown is null ? null : EventDefinition.FindWindow(shown)!.Value.To,
             shown?[EventDefinition.PricesField] is JsonArray { Count: > 0 }, EventDefinition.FindNextChange(events, now),
-            HasAccounts: mail.IsConfigured && await settings.GetAsync(ShopFormat.UsesAccounts, ct));
+            HasAccounts: await settings.GetAsync(ShopFormat.UsesAccounts, ct));
     }
 
     /// <summary>The event that lasts now. A draft may have a broken one, and it does not show up.</summary>

@@ -223,6 +223,10 @@ export interface TrackedOrder {
   toReview: { productId: string; name: string; rating: number | null; text: string | null; writtenBy: string | null; status: 'Waiting' | 'Approved' | 'Rejected' | null }[]
   /** It belongs to no account yet, and somebody is signed in. */
   isClaimable: boolean
+  /** False for a link that the number and the phone number opened. */
+  isOwnLink: boolean
+  /** In the account of whoever is signed in. */
+  isMine: boolean
   number: string
   stage: Stage
   delivery: 'Delivery' | 'Pickup'

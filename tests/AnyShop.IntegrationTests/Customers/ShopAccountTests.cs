@@ -61,6 +61,13 @@ public sealed class ShopAccountTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NoContent, (await PostAsync(_browser, "account/sign-out", new { })).Status);
         Assert.Null(await AccountAsync(_browser));
         Assert.Equal(0, await _shop.Database.QueryAsync<long>("SELECT count(*) FROM shop_account_sessions"));
+        _shop.Factory.Clock.Skip(TimeSpan.FromHours(1));
+        await SignInAsync(_browser);
+        // One device ends all others, for example because a phone is lost.
+        var lost = _shop.Factory.CreateBrowser();
+        await SignInAsync(lost);
+        Assert.Equal(HttpStatusCode.NoContent, (await PostAsync(_browser, "account/sign-out", new { isEverywhere = true })).Status);
+        Assert.Null(await AccountAsync(lost));
         await SignInAsync(_browser);
         _shop.Factory.Clock.Skip(TimeSpan.FromDays(91));
         Assert.Null(await AccountAsync(_browser));
@@ -87,8 +94,13 @@ public sealed class ShopAccountTests : IAsyncLifetime
         var mails = _shop.Factory.Mailbox.ToCustomers.Count;
         Assert.Equal("too_many_codes", (await PostAsync(_browser, "account/code", new { email = Email })).ErrorCode);
         Assert.Equal(mails, _shop.Factory.Mailbox.ToCustomers.Count);
-        // Somebody else is not in the way.
-        await AskAsync(_browser, "minh@example.test");
+        // Somebody else is not in the way, until this network has asked for too many.
+        for (var i = 0; i < 14; i++)
+        {
+            await AskAsync(_browser, $"minh{i}@example.test");
+        }
+
+        Assert.Equal("too_many_codes", (await PostAsync(_browser, "account/code", new { email = "one.more@example.test" })).ErrorCode);
     }
 
     [Fact]
@@ -101,7 +113,12 @@ public sealed class ShopAccountTests : IAsyncLifetime
         _shop.Factory.Mailbox.Outcome = MailOutcome.Refused;
         Assert.Equal(HttpStatusCode.NoContent, (await PostAsync(_browser, "account/code", new { email = Email })).Status);
         Assert.Equal(HttpStatusCode.BadRequest, (await PostAsync(_browser, "account/code", new { email = "a@b, c@d" })).Status);
+        _shop.Factory.Mailbox.Outcome = MailOutcome.Sent;
+        await SignInAsync(_browser);
         await _shop.SetAsync("web-accounts", false);
+        // Whoever is signed in is not any more, until the owner turns it on again.
+        Assert.Null(await AccountAsync(_browser));
+        Assert.Equal("signed_out", (await PostAsync(_browser, "account/card", new { })).ErrorCode);
         Assert.Equal("accounts_off", (await PostAsync(_browser, "account/code", new { email = Email })).ErrorCode);
         Assert.Equal("accounts_off", (await SignInAsync(_browser, Email, "123456")).ErrorCode);
         Assert.False((await _shop.GetAsync<JsonElement>("/api/web-shop")).GetProperty("hasAccounts").GetBoolean());
@@ -147,6 +164,9 @@ public sealed class ShopAccountTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NoContent, (await PostAsync(_browser, "account/open", new { number, trackingToken = token })).Status);
         Assert.Equal(number, (await TrackAsync(other, token)).Number);
         Assert.Equal(number, (await _shop.TrackAsync(during)).Number);
+        // A second device does not end the link of the first one.
+        Assert.Equal(HttpStatusCode.NoContent, (await PostAsync(_browser, "account/open", new { number, trackingToken = WebShopClient.NewToken() })).Status);
+        Assert.Equal(number, (await TrackAsync(other, token)).Number);
         Assert.True((await PostAsync(_browser, "orders/cancel", new { token })).Status < HttpStatusCode.BadRequest);
         Assert.Equal("Cancelled", (await _shop.TrackAsync(during)).Stage);
 
@@ -154,6 +174,18 @@ public sealed class ShopAccountTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NoContent, (await PostAsync(_browser, "account/remove", new { })).Status);
         Assert.Null(await AccountAsync(_browser));
         Assert.Equal(2, await _shop.Database.QueryAsync<long>("SELECT count(*) FROM orders WHERE account_id IS NULL"));
+        await _shop.CheckBooksAsync();
+    }
+
+    /// <summary>Somebody deletes their account on the phone while the order from the computer is on its way.</summary>
+    [Fact]
+    public async Task An_order_and_the_end_of_its_account_at_the_same_moment()
+    {
+        await SignInAsync(_browser);
+        // The account is gone already, and its sessions follow in the same transaction.
+        var replies = await _shop.Database.OverlapInOrderAsync("SELECT 1 FROM shop_account_sessions FOR UPDATE", () => PostAsync(_browser, "account/remove", new { }), () => PostAsync(_browser, "orders", WebShopClient.NewOrder(100_000, [(_book, 1)], "Pickup").Body));
+        Assert.Equal([HttpStatusCode.NoContent, HttpStatusCode.Created], replies.Select(r => r.Status));
+        Assert.Equal(1, await _shop.Database.QueryAsync<long>("SELECT count(*) FROM orders WHERE account_id IS NULL"));
         await _shop.CheckBooksAsync();
     }
 
@@ -218,8 +250,10 @@ public sealed class ShopAccountTests : IAsyncLifetime
         async Task<decimal> TotalAsync(HttpClient client) => (await PostAsync(client, "cart", cart)).Read<CartResponse>().Total;
         Assert.Equal(100_000, await TotalAsync(_browser));
 
+        // Whoever only sells could give the prices of a customer to their own account.
         var cashier = (await _shop.AddStaffAsync([Permission.Sell])).Client;
-        Task<Reply> ConnectAsync(Guid customer, string code) => cashier.SendAsync(HttpMethod.Post, $"/api/customers/{customer}/account", new { code });
+        Assert.Equal(HttpStatusCode.Forbidden, (await cashier.SendAsync(HttpMethod.Post, $"/api/customers/{minh}/account", new { code = await CardAsync(_browser) })).Status);
+        Task<Reply> ConnectAsync(Guid customer, string code) => _shop.PostAsync($"/api/customers/{customer}/account", new { code });
         Assert.Equal(HttpStatusCode.BadRequest, (await ConnectAsync(minh, "ABCDEFGH")).Status);
         var code = await CardAsync(_browser);
         Assert.Equal(HttpStatusCode.NoContent, (await ConnectAsync(minh, $"{code[..4]} {code[4..].ToLowerInvariant()}")).Status);
@@ -229,23 +263,38 @@ public sealed class ShopAccountTests : IAsyncLifetime
         var account = (await AccountAsync(_browser))!;
         Assert.Equal(("Resellers", 0m, false), (account.Customer!.Group, account.Customer.Due, Assert.Single(account.Orders).IsOnline));
         Assert.Equal((90_000m, 100_000m), (await TotalAsync(_browser), await TotalAsync(_shop.Factory.CreateBrowser())));
-        Assert.Equal(HttpStatusCode.Created, (await PostAsync(_browser, "orders", WebShopClient.NewOrder(90_000, [(_book, 1)], "Pickup").Body)).Status);
+        var order = WebShopClient.NewOrder(90_000, [(_book, 1)], "Pickup", phone: "0987654321");
+        Assert.Equal(HttpStatusCode.Created, (await PostAsync(_browser, "orders", order.Body)).Status);
+        await _shop.PostAsync($"/api/online-orders/{order.Id}/hand-over", new { expectedAmount = 90_000 });
+        // Something else for the same person has the same prices again.
+        var change = await _shop.PostAsync("/api/exchanges/quote", new
+        {
+            orderId = order.Id, returnedLines = new[] { new { orderLineId = (await _shop.GetOrderAsync(order)).Lines[0].Id, quantity = 1, condition = "Resellable" } }, lines = new[] { new { variantId = _book, quantity = 1 } },
+        });
+        Assert.Equal("0", change.Read<JsonElement>().GetProperty("difference").GetString());
 
-        // One account is one person. A person with a new address gets the new account.
+        // One account is one customer, and one customer has one account. Nobody loses theirs without a word.
         Assert.Equal("already_connected", (await ConnectAsync(other, await CardAsync(_browser))).ErrorCode);
         var second = _shop.Factory.CreateBrowser();
         await SignInAsync(second, "minh.new@example.test");
-        Assert.Equal(HttpStatusCode.NoContent, (await ConnectAsync(minh, await CardAsync(second))).Status);
-        Assert.Null((await AccountAsync(_browser))!.Customer);
-        Assert.Equal("minh.new@example.test", (await _shop.GetAsync<CustomerHistory>($"/api/customers/{minh}")).AccountEmail);
+        Assert.Equal("has_other_account", (await ConnectAsync(minh, await CardAsync(second))).ErrorCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await cashier.SendAsync(HttpMethod.Post, $"/api/customers/{minh}/account/remove", new { })).Status);
+        Assert.Equal(HttpStatusCode.NoContent, (await _shop.PostAsync($"/api/customers/{minh}/account/remove", new { })).Status);
+        Assert.Null((await AccountAsync(_browser))!.Customer);
+        Assert.Equal(100_000, await TotalAsync(_browser));
+        Assert.Equal(HttpStatusCode.NoContent, (await ConnectAsync(other, await CardAsync(second))).Status);
+        Assert.Equal(HttpStatusCode.NoContent, (await ConnectAsync(minh, await CardAsync(_browser))).Status);
+        Assert.Equal(Email, (await _shop.GetAsync<CustomerHistory>($"/api/customers/{minh}")).AccountEmail);
 
         // Whoever asks to be forgotten loses the account too.
         await _shop.Owner.ConfirmAsync();
         var removed = await _shop.PostAsync($"/api/customers/{minh}/remove", new { });
         Assert.True(removed.Status < HttpStatusCode.BadRequest, removed.Body);
-        Assert.Null(await AccountAsync(second));
-        Assert.Equal(0, await _shop.Database.QueryAsync<long>("SELECT count(*) FROM shop_accounts WHERE email LIKE 'minh%'"));
+        Assert.Null(await AccountAsync(_browser));
+        Assert.Equal(1, await _shop.Database.QueryAsync<long>("SELECT count(*) FROM shop_accounts"));
+        // Also what the account ordered with another phone number.
+        Assert.Equal(1, await _shop.Database.QueryAsync<long>($"SELECT count(*) FROM order_contacts WHERE order_id = '{order.Id}' AND removed_at IS NOT NULL"));
+        Assert.Equal(HttpStatusCode.NotFound, (await PostAsync(second, "account/claim", new { order.Token })).Status);
         await _shop.CheckBooksAsync();
     }
 
@@ -266,11 +315,17 @@ public sealed class ShopAccountTests : IAsyncLifetime
         Assert.Equal(AiAgentAccounts.CustomerEmail, (await AccountAsync(agent))!.Email);
 
         // The same cookie at a server without the setting is worth nothing.
-        await _shop.Database.ExecuteAsync("UPDATE shop_account_sessions SET secret_hash = encode(sha256('a secret that is long enough'), 'hex')");
-        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/web-shop/account");
-        request.Headers.Add("Cookie", "anyshop.visitor=a secret that is long enough");
-        using var answer = await _shop.Factory.CreateBrowser().SendAsync(request);
-        Assert.Contains("\"account\":null", await answer.Content.ReadAsStringAsync());
+        await _shop.Database.ExecuteAsync("UPDATE shop_account_sessions SET secret_hash = encode(sha256('a-secret-that-is-long-enough'), 'hex')");
+        async Task<string> AskWithCookieAsync(HttpClient browser)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, "/api/web-shop/account");
+            request.Headers.Add("Cookie", "anyshop.visitor=a-secret-that-is-long-enough");
+            using var answer = await browser.SendAsync(request);
+            return await answer.Content.ReadAsStringAsync();
+        }
+
+        Assert.Contains(AiAgentAccounts.CustomerEmail, await AskWithCookieAsync(development.CreateBrowser()));
+        Assert.Contains("\"account\":null", await AskWithCookieAsync(_shop.Factory.CreateBrowser()));
         Assert.False(await WorksAsync(_browser));
     }
 

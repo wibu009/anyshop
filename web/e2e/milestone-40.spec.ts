@@ -122,7 +122,7 @@ test('a customer signs in, finds everything again and writes a review', async ({
   await shot(stranger, 'product')
 
   // Signing out leaves nothing on this computer.
-  await other.getByRole('button', { name: 'Sign out' }).click()
+  await other.getByRole('button', { name: 'Sign out', exact: true }).click()
   await expect(other.getByRole('heading', { name: 'Sign in' })).toBeVisible()
   await other.goto('/track')
   await expect(other.getByText(number)).toBeHidden()

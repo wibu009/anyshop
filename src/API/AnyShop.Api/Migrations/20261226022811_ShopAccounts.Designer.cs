@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace AnyShop.Api.Migrations
 {
     [DbContext(typeof(AnyShopDbContext))]
-    [Migration("20261226014441_ShopAccounts")]
+    [Migration("20261226022811_ShopAccounts")]
     partial class ShopAccounts
     {
         /// <inheritdoc />
@@ -4007,10 +4007,10 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("account_id");
 
-                    b.Property<string>("AccountTrackingHash")
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("account_tracking_hash");
+                    b.PrimitiveCollection<List<string>>("AccountTrackingHashes")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("account_tracking_hashes");
 
                     b.Property<DateOnly?>("ArriveFrom")
                         .HasColumnType("date")
@@ -4238,9 +4238,10 @@ namespace AnyShop.Api.Migrations
                         .HasDatabaseName("ix_orders_account_id")
                         .HasFilter("account_id IS NOT NULL");
 
-                    b.HasIndex("AccountTrackingHash")
-                        .IsUnique()
-                        .HasDatabaseName("ix_orders_account_tracking_hash");
+                    b.HasIndex("AccountTrackingHashes")
+                        .HasDatabaseName("ix_orders_account_tracking_hashes");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("AccountTrackingHashes"), "gin");
 
                     b.HasIndex("CarrierId")
                         .HasDatabaseName("ix_orders_carrier_id");

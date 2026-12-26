@@ -16,6 +16,9 @@ public sealed record TrackOrderQuery(string? Token) : IQuery<TrackedOrderRespons
 /// <param name="DueNow">What has to be paid before the shop goes on. The rest is due when the goods are there.</param>
 /// <param name="WaitsFor">Some of the goods should come into the shop on this day.</param>
 /// <param name="Arrives">Empty as soon as the goods are there, and while the order waits for money.</param>
+/// <param name="IsClaimable">Somebody is signed in, and the order can still get into an account.</param>
+/// <param name="IsOwnLink">False for a link that the number and the phone number opened. It can only look.</param>
+/// <param name="IsMine">It is in the account of whoever is signed in.</param>
 /// <param name="IsLate">The goods should have arrived already.</param>
 /// <param name="Transfer">Where to send the money, while the order waits for it.</param>
 public sealed record TrackedOrderResponse(
@@ -23,7 +26,7 @@ public sealed record TrackedOrderResponse(
     decimal AmountPaid, decimal AmountRefunded, decimal AmountDue, DateTimeOffset CreatedAt, DateTimeOffset? PayBefore, DateTimeOffset? ReturnableUntil,
     string? CancelReason, bool CanCancel, string ContactName, string ContactPhone, TransferInstructions? Transfer, TrackedShipment? Shipment,
     IReadOnlyList<TrackedLine> Lines, OnlinePaymentState? Online, ExpectedDays? Arrives, bool IsLate, IReadOnlyList<JourneyStep> Journey, PickupPlace? PickupAt,
-    decimal Deposit, decimal DueNow, DateOnly? WaitsFor, IReadOnlyList<ToReview> ToReview, bool IsClaimable);
+    decimal Deposit, decimal DueNow, DateOnly? WaitsFor, IReadOnlyList<ToReview> ToReview, bool IsClaimable, bool IsOwnLink, bool IsMine);
 
 /// <summary>A product of the order that the customer can write about, and what they wrote.</summary>
 /// <param name="Rating">Empty if there is no review yet.</param>

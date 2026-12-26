@@ -1,5 +1,5 @@
 import { api, ApiError } from '../shared/api/client'
-import { local, readStored, store } from '../shared/lib/storage'
+import { local, readStored, session, store } from '../shared/lib/storage'
 import type { TrackedOrder } from './types'
 
 export { newToken } from '../shared/lib/token'
@@ -9,6 +9,10 @@ export interface KnownOrder {
   token: string
   number: string
   placedAt: string
+  /** In the account of whoever was signed in. */
+  isMine?: boolean
+  /** Only a link to look at it. */
+  isFound?: boolean
 }
 
 const ordersKey = 'anyshop.orders'
@@ -20,11 +24,9 @@ export const knownOrders = () => readStored<KnownOrder[]>(local, ordersKey) ?? [
 
 export function rememberOrder(token: string, order: TrackedOrder) {
   const others = knownOrders().filter((o) => o.number !== order.number)
-  store(local, ordersKey, [{ token, number: order.number, placedAt: order.createdAt }, ...others].slice(0, 20))
+  store(local, ordersKey, [{ token, number: order.number, placedAt: order.createdAt, ...(order.isMine && { isMine: true }), ...(!order.isOwnLink && { isFound: true }) }, ...others].slice(0, 20))
 }
 
-/** Whoever signs out may have used the computer of somebody else. */
-export const forgetOrders = (numbers: string[]) => store(local, ordersKey, knownOrders().filter((o) => !numbers.includes(o.number)))
 
 /** Where the customer continues at the payment gateway. */
 export const startPayment = (token: string) => api.post<string>('/web-shop/orders/pay', { token })
@@ -70,4 +72,12 @@ export async function sendOrder(body: PendingOrder) {
     if (e instanceof ApiError && [400, 403, 404, 409].includes(e.status)) forgetPending(body.id)
     throw e
   }
+}
+
+/** Whoever signs out may have used the computer of somebody else. Nothing of theirs stays: no order of the account, none that was still on its way, and no address. */
+export function forgetPerson(numbers: string[]) {
+  store(local, ordersKey, knownOrders().filter((o) => !o.isMine && !numbers.includes(o.number)))
+  inMemory.clear()
+  storedKeys().forEach((key) => store(local, key, undefined))
+  store(session, contactKey, undefined)
 }

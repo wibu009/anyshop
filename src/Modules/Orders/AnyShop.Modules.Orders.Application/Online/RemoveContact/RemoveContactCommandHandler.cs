@@ -72,7 +72,7 @@ internal sealed class ContactRemover(OnlineDesk desk, IOnlineOrderRepository onl
             step.Forget();
         }
 
-        foreach (var review in await reviews.GetOfOrderAsync(orderId, ct))
+        foreach (var review in await reviews.LockOfOrderAsync(orderId, ct))
         {
             review.Forget();
         }

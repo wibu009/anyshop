@@ -36,6 +36,7 @@ internal sealed class TrackOrderQueryHandler(IReadDb db, IPayments payments, IGa
         // With a deposit, the rest is for later.
         var dueNow = Math.Max(0, due - (order.Total - order.InAdvance));
         var account = dueNow > 0 && order.PaymentChoice == PaymentChoice.BankTransfer ? await payout.GetAsync(ct) : null;
+        var accountId = await accounts.FindIdAsync(ct);
         var expected = Expectation.Of(order, steps, await dates.GetTodayAsync(ct));
         return new TrackedOrderResponse(order.Number, StageOf(order, shipment, expected.IsReady), order.Delivery!.Value.ToString(), order.PaymentChoice!.Value.ToString(),
             order.Currency, order.Total - order.DeliveryFee, order.DeliveryFee, order.Total, balance.Paid, balance.Refunded, due, order.CreatedAt,
@@ -49,21 +50,22 @@ internal sealed class TrackOrderQueryHandler(IReadDb db, IPayments payments, IGa
             expected.Days, expected.IsLate, Journey.Of(order, shipments, steps, (await payments.GetMoneyAsync(order.Id, ct)).Payments),
             order.Delivery == DeliveryMethod.Pickup && await inventory.GetPlaceAsync(order.LocationId, ct) is var place ? new PickupPlace(place.Name, place.Address) : null, order.Deposit, dueNow,
             order.WaitsFor is not null && (await inventory.GetOrdersWithMissingGoodsAsync([order.Id], ct)).Count > 0 ? order.WaitsFor : null,
-            IsOwn(order, query.Token) ? await GetToReviewAsync(order, ct) : [], IsOwn(order, query.Token) && order.AccountId is null && await accounts.FindIdAsync(ct) is not null);
+            IsOwn(order, query.Token) ? await GetToReviewAsync(order, ct) : [], IsOwn(order, query.Token) && order.AccountId is null && contact.RemovedAt is null && accountId is not null,
+            IsOwn(order, query.Token), order.AccountId is not null && order.AccountId == accountId);
     }
 
     /// <summary>The order of a customer's link, or of the link that finding it again made.</summary>
     internal static async Task<Order?> FindAsync(IReadDb db, string? token, CancellationToken ct)
     {
         var hash = TrackingToken.IsValid(token) ? TrackingToken.Hash(token!) : null;
-        return hash is null ? null : await db.Query<Order>().Include(o => o.Lines).SingleOrDefaultAsync(o => o.TrackingHash == hash || o.AccountTrackingHash == hash || o.FoundTrackingHash == hash, ct);
+        return hash is null ? null : await db.Query<Order>().Include(o => o.Lines).SingleOrDefaultAsync(o => o.TrackingHash == hash || o.AccountTrackingHashes.Contains(hash) || o.FoundTrackingHash == hash, ct);
     }
 
     /// <summary>
     /// The link from ordering, or from the account. Whoever only knows the number of an order and a phone number, for example from the label of a parcel,
     /// gets another link, which shows less and changes nothing.
     /// </summary>
-    internal static bool IsOwn(Order order, string? token) => TrackingToken.Hash(token!) is var hash && (order.TrackingHash == hash || order.AccountTrackingHash == hash);
+    internal static bool IsOwn(Order order, string? token) => TrackingToken.Hash(token!) is var hash && (order.TrackingHash == hash || order.AccountTrackingHashes.Contains(hash));
 
     private async Task<IReadOnlyList<ToReview>> GetToReviewAsync(Order order, CancellationToken ct)
     {

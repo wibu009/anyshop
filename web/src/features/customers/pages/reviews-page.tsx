@@ -26,7 +26,7 @@ const statusNames: Record<Review['status'], string> = { Waiting: t('Waits for yo
 
 function ReviewCard({ review, onDone }: { review: Review; onDone: () => Promise<void> }) {
   const { busy, error, run } = useAction()
-  const decide = (isApproved: boolean) => void run(async () => (await api.post<void>(`/reviews/${review.id}/decide`, { isApproved, ...(review.text && { text: review.text }) }), onDone()))
+  const decide = (isApproved: boolean) => void run(async () => (await api.post<void>(`/reviews/${review.id}/decide`, { isApproved, writtenAt: review.createdAt }), onDone()))
   return (
     <article className="card wide" aria-label={t('Review of {product} by {name}', { product: review.product, name: review.name || t('somebody') })}>
       <h2>{review.product}</h2>

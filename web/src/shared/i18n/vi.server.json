@@ -1915,5 +1915,7 @@
   "Customers can sign in": "Khách đăng nhập được",
   "With a code that the shop sends to their email address, so nobody needs a password. They find their orders, addresses, wish list and points again. Ordering without an account stays possible. The server needs a mail server.": "Bằng mã shop gửi qua email, nên không ai cần mật khẩu. Khách xem lại được đơn hàng, địa chỉ, danh sách yêu thích và điểm. Vẫn đặt hàng được khi không có tài khoản. Máy chủ cần có máy chủ gửi thư.",
   "Customers can write reviews": "Khách viết đánh giá được",
-  "Only about products that they bought, and somebody of the shop approves every review before others see it.": "Chỉ về sản phẩm đã mua, và người của shop duyệt từng đánh giá trước khi người khác thấy."
+  "Only about products that they bought, and somebody of the shop approves every review before others see it.": "Chỉ về sản phẩm đã mua, và người của shop duyệt từng đánh giá trước khi người khác thấy.",
+  "The wish list has room for 200 products. Remove some first.": "Danh sách yêu thích chứa được 200 sản phẩm. Hãy bỏ bớt trước.",
+  "This customer has another account already. Disconnect that one first.": "Khách này đã nối với một tài khoản khác. Hãy bỏ nối tài khoản đó trước."
 }

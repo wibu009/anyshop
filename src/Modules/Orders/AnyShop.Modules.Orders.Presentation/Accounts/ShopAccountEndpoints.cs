@@ -56,10 +56,10 @@ internal sealed class ShopAccountEndpoints : IEndpoint
         api.MapPost("/customers/{id:guid}/account/remove", async (Guid id, ICommandHandler<DisconnectAccountCommand, Guid> handler, CancellationToken ct) => (await handler.HandleAsync(new DisconnectAccountCommand(id), ct)).ToNoContent());
         api.MapGet("/reviews", async (bool? waiting, IQueryHandler<GetReviewsToReadQuery, IReadOnlyList<ReviewToRead>> handler, CancellationToken ct) => (await handler.HandleAsync(new GetReviewsToReadQuery(waiting == true), ct)).ToOk());
         api.MapPost("/reviews/{id:guid}/decide", async (Guid id, DecisionBody body, ICommandHandler<DecideReviewCommand, Guid> handler, CancellationToken ct) =>
-            (await handler.HandleAsync(new DecideReviewCommand(id, body.IsApproved, body.Text), ct)).ToNoContent());
+            (await handler.HandleAsync(new DecideReviewCommand(id, body.IsApproved, body.WrittenAt), ct)).ToNoContent());
     }
 
     private sealed record CodeBody(string? Code);
 
-    private sealed record DecisionBody(bool IsApproved, string? Text);
+    private sealed record DecisionBody(bool IsApproved, DateTimeOffset? WrittenAt);
 }

@@ -77,6 +77,7 @@ public interface IShopAccountRepository
     void Add(ShopAccountSession session);
     void Add(ShopWish wish);
     Task EndSessionAsync(string secretHash, CancellationToken ct);
+    Task EndSessionsAsync(Guid accountId, CancellationToken ct);
     Task RemoveWishesAsync(Guid accountId, IReadOnlyCollection<Guid> productIds, CancellationToken ct);
 
     /// <summary>With its sessions, addresses and wishes. Its orders stay, and belong to nobody then.</summary>

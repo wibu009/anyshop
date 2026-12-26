@@ -14,9 +14,14 @@ internal sealed class ReviewRepository(AnyShopDbContext db) : IReviewRepository
         return await db.Set<ProductReview>().SingleOrDefaultAsync(r => r.Id == id, ct);
     }
 
-    public Task<ProductReview?> FindAsync(Guid orderId, Guid productId, CancellationToken ct) => db.Set<ProductReview>().SingleOrDefaultAsync(r => r.OrderId == orderId && r.ProductId == productId, ct);
+    public async Task<ProductReview?> LockAsync(Guid orderId, Guid productId, CancellationToken ct) =>
+        await db.Set<ProductReview>().Where(r => r.OrderId == orderId && r.ProductId == productId).Select(r => (Guid?)r.Id).SingleOrDefaultAsync(ct) is { } id ? await LockAsync(id, ct) : null;
 
-    public async Task<IReadOnlyList<ProductReview>> GetOfOrderAsync(Guid orderId, CancellationToken ct) => await db.Set<ProductReview>().Where(r => r.OrderId == orderId).ToListAsync(ct);
+    public async Task<IReadOnlyList<ProductReview>> LockOfOrderAsync(Guid orderId, CancellationToken ct)
+    {
+        await db.LockRowsAsync<ProductReview>(await db.Set<ProductReview>().Where(r => r.OrderId == orderId).Select(r => r.Id).ToListAsync(ct), ct);
+        return await db.Set<ProductReview>().Where(r => r.OrderId == orderId).ToListAsync(ct);
+    }
 
     public void Add(ProductReview review) => db.Add(review);
 }

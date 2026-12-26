@@ -52,10 +52,11 @@ public sealed class ProductReview
     public void Forget() => (Text, Name, Status) = (null, "", Status == ReviewStatus.Waiting ? ReviewStatus.Rejected : Status);
 }
 
+/// <summary>Whatever it returns is locked until the transaction ends.</summary>
 public interface IReviewRepository
 {
     Task<ProductReview?> LockAsync(Guid id, CancellationToken ct);
-    Task<ProductReview?> FindAsync(Guid orderId, Guid productId, CancellationToken ct);
-    Task<IReadOnlyList<ProductReview>> GetOfOrderAsync(Guid orderId, CancellationToken ct);
+    Task<ProductReview?> LockAsync(Guid orderId, Guid productId, CancellationToken ct);
+    Task<IReadOnlyList<ProductReview>> LockOfOrderAsync(Guid orderId, CancellationToken ct);
     void Add(ProductReview review);
 }

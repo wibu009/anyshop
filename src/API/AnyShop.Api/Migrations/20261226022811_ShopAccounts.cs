@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -17,12 +18,12 @@ namespace AnyShop.Api.Migrations
                 type: "uuid",
                 nullable: true);
 
-            migrationBuilder.AddColumn<string>(
-                name: "account_tracking_hash",
+            migrationBuilder.AddColumn<List<string>>(
+                name: "account_tracking_hashes",
                 table: "orders",
-                type: "character varying(64)",
-                maxLength: 64,
-                nullable: true);
+                type: "text[]",
+                nullable: false,
+                defaultValue: new string[0]);
 
             migrationBuilder.CreateTable(
                 name: "product_reviews",
@@ -122,10 +123,10 @@ namespace AnyShop.Api.Migrations
                 filter: "account_id IS NOT NULL");
 
             migrationBuilder.CreateIndex(
-                name: "ix_orders_account_tracking_hash",
+                name: "ix_orders_account_tracking_hashes",
                 table: "orders",
-                column: "account_tracking_hash",
-                unique: true);
+                column: "account_tracking_hashes")
+                .Annotation("Npgsql:IndexMethod", "gin");
 
             migrationBuilder.CreateIndex(
                 name: "ix_product_reviews_order_id_product_id",
@@ -174,6 +175,7 @@ namespace AnyShop.Api.Migrations
             // The products belong to another module.
             migrationBuilder.Sql(
                 """
+                ALTER TABLE orders ALTER COLUMN account_tracking_hashes DROP DEFAULT;
                 ALTER TABLE shop_wishes ADD CONSTRAINT fk_shop_wishes_product_id FOREIGN KEY (product_id) REFERENCES products (id) ON DELETE CASCADE;
                 CREATE INDEX ix_shop_wishes_product_id ON shop_wishes (product_id);
                 ALTER TABLE product_reviews ADD CONSTRAINT fk_product_reviews_product_id FOREIGN KEY (product_id) REFERENCES products (id);
@@ -204,7 +206,7 @@ namespace AnyShop.Api.Migrations
                 table: "orders");
 
             migrationBuilder.DropIndex(
-                name: "ix_orders_account_tracking_hash",
+                name: "ix_orders_account_tracking_hashes",
                 table: "orders");
 
             migrationBuilder.DropColumn(
@@ -212,7 +214,7 @@ namespace AnyShop.Api.Migrations
                 table: "orders");
 
             migrationBuilder.DropColumn(
-                name: "account_tracking_hash",
+                name: "account_tracking_hashes",
                 table: "orders");
         }
     }

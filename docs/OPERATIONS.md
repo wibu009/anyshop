@@ -160,6 +160,7 @@ One server is enough for most shops. On a computer with 4 cores that also ran th
 - The limits for requests (`RateLimits`) count on each server. With three servers, an address can do up to three times as much, so divide them if that is too much. The limits for wrong passwords and for finding an order by phone number count for the whole shop.
 - Work in the background runs on every server and shares the work through the database. Nothing has to be chosen as the main server.
 - Servers that start together prepare the database one after another. Until then, a server does not answer yet, and its log says that it waits. PgBouncer works only in the mode `session`. For a new version, stop all servers, make a backup, and start them again: an old version does not know the tables of a new one.
+- With milestone 40, the web shop uses the addresses `table`, `repair`, `account` and `wishes` itself. Give an own page with one of these keys another key before the update.
 
 **The database** stays one PostgreSQL server, because a sale, its payment and its stock are saved together. It is what limits a very large shop, so give it the best computer. A second PostgreSQL server that follows the first one (streaming replication) protects against a broken computer.
 

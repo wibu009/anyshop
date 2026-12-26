@@ -15,6 +15,9 @@ interface Review {
   createdAt: string
 }
 
+/** As many as the server sends at once. */
+const pageSize = 10
+
 interface Page {
   average: string
   count: number
@@ -24,18 +27,16 @@ interface Page {
 /** What customers wrote about a product. */
 export function Reviews({ productId }: { productId: string }) {
   const [page, setPage] = useState<Page>()
-  const [turn, setTurn] = useState(1)
+  const { busy, error, run } = useAction()
+  const load = (turn: number) => api.get<Page>(`/web-shop/reviews?product=${productId}&page=${turn}`)
   useEffect(() => {
     let current = true
-    api.get<Page>(`/web-shop/reviews?product=${productId}&page=${turn}`).then(
-      (next) => current && setPage((all) => (all && turn > 1 ? { ...next, reviews: [...all.reviews, ...next.reviews] } : next)),
-      // The product can be bought without them.
-      () => undefined,
-    )
+    // The product can be bought without them.
+    load(1).then((first) => current && setPage(first), () => undefined)
     return () => {
       current = false
     }
-  }, [productId, turn])
+  }, [productId])
   if (!page || page.count === 0) return null
   return (
     <section id="reviews" className="reviews" aria-label={t('Reviews')}>
@@ -54,10 +55,14 @@ export function Reviews({ productId }: { productId: string }) {
         ))}
       </ul>
       {page.reviews.length < page.count && (
-        <button type="button" className="plain" onClick={() => setTurn((n) => n + 1)}>
+        <button type="button" className="plain" disabled={busy} onClick={() => void run(async () => {
+          const next = await load(Math.floor(page.reviews.length / pageSize) + 1)
+          setPage({ ...next, reviews: [...page.reviews, ...next.reviews] })
+        })}>
           {t('Show more')}
         </button>
       )}
+      <ErrorBox error={error} />
     </section>
   )
 }

@@ -17,6 +17,6 @@ internal sealed class PlaceOrderCommandHandler(OrderPlacer placer, AccountDesk a
             Lines = CartLine.Sort(command.Lines!), command.Delivery, command.Payment, contact, tracking, command.ExpectedTotal, command.Code, command.Deposit, command.WaitsFor,
         });
         return await placer.PlaceAsync(new OrderRequest(command.Id, command.Lines!, command.Delivery!.Value, command.Payment!.Value, contact, command.TrackingToken!,
-            command.ExpectedTotal!.Value, command.ConfirmedRules, fingerprint, Actor.Customer, Code: command.Code, Visitor: command.Visitor, Deposit: command.Deposit, WaitsFor: command.WaitsFor, AccountId: await accounts.FindIdAsync(ct)), ct);
+            command.ExpectedTotal!.Value, command.ConfirmedRules, fingerprint, Actor.Customer, Code: command.Code, Visitor: command.Visitor, Deposit: command.Deposit, WaitsFor: command.WaitsFor, AccountId: await accounts.KeepAsync(ct)), ct);
     }
 }

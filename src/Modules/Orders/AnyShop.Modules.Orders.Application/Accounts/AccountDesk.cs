@@ -1,3 +1,4 @@
+using AnyShop.Modules.Configuration.Contracts;
 using System.Security.Cryptography;
 using System.Text;
 using AnyShop.Common.Application.Data;
@@ -23,11 +24,12 @@ public interface IVisitorCookie
 public sealed record SampleCustomer(string Email, string? Code);
 
 /// <summary>Whose account the current request belongs to.</summary>
-internal sealed class AccountDesk(IVisitorCookie cookie, IShopAccountRepository accounts, IReadDb db, IUnitOfWork unitOfWork, SampleCustomer sample, TimeProvider clock)
+internal sealed class AccountDesk(IVisitorCookie cookie, IShopAccountRepository accounts, IReadDb db, IUnitOfWork unitOfWork, ISettings settings, SampleCustomer sample, TimeProvider clock)
 {
     public async Task<Guid?> FindIdAsync(CancellationToken ct)
     {
-        if (cookie.Secret is not { Length: > 20 and < 200 } secret)
+        // While the owner has turned accounts off, nobody has one, whatever their browser says.
+        if (cookie.Secret is not { Length: > 20 and < 200 } secret || !await settings.GetAsync(ShopFormat.UsesAccounts, ct))
         {
             return null;
         }
@@ -54,6 +56,9 @@ internal sealed class AccountDesk(IVisitorCookie cookie, IShopAccountRepository 
             return changed;
         }, ct);
 
+    /// <summary>For an order that is saved now. Nobody deletes the account before that. The caller is in a transaction.</summary>
+    public async Task<Guid?> KeepAsync(CancellationToken ct) => await FindIdAsync(ct) is { } id && await accounts.LockAsync(id, ct) is not null ? id : null;
+
     /// <summary>The person whom the counter knows, if somebody of the shop has connected them.</summary>
     public async Task<Guid?> FindCustomerIdAsync(CancellationToken ct) =>
         await FindIdAsync(ct) is { } id ? await db.Query<ShopAccount>().Where(a => a.Id == id).Select(a => a.CustomerId).SingleOrDefaultAsync(ct) : null;
@@ -78,6 +83,10 @@ internal static class AccountErrors
     public static readonly Error MailAway = Error.Conflict("mail_away", "The shop cannot send emails at the moment. You can order without an account.");
 
     public static readonly Error TooManyAddresses = Error.Conflict("too_many_addresses", "You can save ten addresses. Remove one that you do not need.");
+
+    public static readonly Error TooManyWishes = Error.Conflict("too_many_wishes", "The wish list has room for 200 products. Remove some first.");
+
+    public static readonly Error HasOther = Error.Conflict("has_other_account", "This customer has another account already. Disconnect that one first.");
 
     public static readonly Error OrderNotYours = Error.NotFound("This order does not belong to your account.");
 

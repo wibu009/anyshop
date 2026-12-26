@@ -8,7 +8,7 @@ AI agents and the human developer use separate accounts and never touch each oth
 | `ai.owner@anyshop.local` | AI agents only | Development seeder, when `SampleData:AiAgentAccounts=true` |
 | `ai.staff@anyshop.local` | AI agents only | The same. It has the role "Cashier" and works only at the AI Sandbox |
 
-A customer of the web shop is `ai.customer@anyshop.local`, for AI agents only. It appears with its first sign-in, when `SampleData:AiAgentAccounts=true` and customers can sign in. No message goes there: the code is the constant `AiAgentAccounts.CustomerCode`.
+A customer of the web shop is `ai.customer@anyshop.local`, for AI agents only. It appears with its first sign-in, when `SampleData:AiAgentAccounts=true` and customers can sign in. No message goes there, so it also works without a mail server: the code is the constant `AiAgentAccounts.CustomerCode`.
 
 Both accounts have a fixed development authenticator, so agents never need the developer's device: `AiAgentAccounts.PasskeyPrivateKey` is a passkey that a virtual authenticator can load. `addFixedDevice` in `web/e2e/helpers.ts` shows how. Their password also works alone.
 

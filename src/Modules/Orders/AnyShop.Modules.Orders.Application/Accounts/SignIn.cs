@@ -1,3 +1,4 @@
+using AnyShop.Common.Application.Secrets;
 using System.Globalization;
 using System.Security.Cryptography;
 using AnyShop.Common.Application.Access;
@@ -25,8 +26,9 @@ public sealed record AskForSignInCodeCommand(string? Email, bool IsVietnamese = 
 [Public]
 public sealed record SignInWithCodeCommand(string? Email, string? Code) : ICommand<string>;
 
+/// <param name="IsEverywhere">Also on all other devices, for example because one is lost.</param>
 [Public]
-public sealed record SignOutOfShopCommand : ICommand<string>;
+public sealed record SignOutOfShopCommand(bool IsEverywhere = false) : ICommand<string>;
 
 internal static class SignInCodes
 {
@@ -41,11 +43,16 @@ internal static class SignInCodes
         return text;
     }
 
-    /// <summary>The code alone would be easy to find out from its hash.</summary>
-    public static string HashOf(string email, string code) => AccountDesk.Hash($"{email} {code}");
+    /// <summary>A hash of six digits is found out in a moment, so whoever reads the database must not find one. The key is not in there.</summary>
+    public static string Hide(ISecretBox secrets, string email, string code) => secrets.IsReady ? secrets.Close(PurposeOf(email), code) : AccountDesk.Hash($"{email} {code}");
+
+    public static bool IsRight(ISecretBox secrets, string email, string code, string? hidden) =>
+        hidden is not null && (secrets.IsReady ? secrets.Open(PurposeOf(email), hidden) == code : hidden == AccountDesk.Hash($"{email} {code}"));
+
+    private static string PurposeOf(string email) => $"{Kind}:{email}";
 }
 
-internal sealed class AskForSignInCodeCommandHandler(ITemporaryNotes notes, IVisitorCookie cookie, IMail mail, ISettings settings, SampleCustomer sample) : ICommandHandler<AskForSignInCodeCommand, string>
+internal sealed class AskForSignInCodeCommandHandler(ITemporaryNotes notes, IVisitorCookie cookie, IMail mail, ISecretBox secrets, ISettings settings, SampleCustomer sample) : ICommandHandler<AskForSignInCodeCommand, string>
 {
     private const int MostForAddress = 5;
     private const int MostForNetwork = 20;
@@ -82,7 +89,7 @@ internal sealed class AskForSignInCodeCommandHandler(ITemporaryNotes notes, IVis
         }
 
         var code = RandomNumberGenerator.GetInt32(1_000_000).ToString("D6", CultureInfo.InvariantCulture);
-        await notes.AddAsync(SignInCodes.Kind, owner, SignInCodes.HashOf(email, code), SignInCodes.Lifetime, most: 1, ct);
+        await notes.AddAsync(SignInCodes.Kind, owner, SignInCodes.Hide(secrets, email, code), SignInCodes.Lifetime, most: 1, ct);
         var shop = await settings.GetAsync(ShopFormat.Name, ct) is { Length: > 0 } name ? name : "AnyShop";
         string Say(string text) => MailText.Say(command.IsVietnamese, text, ("shop", shop), ("code", code));
         var sent = await mail.SendAsync(email, shop, Say(MailText.CodeSubject), $"{Say(MailText.CodeLine)}\n\n{Say(MailText.CodeNote)}", ct);
@@ -91,7 +98,7 @@ internal sealed class AskForSignInCodeCommandHandler(ITemporaryNotes notes, IVis
     }
 }
 
-internal sealed class SignInWithCodeCommandHandler(ITemporaryNotes notes, IVisitorCookie cookie, IShopAccountRepository accounts, ISettings settings, SampleCustomer sample, IUnitOfWork unitOfWork, TimeProvider clock) : ICommandHandler<SignInWithCodeCommand, string>
+internal sealed class SignInWithCodeCommandHandler(ITemporaryNotes notes, IVisitorCookie cookie, IShopAccountRepository accounts, ISecretBox secrets, ISettings settings, SampleCustomer sample, IUnitOfWork unitOfWork, TimeProvider clock) : ICommandHandler<SignInWithCodeCommand, string>
 {
     /// <summary>With a million codes, five tries find nothing.</summary>
     private const int MostTries = 5;
@@ -126,7 +133,7 @@ internal sealed class SignInWithCodeCommandHandler(ITemporaryNotes notes, IVisit
         var signedIn = await unitOfWork.InTransactionAsync<string>($"shop-account:{owner}", async () =>
         {
             // Under the lock, so two requests at the same moment cannot use the same code.
-            var isRight = email == sample.Email ? code == sample.Code : (await notes.FindLatestAsync(SignInCodes.Kind, owner, ct))?.Text == SignInCodes.HashOf(email, code);
+            var isRight = email == sample.Email ? code == sample.Code : SignInCodes.IsRight(secrets, email, code, (await notes.FindLatestAsync(SignInCodes.Kind, owner, ct))?.Text);
             if (!isRight)
             {
                 return AccountErrors.WrongCode;
@@ -153,12 +160,17 @@ internal sealed class SignInWithCodeCommandHandler(ITemporaryNotes notes, IVisit
     }
 }
 
-internal sealed class SignOutOfShopCommandHandler(IVisitorCookie cookie, IShopAccountRepository accounts) : ICommandHandler<SignOutOfShopCommand, string>
+internal sealed class SignOutOfShopCommandHandler(IVisitorCookie cookie, AccountDesk desk, IShopAccountRepository accounts) : ICommandHandler<SignOutOfShopCommand, string>
 {
     public async Task<Result<string>> HandleAsync(SignOutOfShopCommand command, CancellationToken ct)
     {
         if (cookie.Secret is { } secret)
         {
+            if (command.IsEverywhere && await desk.FindIdAsync(ct) is { } id)
+            {
+                await accounts.EndSessionsAsync(id, ct);
+            }
+
             await accounts.EndSessionAsync(AccountDesk.Hash(secret), ct);
             cookie.Forget();
         }

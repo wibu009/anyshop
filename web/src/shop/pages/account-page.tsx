@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { forgetAccount, loadAccount, signOut, useAccount } from '../account'
+import { leaveNothing, loadAccount, signOut, useAccount } from '../account'
 import { knownOrders, newToken } from '../orders'
 import { Link, navigate } from '../router'
 import type { Account, Address } from '../types'
@@ -145,7 +145,7 @@ function Addresses({ account, refresh }: { account: Account; refresh: () => Prom
 function Orders({ account, refresh }: { account: Account; refresh: () => Promise<void> }) {
   const { busy, error, run } = useAction()
   // Somebody else may have ordered with this device, so the person says which ones are theirs.
-  const others = knownOrders().filter((known) => !account.orders.some((o) => o.number === known.number))
+  const others = knownOrders().filter((known) => !known.isFound && !known.isMine && !account.orders.some((o) => o.number === known.number))
   return (
     <section>
       <h2>{t('My orders')}</h2>
@@ -271,9 +271,24 @@ export function AccountPage() {
   const account = useAccount()
   const { busy, error, run } = useAction()
   useTitle(t('My account'))
+  const [loadError, setLoadError] = useState<unknown>()
+  const load = () => {
+    setLoadError(undefined)
+    loadAccount().catch(setLoadError)
+  }
   // Something may have changed at the counter.
-  useEffect(() => void loadAccount().catch(() => undefined), [])
-  if (account === undefined) return <div className="loading" aria-busy="true" />
+  useEffect(load, [])
+  if (account === undefined)
+    return loadError ? (
+      <div className="inner simple">
+        <ErrorBox error={loadError} />
+        <button type="button" className="button" onClick={load}>
+          {t('Try again')}
+        </button>
+      </div>
+    ) : (
+      <div className="loading" aria-busy="true" />
+    )
   if (account === null) return <SignIn />
   const refresh = () => loadAccount()
   return (
@@ -282,8 +297,11 @@ export function AccountPage() {
       <h1>{account.name ? t('Hello, {name}', { name: account.name }) : t('My account')}</h1>
       <p>
         <Link href="/wishes">{t('Wish list')}</Link>{' '}
-        <button type="button" className="plain" disabled={busy} onClick={() => void run(signOut)}>
+        <button type="button" className="plain" disabled={busy} onClick={() => void run(() => signOut(false))}>
           {t('Sign out')}
+        </button>
+        <button type="button" className="plain" disabled={busy} onClick={() => confirm(t('Sign out on all your devices?')) && void run(() => signOut(true))}>
+          {t('Sign out everywhere')}
         </button>
       </p>
       <ErrorBox error={error} />
@@ -294,7 +312,7 @@ export function AccountPage() {
         </div>
         <aside>
           <Card account={account} />
-          <Profile key={`${account.name} ${account.phone}`} account={account} refresh={refresh} />
+          <Profile account={account} refresh={refresh} />
           <details>
             <summary>{t('Delete my account')}</summary>
             <p className="muted">{t('Your address, wish list and sign-in go away. The shop keeps its orders. Ask it if it should remove your name from them too.')}</p>
@@ -310,7 +328,7 @@ export function AccountPage() {
                   } catch (e) {
                     if (!(e instanceof ApiError && e.status === 409)) throw e
                   }
-                  forgetAccount()
+                  leaveNothing()
                 })
               }
             >

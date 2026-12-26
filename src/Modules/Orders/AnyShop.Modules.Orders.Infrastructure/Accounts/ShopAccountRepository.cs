@@ -29,6 +29,8 @@ internal sealed class ShopAccountRepository(AnyShopDbContext db, TimeProvider cl
         await db.Set<ShopAccountSession>().Where(s => s.SecretHash == secretHash || s.EndsAt < now).ExecuteDeleteAsync(ct);
     }
 
+    public Task EndSessionsAsync(Guid accountId, CancellationToken ct) => db.Set<ShopAccountSession>().Where(s => s.AccountId == accountId).ExecuteDeleteAsync(ct);
+
     public Task RemoveWishesAsync(Guid accountId, IReadOnlyCollection<Guid> productIds, CancellationToken ct) =>
         db.Set<ShopWish>().Where(w => w.AccountId == accountId && productIds.Contains(w.ProductId)).ExecuteDeleteAsync(ct);
 

@@ -1,3 +1,4 @@
+using AnyShop.Modules.Orders.Domain.Online;
 using System.Collections.ObjectModel;
 using AnyShop.Common.Application;
 using AnyShop.Common.Application.Access;
@@ -38,9 +39,9 @@ public sealed record GetReviewsToReadQuery(bool Waiting) : IQuery<IReadOnlyList<
 
 public sealed record ReviewToRead(Guid Id, string Product, Guid OrderId, string OrderNumber, int Rating, string? Text, string Name, string Status, DateTimeOffset CreatedAt, ActorResponse? DecidedBy);
 
-/// <param name="Text">The words that the person has read. Refused if the customer has changed them in the meantime.</param>
+/// <param name="WrittenAt">Of the review that the person has read. Refused if the customer has changed anything in the meantime.</param>
 [Requires(Permission.ManageProducts)]
-public sealed record DecideReviewCommand(Guid Id, bool IsApproved, string? Text) : ICommand<Guid>, ITransactionalCommand
+public sealed record DecideReviewCommand(Guid Id, bool IsApproved, DateTimeOffset? WrittenAt) : ICommand<Guid>, ITransactionalCommand
 {
     string ITransactionalCommand.LockKey => $"review:{Id}";
 }
@@ -59,10 +60,10 @@ internal static class ReviewErrors
 /// <summary>Which products of an order the customer can write about, and what all customers together say.</summary>
 internal sealed class ReviewDesk(IReadDb db) : IProductRatings
 {
-    /// <summary>The customer has it, and did not bring all of it back.</summary>
+    /// <summary>The customer has it, and did not bring all of it back. Whoever was forgotten (rule 10.2) says nothing any more.</summary>
     public async Task<IReadOnlyCollection<Guid>> GetVariantsToReviewAsync(Order order, CancellationToken ct)
     {
-        if (order.Status == OrderStatus.Cancelled || order.FulfillmentStatus != FulfillmentStatus.Fulfilled || order.IsOnTheWay)
+        if (order.Status == OrderStatus.Cancelled || order.FulfillmentStatus != FulfillmentStatus.Fulfilled || order.IsOnTheWay || await db.Query<OrderContact>().AnyAsync(c => c.OrderId == order.Id && c.RemovedAt != null, ct))
         {
             return [];
         }
@@ -100,7 +101,7 @@ internal sealed class GetReviewsQueryHandler(IReadDb db, ReviewDesk desk, ISetti
     }
 }
 
-internal sealed class WriteReviewCommandHandler(IReadDb db, ReviewDesk desk, IReviewRepository reviews, ICatalog catalog, ISettings settings, IUnitOfWork unitOfWork, TimeProvider clock) : ICommandHandler<WriteReviewCommand, string>
+internal sealed class WriteReviewCommandHandler(IReadDb db, ReviewDesk desk, IOrderRepository orders, IReviewRepository reviews, ICatalog catalog, ISettings settings, IUnitOfWork unitOfWork, TimeProvider clock) : ICommandHandler<WriteReviewCommand, string>
 {
     public async Task<Result<string>> HandleAsync(WriteReviewCommand command, CancellationToken ct)
     {
@@ -119,13 +120,15 @@ internal sealed class WriteReviewCommandHandler(IReadDb db, ReviewDesk desk, IRe
         }
 
         // The number and the phone number of a parcel are not enough to speak for its customer.
-        if (await TrackOrderQueryHandler.FindAsync(db, command.Token, ct) is not { } order || !TrackOrderQueryHandler.IsOwn(order, command.Token))
+        if (await TrackOrderQueryHandler.FindAsync(db, command.Token, ct) is not { } found || !TrackOrderQueryHandler.IsOwn(found, command.Token))
         {
             return WebShopErrors.TrackingNotFound;
         }
 
-        return await unitOfWork.InTransactionAsync<string>($"reviews:{order.Id}", async () =>
+        return await unitOfWork.InTransactionAsync<string>($"reviews:{found.Id}", async () =>
         {
+            // Locked, because somebody may forget the customer at this moment.
+            var order = (await orders.LockAsync(found.Id, ct))!;
             var variants = await catalog.GetVariantsAsync(await desk.GetVariantsToReviewAsync(order, ct), ct);
             if (!variants.IsSuccess || variants.Value.Values.All(v => v.ProductId != command.ProductId))
             {
@@ -133,7 +136,8 @@ internal sealed class WriteReviewCommandHandler(IReadDb db, ReviewDesk desk, IRe
             }
 
             var now = clock.GetUtcNow();
-            if (await reviews.FindAsync(order.Id, command.ProductId, ct) is { } known)
+            // Locked too, because somebody may decide about the old words at this moment.
+            if (await reviews.LockAsync(order.Id, command.ProductId, ct) is { } known)
             {
                 known.Change(command.Rating!.Value, text, name, now);
             }
@@ -173,7 +177,7 @@ internal sealed class DecideReviewCommandHandler(IReviewRepository reviews, ICur
             return ReviewErrors.NotFound;
         }
 
-        if ((command.Text ?? "") != (review.Text ?? ""))
+        if (command.WrittenAt != review.CreatedAt)
         {
             return ReviewErrors.Changed;
         }

@@ -1,10 +1,11 @@
 import { useSyncExternalStore } from 'react'
 import type { Account } from './types'
 import { api, ApiError } from '../shared/api/client'
-import { contactKey, forgetOrders } from './orders'
-import { local, readStored, session, store } from '../shared/lib/storage'
+import { forgetPerson } from './orders'
+import { local, readStored, store } from '../shared/lib/storage'
 
 const wishesKey = 'anyshop.wishes'
+const mostWishes = 200
 const listeners = new Set<() => void>()
 
 interface State {
@@ -36,31 +37,37 @@ export async function loadAccount() {
   let { account } = await api.get<{ account: Account | null }>('/web-shop/account')
   const own = readWishes()
   if (account && own.length > 0) {
-    const missing = own.filter((id) => !account!.wishes.includes(id))
+    // What does not fit any more stays here.
+    const missing = own.filter((id) => !account!.wishes.includes(id)).slice(0, mostWishes - account.wishes.length)
     if (missing.length > 0) {
       await api.post<void>('/web-shop/account/wishes', { add: missing })
       account = { ...account, wishes: [...missing, ...account.wishes] }
     }
-    store(local, wishesKey, undefined)
+    const rest = own.filter((id) => !account!.wishes.includes(id))
+    store(local, wishesKey, rest.length > 0 ? rest : undefined)
   }
   change({ account, wishes: account ? account.wishes : own })
 }
 
-export async function signOut() {
-  await api.post<void>('/web-shop/account/sign-out', {})
-  forgetOrders(state.account?.orders.map((o) => o.number) ?? [])
-  store(session, contactKey, undefined)
-  change({ account: null, wishes: [] })
+export async function signOut(isEverywhere: boolean) {
+  await api.post<void>('/web-shop/account/sign-out', { isEverywhere })
+  leaveNothing()
 }
 
-/** The account is gone, or its session has ended on the server. */
-export const forgetAccount = () => change({ account: null, wishes: readWishes() })
+/** After signing out, or when the account is gone. */
+export function leaveNothing() {
+  forgetPerson(state.account?.orders.map((o) => o.number) ?? [])
+  change({ account: null, wishes: readWishes() })
+}
+
+/** Its session has ended on the server. */
+const forgetAccount = () => change({ account: null, wishes: readWishes() })
 
 export async function setWish(productId: string, isWished: boolean) {
   const before = state.wishes
   const wishes = isWished ? [productId, ...before.filter((id) => id !== productId)] : before.filter((id) => id !== productId)
   change({ wishes })
-  if (!state.account) return store(local, wishesKey, wishes.slice(0, 200))
+  if (!state.account) return store(local, wishesKey, wishes.slice(0, mostWishes))
   try {
     await api.post<void>('/web-shop/account/wishes', isWished ? { add: [productId] } : { remove: [productId] })
   } catch (e) {

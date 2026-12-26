@@ -1,3 +1,4 @@
+using AnyShop.Modules.Orders.Domain.Online;
 using System.Security.Cryptography;
 using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Data;
@@ -49,7 +50,7 @@ public sealed record MakeConnectCodeCommand : ICommand<string>;
 public sealed record RemoveShopAccountCommand : ICommand<string>;
 
 /// <summary>The customer stands at the counter and shows the code. From then on, the account shows points, purchases and prices of the person.</summary>
-[Requires(Permission.Sell, Permission.ManageCustomers)]
+[Requires(Permission.ManageCustomers)]
 public sealed record ConnectAccountCommand(Guid CustomerId, string? Code) : ICommand<Guid>, ITransactionalCommand
 {
     string ITransactionalCommand.LockKey => $"customer:{CustomerId}";
@@ -136,7 +137,12 @@ internal sealed class SaveWishesCommandHandler(AccountDesk desk, IShopAccountRep
         var known = await db.Query<ShopWish>().Where(w => w.AccountId == account.Id).Select(w => w.ProductId).ToListAsync(ct);
         // A product that is gone, or a made-up ID, is simply not remembered.
         var real = await catalog.GetProductNamesAsync([.. add.Except(known)], ct);
-        foreach (var productId in real.Keys.Take(Math.Max(0, Most - known.Count)))
+        if (known.Count + real.Count > Most)
+        {
+            return AccountErrors.TooManyWishes;
+        }
+
+        foreach (var productId in real.Keys)
         {
             accounts.Add(ShopWish.Create(account.Id, productId, clock.GetUtcNow()));
         }
@@ -152,6 +158,12 @@ internal sealed class ClaimOrderCommandHandler(AccountDesk desk, IOrderRepositor
         // A link from the number and the phone number is not enough: the label of a parcel shows both.
         if (await TrackOrderQueryHandler.FindAsync(db, command.Token, ct) is not { } found || !TrackOrderQueryHandler.IsOwn(found, command.Token) || await orders.LockAsync(found.Id, ct) is not { } order)
         {
+            return WebShopErrors.TrackingNotFound;
+        }
+
+        if (await db.Query<OrderContact>().AnyAsync(c => c.OrderId == order.Id && c.RemovedAt != null, ct))
+        {
+            // Whoever it was asked to be forgotten.
             return WebShopErrors.TrackingNotFound;
         }
 
@@ -269,13 +281,13 @@ internal sealed class ConnectAccountCommandHandler(ICustomerRepository customers
             return AccountErrors.AlreadyConnected;
         }
 
-        await notes.ClearAsync(ConnectCodes.Kind, owner, ct);
-        // Somebody with a new email address has a new account.
-        foreach (var id in await db.Query<ShopAccount>().Where(a => a.CustomerId == customer.Id && a.Id != accountId).Select(a => a.Id).ToListAsync(ct))
+        // Somebody would lose the prices of this customer without a word, and the old account would be forgotten by nobody (rule 10.10).
+        if (await db.Query<ShopAccount>().AnyAsync(a => a.CustomerId == customer.Id && a.Id != accountId, ct))
         {
-            (await accounts.LockAsync(id, ct))?.Connect(null);
+            return AccountErrors.HasOther;
         }
 
+        await notes.ClearAsync(ConnectCodes.Kind, owner, ct);
         account.Connect(customer.Id);
         audit.Record(new AuditEvent("customer.account", "Customer", customer.Id.ToString(), "Connected a customer with their account in the web shop"));
         return customer.Id;
