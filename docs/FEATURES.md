@@ -18,7 +18,7 @@ This is the full picture, not a to-do list for one release. The [roadmap](ROADMA
 | Payments | Cash, cash on delivery, bank transfer QR | | Payment gateways, installments |
 | Delivery | Shipping fees, store pickup, expected days, steps on the way, own deliveries with a map, COD reconciliation | | GHN, GHTK, other carriers |
 | Promotions | Lower prices during an event, what others bought together, the shop's own rules such as buy X get Y, coupons | Gift cards and points at the counter | Both of them in the web shop |
-| Customers | Profile, order history, customer debt | Groups, warranty, repairs, complaints | |
+| Customers | Profile, order history, customer debt | Warranty, repairs with a link for the customer, groups, complaints | |
 | Staff | Roles, permissions, audit log | Commission, timekeeping | |
 | AI assistant | | Prepares configuration drafts through MCP | |
 | AI workers | | Reorder suggestions, design of the web shop, product descriptions, reply drafts, unusual order alerts | |

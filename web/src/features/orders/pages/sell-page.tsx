@@ -14,6 +14,7 @@ import { BuyerPicker, payNow } from '../../customers/buyer-picker'
 import type { Buyer } from '../../customers/types'
 import { useCatalog } from '../../catalog/use-catalog'
 import { LocationSelect } from '../../inventory/location-select'
+import { PaidRepair } from '../../repairs/paid-repair'
 import type { Location, StockLevel } from '../../inventory/types'
 import { hasCardCode, useCounterPayment, type PaymentPart } from '../../payments/counter-payment'
 import { ShiftSelect, useShift } from '../../payments/shift-select'
@@ -42,6 +43,7 @@ interface SellBody extends PaymentPart {
   code?: string
   tabId?: string
   points?: number
+  repairId?: string
 }
 
 interface RoundBody {
@@ -62,8 +64,12 @@ function SoldNotice({ order }: { order: Order }) {
   )
 }
 
-export function SellPage() {
+/** @param repairId Something that is ready. The customer pays for it now. */
+export function SellPage({ repairId }: { repairId?: string }) {
   const catalog = useCatalog()
+  const [isRepairPaid, setIsRepairPaid] = useState(false)
+  // Until it is paid, everything on this page is about the repair, so nobody serves another customer in between.
+  const openRepair = isRepairPaid ? undefined : repairId
   const locations = useLoad<Location[]>('/locations')
   const levels = useLoad<StockLevel[]>('/stock-levels')
   const sale = useSafeSubmit<SellBody, Order>('sale', '/counter-sales', { isPersonal: hasCardCode })
@@ -151,7 +157,9 @@ export function SellPage() {
     void tabs.reload()
   }
 
-  const done = (order: Order) => {
+  const done = (order: Order, sent?: SellBody) => {
+    // It is with the customer now, so the next sale is a normal one again.
+    if (sent?.repairId) setIsRepairPaid(true)
     setSold(order)
     setCart(emptyCart)
     setConfirmed([])
@@ -167,6 +175,7 @@ export function SellPage() {
     <>
       <h1>{t('Sell at the counter')}</h1>
       <ErrorBox error={catalog.error ?? locations.error ?? levels.error} />
+      {repairId && <PaidRepair key={String(isRepairPaid)} id={repairId} />}
       {sale.unanswered && <UnansweredNotice what={t('sale')} onRetry={() => void sale.retry(done)} onDiscard={sale.discard} />}
       {round.unanswered && <UnansweredNotice what={t('order of a table')} onRetry={() => void round.retry(written)} onDiscard={round.discard} />}
       <form
@@ -185,6 +194,7 @@ export function SellPage() {
               ...payment.body,
               ...(confirmed.length > 0 && { confirmedRules: confirmed }),
               ...(code && { code }),
+              ...(openRepair && { repairId: openRepair }),
               ...(buyer && { customerId: buyer.id, ...(usedPoints > 0 && { points: usedPoints }), ...(buyer.later.trim() && { paidLater: buyer.later.trim() }) }),
             },
             done,
@@ -203,9 +213,9 @@ export function SellPage() {
             </div>
             {locationId && (
               <>
-                <WaitingGuests key={locationId} locationId={locationId} onAccepted={() => void tabs.reload()} />
-                {tabs.isUsed && <TabBar tabs={tabs} table={table} onChoose={choose} />}
-                {table === undefined && <HeldSales locationId={locationId} cart={cart} onChange={changeCart} find={catalog.find} payment={payment} buyer={buyer} onBuyer={setBuyer} code={code} onCode={setCode} onSwap={() => setConfirmed([])} isScanning={isScanning} />}
+                {!openRepair && <WaitingGuests key={locationId} locationId={locationId} onAccepted={() => void tabs.reload()} />}
+                {tabs.isUsed && !openRepair && <TabBar tabs={tabs} table={table} onChoose={choose} />}
+                {table === undefined && !openRepair && <HeldSales locationId={locationId} cart={cart} onChange={changeCart} find={catalog.find} payment={payment} buyer={buyer} onBuyer={setBuyer} code={code} onCode={setCode} onSwap={() => setConfirmed([])} isScanning={isScanning} />}
                 <CartPicker cart={cart} onChange={changeCart} onScanning={setIsScanning} catalog={catalog} levels={levels.data} locationId={locationId} />
                 <ProductTiles items={catalog.forSale} cart={cart} onChoose={(item) => changeCart((now) => addToCart(now, item))} />
               </>

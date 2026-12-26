@@ -23,6 +23,9 @@ public sealed class ProductType
     /// <summary>What quantities, prices and costs are about (rule 2.4).</summary>
     public UnitOfMeasure Unit { get; private set; }
 
+    /// <summary>How long the shop repairs a piece for free (rule 7.11). An order copies it. 0 for no warranty.</summary>
+    public int WarrantyMonths { get; private set; }
+
     /// <summary>The tax percentage. Orders copy it when they are sold.</summary>
     public decimal TaxRate { get; private set; }
 
@@ -52,7 +55,7 @@ public sealed class ProductType
     {
         var attributes = Attributes.Where(old => definition.Attributes.All(a => a.Key != old.Key)).Select(a => a with { IsArchived = true });
         var options = Options.Where(old => definition.Options.All(o => o.Key != old.Key)).Select(o => o with { IsArchived = true });
-        (Name, TrackingMode, Unit, TaxRate, IsIngredient, IsArchived) = (definition.Name, definition.TrackingMode, definition.Unit, definition.TaxRate, definition.IsIngredient, false);
+        (Name, TrackingMode, Unit, WarrantyMonths, TaxRate, IsIngredient, IsArchived) = (definition.Name, definition.TrackingMode, definition.Unit, definition.WarrantyMonths, definition.TaxRate, definition.IsIngredient, false);
         Attributes = [.. definition.Attributes, .. attributes];
         Options = [.. definition.Options, .. options];
         Extras = definition.Extras;
@@ -61,7 +64,7 @@ public sealed class ProductType
     public void Archive() => IsArchived = true;
 
     public ProductTypeDefinition ToDefinition() =>
-        new(Name, TrackingMode, TaxRate, [.. Attributes.Where(a => !a.IsArchived)], [.. Options.Where(o => !o.IsArchived)], Extras, IsIngredient, Unit);
+        new(Name, TrackingMode, TaxRate, [.. Attributes.Where(a => !a.IsArchived)], [.. Options.Where(o => !o.IsArchived)], Extras, IsIngredient, Unit, WarrantyMonths);
 
     /// <summary>For people, in the order of the type: <c>Size: M, Color: Red</c>.</summary>
     public string DescribeOptions(IReadOnlyDictionary<string, string> values) =>

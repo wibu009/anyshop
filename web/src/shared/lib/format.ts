@@ -15,6 +15,9 @@ export interface Shop {
   sellsGiftCards?: boolean
   /** Also after the shop stopped selling them, as long as somebody has money on one. */
   takesGiftCards?: boolean
+  takesRepairs?: boolean
+  /** Also after the shop stopped taking them, as long as it still has something of a customer. */
+  hasRepairs?: boolean
 }
 
 let shop: Shop = { name: '', currency: '', currencyDecimals: 2, numberFormat: '1,234.56', currencyDisplay: 'Code' }
@@ -31,6 +34,8 @@ export const usesMakingList = () => shop.usesMakingList === true
 export const usesTableCodes = () => shop.usesTableCodes === true
 export const sellsGiftCards = () => shop.sellsGiftCards === true
 export const takesGiftCards = () => shop.takesGiftCards === true
+export const takesRepairs = () => shop.takesRepairs === true
+export const hasRepairs = () => shop.hasRepairs === true
 export const shopName = () => shop.name || 'AnyShop'
 /** Undefined for the time zone of this device. */
 export const shopTimeZone = () => shop.timeZone

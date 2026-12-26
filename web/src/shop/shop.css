@@ -606,3 +606,12 @@ main > .inner { padding-block: clamp(1.5rem, 4vw, 3rem); }
 .table-dialog::backdrop { background: rgb(0 0 0 / .45); }
 .table-dialog form > * + * { margin-top: 1rem; }
 @media (min-width: 40rem) { .table-dialog { margin: auto; border-radius: min(var(--radius), 18px); } }
+
+/* How far a repair is */
+.repair-way { list-style: none; padding: 0; margin: 1.5rem 0; display: grid; gap: 1.25rem; }
+.repair-way li { border-left: 2px solid var(--line); padding-left: 1rem; display: grid; gap: .125rem; }
+.repair-way li[aria-current] { border-color: currentColor; }
+.repair-way p { margin: .25rem 0 0; }
+.repair-question { margin: 1.5rem 0; display: grid; gap: 1rem; }
+.repair-question > * { margin: 0; }
+.repair-question .plain { margin-left: .75rem; }

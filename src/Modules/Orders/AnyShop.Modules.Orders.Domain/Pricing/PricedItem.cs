@@ -13,6 +13,9 @@ public sealed record PricedItem(
     /// <summary>What the quantity and the price are about.</summary>
     public UnitOfMeasure Unit { get; init; }
 
+    /// <summary>How long the shop repairs it for free (rule 7.11).</summary>
+    public int WarrantyMonths { get; init; }
+
     /// <summary>What the rules of the shop take off the whole line. Discounts of the cashier come after it.</summary>
     public decimal RuleDiscount { get; init; }
 

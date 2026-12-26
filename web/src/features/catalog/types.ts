@@ -27,6 +27,8 @@ export interface ProductType {
   name: string
   trackingMode: string
   unit: Unit
+  /** 0 for no warranty. */
+  warrantyMonths: number
   taxRate: Decimal
   attributes: AttributeDefinition[]
   options: OptionDefinition[]
@@ -41,6 +43,7 @@ export interface ProductTypeItem {
   name: string
   trackingMode?: string
   unit?: Unit
+  warrantyMonths?: number
   taxRate?: number
   isIngredient?: boolean
   attributes: { key: string; name: string; kind: AttributeKind; required?: boolean; choices?: string[] | null }[]

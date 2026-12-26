@@ -5,11 +5,13 @@ namespace AnyShop.Modules.Catalog.Domain.ProductTypes;
 
 /// <summary>What the configuration says about a product type. Always valid.</summary>
 /// <param name="IsIngredient">Only used to make other things (rule 2.15). Nobody sells it.</param>
+/// <param name="WarrantyMonths">How long the shop repairs a piece for free (rule 7.11). 0 for no warranty.</param>
 /// <param name="Unit">What the quantities and the prices are about, for example a kilogram.</param>
 /// <param name="TaxRate">A percentage. A setting of the shop says whether prices contain it (rule 1.4).</param>
 public sealed record ProductTypeDefinition(
     string Name, TrackingMode TrackingMode, decimal TaxRate, IReadOnlyList<AttributeDefinition> Attributes,
-    IReadOnlyList<OptionDefinition> Options, IReadOnlyList<ExtraGroup> Extras, bool IsIngredient = false, UnitOfMeasure Unit = UnitOfMeasure.Piece)
+    IReadOnlyList<OptionDefinition> Options, IReadOnlyList<ExtraGroup> Extras, bool IsIngredient = false, UnitOfMeasure Unit = UnitOfMeasure.Piece,
+    int WarrantyMonths = 0)
 {
     private const int MaxAttributes = 50;
     private const int MaxOptions = 3;
@@ -20,7 +22,7 @@ public sealed record ProductTypeDefinition(
 
     public static Result<ProductTypeDefinition> Create(
         string? name, TrackingMode? trackingMode, decimal? taxRate, IReadOnlyList<NewAttribute>? attributes, IReadOnlyList<NewOption>? options,
-        IReadOnlyList<NewExtraGroup>? extras, bool isIngredient, UnitOfMeasure? unit, Currency currency)
+        IReadOnlyList<NewExtraGroup>? extras, bool isIngredient, UnitOfMeasure? unit, Currency currency, int? warrantyMonths = null)
     {
         var checks = new InputChecks();
         var typeName = checks.Text(name, "name", "Name", 100);
@@ -56,6 +58,7 @@ public sealed record ProductTypeDefinition(
 
         checks.That(trackingMode != TrackingMode.Bundle || newExtras.Count == 0, "extras", "A bundle has parts and no extras.");
 
+        checks.That(warrantyMonths is null or (>= 0 and <= 240), "warrantyMonths", "A warranty has 0 to 240 months.");
         checks.That(unit is null || Enum.IsDefined(unit.Value), "unit", $"Choose what it is sold by: {string.Join(", ", Enum.GetNames<UnitOfMeasure>())}.");
         checks.That((unit ?? UnitOfMeasure.Piece) == UnitOfMeasure.Piece || (trackingMode ?? TrackingMode.Quantity) is TrackingMode.Quantity or TrackingMode.Batch, "unit", "Only goods that are counted by quantity can be sold by weight, length or volume.");
         checks.That((unit ?? UnitOfMeasure.Piece) == UnitOfMeasure.Piece || newExtras.Count == 0, "extras", "Extras belong to one piece, so goods that are sold by weight, length or volume have none.");
@@ -63,7 +66,7 @@ public sealed record ProductTypeDefinition(
         return checks.Error is { } error
             ? error
             : new ProductTypeDefinition(
-                typeName, trackingMode ?? TrackingMode.Quantity, taxRate ?? 0, attributeDefinitions, optionDefinitions, extraGroups, isIngredient, unit ?? UnitOfMeasure.Piece);
+                typeName, trackingMode ?? TrackingMode.Quantity, taxRate ?? 0, attributeDefinitions, optionDefinitions, extraGroups, isIngredient, unit ?? UnitOfMeasure.Piece, warrantyMonths ?? 0);
     }
 
     private static AttributeDefinition DefineAttribute(

@@ -84,9 +84,9 @@ public sealed class LayerTests
         Assert.Empty(requests.Where(t => t.GetCustomAttribute<AccessAttribute>() is null).Select(t => t.Name));
 
         // Only these work without signing in.
-        Assert.Equal(["CancelByCustomerCommand", "CancelChangeByLinkCommand", "CheckPaymentCommand", "FindTrackingCommand", "FinishPasskeySignInCommand", "GetFrontPageQuery",
+        Assert.Equal(["AnswerRepairCommand", "CancelByCustomerCommand", "CancelChangeByLinkCommand", "CheckPaymentCommand", "FindTrackingCommand", "FinishPasskeySignInCommand", "GetFrontPageQuery",
                 "GetFrontQuery", "GetGoesWithQuery", "GetGuestAnswersQuery", "GetKindsQuery", "GetMediaContentQuery", "GetPageHeadQuery", "GetPlacesQuery", "GetShopCategoriesQuery", "GetShopProductQuery", "GetShopProductsQuery", "GetSiteMapQuery", "GetTableMenuQuery", "OpenSharedDraftQuery", "PayOnlineCommand", "PlaceOrderCommand",
-                "QuoteCartQuery", "ReceiveCarrierEventCommand", "ReceiveCarrierMessageCommand", "ReceiveGatewayMessageCommand", "SendGuestRequestCommand", "ShowDoorCommand", "SignInCommand", "SignOutCommand", "StartPasskeySignInCommand", "TrackOrderQuery", "WhereIsItQuery"],
+                "QuoteCartQuery", "ReceiveCarrierEventCommand", "ReceiveCarrierMessageCommand", "ReceiveGatewayMessageCommand", "SendGuestRequestCommand", "ShowDoorCommand", "SignInCommand", "SignOutCommand", "StartPasskeySignInCommand", "TrackOrderQuery", "TrackRepairQuery", "WhereIsItQuery"],
             requests.Where(t => t.GetCustomAttribute<PublicAttribute>() is not null).Select(t => t.Name).Order());
     }
 

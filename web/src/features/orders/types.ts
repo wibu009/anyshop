@@ -84,6 +84,8 @@ export interface OrderLine {
   unit?: Unit
   /** What is in one bundle. */
   parts: { name: string; amount: Decimal }[]
+  /** 0 for no warranty. */
+  warrantyMonths: number
   unitPrice: Decimal
   discount: Decimal
   orderDiscount: Decimal

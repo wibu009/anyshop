@@ -3,6 +3,7 @@ using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Identity.Contracts;
 using AnyShop.Modules.Orders.Application.Online.RemoveContact;
+using AnyShop.Modules.Orders.Application.Repairs;
 using AnyShop.Modules.Orders.Domain.Customers;
 
 namespace AnyShop.Modules.Orders.Application.Customers;
@@ -16,7 +17,7 @@ public sealed record RemoveCustomerCommand(Guid CustomerId) : ICommand<Guid>, IT
     string ITransactionalCommand.LockKey => $"customer:{CustomerId}";
 }
 
-internal sealed class RemoveCustomerCommandHandler(ICustomerRepository customers, ContactRemover remover, ICurrentAccess access, IAuditLog audit, TimeProvider clock) : ICommandHandler<RemoveCustomerCommand, Guid>
+internal sealed class RemoveCustomerCommandHandler(ICustomerRepository customers, ContactRemover remover, RepairForgetter repairs, ICurrentAccess access, IAuditLog audit, TimeProvider clock) : ICommandHandler<RemoveCustomerCommand, Guid>
 {
     public async Task<Result<Guid>> HandleAsync(RemoveCustomerCommand command, CancellationToken ct)
     {
@@ -43,6 +44,12 @@ internal sealed class RemoveCustomerCommandHandler(ICustomerRepository customers
             {
                 return removed.Error;
             }
+        }
+
+        var forgotten = await repairs.ForgetAllAsync(customer, ct);
+        if (!forgotten.IsSuccess)
+        {
+            return forgotten.Error;
         }
 
         await customers.ForgetReasonsAsync(customer.Id, ct);

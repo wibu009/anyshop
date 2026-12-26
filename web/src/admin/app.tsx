@@ -1,5 +1,5 @@
 import { forgetPersonalRequests } from '../shared/hooks/use-safe-submit'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { GoTo, PageTabs, Rail } from './menu'
 import { Sign } from './sign'
 import { HomePage } from './pages/home-page'
@@ -58,6 +58,8 @@ import { ReorderPage } from '../features/inventory/pages/reorder-page'
 import { GatewaysPage } from '../features/payments/pages/gateways-page'
 import { OrderPage } from '../features/orders/pages/order-page'
 import { OrdersPage } from '../features/orders/pages/orders-page'
+import { RepairPage } from '../features/repairs/pages/repair-page'
+import { RepairsPage } from '../features/repairs/pages/repairs-page'
 import { ReceiptPage } from '../features/orders/pages/receipt-page'
 import { CustomerPage } from '../features/customers/pages/customer-page'
 import { CustomersPage } from '../features/customers/pages/customers-page'
@@ -196,7 +198,9 @@ function Page({ path, onAccountChanged }: { path: string[]; onAccountChanged: ()
     case 'to-make':
       return <ToMakePage />
     case 'sell':
-      return <SellPage />
+      return <SellPage key={id} repairId={id} />
+    case 'repairs':
+      return id ? <RepairPage key={id} id={id} /> : <RepairsPage />
     case 'receive':
       return <ReceivePage />
     case 'orders':
@@ -223,15 +227,20 @@ function useSession(page: string) {
   const [user, setUser] = useState<User | null>()
   const [error, setError] = useState<unknown>()
   const [isConnected, setIsConnected] = useState(true)
+  // A late answer from before the connection was lost must not say that it is there.
+  const losses = useRef(0)
   const reload = useCallback(async () => {
+    const before = losses.current
     try {
       const found = await api.get<User>('/auth/me', connectionCheck)
+      if (before !== losses.current) return
       // Whoever worked in this tab before may have left details of customers.
       forgetPersonalRequests(found.id)
       setUser(found)
       setError(undefined)
       setIsConnected(true)
     } catch (e) {
+      if (e instanceof NoAnswerError) losses.current++
       setIsConnected(!(e instanceof NoAnswerError))
       throw e
     }

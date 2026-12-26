@@ -17,8 +17,8 @@ export type ReceiptOrder = Pick<Order, 'number' | 'currency' | 'total' | 'create
   due?: Order['due']
   table?: Order['table']
   points?: Order['points']
-  /** Sales that a till saved before there were bundles have no parts. */
-  lines: (Pick<OrderLine, 'id' | 'productName' | 'options' | 'serial' | 'quantity' | 'unit' | 'unitPrice' | 'discount' | 'orderDiscount' | 'lineTotal' | 'note'> & { parts?: OrderLine['parts'] })[]
+  /** Sales that a till saved before there were bundles have no parts, and it does not know about warranties. */
+  lines: (Pick<OrderLine, 'id' | 'productName' | 'options' | 'serial' | 'quantity' | 'unit' | 'unitPrice' | 'discount' | 'orderDiscount' | 'lineTotal' | 'note'> & { parts?: OrderLine['parts']; warrantyMonths?: number })[]
   payments: Pick<Payment, 'id' | 'method' | 'amount' | 'cashReceived' | 'change'>[]
 }
 
@@ -51,6 +51,7 @@ export function Receipt({ order, texts }: { order: ReceiptOrder; texts: ReceiptT
                 {line.parts && line.parts.length > 0 && <div>{describeParts(line.parts)}</div>}
                 {line.note && <div>{line.note}</div>}
                 {line.serial && <div>S/N {line.serial}</div>}
+                {line.warrantyMonths ? <div>{t('Warranty: {months} months', { months: line.warrantyMonths })}</div> : null}
                 <div>
                   {formatQuantity(line.quantity, line.unit)} × {formatPrice(line.unitPrice, line.unit)}
                 </div>

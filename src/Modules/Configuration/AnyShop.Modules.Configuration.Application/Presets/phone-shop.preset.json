@@ -10,13 +10,13 @@
       "value": {
         "name": "Phone",
         "trackingMode": "Serial",
+        "warrantyMonths": 12,
         "attributes": [
           { "key": "brand", "name": "Brand", "kind": "Text", "required": true },
           { "key": "model", "name": "Model", "kind": "Text" },
           { "key": "chip", "name": "Chip", "kind": "Text" },
           { "key": "screen", "name": "Screen size (inches)", "kind": "Number" },
-          { "key": "dual-sim", "name": "Dual SIM", "kind": "YesNo" },
-          { "key": "warranty", "name": "Warranty (months)", "kind": "Number" }
+          { "key": "dual-sim", "name": "Dual SIM", "kind": "YesNo" }
         ],
         "options": [
           { "key": "storage", "name": "Storage", "values": ["128 GB", "256 GB", "512 GB", "1 TB"] },
@@ -39,6 +39,7 @@
       }
     },
     { "section": "settings", "key": "return-days", "value": { "value": 14 } },
+    { "section": "settings", "key": "uses-repairs", "value": { "value": true } },
     { "section": "settings", "key": "discount-reason-required", "value": { "value": true } },
     { "section": "settings", "key": "receipt-footer", "value": { "value": "Thank you! Keep this receipt with the serial number for returns and the warranty." } },
     {"section": "theme", "key": "theme", "value": {"page": "#e9ecf0", "surface": "#ffffff", "text": "#12161c", "muted": "#505966", "line": "#c3cad3", "accent": "#a83e00", "onAccent": "#ffffff", "highlight": "#0a5a8a", "headerBackground": "#12161c", "headerText": "#f4f6f8", "footerBackground": "#12161c", "footerText": "#dfe4ea", "headingFont": "space-grotesk", "bodyFont": "inter", "textSize": 15, "headingScale": 1.24, "headingWeight": 700, "letterSpacing": -0.02, "radius": 8, "shadow": "soft", "pattern": "grid", "header": "left", "columns": 4, "imageShape": "1/1", "imageFit": "contain", "card": "ticket", "hover": "lift", "footer": "columns"}},

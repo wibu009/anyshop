@@ -4,6 +4,7 @@ import { t } from '../../shared/i18n/t'
 export const permissionNames: Record<string, string> = {
   Sell: t('Sell at the counter'),
   MakeOrders: t('See what has to be made, and mark it as made. For people who do not sell'),
+  RepairGoods: t('Take in repairs, use goods for them, and give them back'),
   TakeTransfers: t('Take bank transfers at the counter, after looking at the bank account'),
   SellOnCredit: t('Let customers take goods and pay later, up to the limit of each customer'),
   ManageCustomers: t('Change customers, see everything they bought, correct their points, and decide how much they may owe'),

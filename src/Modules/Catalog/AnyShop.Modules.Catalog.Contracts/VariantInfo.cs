@@ -48,6 +48,9 @@ public sealed record VariantInfo(
     public Error? CheckQuantity(decimal? quantity) => Unit != UnitOfMeasure.Piece || quantity is null || Quantity.IsWhole(quantity.Value) ? null
         : Error.InvalidField("lines", $"\"{Label}\" is counted by pieces, so its quantity is a whole number, without dots or commas.");
 
+    /// <summary>How long the shop repairs a piece for free (rule 7.11). 0 for no warranty.</summary>
+    public int WarrantyMonths { get; init; }
+
     /// <summary>How many can be ordered before the goods are there (rule 5.26). 0 for none.</summary>
     public decimal PreorderMost { get; init; }
 

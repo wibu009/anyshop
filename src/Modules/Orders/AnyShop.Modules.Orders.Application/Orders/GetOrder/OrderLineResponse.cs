@@ -13,7 +13,7 @@ public sealed record OrderLineResponse(
     Guid Id, Guid VariantId, string ProductName, string Options, string Sku, string? Serial, decimal Quantity, decimal UnitPrice,
     decimal Discount, decimal OrderDiscount, decimal TaxRate, decimal TaxAmount, decimal LineTotal, decimal? UnitCost, decimal? Profit,
     decimal ReturnedQuantity,
-    decimal ReturnableQuantity, string? Note, UnitOfMeasure Unit, IReadOnlyList<LinePart> Parts);
+    decimal ReturnableQuantity, string? Note, UnitOfMeasure Unit, IReadOnlyList<LinePart> Parts, int WarrantyMonths);
 
 /// <summary>What is in one bundle.</summary>
 public sealed record LinePart(string Name, decimal Amount);
