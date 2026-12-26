@@ -56,7 +56,8 @@ test('the owner creates a cashier, who gets in with a passkey and sees only thei
   await till.getByRole('button', { name: 'Confirm' }).click()
   await expect(till.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText(['Home', 'Counter', 'Goods', 'People'])
   await till.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Counter' }).click()
-  await expect(till.getByRole('navigation', { name: 'Counter' }).getByRole('link')).toHaveText(['Sell', 'Orders', 'Till without a connection'])
+  // Other checks may have turned repairs on, and whoever sells can look up a warranty.
+  await expect(till.getByRole('navigation', { name: 'Counter' }).getByRole('link').filter({ hasNotText: 'Repairs' })).toHaveText(['Sell', 'Orders', 'Till without a connection'])
 
   await open(till, 'My account')
   await till.getByLabel('Name of the device').fill('Till tablet')
