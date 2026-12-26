@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Catalog.Application.Shop.GetShopProducts;
 
-internal sealed class GetShopProductsQueryHandler(IReadDb db, IWebShop shop, IAvailability availability, SalePrices sales) : IQueryHandler<GetShopProductsQuery, ShopProductsResponse>
+internal sealed class GetShopProductsQueryHandler(IReadDb db, IWebShop shop, IAvailability availability, SalePrices sales, ShownRatings reviews) : IQueryHandler<GetShopProductsQuery, ShopProductsResponse>
 {
     private const int MaxSize = 48;
     private const int MaxFilters = 30;
@@ -31,6 +31,11 @@ internal sealed class GetShopProductsQueryHandler(IReadDb db, IWebShop shop, IAv
         if (query.VariantIds is { Count: > 0 } wanted)
         {
             products = products.Where(p => p.Variants.Any(v => wanted.Contains(v.Id)));
+        }
+
+        if (query.ProductIds is { Count: > 0 } remembered)
+        {
+            products = products.Where(p => remembered.Contains(p.Id));
         }
 
         if (!string.IsNullOrWhiteSpace(query.Kind))
@@ -107,11 +112,12 @@ internal sealed class GetShopProductsQueryHandler(IReadDb db, IWebShop shop, IAv
         // Only what is on this page, because a big shop has many thousands of products.
         var available = await availability.GetAsync([.. page.SelectMany(p => p.Variants).Select(v => v.Id)], ct);
         var preorders = await availability.GetPreordersAsync([.. page.SelectMany(p => p.Variants).Select(v => v.Id).Where(id => !available.ContainsKey(id))], ct);
+        var ratings = await reviews.GetAsync([.. page.Select(p => p.Id)], ct);
         return new ShopProductsResponse(total, (order is null ? page : [.. page.OrderBy(p => order.IndexOf(p.Id))]).ConvertAll(p =>
         {
             var (regular, prices) = (p.Variants.Min(v => v.Price), p.Variants.ConvertAll(v => sale.InWebShop(v.Price, p.Key, p.Id)));
-            return new ShopProductSummary(p.Slug!, p.Name, p.Kind, prices.Min(), prices.Max(), regular > prices.Min() ? regular : null,
-                p.Variants.Any(v => available.ContainsKey(v.Id)), p.Variants.Count == 1 && !p.Extras.Any(e => e.Required) ? p.Variants[0].Id : null, p.ImageIds, p.Unit, p.Variants.All(v => !available.ContainsKey(v.Id)) && p.Variants.Any(v => preorders.ContainsKey(v.Id)));
+            return new ShopProductSummary(p.Id, p.Slug!, p.Name, p.Kind, prices.Min(), prices.Max(), regular > prices.Min() ? regular : null,
+                p.Variants.Any(v => available.ContainsKey(v.Id)), p.Variants.Count == 1 && !p.Extras.Any(e => e.Required) ? p.Variants[0].Id : null, p.ImageIds, p.Unit, p.Variants.All(v => !available.ContainsKey(v.Id)) && p.Variants.Any(v => preorders.ContainsKey(v.Id)), ratings.GetValueOrDefault(p.Id));
         }));
     }
 }

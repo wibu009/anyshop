@@ -15,7 +15,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Catalog.Application.Shop.GetShopProduct;
 
-internal sealed class GetShopProductQueryHandler(IReadDb db, IWebShop shop, IAvailability availability, SalePrices sales, RecipeBook recipes) : IQueryHandler<GetShopProductQuery, ShopProductResponse>
+internal sealed class GetShopProductQueryHandler(IReadDb db, IWebShop shop, IAvailability availability, SalePrices sales, RecipeBook recipes, ShownRatings reviews) : IQueryHandler<GetShopProductQuery, ShopProductResponse>
 {
     public async Task<Result<ShopProductResponse>> HandleAsync(GetShopProductQuery query, CancellationToken ct)
     {
@@ -39,7 +39,7 @@ internal sealed class GetShopProductQueryHandler(IReadDb db, IWebShop shop, IAva
         var parts = type.TrackingMode == TrackingMode.Bundle ? await recipes.LoadAsync(variants, [], ct) : LoadedRecipes.None;
         var ids = variants.ConvertAll(v => v.Id);
         var steps = (await db.Query<SpecialPrice>().Where(p => ids.Contains(p.VariantId) && p.LocationId == null && p.GroupId == null).OrderBy(p => p.FromQuantity).ToListAsync(ct)).ToLookup(p => p.VariantId);
-        return new ShopProductResponse(product.Slug!, product.Name, product.Description, type.Key, type.Name, product.ImageIds,
+        return new ShopProductResponse(product.Id, product.Slug!, product.Name, product.Description, type.Key, type.Name, product.ImageIds,
             [.. type.Attributes.Where(a => !a.IsArchived && product.Attributes[a.Key] is not null).Select(a => new ShopFact(a.Name, Show(product.Attributes[a.Key]!)))],
             [
                 .. type.Options.Select(o =>
@@ -54,7 +54,8 @@ internal sealed class GetShopProductQueryHandler(IReadDb db, IWebShop shop, IAva
                 var left = inStock + (preorder?.Most ?? 0);
                 return new ShopVariant(v.Id, v.OptionValues, price, price < v.Price ? v.Price : null, Math.Min(most, left), left < most,
                     [.. parts.Of(v).Select(p => new ShopPart(p.Name, p.Amount))], inStock > 0 ? null : preorder?.ExpectedOn, StepsOf(steps[v.Id].Where(s => s.FromQuantity <= most * variants.Count), price));
-            }), type.DescribeExtras(), type.TrackingMode == TrackingMode.None || type.Extras.Count > 0, type.Unit);
+            }), type.DescribeExtras(), type.TrackingMode == TrackingMode.None || type.Extras.Count > 0, type.Unit,
+            (await reviews.GetAsync([product.Id], ct)).GetValueOrDefault(product.Id));
     }
 
     /// <summary>Only those that make it cheaper than the step before.</summary>

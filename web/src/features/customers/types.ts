@@ -44,6 +44,8 @@ export interface CustomerHistory {
   orderCount: number
   orders: { id: string; number: string; channel: 'Counter' | 'Online'; source: string | null; status: string; currency: string; total: Decimal; due: Decimal; createdAt: string }[]
   payments: { id: string; amount: Decimal; createdAt: string; actor: Actor }[]
+  /** Of the account in the web shop that somebody has connected. */
+  accountEmail: string | null
   /** The shop gives points, or takes them. */
   usesPoints: boolean
   points: number

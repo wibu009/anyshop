@@ -35,6 +35,8 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.HasIndex(o => o.TrackingHash).IsUnique();
         builder.Property(o => o.FoundTrackingHash).HasMaxLength(64);
         builder.HasIndex(o => o.FoundTrackingHash).IsUnique();
+        builder.HasIndex(o => o.AccountTrackingHashes).HasMethod("gin");
+        builder.HasIndex(o => o.AccountId).HasFilter("account_id IS NOT NULL");
         builder.HasIndex(o => o.CustomerId).HasFilter("customer_id IS NOT NULL");
         builder.HasOne<CarrierLink>().WithMany().HasForeignKey(o => o.CarrierId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Customer>().WithMany().HasForeignKey(o => o.CustomerId).OnDelete(DeleteBehavior.Restrict);

@@ -4,12 +4,14 @@ import { useCallback, useEffect, useState } from 'react'
 import { Totals } from './cart-page'
 import { removeOrdered, toLines, useCart } from '../cart'
 import { setCode, useCode } from '../code'
-import { forgetPending, newToken, pendingOrder, sendOrder, startPayment } from '../orders'
+import { contactKey, forgetPending, newToken, pendingOrder, sendOrder, startPayment } from '../orders'
 import { Link, navigate } from '../router'
-import type { PaymentChoice } from '../types'
+import type { Address, PaymentChoice } from '../types'
+import { useAccount } from '../account'
+import { useShop } from '../shop-context'
 import { useQuote } from '../use-quote'
 import { useTitle } from '../use-title'
-import { ApiError } from '../../shared/api/client'
+import { api, ApiError } from '../../shared/api/client'
 import { readStored, session, store } from '../../shared/lib/storage'
 import { useAction } from '../../shared/hooks/use-action'
 import { CodeField } from '../../shared/ui/code-field'
@@ -38,10 +40,10 @@ function Choice(props: { name: string; value: string; checked: boolean; label: s
   )
 }
 
-const contactKey = 'anyshop.contact'
 const noContact = { name: '', phone: '', email: '', address: '', ward: '', province: '', note: '' }
 
 export function CheckoutPage() {
+  const { front } = useShop()
   const items = useCart()
   const [delivery, setDelivery] = useState<'Delivery' | 'Pickup'>('Delivery')
   const [payment, setPayment] = useState<PaymentChoice>('OnReceipt')
@@ -54,6 +56,19 @@ export function CheckoutPage() {
   const { quote, isCurrent, error: quoteError, reload } = useQuote(items, delivery, delivery === 'Delivery' ? place : undefined, code)
   const { busy, error, run, setError } = useAction()
   useTitle(t('Order'))
+
+  const account = useAccount()
+  const [remembers, setRemembers] = useState(false)
+  const takeAddress = useCallback((saved: Address) => setContact((all) => ({ ...all, name: saved.name, phone: saved.phone, address: saved.street, ward: saved.ward ?? '', province: saved.province ?? '' })), [])
+  // Somebody who is signed in does not type again what the shop knows. What they typed before stays.
+  useEffect(() => {
+    if (!account) return
+    const first = account.addresses[0]
+    setContact((all) => (all.name || all.phone || all.address ? all : {
+      ...all, name: account.name ?? first?.name ?? '', phone: account.phone ?? first?.phone ?? '', email: all.email || account.email, address: first?.street ?? '', ward: first?.ward ?? '', province: first?.province ?? '',
+    }))
+  }, [account])
+  const isKnownAddress = account?.addresses.some((a) => a.street === contact.address.trim() && (a.ward ?? '') === contact.ward && a.name === contact.name.trim())
 
   const choosePlace = useCallback((place: Place) => setContact((all) => ({ ...all, ...place })), [])
 
@@ -73,6 +88,11 @@ export function CheckoutPage() {
         const order = await sendOrder(body)
         removeOrdered(body.lines)
         store(session, contactKey, undefined)
+        if (remembers && !isKnownAddress && delivery === 'Delivery') {
+          const { name, phone, address, ward, province } = contact
+          // The order counts. An address can be typed again.
+          await api.post<void>('/web-shop/account/addresses', { id: crypto.randomUUID(), name, phone, street: address, ...(ward && { ward, province }) }).catch(() => undefined)
+        }
         setCode('')
         // The order is safe now. If the gateway does not answer, its page has a button to try again.
         const page = order.online?.gateway ? await startPayment(body.trackingToken).catch(() => undefined) : undefined
@@ -161,6 +181,23 @@ export function CheckoutPage() {
           </fieldset>
           <fieldset>
             <legend>{t('Who are you?')}</legend>
+            {delivery === 'Delivery' && account && account.addresses.length > 1 && (
+              <Field label={t('One of my addresses')}>
+                <select value={account.addresses.find((a) => a.street === contact.address && a.name === contact.name)?.id ?? ''} onChange={(e) => { const saved = account.addresses.find((a) => a.id === e.target.value); if (saved) takeAddress(saved) }}>
+                  <option value="">{t('Another one')}</option>
+                  {account.addresses.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {[a.name, a.street, a.ward].filter(Boolean).join(', ')}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
+            {account === null && front.hasAccounts && (
+              <p className="muted">
+                {t('You can order without an account. {link}, and you do not have to type this again.', { link: <Link href="/account">{t('Sign in')}</Link> })}
+              </p>
+            )}
             <Field label={t('Name')} error={fieldError(error, 'contact.name')}>
               <input value={contact.name} onChange={set('name')} autoComplete="name" required maxLength={100} />
             </Field>
@@ -177,6 +214,12 @@ export function CheckoutPage() {
                   <textarea value={contact.address} onChange={set('address')} autoComplete="street-address" required maxLength={quote?.asksForPlace ? 300 : 500} rows={quote?.asksForPlace ? 2 : 3} />
                 </Field>
               </>
+            )}
+            {delivery === 'Delivery' && account && !isKnownAddress && account.addresses.length < 10 && (
+              <label className="confirm-rule">
+                <input type="checkbox" checked={remembers} onChange={(e) => setRemembers(e.target.checked)} />
+                <span>{t('Remember this address in my account')}</span>
+              </label>
             )}
             <Field label={t('Note for the shop (optional)')} error={fieldError(error, 'contact.note')}>
               <textarea value={contact.note} onChange={set('note')} maxLength={500} rows={2} />

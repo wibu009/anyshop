@@ -60,6 +60,7 @@ import { OrderPage } from '../features/orders/pages/order-page'
 import { OrdersPage } from '../features/orders/pages/orders-page'
 import { RepairPage } from '../features/repairs/pages/repair-page'
 import { RepairsPage } from '../features/repairs/pages/repairs-page'
+import { ReviewsPage } from '../features/customers/pages/reviews-page'
 import { GroupsPage } from '../features/customers/pages/groups-page'
 import { ReceiptPage } from '../features/orders/pages/receipt-page'
 import { CustomerPage } from '../features/customers/pages/customer-page'
@@ -128,6 +129,8 @@ function Page({ path, onAccountChanged }: { path: string[]; onAccountChanged: ()
       return <ExpensesPage />
     case 'customers':
       return id ? <CustomerPage key={id} id={id} /> : <CustomersPage />
+    case 'reviews':
+      return <ReviewsPage />
     case 'customer-groups':
       return <GroupsPage />
     case 'pay':

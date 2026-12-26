@@ -1,3 +1,4 @@
+using AnyShop.Modules.Orders.Application.Accounts;
 using AnyShop.Common.Application;
 using AnyShop.Common.Application.Access;
 using AnyShop.Common.Domain;
@@ -22,7 +23,7 @@ using System.Collections.ObjectModel;
 namespace AnyShop.Modules.Orders.Application.Online;
 
 /// <summary>The steps that a cart and an online order have in common, so both show the same total (rule 1.3).</summary>
-internal sealed class OnlineSeller(IInventory inventory, IPriceList prices, PriceGroups groups, ShopRules rules, ISettings settings, IWebShop shop, IPayoutAccount payout, IGatewayPayments gateway, ICurrentAccess access, Currency currency)
+internal sealed class OnlineSeller(IInventory inventory, IPriceList prices, PriceGroups groups, AccountDesk accounts, ShopRules rules, ISettings settings, IWebShop shop, IPayoutAccount payout, IGatewayPayments gateway, ICurrentAccess access, Currency currency)
 {
     /// <param name="staff">Set if somebody of the shop takes the order. That needs no open web shop.</param>
     public async Task<Result<Guid>> FindLocationAsync(StaffSale? staff, CancellationToken ct)
@@ -47,9 +48,9 @@ internal sealed class OnlineSeller(IInventory inventory, IPriceList prices, Pric
     /// <summary>The limit keeps strangers from locking up the stock.</summary>
     public async Task<decimal> GetMostPiecesAsync(StaffSale? staff, CancellationToken ct) => staff is null ? await shop.GetMostPiecesAsync(ct) : Quantity.Max;
 
-    /// <summary>What each product costs now, for everybody or for the group of a customer whom the staff know.</summary>
+    /// <summary>What each product costs now, for everybody, or for the group of a customer whom somebody of the shop has seen (rule 2.18).</summary>
     public async Task<IReadOnlyDictionary<Guid, decimal>> GetPricesAsync(IReadOnlyList<CartLine> cart, IReadOnlyDictionary<Guid, VariantInfo> variants, StaffSale? staff, CancellationToken ct) =>
-        await prices.GetAsync([.. cart.Select(l => new PricedQuantity(variants[l.VariantId], l.Quantity!.Value))], new PricePlace(LocationId: null, await groups.OfPhoneAsync(staff?.PhoneKey, ct)), ct);
+        await prices.GetAsync([.. cart.Select(l => new PricedQuantity(variants[l.VariantId], l.Quantity!.Value))], new PricePlace(LocationId: null, staff is null ? await groups.OfCustomerAsync(await accounts.FindCustomerIdAsync(ct), ct) : await groups.OfPhoneAsync(staff.PhoneKey, ct)), ct);
 
     /// <summary>Prices the products. For a real order, the variants must be locked.</summary>
     public async Task<Result<PricedSale>> PriceAsync(

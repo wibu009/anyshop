@@ -41,6 +41,12 @@ public static class ShopFormat
     public static readonly YesNoSetting UsesRepairs = new("uses-repairs", "Returns", "Repairs",
         "The shop takes in things of customers and repairs them, under warranty or for money. Every one has a number and a link for the customer.", false);
 
+    public static readonly YesNoSetting UsesAccounts = new("web-accounts", "Web shop", "Customers can sign in",
+        "With a code that the shop sends to their email address, so nobody needs a password. They find their orders, addresses, wish list and points again. Ordering without an account stays possible. The server needs a mail server.", false);
+
+    public static readonly YesNoSetting UsesReviews = new("web-reviews", "Web shop", "Customers can write reviews",
+        "Only about products that they bought, and somebody of the shop approves every review before others see it.", false);
+
     /// <summary>A small server image can come without time zones. That has to be noticed at the start, and not in the first report.</summary>
     public static void CheckTimeZones()
     {
@@ -50,5 +56,5 @@ public static class ShopFormat
         }
     }
 
-    public static readonly IReadOnlyList<SettingDefinition> All = [Name, NumberFormat, CurrencyDisplay, TimeZone, DayStart, UsesMakingList, UsesTableCodes, UsesGiftCards, UsesRepairs];
+    public static readonly IReadOnlyList<SettingDefinition> All = [Name, NumberFormat, CurrencyDisplay, TimeZone, DayStart, UsesMakingList, UsesTableCodes, UsesGiftCards, UsesRepairs, UsesAccounts, UsesReviews];
 }

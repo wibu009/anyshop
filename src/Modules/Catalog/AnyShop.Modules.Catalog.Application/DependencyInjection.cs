@@ -19,6 +19,7 @@ public static class DependencyInjection
             .AddScoped<IStartupTask, ProductIndexer>()
             .AddScoped<SalePrices>()
             .AddScoped<IPriceList, PriceList>()
+            .AddScoped<ShownRatings>()
             .AddScoped<RecipeBook>()
             .AddScoped<ProductImporter>()
             .AddScoped<ICatalog, CatalogService>()

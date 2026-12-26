@@ -14,7 +14,7 @@ internal sealed class CancelByCustomerCommandHandler(IReadDb db, IOrderRepositor
     public async Task<Result<string>> HandleAsync(CancelByCustomerCommand command, CancellationToken ct)
     {
         var hash = TrackingToken.IsValid(command.Token) ? TrackingToken.Hash(command.Token!) : "";
-        var id = await db.Query<Order>().Where(o => o.TrackingHash == hash).Select(o => (Guid?)o.Id).SingleOrDefaultAsync(ct);
+        var id = await db.Query<Order>().Where(o => o.TrackingHash == hash || o.AccountTrackingHashes.Contains(hash)).Select(o => (Guid?)o.Id).SingleOrDefaultAsync(ct);
         if (hash.Length == 0 || id is null || await orders.LockAsync(id.Value, ct) is not { } order)
         {
             return WebShopErrors.TrackingNotFound;

@@ -1,3 +1,4 @@
+using AnyShop.Modules.Orders.Domain.Accounts;
 using AnyShop.Modules.Configuration.Contracts;
 using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Data;
@@ -46,9 +47,10 @@ public sealed record CustomerResponse(Guid Id, string Name, string Phone, string
 public sealed record GetCustomerQuery(Guid Id) : IQuery<CustomerHistory>;
 
 /// <param name="IsMasked">The phone number is not complete, so nobody saves it like that.</param>
+/// <param name="AccountEmail">Of the account in the web shop that somebody has connected.</param>
 /// <param name="Orders">The newest first, only of locations where the current account works.</param>
 /// <param name="Payments">For goods that this person took earlier.</param>
-public sealed record CustomerHistory(CustomerResponse Customer, bool IsMasked, bool IsRemoved, int OrderCount, IReadOnlyList<CustomerOrder> Orders, IReadOnlyList<CustomerPaymentResponse> Payments, bool UsesPoints, long Points, IReadOnlyList<PointMoveResponse> PointMoves);
+public sealed record CustomerHistory(CustomerResponse Customer, bool IsMasked, bool IsRemoved, int OrderCount, IReadOnlyList<CustomerOrder> Orders, IReadOnlyList<CustomerPaymentResponse> Payments, bool UsesPoints, long Points, IReadOnlyList<PointMoveResponse> PointMoves, string? AccountEmail);
 
 /// <param name="Reason">Only for a correction.</param>
 public sealed record PointMoveResponse(Guid Id, string Kind, long Points, Guid? OrderId, string? Reason, DateTimeOffset CreatedAt, ActorResponse Actor);
@@ -173,6 +175,7 @@ internal sealed class GetCustomerQueryHandler(IReadDb db, ISettings settings, IA
             new CustomerResponse(customer.Id, customer.Name, seesContacts ? customer.Phone : Mask.Phone(customer.Phone), customer.Note, customer.CreditLimit,
                 await unpaid.SumAsync(o => o.Due, ct), await unpaid.MinAsync(o => (DateTimeOffset?)o.CreatedAt, ct), customer.GroupId),
             !seesContacts, isRemoved, await orders.CountAsync(ct), page, payments.ConvertAll(p => new CustomerPaymentResponse(p.Id, p.Amount, p.CreatedAt, names[p.Actor])),
-            await settings.GetAsync(OrderSettings.AmountForPoint, ct) > 0 || await settings.GetAsync(OrderSettings.PointWorth, ct) > 0, await points.SumAsync(m => m.Points, ct), moves.ConvertAll(m => new PointMoveResponse(m.Id, m.Kind.ToString(), m.Points, m.OrderId, m.Reason, m.CreatedAt, names[m.Actor])));
+            await settings.GetAsync(OrderSettings.AmountForPoint, ct) > 0 || await settings.GetAsync(OrderSettings.PointWorth, ct) > 0, await points.SumAsync(m => m.Points, ct), moves.ConvertAll(m => new PointMoveResponse(m.Id, m.Kind.ToString(), m.Points, m.OrderId, m.Reason, m.CreatedAt, names[m.Actor])),
+            await db.Query<ShopAccount>().Where(a => a.CustomerId == customer.Id).Select(a => seesContacts ? a.Email : "…").SingleOrDefaultAsync(ct));
     }
 }

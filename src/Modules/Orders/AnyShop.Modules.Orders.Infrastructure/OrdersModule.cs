@@ -1,3 +1,8 @@
+using AnyShop.Modules.Orders.Infrastructure.Reviews;
+using AnyShop.Modules.Orders.Infrastructure.Accounts;
+using AnyShop.Modules.Orders.Domain.Reviews;
+using AnyShop.Modules.Orders.Domain.Accounts;
+using AnyShop.Modules.Orders.Application.Accounts;
 using AnyShop.Common.Infrastructure.Data;
 using AnyShop.Common.Presentation.Endpoints;
 using AnyShop.Modules.Orders.Application;
@@ -29,7 +34,7 @@ namespace AnyShop.Modules.Orders.Infrastructure;
 
 public static class OrdersModule
 {
-    public static IServiceCollection AddOrdersModule(this IServiceCollection services, Uri webUrl, CarrierOptions carriers)
+    public static IServiceCollection AddOrdersModule(this IServiceCollection services, Uri webUrl, CarrierOptions carriers, bool allowHttpCookies, SampleCustomer sampleCustomer)
     {
         services.AddHttpClient<CarrierHttp>(http => (http.Timeout, http.MaxResponseContentBufferSize) = (TimeSpan.FromSeconds(20), CarrierHttp.MostBytes))
             // An address that is not in the configuration of the server is never called, also not by a redirect.
@@ -54,6 +59,12 @@ public static class OrdersModule
             .AddScoped<ITabRepository, TabRepository>()
             .AddScoped<ITableRepository, TableRepository>()
             .AddScoped<IRepairRepository, RepairRepository>()
+            .AddHttpContextAccessor()
+            .AddSingleton(new VisitorCookieRules(allowHttpCookies))
+            .AddSingleton(sampleCustomer)
+            .AddScoped<IVisitorCookie, VisitorCookie>()
+            .AddScoped<IShopAccountRepository, ShopAccountRepository>()
+            .AddScoped<IReviewRepository, ReviewRepository>()
             .AddScoped<IMadeTicketRepository, MadeTicketRepository>()
             .AddScoped(typeof(Answer<>))
             .AddHostedService<OrderWorkerService>();

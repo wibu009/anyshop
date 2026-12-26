@@ -17,5 +17,8 @@
   "Carrier: {carrier}, {code}": "Hãng vận chuyển: {carrier}, {code}",
   "Follow your order here. Whoever has this link can see the order, and cancel it until it is paid or sent: {link}": "Theo dõi đơn tại đây. Ai có link này đều xem được đơn, và hủy được khi đơn chưa trả tiền hay chưa gửi: {link}",
   "Follow your order with its number and your phone number: {link}": "Theo dõi đơn bằng mã đơn và số điện thoại của bạn: {link}",
-  "You get this message because somebody ordered at {shop} with this address.": "Bạn nhận thư này vì có người đặt hàng tại {shop} bằng địa chỉ email này."
+  "You get this message because somebody ordered at {shop} with this address.": "Bạn nhận thư này vì có người đặt hàng tại {shop} bằng địa chỉ email này.",
+  "{code} is your code for {shop}": "{code} là mã đăng nhập {shop} của bạn",
+  "Your code for {shop}: {code}": "Mã đăng nhập {shop} của bạn: {code}",
+  "It works for ten minutes. If you did not ask for it, somebody mistyped their address, and you can ignore this message. Never tell the code to anybody.": "Mã có hiệu lực trong mười phút. Nếu bạn không yêu cầu, có thể ai đó đã gõ nhầm địa chỉ, bạn cứ bỏ qua thư này. Đừng đưa mã cho bất kỳ ai."
 }

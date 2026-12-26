@@ -33,8 +33,8 @@ public sealed class EmailTests
         Assert.Contains("5 VND", await ReceiveAsync(server));
         await database.ExecuteAsync(
             """
-            INSERT INTO orders (id, number, channel, location_id, status, payment_status, fulfillment_status, currency, total, owed, prices_include_tax, fingerprint, created_at, actor_type, actor_id)
-            SELECT gen_random_uuid(), 'C-1', 'Counter', id, 'Completed', 'Paid', 'Fulfilled', 'VND', 0, 0, true, 'x', now(), 'Human', gen_random_uuid() FROM locations LIMIT 1
+            INSERT INTO orders (id, number, channel, location_id, status, payment_status, fulfillment_status, currency, total, owed, prices_include_tax, fingerprint, created_at, actor_type, actor_id, account_tracking_hashes)
+            SELECT gen_random_uuid(), 'C-1', 'Counter', id, 'Completed', 'Paid', 'Fulfilled', 'VND', 0, 0, true, 'x', now(), 'Human', gen_random_uuid(), '{}' FROM locations LIMIT 1
             """);
         await owner.SetRefundLimitAsync(500);
         var mail = await ReceiveAsync(server);

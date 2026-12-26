@@ -1,13 +1,13 @@
 import { expect, test } from '@playwright/test'
-import { open, openWebShop, publishType, sandbox, signIn } from './helpers'
+import { mailTo, open, openWebShop, publishType, sandbox, signIn } from './helpers'
 
-// A part of the milestone 28 acceptance check in docs/ROADMAP.md: what people see. This server has no mail server, so the
-// messages themselves are in the server tests, in Online/CustomerMessageTests.
+// A part of the milestone 28 acceptance check in docs/ROADMAP.md: what people see. The other messages
+// and a mail server that does not work are in the server tests, in Online/CustomerMessageTests.
 
 test('the owner chooses the messages, and an order says what became of them', async ({ page, browser }) => {
   test.setTimeout(120_000)
   const id = Date.now().toString(36)
-  const name = `AI - Bowl ${id}`
+  const [name, mail] = [`AI - Bowl ${id}`, `lan-${id}@example.test`]
   await openWebShop(browser)
   await publishType(browser, name)
   await signIn(page)
@@ -33,14 +33,14 @@ test('the owner chooses the messages, and an order says what became of them', as
   await page.getByLabel('Where the order came from').selectOption('Phone')
   await page.getByLabel('Name', { exact: true }).fill('Lan')
   await page.getByLabel('Phone number').fill(`09${String(Date.now()).slice(-8)}`)
-  await page.getByLabel('Email (optional)').fill('lan@example.test')
+  await page.getByLabel('Email (optional)').fill(mail)
   await page.getByLabel('How the customer gets it').selectOption('Pick up')
   await page.getByRole('button', { name: /^Save the order for/ }).click()
   await page.getByRole('status').getByRole('link', { name: /^W-/ }).click()
   await expect(async () => {
     await page.reload()
     await page.getByText('Emails to the customer').click()
-    await expect(page.getByText('Order received: not sent')).toBeVisible({ timeout: 1000 })
+    await expect(page.getByText('Order received: sent')).toBeVisible({ timeout: 1000 })
   }).toPass({ timeout: 20_000 })
-  await expect(page.getByText('The server has no mail server.')).toBeVisible()
+  expect(await mailTo(page, mail, name)).toContain('/order#')
 })

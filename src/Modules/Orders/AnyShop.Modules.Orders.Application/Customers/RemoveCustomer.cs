@@ -1,3 +1,7 @@
+using AnyShop.Modules.Orders.Domain.Orders;
+using Microsoft.EntityFrameworkCore;
+using AnyShop.Common.Application.Data;
+using AnyShop.Modules.Orders.Domain.Accounts;
 using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain.Results;
@@ -17,7 +21,7 @@ public sealed record RemoveCustomerCommand(Guid CustomerId) : ICommand<Guid>, IT
     string ITransactionalCommand.LockKey => $"customer:{CustomerId}";
 }
 
-internal sealed class RemoveCustomerCommandHandler(ICustomerRepository customers, ContactRemover remover, RepairForgetter repairs, ICurrentAccess access, IAuditLog audit, TimeProvider clock) : ICommandHandler<RemoveCustomerCommand, Guid>
+internal sealed class RemoveCustomerCommandHandler(ICustomerRepository customers, ContactRemover remover, RepairForgetter repairs, IShopAccountRepository accounts, IReadDb db, ICurrentAccess access, IAuditLog audit, TimeProvider clock) : ICommandHandler<RemoveCustomerCommand, Guid>
 {
     public async Task<Result<Guid>> HandleAsync(RemoveCustomerCommand command, CancellationToken ct)
     {
@@ -37,7 +41,15 @@ internal sealed class RemoveCustomerCommandHandler(ICustomerRepository customers
             return CustomerErrors.StillOwes;
         }
 
-        foreach (var orderId in await customers.GetOrdersAsync(customer, ct))
+        // The account knows the email address and more, and its orders are of the same person. It is locked before the orders, as everywhere.
+        var accountId = await db.Query<ShopAccount>().Where(a => a.CustomerId == customer.Id).Select(a => (Guid?)a.Id).SingleOrDefaultAsync(ct);
+        if (accountId is not null)
+        {
+            await accounts.LockAsync(accountId.Value, ct);
+        }
+
+        var own = await db.Query<Order>().Where(o => accountId != null && o.AccountId == accountId).Select(o => o.Id).ToListAsync(ct);
+        foreach (var orderId in (await customers.GetOrdersAsync(customer, ct)).Union(own))
         {
             var removed = await remover.RemoveAsync(orderId, ct);
             if (!removed.IsSuccess)
@@ -50,6 +62,11 @@ internal sealed class RemoveCustomerCommandHandler(ICustomerRepository customers
         if (!forgotten.IsSuccess)
         {
             return forgotten.Error;
+        }
+
+        if (accountId is not null)
+        {
+            await accounts.RemoveAsync(accountId.Value, ct);
         }
 
         await customers.ForgetReasonsAsync(customer.Id, ct);

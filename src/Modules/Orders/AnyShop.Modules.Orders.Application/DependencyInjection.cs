@@ -1,3 +1,5 @@
+using AnyShop.Modules.Orders.Application.Reviews;
+using AnyShop.Modules.Orders.Application.Accounts;
 using AnyShop.Modules.Catalog.Contracts;
 using System.Reflection;
 using AnyShop.Common.Application;
@@ -51,6 +53,9 @@ public static class DependencyInjection
             .AddScoped<CounterSeller>()
             .AddScoped<CounterPayments>()
             .AddScoped<PointsDesk>()
+            .AddScoped<AccountDesk>()
+            .AddScoped<ReviewDesk>()
+            .AddScoped<IProductRatings, ReviewDesk>()
             .AddScoped<PriceGroups>()
             .AddScoped<IPriceGroups>(provider => provider.GetRequiredService<PriceGroups>())
             .AddScoped<TabDesk>()

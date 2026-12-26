@@ -84,9 +84,17 @@ public sealed class LayerTests
         Assert.Empty(requests.Where(t => t.GetCustomAttribute<AccessAttribute>() is null).Select(t => t.Name));
 
         // Only these work without signing in.
-        Assert.Equal(["AnswerRepairCommand", "CancelByCustomerCommand", "CancelChangeByLinkCommand", "CheckPaymentCommand", "FindTrackingCommand", "FinishPasskeySignInCommand", "GetFrontPageQuery",
-                "GetFrontQuery", "GetGoesWithQuery", "GetGuestAnswersQuery", "GetKindsQuery", "GetMediaContentQuery", "GetPageHeadQuery", "GetPlacesQuery", "GetShopCategoriesQuery", "GetShopProductQuery", "GetShopProductsQuery", "GetSiteMapQuery", "GetTableMenuQuery", "OpenSharedDraftQuery", "PayOnlineCommand", "PlaceOrderCommand",
-                "QuoteCartQuery", "ReceiveCarrierEventCommand", "ReceiveCarrierMessageCommand", "ReceiveGatewayMessageCommand", "SendGuestRequestCommand", "ShowDoorCommand", "SignInCommand", "SignOutCommand", "StartPasskeySignInCommand", "TrackOrderQuery", "TrackRepairQuery", "WhereIsItQuery"],
+        Assert.Equal([
+                "AnswerRepairCommand", "AskForSignInCodeCommand", "CancelByCustomerCommand", "CancelChangeByLinkCommand", "CheckPaymentCommand",
+                "ClaimOrderCommand", "FindTrackingCommand", "FinishPasskeySignInCommand", "GetFrontPageQuery", "GetFrontQuery", "GetGoesWithQuery",
+                "GetGuestAnswersQuery", "GetKindsQuery", "GetMediaContentQuery", "GetPageHeadQuery", "GetPlacesQuery", "GetReviewsQuery",
+                "GetShopAccountQuery", "GetShopCategoriesQuery", "GetShopProductQuery", "GetShopProductsQuery", "GetSiteMapQuery", "GetTableMenuQuery",
+                "MakeConnectCodeCommand", "OpenOwnOrderCommand", "OpenSharedDraftQuery", "PayOnlineCommand", "PlaceOrderCommand", "QuoteCartQuery",
+                "ReceiveCarrierEventCommand", "ReceiveCarrierMessageCommand", "ReceiveGatewayMessageCommand", "RemoveShopAccountCommand",
+                "RemoveShopAddressCommand", "SaveShopAddressCommand", "SaveShopProfileCommand", "SaveWishesCommand", "SendGuestRequestCommand",
+                "ShowDoorCommand", "SignInCommand", "SignInWithCodeCommand", "SignOutCommand", "SignOutOfShopCommand", "StartPasskeySignInCommand",
+                "TrackOrderQuery", "TrackRepairQuery", "WhereIsItQuery", "WriteReviewCommand",
+            ],
             requests.Where(t => t.GetCustomAttribute<PublicAttribute>() is not null).Select(t => t.Name).Order());
     }
 

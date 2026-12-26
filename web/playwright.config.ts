@@ -9,6 +9,8 @@ const api = 'http://localhost:5081'
 const web = 'http://localhost:5174'
 /** Plays the carriers GHN and GHTK. */
 export const carriers = 'http://localhost:5096'
+/** Takes the messages of the shop and sends nothing on. `${carriers}/mails` has them. */
+const mailPort = '5097'
 
 export default defineConfig({
   testDir: 'e2e',
@@ -28,12 +30,16 @@ export default defineConfig({
         Owner__Email: owner.email,
         Owner__Password: owner.password,
         Shop__WebUrl: web,
+        Mail__Host: 'localhost',
+        Mail__Port: mailPort,
+        Mail__UseTls: 'false',
+        Mail__From: 'shop@example.test',
         // One address signs in for everybody here, faster than people do. The server tests check the real limits.
         RateLimits__SignIn: '1000',
         RateLimits__Read: '5000',
       },
     },
-    { command: `dotnet run --project ../tests/AnyShop.CarrierSimulator -- --urls ${carriers}`, url: carriers, timeout: 120_000 },
+    { command: `dotnet run --project ../tests/AnyShop.CarrierSimulator -- --urls ${carriers} --MailPort ${mailPort}`, url: carriers, timeout: 120_000 },
     { command: 'npx vite build && npx vite preview --port 5174', url: web, env: { ANYSHOP_API: api } },
   ],
 })

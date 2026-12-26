@@ -8,7 +8,7 @@ AnyShop is a modular monolith: one application and one PostgreSQL database, spli
 |---|---|
 | Catalog | Product types, attributes, options, products, variants, categories, import and export |
 | Inventory | Locations, suppliers, receipts, write-offs, counts, movements, reservations, serial units |
-| Orders | Carts, prices, orders, handovers, returns, exchanges |
+| Orders | Carts, orders, handovers, returns, exchanges, customers, their accounts and reviews, repairs |
 | Payments | Payments, refunds, cash shifts, gateway connectors |
 | Accounting | Books for the accountant, expenses, closed periods, electronic invoices |
 | Storefront | Theme, pages, pictures, and what the web shop shows |
@@ -33,7 +33,7 @@ tests/AnyShop.IntegrationTests/       Business rules against PostgreSQL, one fol
 web/src/shop/                         The web shop for customers, at /
 web/src/admin/                        The frame of the admin area and the counter, at /admin/
 web/src/features/<feature>/           React pages and types of one feature of the admin area
-tests/AnyShop.CarrierSimulator/       Plays the carriers GHN and GHTK and the invoices of Viettel, for development and tests
+tests/AnyShop.CarrierSimulator/       Plays the carriers GHN and GHTK, the invoices of Viettel and a mail server, for development and tests
 tests/AnyShop.VnpaySimulator/         Plays the payment gateway VNPAY, for development and tests
 ops/                                  Backup, restore and other work on the server
 web/src/shared/                       API client, hooks and UI used by several features
@@ -142,6 +142,9 @@ The rules behind these tables are in [BUSINESS_RULES.md](BUSINESS_RULES.md). Tab
 | `repair_parts` | Goods that the shop used at its own cost, with their write-off | M38 |
 | `special_prices` | Prices of a variant at a location, for a group or from a quantity on. The catalog has them | M39 |
 | `customer_groups` | Name, and what the group pays less for everything | M39 |
+| `shop_accounts`, `shop_account_sessions` | Customers who sign in to the web shop, their addresses, and the hashes of the secrets in their browsers | M40 |
+| `shop_wishes` | Products that an account wants to remember | M40 |
+| `product_reviews` | Stars and words of a customer about a product of an order, and who approved them | M40 |
 | `tab_lines` | Copied name, extras, note and price, quantity, and how much came off or is paid | M31 |
 | `order_rules` | What the shop's own rules did to an order, copied | M15 |
 | `invoices`, `invoice_accounts` | Electronic invoices, which never change once they are issued, and the account at the provider with its encrypted password | M34 |
@@ -190,7 +193,7 @@ The server validates attribute values against the product type. A test must be a
 
 - A counter sale saves its order, lines, payment and movements in one transaction.
 - Every operation that changes stock first locks the rows of its variants, in ID order. This also protects the stock levels and the moving average cost. A row version on `stock_levels` and `stock_units` makes the save fail if code ever forgets that lock.
-- Rows are locked in one order everywhere: the customer, the order, a repair, its tab, its variants, the code of a coupon, the books, the cash shift, the daily refund limit, the payments. Sales share the lock on the shift. Closing it, and taking cash out of it, waits for them.
+- Rows are locked in one order everywhere: the customer, their account in the web shop, the order, a repair, its tab, its variants, the code of a coupon, the books, the cash shift, the daily refund limit, the payments. Sales share the lock on the shift. Closing it, and taking cash out of it, waits for them.
 - Database triggers reject updates and deletes on the ledger, payments, refunds and other finished documents.
 - Calls to gateways, carriers and invoice providers happen after the transaction commits, through an outbox table: the request is saved with the business change, then sent and retried by a background worker. Every server has some lanes (`Outbox:Lanes`), which begin at once when a transaction with new work is committed, and otherwise look every 3 seconds. An `IOutboxGate` holds one kind of work back, for example while the mail server is away. On a small server with four cores, the queue itself does more than 1,000 pieces of work in a second, so the time that others need to answer is the limit: 8 lanes and 300 ms are about 27 in a second. Emails are the exception, with 3 at the same time for each server.
 - Every external call can be repeated safely.

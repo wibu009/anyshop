@@ -132,6 +132,7 @@ internal sealed class OrderPlacer(
             contact.Email is not null && secrets.IsReady ? secrets.Close(CustomerMessenger.Purpose, request.TrackingToken) : null, deposit);
         var order = Order.PlaceOnline(request.Id, await orders.NextNumberAsync("W", ct), location.Value, currency, lines.Value.Lines, terms, request.Actor, request.Fingerprint, now);
         order.Remember(lines.Value.Rules.Applied);
+        order.BelongTo(request.AccountId);
         if (order.Total != request.ExpectedTotal)
         {
             return OrderErrors.TotalChanged(order.Total, request.ExpectedTotal, currency.Code);
@@ -177,8 +178,9 @@ internal sealed class OrderPlacer(
 
 /// <param name="Deposit">What the customer pays in advance, if it is not everything.</param>
 /// <param name="WaitsFor">The last day that the customer saw for goods that are not there yet. Empty if everything was there.</param>
+/// <param name="AccountId">Whoever is signed in.</param>
 /// <param name="Visitor">The network of a customer, who can only try some codes.</param>
 /// <param name="Staff">Empty if the customer orders without help.</param>
 internal sealed record OrderRequest(
     Guid Id, IReadOnlyList<CartLine> Lines, DeliveryMethod Delivery, PaymentChoice Payment, ContactDetails Contact, string TrackingToken, decimal ExpectedTotal,
-    IReadOnlyCollection<ConfirmedRule>? ConfirmedRules, string Fingerprint, Actor Actor, OrderSource Source = OrderSource.Web, StaffSale? Staff = null, string? DiscountReason = null, string? Code = null, string? Visitor = null, decimal? Deposit = null, DateOnly? WaitsFor = null);
+    IReadOnlyCollection<ConfirmedRule>? ConfirmedRules, string Fingerprint, Actor Actor, OrderSource Source = OrderSource.Web, StaffSale? Staff = null, string? DiscountReason = null, string? Code = null, string? Visitor = null, decimal? Deposit = null, DateOnly? WaitsFor = null, Guid? AccountId = null);

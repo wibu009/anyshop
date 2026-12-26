@@ -9,7 +9,7 @@ namespace AnyShop.Modules.Orders.Application.Online;
 public sealed record ContactInput(string? Name, string? Phone, string? Email, string? Address, string? Note, string? Ward = null, string? Province = null)
 {
     /// <summary>Only the address itself. A name or a comment around it could carry the words of a stranger to somebody else.</summary>
-    private static bool IsPlainAddress(string email) =>
+    internal static bool IsPlainAddress(string email) =>
         MailAddress.TryCreate(email, out var parsed) && parsed.Address == email && email.All(c => !char.IsWhiteSpace(c) && c is not ('"' or '(' or ')' or '<' or '>')) && parsed.User.All(char.IsAscii);
 
     internal static void CheckPlace(string? province, string? ward, string field, InputChecks checks) =>

@@ -14,6 +14,8 @@ export interface PageLink {
 }
 
 export interface Front {
+  /** Customers can sign in. */
+  hasAccounts: boolean
   name: string
   currency: string
   currencyDecimals: number
@@ -65,7 +67,15 @@ export interface FrontPage {
   images: PageImage[]
 }
 
+/** What customers say. */
+export interface Rating {
+  average: Decimal
+  count: number
+}
+
 export interface ProductSummary {
+  id: string
+  rating: Rating | null
   slug: string
   name: string
   kind: string
@@ -120,6 +130,7 @@ export interface ProductVariant {
 }
 
 export interface Product {
+  id: string
   slug: string
   name: string
   description: string
@@ -133,6 +144,7 @@ export interface Product {
   extras: ExtraGroup[]
   /** It is made for the customer, who can say how. */
   takesNote: boolean
+  rating: Rating | null
 }
 
 export type PaymentChoice = 'OnReceipt' | 'BankTransfer' | 'Online'
@@ -184,7 +196,37 @@ export interface CartQuote {
 
 export type Stage = 'WaitingForPayment' | 'Preparing' | 'Ready' | 'OnTheWay' | 'DeliveryFailed' | 'Done' | 'Cancelled'
 
+export interface Address {
+  id: string
+  name: string
+  phone: string
+  street: string
+  ward: string | null
+  province: string | null
+}
+
+/** A customer who is signed in. */
+export interface Account {
+  email: string
+  name: string | null
+  phone: string | null
+  addresses: Address[]
+  /** IDs of products. */
+  wishes: string[]
+  orders: { number: string; isOnline: boolean; status: string; currency: string; total: Decimal; createdAt: string; goods: string[] }[]
+  /** What the counter knows, if somebody of the shop has connected both. */
+  customer: { group: string | null; points: number; pointWorth: Decimal; due: Decimal } | null
+}
+
 export interface TrackedOrder {
+  /** Products that the customer can write about, and what they wrote. */
+  toReview: { productId: string; name: string; rating: number | null; text: string | null; writtenBy: string | null; status: 'Waiting' | 'Approved' | 'Rejected' | null }[]
+  /** It belongs to no account yet, and somebody is signed in. */
+  isClaimable: boolean
+  /** False for a link that the number and the phone number opened. */
+  isOwnLink: boolean
+  /** In the account of whoever is signed in. */
+  isMine: boolean
   number: string
   stage: Stage
   delivery: 'Delivery' | 'Pickup'

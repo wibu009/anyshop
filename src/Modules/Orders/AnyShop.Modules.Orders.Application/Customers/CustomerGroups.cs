@@ -1,3 +1,4 @@
+using AnyShop.Modules.Orders.Domain.Accounts;
 using AnyShop.Modules.Orders.Domain.Online;
 using AnyShop.Modules.Orders.Domain.Orders;
 using AnyShop.Common.Application.Access;
@@ -111,9 +112,10 @@ internal sealed class PriceGroups(IReadDb db) : IPriceGroups
     public Task<PriceGroup?> OfPhoneAsync(string? phoneKey, CancellationToken ct) => string.IsNullOrEmpty(phoneKey) ? Task.FromResult<PriceGroup?>(null)
         : FindAsync(db.Query<Customer>().Where(c => c.PhoneKey == phoneKey), ct);
 
-    /// <summary>Whoever brings something of this order back. The number of an order in the web shop proves nothing.</summary>
+    /// <summary>Whoever brings something of this order back. The phone number of an order in the web shop proves nothing, but the account does.</summary>
     public async Task<PriceGroup?> OfOrderAsync(Order order, CancellationToken ct) => order is { Channel: OrderChannel.Online, Source: not OrderSource.Web }
-        ? await OfPhoneAsync(await db.Query<OrderContact>().Where(c => c.OrderId == order.Id && c.RemovedAt == null).Select(c => c.PhoneKey).SingleOrDefaultAsync(ct), ct) : await OfCustomerAsync(order.CustomerId, ct);
+        ? await OfPhoneAsync(await db.Query<OrderContact>().Where(c => c.OrderId == order.Id && c.RemovedAt == null).Select(c => c.PhoneKey).SingleOrDefaultAsync(ct), ct)
+        : await OfCustomerAsync(order.CustomerId ?? await db.Query<ShopAccount>().Where(a => a.Id == order.AccountId).Select(a => a.CustomerId).SingleOrDefaultAsync(ct), ct);
 
     private Task<PriceGroup?> FindAsync(IQueryable<Customer> customers, CancellationToken ct) =>
         customers.Where(c => c.RemovedAt == null).Join(db.Query<CustomerGroup>(), c => c.GroupId, g => g.Id, (c, g) => new PriceGroup(g.Id, g.Percent)).SingleOrDefaultAsync(ct);

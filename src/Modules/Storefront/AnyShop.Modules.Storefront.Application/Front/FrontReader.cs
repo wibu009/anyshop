@@ -30,7 +30,8 @@ internal sealed class FrontReader(ISettings settings, IReadDb db, Currency curre
         return new FrontResponse(await settings.GetAsync(ShopFormat.Name, ct), currency.Code, currency.Decimals, await settings.GetAsync(ShopFormat.NumberFormat, ct),
             await settings.GetAsync(ShopFormat.CurrencyDisplay, ct), isOpen, theme, logoText, links,
             shown is null ? null : EventDefinition.FindWindow(shown)!.Value.To,
-            shown?[EventDefinition.PricesField] is JsonArray { Count: > 0 }, EventDefinition.FindNextChange(events, now));
+            shown?[EventDefinition.PricesField] is JsonArray { Count: > 0 }, EventDefinition.FindNextChange(events, now),
+            HasAccounts: await settings.GetAsync(ShopFormat.UsesAccounts, ct));
     }
 
     /// <summary>The event that lasts now. A draft may have a broken one, and it does not show up.</summary>

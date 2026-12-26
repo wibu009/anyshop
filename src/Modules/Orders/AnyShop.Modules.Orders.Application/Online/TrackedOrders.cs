@@ -15,6 +15,6 @@ internal static class TrackedOrders
         }
 
         var hash = TrackingToken.Hash(token!);
-        return await db.Query<Order>().Where(o => o.TrackingHash == hash || o.FoundTrackingHash == hash).Select(o => (Guid?)o.Id).SingleOrDefaultAsync(ct);
+        return await db.Query<Order>().Where(o => o.TrackingHash == hash || o.AccountTrackingHashes.Contains(hash) || o.FoundTrackingHash == hash).Select(o => (Guid?)o.Id).SingleOrDefaultAsync(ct);
     }
 }

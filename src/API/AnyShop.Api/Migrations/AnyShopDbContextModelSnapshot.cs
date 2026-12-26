@@ -2946,6 +2946,109 @@ namespace AnyShop.Api.Migrations
                     b.ToTable("stock_write_off_lines", (string)null);
                 });
 
+            modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Accounts.ShopAccount", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Addresses")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("addresses");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CustomerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_id");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("email");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("phone");
+
+                    b.HasKey("Id")
+                        .HasName("pk_shop_accounts");
+
+                    b.HasIndex("CustomerId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_shop_accounts_customer_id")
+                        .HasFilter("customer_id IS NOT NULL");
+
+                    b.HasIndex("Email")
+                        .IsUnique()
+                        .HasDatabaseName("ix_shop_accounts_email");
+
+                    b.ToTable("shop_accounts", (string)null);
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Accounts.ShopAccountSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<DateTimeOffset>("EndsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ends_at");
+
+                    b.Property<string>("SecretHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("secret_hash");
+
+                    b.HasKey("Id")
+                        .HasName("pk_shop_account_sessions");
+
+                    b.HasIndex("AccountId")
+                        .HasDatabaseName("ix_shop_account_sessions_account_id");
+
+                    b.HasIndex("SecretHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_shop_account_sessions_secret_hash");
+
+                    b.ToTable("shop_account_sessions", (string)null);
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Accounts.ShopWish", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.HasKey("AccountId", "ProductId")
+                        .HasName("pk_shop_wishes");
+
+                    b.ToTable("shop_wishes", (string)null);
+                });
+
             modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Customers.Customer", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3897,6 +4000,15 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Guid?>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.PrimitiveCollection<List<string>>("AccountTrackingHashes")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("account_tracking_hashes");
+
                     b.Property<DateOnly?>("ArriveFrom")
                         .HasColumnType("date")
                         .HasColumnName("arrive_from");
@@ -4118,6 +4230,15 @@ namespace AnyShop.Api.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_orders");
+
+                    b.HasIndex("AccountId")
+                        .HasDatabaseName("ix_orders_account_id")
+                        .HasFilter("account_id IS NOT NULL");
+
+                    b.HasIndex("AccountTrackingHashes")
+                        .HasDatabaseName("ix_orders_account_tracking_hashes");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("AccountTrackingHashes"), "gin");
 
                     b.HasIndex("CarrierId")
                         .HasDatabaseName("ix_orders_carrier_id");
@@ -4667,6 +4788,83 @@ namespace AnyShop.Api.Migrations
                         .HasDatabaseName("ix_return_lines_return_id");
 
                     b.ToTable("return_lines", (string)null);
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Reviews.ProductReview", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_id");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<int>("Rating")
+                        .HasColumnType("integer")
+                        .HasColumnName("rating");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Text")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("text");
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "DecidedBy", "AnyShop.Modules.Orders.Domain.Reviews.ProductReview.DecidedBy#Actor", b1 =>
+                        {
+                            b1.Property<Guid>("Id")
+                                .HasColumnType("uuid")
+                                .HasColumnName("decided_by_id");
+
+                            b1.Property<Guid?>("OnBehalfOfId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("decided_by_on_behalf_of_id");
+
+                            b1.Property<string>("Type")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("decided_by_type");
+                        });
+
+                    b.HasKey("Id")
+                        .HasName("pk_product_reviews");
+
+                    b.HasIndex("OrderId", "ProductId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_product_reviews_order_id_product_id");
+
+                    b.HasIndex("ProductId", "CreatedAt")
+                        .HasDatabaseName("ix_product_reviews_product_id_created_at")
+                        .HasFilter("status = 'Approved'");
+
+                    b.ToTable("product_reviews", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_product_reviews_rating", "rating BETWEEN 1 AND 5");
+                        });
                 });
 
             modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Rules.OrderRule", b =>
@@ -6613,6 +6811,35 @@ namespace AnyShop.Api.Migrations
                         .HasConstraintName("fk_stock_write_off_lines_stock_units_unit_id");
                 });
 
+            modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Accounts.ShopAccount", b =>
+                {
+                    b.HasOne("AnyShop.Modules.Orders.Domain.Customers.Customer", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_shop_accounts_customer_customer_id");
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Accounts.ShopAccountSession", b =>
+                {
+                    b.HasOne("AnyShop.Modules.Orders.Domain.Accounts.ShopAccount", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_shop_account_sessions_shop_accounts_account_id");
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Accounts.ShopWish", b =>
+                {
+                    b.HasOne("AnyShop.Modules.Orders.Domain.Accounts.ShopAccount", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_shop_wishes_shop_accounts_account_id");
+                });
+
             modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Customers.Customer", b =>
                 {
                     b.HasOne("AnyShop.Modules.Orders.Domain.Customers.CustomerGroup", null)
@@ -6729,6 +6956,12 @@ namespace AnyShop.Api.Migrations
 
             modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Orders.Order", b =>
                 {
+                    b.HasOne("AnyShop.Modules.Orders.Domain.Accounts.ShopAccount", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_orders_shop_accounts_account_id");
+
                     b.HasOne("AnyShop.Modules.Orders.Domain.Online.CarrierLink", null)
                         .WithMany()
                         .HasForeignKey("CarrierId")
@@ -6830,6 +7063,16 @@ namespace AnyShop.Api.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_return_lines_returns_return_id");
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Reviews.ProductReview", b =>
+                {
+                    b.HasOne("AnyShop.Modules.Orders.Domain.Orders.Order", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_product_reviews_orders_order_id");
                 });
 
             modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Rules.OrderRule", b =>
