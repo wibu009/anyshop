@@ -70,6 +70,7 @@ export function ProductTypeForm(props: {
   const [unit, setUnit] = useState<Unit>(initial?.unit ?? 'Piece')
   const [isIngredient, setIsIngredient] = useState(initial?.isIngredient ?? false)
   const [taxRate, setTaxRate] = useState(String(initial?.taxRate ?? 0))
+  const [warranty, setWarranty] = useState(String(initial?.warrantyMonths ?? 0))
   const [options, setOptions] = useState<OptionRow[]>(
     () => initial?.options?.map((o, id) => ({ id, key: o.key, name: o.name, values: o.values?.join(', ') ?? '' })) ?? [],
   )
@@ -104,6 +105,7 @@ export function ProductTypeForm(props: {
       name,
       trackingMode,
       taxRate: Number(taxRate),
+      ...(Number(warranty) > 0 && { warrantyMonths: Number(warranty) }),
       ...(isDivided(unit) && isCounted && { unit }),
       ...(isIngredient && isCounted && { isIngredient }),
       attributes: withKeys(rows, retiredKeys, 'attribute').map((row) => {
@@ -161,6 +163,9 @@ export function ProductTypeForm(props: {
       )}
       <Field label={t('Tax rate in percent')}>
         <input type="number" value={taxRate} min={0} max={100} step={0.01} onChange={(e) => setTaxRate(e.target.value)} required />
+      </Field>
+      <Field label={t('Months of warranty (0 for none)')}>
+        <input type="number" value={warranty} min={0} max={240} step={1} onChange={(e) => setWarranty(e.target.value)} required />
       </Field>
       <h3>{t('Attributes: what describes a product')}</h3>
       {rows.map((row) => (

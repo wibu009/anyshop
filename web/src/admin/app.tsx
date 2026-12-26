@@ -58,6 +58,8 @@ import { ReorderPage } from '../features/inventory/pages/reorder-page'
 import { GatewaysPage } from '../features/payments/pages/gateways-page'
 import { OrderPage } from '../features/orders/pages/order-page'
 import { OrdersPage } from '../features/orders/pages/orders-page'
+import { RepairPage } from '../features/repairs/pages/repair-page'
+import { RepairsPage } from '../features/repairs/pages/repairs-page'
 import { ReceiptPage } from '../features/orders/pages/receipt-page'
 import { CustomerPage } from '../features/customers/pages/customer-page'
 import { CustomersPage } from '../features/customers/pages/customers-page'
@@ -196,7 +198,9 @@ function Page({ path, onAccountChanged }: { path: string[]; onAccountChanged: ()
     case 'to-make':
       return <ToMakePage />
     case 'sell':
-      return <SellPage />
+      return <SellPage key={id} repairId={id} />
+    case 'repairs':
+      return id ? <RepairPage key={id} id={id} /> : <RepairsPage />
     case 'receive':
       return <ReceivePage />
     case 'orders':

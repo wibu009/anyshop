@@ -131,15 +131,15 @@ BEGIN
                 OR (i.kind <> 'Adjustment' AND (SELECT coalesce(sum((l->>'net')::numeric + (l->>'tax')::numeric), 0) FROM jsonb_array_elements(i.content->'lines') l)
                     < (SELECT coalesce(sum((l->>'net')::numeric + (l->>'tax')::numeric), 0) FROM invoices a, jsonb_array_elements(a.content->'lines') l WHERE a.refers_to_id = i.id AND a.kind = 'Adjustment' AND a.status <> 'Dropped'))
         UNION ALL
-        SELECT 'missing locks on records that stay', 17 - count(*) FROM pg_trigger
+        SELECT 'missing locks on records that stay', 19 - count(*) FROM pg_trigger
             WHERE tgname = 'no_delete' AND tgenabled = 'O' AND tgrelid::regclass::text IN (
                 'orders', 'stock_reservations', 'refund_requests', 'shipments', 'order_contacts',
-                'gateway_setups', 'gateway_payments', 'gateway_refunds', 'offline_tills', 'offline_sales', 'stock_transfers', 'delivery_steps', 'carrier_bookings', 'tabs', 'tab_lines', 'invoices', 'invoice_accounts')
+                'gateway_setups', 'gateway_payments', 'gateway_refunds', 'offline_tills', 'offline_sales', 'stock_transfers', 'delivery_steps', 'carrier_bookings', 'tabs', 'tab_lines', 'invoices', 'invoice_accounts', 'repairs', 'repair_steps')
         UNION ALL
-        SELECT 'missing locks on finished records', 19 - count(*) FROM pg_trigger
+        SELECT 'missing locks on finished records', 20 - count(*) FROM pg_trigger
             WHERE tgname IN ('append_only', 'only_before_issue', 'only_late_cost') AND tgenabled = 'O' AND tgrelid::regclass::text IN ('invoices',
                 'stock_movements', 'payments', 'refunds', 'order_lines', 'returns', 'return_lines', 'audit_entries', 'configuration_versions',
-                'delivery_settlements', 'delivery_settlement_payments', 'money_moves', 'supplier_returns', 'supplier_return_lines', 'customer_payments', 'product_imports', 'tab_rounds', 'tab_removals')
+                'delivery_settlements', 'delivery_settlement_payments', 'money_moves', 'supplier_returns', 'supplier_return_lines', 'customer_payments', 'product_imports', 'tab_rounds', 'tab_removals', 'repair_parts')
     ) checks WHERE wrong <> 0;
     IF problem IS NOT NULL THEN
         RAISE EXCEPTION 'The books are not correct: %', problem;

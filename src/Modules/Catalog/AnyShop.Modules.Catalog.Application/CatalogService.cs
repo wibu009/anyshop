@@ -145,7 +145,7 @@ internal sealed class CatalogService(IProductRepository products, IReadDb db, Sa
             type.TrackingMode == TrackingMode.Serial, v.IsArchived, v.Product.IsOnline)
         {
             HasStock = type.TrackingMode is not (TrackingMode.None or TrackingMode.Bundle), IsBundle = type.TrackingMode == TrackingMode.Bundle, HasBatches = type.TrackingMode == TrackingMode.Batch, Extras = type.DescribeExtras(), IsIngredient = type.IsIngredient, Recipe = madeOf?.Of(v) ?? [],
-            ExtraRecipes = madeOf?.OfExtras(v) ?? new Dictionary<string, IReadOnlyList<IngredientInfo>>(), PreorderMost = v.Product.PreorderMost ?? 0, ExpectedOn = v.Product.ExpectedOn, ProductId = v.Product.Id, Kind = type.Key, Unit = type.Unit,
+            ExtraRecipes = madeOf?.OfExtras(v) ?? new Dictionary<string, IReadOnlyList<IngredientInfo>>(), PreorderMost = v.Product.PreorderMost ?? 0, ExpectedOn = v.Product.ExpectedOn, ProductId = v.Product.Id, Kind = type.Key, Unit = type.Unit, WarrantyMonths = type.WarrantyMonths,
             Weight = v.Weight ?? (type.Unit == UnitOfMeasure.Kilogram ? 1000 : null), CounterPrice = sale.AtCounter(v.Price, type.Key, v.Product.Id), WebPrice = sale.InWebShop(v.Price, type.Key, v.Product.Id),
         };
     }

@@ -30,7 +30,7 @@ internal sealed record Extras(IReadOnlyList<string>? Ids, string? Note)
     public static PricedItem MadeOf(PricedItem item, VariantInfo variant, IEnumerable<string> extraIds, IReadOnlyList<LineIngredient>? parts = null)
     {
         var used = parts is { Count: > 0 } ? parts : variant.UsedFor(extraIds).GroupBy(i => i.VariantId).Select(g => new LineIngredient(g.Key, g.Sum(i => i.Amount), g.First().UnitCost, variant.IsBundle ? g.First().Name : null)).ToList();
-        return item with { UnitCost = item.UnitCost + UnitCost.Round(used.Sum(i => i.Amount * i.UnitCost)), Ingredients = used, Unit = variant.Unit };
+        return item with { UnitCost = item.UnitCost + UnitCost.Round(used.Sum(i => i.Amount * i.UnitCost)), Ingredients = used, Unit = variant.Unit, WarrantyMonths = variant.WarrantyMonths };
     }
 
     /// <summary>Adds names and prices. What does not fit is left out, so a cart can still show its prices.</summary>

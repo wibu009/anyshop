@@ -5,14 +5,16 @@ using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Catalog.Contracts;
 using AnyShop.Modules.Inventory.Contracts;
 using AnyShop.Modules.Orders.Application.Customers;
+using AnyShop.Modules.Orders.Application.Repairs;
 using AnyShop.Modules.Orders.Application.Tabs;
 using AnyShop.Modules.Orders.Domain.Orders;
+using AnyShop.Modules.Orders.Domain.Repairs;
 
 namespace AnyShop.Modules.Orders.Application.CounterSales.SellAtCounter;
 
 /// <summary>Saves the order, its payment and its stock movements together, or nothing at all.</summary>
 internal sealed class SellAtCounterCommandHandler(
-    PointsDesk points, IOrderRepository orders, CounterSeller seller, ICatalog catalog, IInventory inventory, CustomerDesk customers, CounterPayments payments, TabDesk tabs, Currency currency)
+    PointsDesk points, IOrderRepository orders, CounterSeller seller, ICatalog catalog, IInventory inventory, CustomerDesk customers, CounterPayments payments, TabDesk tabs, RepairDesk repairs, Currency currency)
     : ICommandHandler<SellAtCounterCommand, SaveOutcome>
 {
     public async Task<Result<SaveOutcome>> HandleAsync(SellAtCounterCommand command, CancellationToken ct)
@@ -21,7 +23,7 @@ internal sealed class SellAtCounterCommandHandler(
         var fingerprint = RequestFingerprint.Of(new
         {
             command.LocationId, Lines = sale.SortedLines, command.ExpectedTotal, sale.Discount, sale.DiscountReason, command.CashShiftId,
-            command.CashReceived, command.Transfer, command.CustomerId, command.PaidLater, command.Code, command.TabId, command.GiftCards, command.Points,
+            command.CashReceived, command.Transfer, command.CustomerId, command.PaidLater, command.Code, command.TabId, command.GiftCards, command.Points, command.RepairId,
         });
         if (await orders.FindAsync(command.Id, ct) is { } existing)
         {
@@ -38,6 +40,18 @@ internal sealed class SellAtCounterCommandHandler(
         if (command.CustomerId is { } buyer && await customers.CheckAsync(buyer, paidLater, ct) is { IsSuccess: false } refused)
         {
             return refused.Error;
+        }
+
+        Repair? repair = null;
+        if (command.RepairId is { } repairId)
+        {
+            var ready = await repairs.LockForSaleAsync(repairId, command.LocationId, ct);
+            if (!ready.IsSuccess)
+            {
+                return ready.Error;
+            }
+
+            repair = ready.Value;
         }
 
         var filled = await tabs.FillInAsync(command.TabId, command.LocationId, sale, isForReal: true, ct);
@@ -90,6 +104,11 @@ internal sealed class SellAtCounterCommandHandler(
         }
 
         order.UpdatePaymentStatus(balance.Value.Paid, balance.Value.Refunded);
+        if (repair?.Close(command.Id, isRepaired: true, order.Id, reason: null, order.Actor, order.CreatedAt) is { IsSuccess: false } failed)
+        {
+            return failed.Error;
+        }
+
         return SaveOutcome.Created;
     }
 }

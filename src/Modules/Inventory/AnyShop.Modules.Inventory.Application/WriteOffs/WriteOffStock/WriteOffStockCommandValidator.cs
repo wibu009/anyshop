@@ -1,3 +1,4 @@
+using AnyShop.Modules.Inventory.Domain.WriteOffs;
 using AnyShop.Common.Application.Idempotency;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain;
@@ -12,7 +13,7 @@ internal sealed class WriteOffStockCommandValidator : IValidator<WriteOffStockCo
     public void Validate(WriteOffStockCommand command, InputChecks checks)
     {
         RequestFingerprint.CheckId(checks, command.Id);
-        checks.That(command.Reason is { } reason && Enum.IsDefined(reason), "reason", "Choose whether the goods are damaged or lost.");
+        checks.That(command.Reason is WriteOffReason.Damaged or WriteOffReason.Lost, "reason", "Choose whether the goods are damaged or lost.");
         checks.OptionalText(command.Note, "note", "Note", 500);
         var lines = checks.Items(command.Lines, "lines");
         checks.That(lines.Count is > 0 and <= MaxLines, "lines", $"Choose 1 to {MaxLines} products.");

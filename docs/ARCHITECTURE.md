@@ -138,6 +138,8 @@ The rules behind these tables are in [BUSINESS_RULES.md](BUSINESS_RULES.md). Tab
 | `tab_rounds` | One time that a table ordered: number, time, actor, fingerprint | M31 |
 | `made_tickets` | Which rounds and orders somebody made, when and who | M31 |
 | `tab_removals` | What came off a tab unpaid: line, quantity, amount, actor | M31 |
+| `repairs`, `repair_steps` | What customers brought: who, what, the fault, the status, the hash of the link, and every step with its actor | M38 |
+| `repair_parts` | Goods that the shop used at its own cost, with their write-off | M38 |
 | `tab_lines` | Copied name, extras, note and price, quantity, and how much came off or is paid | M31 |
 | `order_rules` | What the shop's own rules did to an order, copied | M15 |
 | `invoices`, `invoice_accounts` | Electronic invoices, which never change once they are issued, and the account at the provider with its encrypted password | M34 |
@@ -186,7 +188,7 @@ The server validates attribute values against the product type. A test must be a
 
 - A counter sale saves its order, lines, payment and movements in one transaction.
 - Every operation that changes stock first locks the rows of its variants, in ID order. This also protects the stock levels and the moving average cost. A row version on `stock_levels` and `stock_units` makes the save fail if code ever forgets that lock.
-- Rows are locked in one order everywhere: the customer, the order, its tab, its variants, the code of a coupon, the books, the cash shift, the daily refund limit, the payments. Sales share the lock on the shift. Closing it, and taking cash out of it, waits for them.
+- Rows are locked in one order everywhere: the customer, the order, a repair, its tab, its variants, the code of a coupon, the books, the cash shift, the daily refund limit, the payments. Sales share the lock on the shift. Closing it, and taking cash out of it, waits for them.
 - Database triggers reject updates and deletes on the ledger, payments, refunds and other finished documents.
 - Calls to gateways, carriers and invoice providers happen after the transaction commits, through an outbox table: the request is saved with the business change, then sent and retried by a background worker. Every server has some lanes (`Outbox:Lanes`), which begin at once when a transaction with new work is committed, and otherwise look every 3 seconds. An `IOutboxGate` holds one kind of work back, for example while the mail server is away. On a small server with four cores, the queue itself does more than 1,000 pieces of work in a second, so the time that others need to answer is the limit: 8 lanes and 300 ms are about 27 in a second. Emails are the exception, with 3 at the same time for each server.
 - Every external call can be repeated safely.

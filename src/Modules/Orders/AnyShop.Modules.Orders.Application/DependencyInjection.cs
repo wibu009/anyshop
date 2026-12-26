@@ -20,6 +20,7 @@ using AnyShop.Modules.Orders.Application.Online.WhereIsIt;
 using AnyShop.Modules.Orders.Application.Making;
 using AnyShop.Modules.Orders.Application.Orders;
 using AnyShop.Modules.Orders.Application.Orders.GetOrder;
+using AnyShop.Modules.Orders.Application.Repairs;
 using AnyShop.Modules.Orders.Application.Reports;
 using AnyShop.Modules.Orders.Application.Returns;
 using AnyShop.Modules.Orders.Application.Rules;
@@ -52,6 +53,9 @@ public static class DependencyInjection
             .AddScoped<PointsDesk>()
             .AddScoped<TabDesk>()
             .AddScoped<TableDesk>()
+            .AddScoped<RepairDesk>()
+            .AddScoped<RepairForgetter>()
+            .AddScoped<IOpenRepairs, OpenRepairs>()
             .AddScoped<MakingList>()
             .AddScoped<ReturnDesk>()
             .AddScoped<OfflineBooks>()

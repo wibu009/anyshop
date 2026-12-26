@@ -39,6 +39,8 @@ public sealed class OrderLine
 
     /// <summary>What the quantity, the price and the cost are about.</summary>
     public UnitOfMeasure Unit { get; private set; }
+    /// <summary>The warranty that the shop gave with this sale (rule 7.11). Later changes do not touch it. 0 for none.</summary>
+    public int WarrantyMonths { get; private set; }
     public decimal UnitPrice { get; private set; }
 
     /// <summary>The discount on this line alone.</summary>
@@ -68,7 +70,7 @@ public sealed class OrderLine
         return new OrderLine
         {
             Id = Guid.CreateVersion7(), Position = position, VariantId = item.VariantId, ProductName = item.ProductName,
-            Options = item.Options, Sku = item.Sku, UnitId = item.UnitId, Serial = item.Serial, Quantity = item.Quantity, Unit = item.Unit,
+            Options = item.Options, Sku = item.Sku, UnitId = item.UnitId, Serial = item.Serial, Quantity = item.Quantity, Unit = item.Unit, WarrantyMonths = item.WarrantyMonths,
             UnitPrice = item.UnitPrice, Discount = discount, OrderDiscount = orderDiscount, TaxRate = item.TaxRate, TaxAmount = tax,
             LineTotal = priceIncludesTax ? price : price + tax, UnitCost = item.UnitCost,
             Extras = item.Extras, Ingredients = item.Ingredients, NewNote = item.Note,

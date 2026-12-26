@@ -9,6 +9,7 @@ using AnyShop.Modules.Inventory.Application.Reports;
 using AnyShop.Modules.Inventory.Application.Stock;
 using AnyShop.Modules.Inventory.Application.Suppliers.SupplierAccounts;
 using AnyShop.Modules.Inventory.Application.Units;
+using AnyShop.Modules.Inventory.Application.WriteOffs;
 using AnyShop.Modules.Inventory.Contracts;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -27,6 +28,8 @@ public static class DependencyInjection
             .AddScoped<IOpenDebts, SupplierLedger>()
             .AddScoped<Batches>()
             .AddScoped<StockKeeper>()
+            .AddScoped<WriteOffDesk>()
+            .AddScoped<IRepairStock, RepairStock>()
             .AddScoped<Reservations>()
             .AddScoped<UnitDesk>()
             .AddScoped<IInventory, InventoryService>()

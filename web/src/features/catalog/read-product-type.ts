@@ -1,4 +1,7 @@
 import type { AttributeKind, ProductTypeItem } from './types'
+import type { Unit } from '../../shared/lib/units'
+
+const units: string[] = ['Piece', 'Kilogram', 'Meter', 'Liter'] satisfies Unit[]
 
 const kinds: string[] = ['Text', 'Number', 'YesNo', 'Choice'] satisfies AttributeKind[]
 /** The server also reads a number from a text, and an AI may write one. */
@@ -14,6 +17,8 @@ export function readProductType(value: Record<string, unknown>): ProductTypeItem
     name: text(value.name),
     ...(typeof value.trackingMode === 'string' && { trackingMode: value.trackingMode }),
     ...(number(value.taxRate) !== undefined && { taxRate: number(value.taxRate) }),
+    ...(units.includes(text(value.unit)) && { unit: value.unit as Unit }),
+    ...(number(value.warrantyMonths) && { warrantyMonths: number(value.warrantyMonths) }),
     ...(value.isIngredient === true && { isIngredient: true }),
     attributes: objects(value.attributes).map((a) => ({
       key: text(a.key),

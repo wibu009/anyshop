@@ -81,4 +81,7 @@ public enum Permission
 
     /// <summary>See what has to be made, and mark it as made (rule 5.23). Selling includes it.</summary>
     MakeOrders,
+
+    /// <summary>Take in what customers bring for a repair, say how far it is, use goods for it, and give it back (rule 7.12).</summary>
+    RepairGoods,
 }

@@ -27,7 +27,7 @@ internal sealed class ProductTypesSection(IProductTypeRepository types, IProduct
 
     private sealed record Item(
         string? Name, TrackingMode? TrackingMode, decimal? TaxRate, List<NewAttribute>? Attributes, List<NewOption>? Options,
-        List<NewExtraGroup>? Extras = null, bool? IsIngredient = null, UnitOfMeasure? Unit = null);
+        List<NewExtraGroup>? Extras = null, bool? IsIngredient = null, UnitOfMeasure? Unit = null, int? WarrantyMonths = null);
 
     public string Name => "productTypes";
 
@@ -42,6 +42,7 @@ internal sealed class ProductTypesSection(IProductTypeRepository types, IProduct
           "properties": {
             "name": { "type": "string", "maxLength": 100, "description": "Shown to people. Unique among product types." },
             "trackingMode": { "enum": ["Quantity", "Batch", "Serial", "None", "Bundle"], "description": "Quantity counts pieces, or whatever unit says. Batch does the same and also keeps the batch and the expiry date of everything that arrives, such as for food and medicine: what expires first is sold first, and nothing expired is sold. Serial gives every piece its own serial number, such as a phone. None is for what is made when somebody orders it, such as a coffee, and for services: it has no stock and is never sold out. Bundle is several goods for one price, such as a gift box: a sale takes its parts out of the stock, and it has no extras. Cannot change once there was stock or a sale." },
+            "warrantyMonths": { "type": "integer", "minimum": 0, "maximum": 240, "description": "How many months the shop repairs a piece for free. Every sale copies it." },
             "unit": { "enum": ["Piece", "Kilogram", "Meter", "Liter"], "description": "What the prices, costs and quantities are about. Everything but Piece is sold with up to three decimals, such as 0.35 kilograms, and needs the trackingMode Quantity or Batch and no extras. Piece if missing. Cannot change once there was stock or a sale." },
             "taxRate": { "type": "number", "minimum": 0, "maximum": 100, "description": "The tax percentage. The setting prices-include-tax says whether prices contain it. 0 if missing." },
             "isIngredient": { "type": "boolean", "description": "Only used to make other things, such as milk for coffee. Nobody sells it. Its stock is counted in grams, milliliters or pieces, so trackingMode is Quantity or Batch. The recipes are not a part of the configuration." },
@@ -200,6 +201,11 @@ internal sealed class ProductTypesSection(IProductTypeRepository types, IProduct
             new("Sold by", DescribeUnit(old), DescribeUnit(current)),
             new("Tax rate", DescribeTax(old), DescribeTax(current)),
         };
+        if (old?.WarrantyMonths > 0 || current?.WarrantyMonths > 0)
+        {
+            lines.Insert(3, new DescriptionLine("Months of warranty", old is null ? null : $"{old.WarrantyMonths}", current is null ? null : $"{current.WarrantyMonths}"));
+        }
+
         if (old?.IsIngredient == true || current?.IsIngredient == true)
         {
             lines.Insert(3, new DescriptionLine("Only an ingredient", old is null ? null : old.IsIngredient ? "Yes" : "No", current is null ? null : current.IsIngredient ? "Yes" : "No"));
@@ -411,7 +417,7 @@ internal sealed class ProductTypesSection(IProductTypeRepository types, IProduct
         try
         {
             var item = value.Deserialize<Item>(Json)!;
-            return ProductTypeDefinition.Create(item.Name, item.TrackingMode, item.TaxRate, item.Attributes, item.Options, item.Extras, item.IsIngredient ?? false, item.Unit, currency);
+            return ProductTypeDefinition.Create(item.Name, item.TrackingMode, item.TaxRate, item.Attributes, item.Options, item.Extras, item.IsIngredient ?? false, item.Unit, currency, item.WarrantyMonths);
         }
         catch (JsonException e)
         {
@@ -425,5 +431,5 @@ internal sealed class ProductTypesSection(IProductTypeRepository types, IProduct
             [.. definition.Options.Select(o => new NewOption(o.Key, o.Name, o.Values))],
             // Nothing if there are none, so a type from before there were extras has not changed.
             definition.Extras.Count == 0 ? null : [.. definition.Extras.Select(g => new NewExtraGroup(g.Key, g.Name, g.Required, g.Most, [.. g.Items.Select(i => new NewExtra(i.Key, i.Name, i.Price))]))],
-            definition.IsIngredient ? true : null, definition.Unit == UnitOfMeasure.Piece ? null : definition.Unit), Json)!.AsObject();
+            definition.IsIngredient ? true : null, definition.Unit == UnitOfMeasure.Piece ? null : definition.Unit, definition.WarrantyMonths == 0 ? null : definition.WarrantyMonths), Json)!.AsObject();
 }

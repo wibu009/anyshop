@@ -11,6 +11,7 @@ using AnyShop.Modules.Orders.Application.Online.GetGoesWith;
 using AnyShop.Modules.Orders.Application.Online.PlaceOrder;
 using AnyShop.Modules.Orders.Application.Online.QuoteCart;
 using AnyShop.Modules.Orders.Application.Online.TrackOrder;
+using AnyShop.Modules.Orders.Application.Repairs;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -41,6 +42,10 @@ internal sealed class WebShopEndpoints : IEndpoint
             TrackOrderQuery query, IQueryHandler<TrackOrderQuery, TrackedOrderResponse> handler, CancellationToken ct) =>
             (await handler.HandleAsync(query, ct)).ToOk())
             .RequireRateLimiting(RateLimits.Read);
+        shop.MapPost("/repairs/track", async (TrackRepairQuery query, IQueryHandler<TrackRepairQuery, TrackedRepair> handler, CancellationToken ct) => (await handler.HandleAsync(query, ct)).ToOk())
+            .RequireRateLimiting(RateLimits.Read);
+        shop.MapPost("/repairs/answer", async (AnswerRepairCommand command, ICommandHandler<AnswerRepairCommand, string> handler, CancellationToken ct) => (await handler.HandleAsync(command, ct)).ToNoContent())
+            .RequireRateLimiting(RateLimits.Order);
         shop.MapPost("/orders/find", async (
             FindTrackingCommand command, ICommandHandler<FindTrackingCommand, string> handler, CancellationToken ct) =>
             (await handler.HandleAsync(command, ct)).ToNoContent())

@@ -14,6 +14,7 @@ import { BuyerPicker, payNow } from '../../customers/buyer-picker'
 import type { Buyer } from '../../customers/types'
 import { useCatalog } from '../../catalog/use-catalog'
 import { LocationSelect } from '../../inventory/location-select'
+import { PaidRepair } from '../../repairs/paid-repair'
 import type { Location, StockLevel } from '../../inventory/types'
 import { hasCardCode, useCounterPayment, type PaymentPart } from '../../payments/counter-payment'
 import { ShiftSelect, useShift } from '../../payments/shift-select'
@@ -42,6 +43,7 @@ interface SellBody extends PaymentPart {
   code?: string
   tabId?: string
   points?: number
+  repairId?: string
 }
 
 interface RoundBody {
@@ -62,7 +64,8 @@ function SoldNotice({ order }: { order: Order }) {
   )
 }
 
-export function SellPage() {
+/** @param repairId Something that is ready. The customer pays for it now. */
+export function SellPage({ repairId }: { repairId?: string }) {
   const catalog = useCatalog()
   const locations = useLoad<Location[]>('/locations')
   const levels = useLoad<StockLevel[]>('/stock-levels')
@@ -151,7 +154,9 @@ export function SellPage() {
     void tabs.reload()
   }
 
-  const done = (order: Order) => {
+  const done = (order: Order, sent?: SellBody) => {
+    // It is with the customer now, so the next sale is a normal one again.
+    if (sent?.repairId) window.location.hash = `/repairs/${sent.repairId}`
     setSold(order)
     setCart(emptyCart)
     setConfirmed([])
@@ -167,6 +172,7 @@ export function SellPage() {
     <>
       <h1>{t('Sell at the counter')}</h1>
       <ErrorBox error={catalog.error ?? locations.error ?? levels.error} />
+      {repairId && <PaidRepair id={repairId} />}
       {sale.unanswered && <UnansweredNotice what={t('sale')} onRetry={() => void sale.retry(done)} onDiscard={sale.discard} />}
       {round.unanswered && <UnansweredNotice what={t('order of a table')} onRetry={() => void round.retry(written)} onDiscard={round.discard} />}
       <form
@@ -185,6 +191,7 @@ export function SellPage() {
               ...payment.body,
               ...(confirmed.length > 0 && { confirmedRules: confirmed }),
               ...(code && { code }),
+              ...(repairId && { repairId }),
               ...(buyer && { customerId: buyer.id, ...(usedPoints > 0 && { points: usedPoints }), ...(buyer.later.trim() && { paidLater: buyer.later.trim() }) }),
             },
             done,

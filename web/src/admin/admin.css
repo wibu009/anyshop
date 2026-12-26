@@ -699,3 +699,15 @@ input.short { width: 6rem; text-align: right; }
 .moves { list-style: none; margin: 0 0 1rem; padding: 0; }
 .moves li { display: flex; justify-content: space-between; gap: 1rem; padding: .4rem 0; }
 .moves small { display: block; }
+
+/* Repairs */
+h1 .state { font-size: 1rem; font-weight: 500; letter-spacing: 0; vertical-align: middle; margin-left: .5rem; }
+.sold-things, .repair-steps { list-style: none; padding: 0; margin: var(--gap) 0; display: grid; gap: .75rem; }
+.sold-things > li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; border: 1px solid var(--line); border-radius: var(--round); padding: .75rem 1rem; }
+.sold-things > li > div { flex: 1 1 16rem; }
+.repair-steps > li { border-left: 2px solid var(--line); padding-left: 1rem; }
+.repair-steps p { margin: .25rem 0 0; }
+.repair-slip dl { display: block; margin: .5rem 0; }
+.repair-slip dl > div { display: grid; grid-template-columns: 8em 1fr; gap: .25rem; }
+.repair-slip dt, .repair-slip dd { margin: 0; overflow-wrap: anywhere; }
+.repair-slip img { display: block; width: 32mm; margin: .5rem auto; }

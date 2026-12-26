@@ -362,7 +362,9 @@ A customer writes a message or calls, and somebody of the shop makes the order.
 
 ## Milestone 38: Warranty and repairs
 
-- [ ] Warranty by product and serial number, and repairs from intake to handover
+- [x] Warranty by product and serial number, and repairs from intake to handover
+
+**Acceptance check:** a phone is sold with a warranty of 12 months. The counter finds it by its serial number, takes it in, and prints a slip with a code. The customer follows the repair with the code. A part leaves the stock at the cost of the shop, and the phone goes back for free. Something that was bought elsewhere is taken in too: the customer agrees with the price on the page, and pays with a normal sale that ends the repair.
 
 ## Milestone 39: Groups and wholesale prices
 

@@ -6,6 +6,7 @@ import { CheckoutPage } from './pages/checkout-page'
 import { ContentPage } from './pages/content-page'
 import { NotFound } from './pages/not-found'
 import { OrderPage } from './pages/order-page'
+import { RepairPage } from './pages/repair-page'
 import { PaidPage } from './pages/paid-page'
 import { ProductPage } from './pages/product-page'
 import { ProductsPage } from './pages/products-page'
@@ -61,6 +62,8 @@ function Page() {
       return isSharedDraft ? <NoOrders /> : <CheckoutPage />
     case 'track':
       return <TrackPage />
+    case 'repair':
+      return <RepairPage key={hash} token={hash.slice(1)} />
     case 'order':
       return <OrderPage key={hash} token={hash.slice(1)} />
     default:
@@ -69,7 +72,7 @@ function Page() {
 }
 
 /** The staff also take orders while the web shop is closed, and their customers follow them. A café can have codes on its tables without a web shop. */
-const isAboutOrder = (pathname: string) => /^\/(order|track|paid|table)(\/|$)/.test(pathname)
+const isAboutOrder = (pathname: string) => /^\/(order|track|paid|table|repair)(\/|$)/.test(pathname)
 
 /** Six hours. Longer timers are not exact, and a shop that was published in the meantime also shows up. */
 const longest = 6 * 3_600_000
@@ -160,7 +163,7 @@ export function App() {
           </Shell>
         )}
         {/* Not where people compare, fill in and pay. */}
-        {!['/products', '/product', '/cart', '/checkout', '/order', '/paid', '/track', '/table'].some((path) => pathname === path || pathname.startsWith(`${path}/`)) && <Falling what={String(theme.falling)} />}
+        {!['/products', '/product', '/cart', '/checkout', '/order', '/repair', '/paid', '/track', '/table'].some((path) => pathname === path || pathname.startsWith(`${path}/`)) && <Falling what={String(theme.falling)} />}
       </ShopContext>
     </div>
   )

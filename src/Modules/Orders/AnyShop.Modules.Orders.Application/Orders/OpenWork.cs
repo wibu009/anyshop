@@ -3,6 +3,7 @@ using AnyShop.Common.Application.Data;
 using AnyShop.Modules.Inventory.Contracts;
 using AnyShop.Modules.Orders.Domain.Offline;
 using AnyShop.Modules.Orders.Domain.Orders;
+using AnyShop.Modules.Orders.Domain.Repairs;
 using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Orders.Application.Orders;
@@ -20,5 +21,7 @@ internal sealed class OpenWork(IReadDb db) : ILocationUse
             ? "Offline sales of this location still wait for a decision. Look at them first."
         : await db.Query<Tab>().AnyAsync(t => t.LocationId == locationId && t.ClosedAt == null, ct)
             ? "Tables at this location have not paid yet. Finish their tabs first."
+        : await db.Query<Repair>().AnyAsync(r => r.LocationId == locationId && r.ClosedAt == null, ct)
+            ? "This location still has things of customers to repair. Give them back first."
         : null;
 }
