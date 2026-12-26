@@ -1,5 +1,5 @@
 import { forgetPersonalRequests } from '../shared/hooks/use-safe-submit'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { GoTo, PageTabs, Rail } from './menu'
 import { Sign } from './sign'
 import { HomePage } from './pages/home-page'
@@ -227,15 +227,20 @@ function useSession(page: string) {
   const [user, setUser] = useState<User | null>()
   const [error, setError] = useState<unknown>()
   const [isConnected, setIsConnected] = useState(true)
+  // A late answer from before the connection was lost must not say that it is there.
+  const latest = useRef(0)
   const reload = useCallback(async () => {
+    const turn = ++latest.current
     try {
       const found = await api.get<User>('/auth/me', connectionCheck)
+      if (turn !== latest.current) return
       // Whoever worked in this tab before may have left details of customers.
       forgetPersonalRequests(found.id)
       setUser(found)
       setError(undefined)
       setIsConnected(true)
     } catch (e) {
+      if (turn !== latest.current) return
       setIsConnected(!(e instanceof NoAnswerError))
       throw e
     }
