@@ -115,6 +115,8 @@ export interface ProductVariant {
   parts: { name: string; amount: Decimal }[]
   /** Nothing is left, but customers can order it, and it should come on this day. */
   expectedOn: string | null
+  /** What each one costs for everybody who buys more, counted over all variants. */
+  steps: { from: Decimal; price: Decimal }[]
 }
 
 export interface Product {

@@ -37,7 +37,7 @@ internal sealed class GetTableMenuQueryHandler(TableDesk desk, ICatalog catalog,
             return table.Error;
         }
 
-        var menu = await catalog.GetMenuAsync(ct);
+        var menu = await catalog.GetMenuAsync(table.Value.LocationId, ct);
         var left = await availability.GetAsync([.. menu.SelectMany(p => p.Variants).Select(v => v.Id)], ct, table.Value.LocationId);
         return new TableMenuResponse(table.Value.Name, await settings.GetAsync(OrderSettings.PricesIncludeTax, ct),
         [
@@ -62,7 +62,7 @@ public sealed record GuestRequestLine(Guid VariantId, decimal? Quantity, List<st
     internal Extras Choice => new Extras(Extras, Note).Clean();
 }
 
-internal sealed class SendGuestRequestCommandHandler(TableDesk desk, ITableRepository tables, ICatalog catalog, IAvailability availability, Currency currency, TimeProvider clock)
+internal sealed class SendGuestRequestCommandHandler(TableDesk desk, ITableRepository tables, ICatalog catalog, IPriceList prices, IAvailability availability, Currency currency, TimeProvider clock)
     : ICommandHandler<SendGuestRequestCommand, SaveOutcome>
 {
     private const int MostLines = 30;
@@ -114,6 +114,7 @@ internal sealed class SendGuestRequestCommandHandler(TableDesk desk, ITableRepos
             return TableErrors.OffMenu;
         }
 
+        var now = await prices.GetAsync([.. lines.Select(l => new PricedQuantity(variants.Value[l.VariantId], 0))], new PricePlace(table.Value.LocationId), ct);
         var left = await availability.GetAsync([.. lines.Select(l => l.VariantId).Distinct()], ct, table.Value.LocationId);
         var items = new List<PricedItem>();
         foreach (var line in lines)
@@ -125,7 +126,7 @@ internal sealed class SendGuestRequestCommandHandler(TableDesk desk, ITableRepos
             }
 
             var (item, unclear) = line.Choice.AddTo(
-                new PricedItem(variant.Id, variant.ProductName, variant.Options, variant.Sku, null, null, line.Quantity!.Value, variant.CounterPrice, 0, 0, null), variant);
+                new PricedItem(variant.Id, variant.ProductName, variant.Options, variant.Sku, null, null, line.Quantity!.Value, now[variant.Id], 0, 0, null), variant);
             if (unclear is not null)
             {
                 return unclear;

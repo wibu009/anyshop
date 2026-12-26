@@ -105,7 +105,7 @@ public sealed class LayerTests
         // These ask for no confirmation and still move money, prices or data. A new one belongs here too, or into docs/SECURITY.md.
         Assert.Equal(["ApproveDraftCommand", "CancelTabLineCommand", "ChangePriceCommand", "ChangeUnitPriceCommand", "CloseLocationCommand", "CorrectPointsCommand", "DecideRefundCommand", "DownloadBooksCommand",
                 "ExchangeGoodsCommand", "ImportProductsCommand", "MoveMoneyCommand", "OpenPeriodCommand", "PayBackCommand", "PayOutGiftCardCommand", "PublishDraftCommand", "RefundOnlineCommand", "ReplaceGiftCardCommand", "ReplaceInvoiceCommand", "RequestRefundCommand",
-                "ReturnGoodsCommand", "ReverseExpenseCommand", "ReverseMoveCommand", "RollBackCommand", "SaveLocationCommand", "SellOnlineFromCommand", "UseCarrierForCheckoutCommand",
+                "ReturnGoodsCommand", "ReverseExpenseCommand", "ReverseMoveCommand", "RollBackCommand", "SaveCustomerGroupCommand", "SaveLocationCommand", "SavePricesCommand", "SellOnlineFromCommand", "UseCarrierForCheckoutCommand",
                 "WriteExpenseCommand"],
             Assemblies.SelectMany(a => a.GetTypes()).Where(t => t.GetCustomAttribute<PausedInEmergencyAttribute>() is not null && t.GetCustomAttribute<ConfirmedAttribute>() is null)
                 .Select(t => t.Name).Order(StringComparer.Ordinal));

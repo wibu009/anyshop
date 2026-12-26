@@ -6,6 +6,8 @@ export interface CustomerMatch {
   name: string
   /** Only the last digits for people who may not see contact details. */
   phone: string
+  /** Whose prices they pay. */
+  group: string | null
   due: Decimal
   creditLeft: Decimal
   /** Below zero if goods came back whose points were spent. */
@@ -22,6 +24,17 @@ export interface Customer {
   creditLimit: Decimal
   due: Decimal
   oldestUnpaidAt: string | null
+  /** Whose prices they pay. */
+  groupId: string | null
+}
+
+/** Customers with prices of their own, such as resellers. */
+export interface CustomerGroup {
+  id: string
+  name: string
+  /** What they pay less for everything that has no price of its own for them. */
+  percent: Decimal
+  customers: number
 }
 
 export interface CustomerHistory {

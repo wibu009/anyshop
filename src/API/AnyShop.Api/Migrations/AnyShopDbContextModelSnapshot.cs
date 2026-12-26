@@ -667,6 +667,49 @@ namespace AnyShop.Api.Migrations
                     b.ToTable("categories", (string)null);
                 });
 
+            modelBuilder.Entity("AnyShop.Modules.Catalog.Domain.Prices.SpecialPrice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("FromQuantity")
+                        .HasPrecision(28, 4)
+                        .HasColumnType("numeric(28,4)")
+                        .HasColumnName("from_quantity");
+
+                    b.Property<Guid?>("GroupId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("group_id");
+
+                    b.Property<Guid?>("LocationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("location_id");
+
+                    b.Property<decimal>("Price")
+                        .HasPrecision(28, 4)
+                        .HasColumnType("numeric(28,4)")
+                        .HasColumnName("price");
+
+                    b.Property<Guid>("VariantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("variant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_special_prices");
+
+                    b.HasIndex("VariantId", "LocationId", "GroupId", "FromQuantity")
+                        .IsUnique()
+                        .HasDatabaseName("ix_special_prices_variant_id_location_id_group_id_from_quantity");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("VariantId", "LocationId", "GroupId", "FromQuantity"), false);
+
+                    b.ToTable("special_prices", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_special_prices_kind", "(location_id IS NOT NULL AND group_id IS NULL AND from_quantity = 0) OR (location_id IS NULL AND (group_id IS NOT NULL OR from_quantity > 0))");
+                        });
+                });
+
             modelBuilder.Entity("AnyShop.Modules.Catalog.Domain.ProductTypes.ProductType", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2918,6 +2961,10 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("numeric(28,4)")
                         .HasColumnName("credit_limit");
 
+                    b.Property<Guid?>("GroupId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("group_id");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -2967,12 +3014,42 @@ namespace AnyShop.Api.Migrations
                     b.HasKey("Id")
                         .HasName("pk_customers");
 
+                    b.HasIndex("GroupId")
+                        .HasDatabaseName("ix_customers_group_id");
+
                     b.HasIndex("PhoneKey")
                         .IsUnique()
                         .HasDatabaseName("ix_customers_phone_key")
                         .HasFilter("removed_at IS NULL");
 
                     b.ToTable("customers", (string)null);
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Customers.CustomerGroup", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("name");
+
+                    b.Property<decimal>("Percent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("percent");
+
+                    b.HasKey("Id")
+                        .HasName("pk_customer_groups");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_customer_groups_name");
+
+                    b.ToTable("customer_groups", (string)null);
                 });
 
             modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Customers.CustomerPayment", b =>
@@ -6174,6 +6251,16 @@ namespace AnyShop.Api.Migrations
                         .HasConstraintName("fk_categories_categories_parent_id");
                 });
 
+            modelBuilder.Entity("AnyShop.Modules.Catalog.Domain.Prices.SpecialPrice", b =>
+                {
+                    b.HasOne("AnyShop.Modules.Catalog.Domain.Products.Variant", null)
+                        .WithMany()
+                        .HasForeignKey("VariantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_special_prices_variant_variant_id");
+                });
+
             modelBuilder.Entity("AnyShop.Modules.Catalog.Domain.Products.Product", b =>
                 {
                     b.HasOne("AnyShop.Modules.Catalog.Domain.Categories.Category", null)
@@ -6524,6 +6611,15 @@ namespace AnyShop.Api.Migrations
                         .HasForeignKey("UnitId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_stock_write_off_lines_stock_units_unit_id");
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Customers.Customer", b =>
+                {
+                    b.HasOne("AnyShop.Modules.Orders.Domain.Customers.CustomerGroup", null)
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_customers_customer_group_group_id");
                 });
 
             modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Customers.CustomerPayment", b =>

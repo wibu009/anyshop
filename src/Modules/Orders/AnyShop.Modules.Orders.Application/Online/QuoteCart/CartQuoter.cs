@@ -49,12 +49,13 @@ internal sealed class CartQuoter(
 
         // Priced without looking at single pieces, so a cart with a problem still shows its prices.
         var includeTax = await settings.GetAsync(OrderSettings.PricesIncludeTax, ct);
+        var now = await seller.GetPricesAsync(query.Lines!, variants.Value, staff, ct);
         var unclear = new List<string>();
         var parts = query.Lines!.ConvertAll(l =>
         {
             var v = variants.Value[l.VariantId];
             // A product that left the web shop keeps its new price to itself.
-            var price = OnlineSeller.IsForSale(v, staff) ? v.WebPrice : 0;
+            var price = OnlineSeller.IsForSale(v, staff) ? now[v.Id] : 0;
             // The order has a line for every piece with a serial number, and tax is rounded for every line.
             var (lines, each) = v.HasSerials && l.Quantity <= 1000 && decimal.IsInteger(l.Quantity.Value) ? ((int)l.Quantity.Value, 1) : (1, l.Quantity!.Value);
             var item = new PricedItem(v.Id, v.ProductName, v.Options, v.Sku, null, null, each, price, 0, v.TaxRate, null);

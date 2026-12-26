@@ -140,6 +140,8 @@ The rules behind these tables are in [BUSINESS_RULES.md](BUSINESS_RULES.md). Tab
 | `tab_removals` | What came off a tab unpaid: line, quantity, amount, actor | M31 |
 | `repairs`, `repair_steps` | What customers brought: who, what, the fault, the status, the hash of the link, and every step with its actor | M38 |
 | `repair_parts` | Goods that the shop used at its own cost, with their write-off | M38 |
+| `special_prices` | Prices of a variant at a location, for a group or from a quantity on. The catalog has them | M39 |
+| `customer_groups` | Name, and what the group pays less for everything | M39 |
 | `tab_lines` | Copied name, extras, note and price, quantity, and how much came off or is paid | M31 |
 | `order_rules` | What the shop's own rules did to an order, copied | M15 |
 | `invoices`, `invoice_accounts` | Electronic invoices, which never change once they are issued, and the account at the provider with its encrypted password | M34 |

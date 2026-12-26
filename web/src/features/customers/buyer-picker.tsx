@@ -97,7 +97,7 @@ function Search({ onChoose, onClose }: { onChoose: (customer: { id: string; name
       </Field>
       {found?.map((c) => (
         <button key={c.id} type="button" className="secondary" onClick={() => onChoose(c)}>
-          {c.name} <small>{c.phone}</small>
+          {c.name} <small>{c.phone}{c.group && ` · ${c.group}`}</small>
         </button>
       ))}
       {found?.length === 0 && <p className="muted">{t('Nobody has this name or number.')}</p>}
@@ -127,7 +127,7 @@ function Chosen({ buyer, onChange, total, payable, currency, refusal }: Props & 
   return (
     <div className="buyer" role="group" aria-label={t('Customer')}>
       <p>
-        <strong>{data?.name ?? buyer.name ?? '…'}</strong> <span className="muted">{data?.phone}</span>{' '}
+        <strong>{data?.name ?? buyer.name ?? '…'}</strong> <span className="muted">{data?.phone}{data?.group && ` · ${data.group}`}</span>{' '}
         <button type="button" className="plain" onClick={() => onChange()}>
           {t('Remove')}
         </button>

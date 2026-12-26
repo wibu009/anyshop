@@ -1,10 +1,12 @@
 using AnyShop.Common.Presentation.Endpoints;
 using AnyShop.Modules.Catalog.Application;
 using AnyShop.Modules.Catalog.Domain.Categories;
+using AnyShop.Modules.Catalog.Domain.Prices;
 using AnyShop.Modules.Catalog.Domain.ProductTypes;
 using AnyShop.Modules.Catalog.Domain.Products;
 using AnyShop.Modules.Catalog.Domain.Recipes;
 using AnyShop.Modules.Catalog.Infrastructure.Categories;
+using AnyShop.Modules.Catalog.Infrastructure.Prices;
 using AnyShop.Modules.Catalog.Infrastructure.ProductTypes;
 using AnyShop.Modules.Catalog.Infrastructure.Products;
 using AnyShop.Modules.Catalog.Infrastructure.Recipes;
@@ -22,5 +24,6 @@ public static class CatalogModule
             .AddScoped<ICategoryRepository, CategoryRepository>()
             .AddScoped<IProductImportRepository, ProductImportRepository>()
             .AddScoped<IRecipeRepository, RecipeRepository>()
+            .AddScoped<ISpecialPriceRepository, SpecialPriceRepository>()
             .AddScoped<IProductRepository, ProductRepository>();
 }

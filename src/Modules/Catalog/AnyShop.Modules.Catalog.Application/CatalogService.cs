@@ -14,7 +14,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Catalog.Application;
 
-internal sealed class CatalogService(IProductRepository products, IReadDb db, SalePrices sales, RecipeBook recipes, ISettings settings, TimeProvider clock) : ICatalog
+internal sealed class CatalogService(IProductRepository products, IReadDb db, IPriceList prices, RecipeBook recipes, ISettings settings, TimeProvider clock) : ICatalog
 {
     /// <summary>Nobody reads a longer menu on a phone.</summary>
     private const int MostOnMenu = 1000;
@@ -29,11 +29,11 @@ internal sealed class CatalogService(IProductRepository products, IReadDb db, Sa
             found.AddRange(await Variants.Where(v => parts.Contains(v.Id)).ToListAsync(ct));
         }
 
-        return await CompleteAsync(ids, found, await sales.LoadAsync(ct), isLocked: false, ct);
+        return await CompleteAsync(ids, found, isLocked: false, ct);
     }
 
     public async Task<Result<IReadOnlyDictionary<Guid, VariantInfo>>> LockVariantsAsync(
-        IReadOnlyCollection<Guid> ids, CancellationToken ct, DateTimeOffset? pricesFrom = null)
+        IReadOnlyCollection<Guid> ids, CancellationToken ct)
     {
         // All in one step and in a fixed order, so a coffee and a receipt of milk never wait for each other in a circle.
         var found = await LockAsync();
@@ -43,7 +43,7 @@ internal sealed class CatalogService(IProductRepository products, IReadDb db, Sa
         async Task<Result<IReadOnlyDictionary<Guid, VariantInfo>>> LockAsync()
         {
             var all = ids.Union(await recipes.GetIngredientIdsAsync(ids, ct)).ToList();
-            return await CompleteAsync(ids, await products.LockVariantsAsync(all, ct), await sales.LoadAsync(ct, pricesFrom), isLocked: true, ct);
+            return await CompleteAsync(ids, await products.LockVariantsAsync(all, ct), isLocked: true, ct);
         }
     }
 
@@ -51,14 +51,12 @@ internal sealed class CatalogService(IProductRepository products, IReadDb db, Sa
     {
         var (barcode, sku) = (code.Trim(), code.Trim().ToUpperInvariant());
         var found = await Variants.Where(v => (v.Barcode == barcode && !v.IsArchived) || v.Sku == sku).ToListAsync(ct);
-        var sale = await sales.LoadAsync(ct);
-        return found.OrderByDescending(v => v.Barcode == barcode && !v.IsArchived).Select(v => ToInfo(v, sale)).FirstOrDefault();
+        return found.OrderByDescending(v => v.Barcode == barcode && !v.IsArchived).Select(v => ToInfo(v)).FirstOrDefault();
     }
 
     public async Task<IReadOnlyList<(VariantInfo Variant, string? Barcode)>> GetAllAsync(CancellationToken ct)
     {
-        var sale = await sales.LoadAsync(ct);
-        return (await Variants.OrderBy(v => v.Product.Name).ThenBy(v => v.Sku).ToListAsync(ct)).ConvertAll(v => (ToInfo(v, sale), v.Barcode));
+        return (await Variants.OrderBy(v => v.Product.Name).ThenBy(v => v.Sku).ToListAsync(ct)).ConvertAll(v => (ToInfo(v), v.Barcode));
     }
 
     public async Task<IReadOnlyDictionary<Guid, string>> GetProductNamesAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct) => ids.Count == 0
@@ -79,7 +77,7 @@ internal sealed class CatalogService(IProductRepository products, IReadDb db, Sa
         (await db.Query<RecipeItem>().Where(r => r.VariantId != null && (ids == null || ids.Contains(r.VariantId.Value)) && db.Query<Variant>().Any(v => v.Id == r.VariantId && v.Product.Type.TrackingMode == TrackingMode.Bundle))
             .Select(r => new { r.VariantId, r.IngredientId, r.Amount }).ToListAsync(ct)).ToLookup(r => r.VariantId!.Value, r => (r.IngredientId, r.Amount));
 
-    public async Task<IReadOnlyList<MenuProduct>> GetMenuAsync(CancellationToken ct)
+    public async Task<IReadOnlyList<MenuProduct>> GetMenuAsync(Guid locationId, CancellationToken ct)
     {
         // Anybody with a picture of a code can ask for it, so it reads only what the menu shows.
         var products = await db.Query<Product>().Where(p => p.IsOnline && !p.Type.IsIngredient && p.Type.TrackingMode != TrackingMode.Serial && p.Type.Unit == UnitOfMeasure.Piece && p.Variants.Any(v => !v.IsArchived))
@@ -89,7 +87,8 @@ internal sealed class CatalogService(IProductRepository products, IReadDb db, Sa
             .Select(v => new { v.Id, v.ProductId, v.OptionValues, v.Price }).ToListAsync(ct)).ToLookup(v => v.ProductId);
         var types = await db.Query<ProductType>().ToDictionaryAsync(t => t.Id, ct);
         var categories = await db.Query<Category>().ToDictionaryAsync(c => c.Id, ct);
-        var sale = await sales.LoadAsync(ct);
+        var known = await GetVariantsAsync([.. variants.SelectMany(g => g).Select(v => v.Id)], ct);
+        var now = await prices.GetAsync([.. variants.SelectMany(g => g).Select(v => new PricedQuantity(known.Value[v.Id], 0))], new PricePlace(locationId), ct);
         return
         [
             // As on the shelves of the web shop, and what has no category at the end.
@@ -98,7 +97,7 @@ internal sealed class CatalogService(IProductRepository products, IReadDb db, Sa
                 var type = types[p.ProductTypeId];
                 return new MenuProduct(p.Id, p.Name, p.Description, GroupOf(p.CategoryId, p.ProductTypeId), p.ImageIds.Count > 0 ? p.ImageIds[0] : null, type.DescribeExtras(),
                     type.TrackingMode == TrackingMode.None || type.Extras.Count > 0,
-                    [.. variants[p.Id].Select(v => new MenuVariant(v.Id, type.DescribeOptions(v.OptionValues), sale.AtCounter(v.Price, type.Key, p.Id)))]);
+                    [.. variants[p.Id].Select(v => new MenuVariant(v.Id, type.DescribeOptions(v.OptionValues), now[v.Id]))]);
             }),
         ];
 
@@ -119,10 +118,10 @@ internal sealed class CatalogService(IProductRepository products, IReadDb db, Sa
     private IQueryable<Variant> Variants => db.Query<Variant>().Include(v => v.Product).ThenInclude(p => p.Type);
 
     private async Task<Result<IReadOnlyDictionary<Guid, VariantInfo>>> CompleteAsync(
-        IReadOnlyCollection<Guid> ids, IReadOnlyList<Variant> found, SalePrices.Calculator sale, bool isLocked, CancellationToken ct)
+        IReadOnlyCollection<Guid> ids, IReadOnlyList<Variant> found, bool isLocked, CancellationToken ct)
     {
         var madeOf = await recipes.LoadAsync([.. found.Where(v => ids.Contains(v.Id))], found, ct);
-        var variants = found.ToDictionary(v => v.Id, v => ToInfo(v, sale, madeOf));
+        var variants = found.ToDictionary(v => v.Id, v => ToInfo(v, madeOf));
         if (variants.Values.Any(v => v.PreorderMost > 0) && await GetTodayAsync(ct) is var today)
         {
             variants = variants.ToDictionary(v => v.Key, v => v.Value.ExpectedOn < today ? v.Value with { PreorderMost = 0 } : v.Value);
@@ -138,7 +137,7 @@ internal sealed class CatalogService(IProductRepository products, IReadDb db, Sa
             : ProductErrors.VariantInRequestNotFound;
     }
 
-    private static VariantInfo ToInfo(Variant v, SalePrices.Calculator sale, LoadedRecipes? madeOf = null)
+    private static VariantInfo ToInfo(Variant v, LoadedRecipes? madeOf = null)
     {
         var type = v.Product.Type;
         return new VariantInfo(v.Id, v.Product.Name, v.Sku, v.Price, v.AverageCost, type.DescribeOptions(v.OptionValues), type.TaxRate,
@@ -146,7 +145,7 @@ internal sealed class CatalogService(IProductRepository products, IReadDb db, Sa
         {
             HasStock = type.TrackingMode is not (TrackingMode.None or TrackingMode.Bundle), IsBundle = type.TrackingMode == TrackingMode.Bundle, HasBatches = type.TrackingMode == TrackingMode.Batch, Extras = type.DescribeExtras(), IsIngredient = type.IsIngredient, Recipe = madeOf?.Of(v) ?? [],
             ExtraRecipes = madeOf?.OfExtras(v) ?? new Dictionary<string, IReadOnlyList<IngredientInfo>>(), PreorderMost = v.Product.PreorderMost ?? 0, ExpectedOn = v.Product.ExpectedOn, ProductId = v.Product.Id, Kind = type.Key, Unit = type.Unit, WarrantyMonths = type.WarrantyMonths,
-            Weight = v.Weight ?? (type.Unit == UnitOfMeasure.Kilogram ? 1000 : null), CounterPrice = sale.AtCounter(v.Price, type.Key, v.Product.Id), WebPrice = sale.InWebShop(v.Price, type.Key, v.Product.Id),
+            Weight = v.Weight ?? (type.Unit == UnitOfMeasure.Kilogram ? 1000 : null),
         };
     }
 }

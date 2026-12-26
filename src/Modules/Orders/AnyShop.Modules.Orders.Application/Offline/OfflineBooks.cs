@@ -20,7 +20,7 @@ namespace AnyShop.Modules.Orders.Application.Offline;
 
 /// <summary>Turns what a till sent into an order, its payment and its stock movements, and writes down what does not fit.</summary>
 internal sealed class OfflineBooks(
-    IOrderRepository orders, ICatalog catalog, IInventory inventory, IPayments payments, IColleagues colleagues, ShopRules shopRules, ISettings settings,
+    IOrderRepository orders, ICatalog catalog, IPriceList prices, IInventory inventory, IPayments payments, IColleagues colleagues, ShopRules shopRules, ISettings settings,
     IUnitOfWork unitOfWork, ICurrentAccess access, Currency currency)
 {
     /// <summary>Clocks of computers are never exactly the same.</summary>
@@ -63,7 +63,7 @@ internal sealed class OfflineBooks(
             return error;
         }
 
-        var variants = await catalog.LockVariantsAsync([.. content.Lines!.Select(l => l.VariantId).Distinct()], ct, content.PricesFrom);
+        var variants = await catalog.LockVariantsAsync([.. content.Lines!.Select(l => l.VariantId).Distinct()], ct);
         if (!variants.IsSuccess)
         {
             return variants.Error;
@@ -78,7 +78,9 @@ internal sealed class OfflineBooks(
         var units = await inventory.FindAnyUnitsAsync(till.LocationId,
             [.. content.Lines!.Where(l => l.Serial is not null).Select(l => new SerialNumber(l.VariantId, SerialNumber.Clean(l.Serial)))], ct);
         var problems = new List<string>();
-        var items = content.Lines!.ConvertAll(line => ToItem(line, variants.Value[line.VariantId], units, problems));
+        // The till knows neither groups nor quantities, only what is on the shelf of its location.
+        var shelf = await prices.GetAsync([.. content.Lines!.Select(l => new PricedQuantity(variants.Value[l.VariantId], 0))], new PricePlace(till.LocationId), ct, content.PricesFrom);
+        var items = content.Lines!.ConvertAll(line => ToItem(line, variants.Value[line.VariantId], shelf[line.VariantId], units, problems));
         var lines = SalePricing.Price(items, content.Discount, new PricingRules(content.PricesIncludeTax!.Value, MaxDiscountPercent: 100), currency);
         if (!lines.IsSuccess)
         {
@@ -215,7 +217,7 @@ internal sealed class OfflineBooks(
     }
 
     private static PricedItem ToItem(
-        OfflineLine line, VariantInfo variant, IReadOnlyDictionary<SerialNumber, (UnitInfo Unit, bool IsHere)> units, List<string> problems)
+        OfflineLine line, VariantInfo variant, decimal shelfPrice, IReadOnlyDictionary<SerialNumber, (UnitInfo Unit, bool IsHere)> units, List<string> problems)
     {
         var serial = line.Serial is null ? null : SerialNumber.Clean(line.Serial);
         var (unit, isHere) = serial is null ? default : units.GetValueOrDefault(new SerialNumber(variant.Id, serial));
@@ -230,7 +232,7 @@ internal sealed class OfflineBooks(
         }
 
         var (item, unclear) = new Extras(line.Extras, line.Note).AddTo(new PricedItem(variant.Id, variant.ProductName, variant.Options, variant.Sku, isHere ? unit!.Id : null, serial,
-            serial is null ? line.Quantity!.Value : 1, unit?.Price ?? variant.CounterPrice, unit?.UnitCost ?? variant.AverageCost, line.TaxRate!.Value, line.Discount), variant);
+            serial is null ? line.Quantity!.Value : 1, unit?.Price ?? shelfPrice, unit?.UnitCost ?? variant.AverageCost, line.TaxRate!.Value, line.Discount), variant);
         if (unclear is not null)
         {
             problems.Add($"{variant.Label}: what the customer chose does not fit what the shop offers now. Look at the receipt.");

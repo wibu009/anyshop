@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace AnyShop.Modules.Orders.Infrastructure.Customers;
 
-internal sealed class CustomerConfiguration : IEntityTypeConfiguration<Customer>, IEntityTypeConfiguration<CustomerPayment>, IEntityTypeConfiguration<PointMove>
+internal sealed class CustomerConfiguration : IEntityTypeConfiguration<Customer>, IEntityTypeConfiguration<CustomerPayment>, IEntityTypeConfiguration<PointMove>, IEntityTypeConfiguration<CustomerGroup>
 {
     public void Configure(EntityTypeBuilder<Customer> builder)
     {
@@ -18,7 +18,17 @@ internal sealed class CustomerConfiguration : IEntityTypeConfiguration<Customer>
         builder.Property(c => c.PhoneKey).HasMaxLength(9);
         builder.HasIndex(c => c.PhoneKey).IsUnique().HasFilter("removed_at IS NULL");
         builder.Property(c => c.Note).HasMaxLength(500);
+        builder.HasOne<CustomerGroup>().WithMany().HasForeignKey(c => c.GroupId).OnDelete(DeleteBehavior.SetNull);
         builder.HasActor(c => c.Actor);
+    }
+
+    public void Configure(EntityTypeBuilder<CustomerGroup> builder)
+    {
+        builder.ToTable("customer_groups");
+        builder.Property(g => g.Id).ValueGeneratedNever();
+        builder.Property(g => g.Name).HasMaxLength(60);
+        builder.HasIndex(g => g.Name).IsUnique();
+        builder.Property(g => g.Percent).HasPrecision(5, 2);
     }
 
     public void Configure(EntityTypeBuilder<CustomerPayment> builder)

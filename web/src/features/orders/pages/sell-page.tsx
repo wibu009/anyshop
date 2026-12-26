@@ -12,7 +12,7 @@ import { keepEnter } from '../scanner'
 import type { Order, Quote, SaleLine } from '../types'
 import { BuyerPicker, payNow } from '../../customers/buyer-picker'
 import type { Buyer } from '../../customers/types'
-import { useCatalog } from '../../catalog/use-catalog'
+import { useCatalog, type CatalogItem } from '../../catalog/use-catalog'
 import { LocationSelect } from '../../inventory/location-select'
 import { PaidRepair } from '../../repairs/paid-repair'
 import type { Location, StockLevel } from '../../inventory/types'
@@ -54,6 +54,23 @@ interface RoundBody {
   confirmedRules?: ConfirmedRule[]
 }
 
+/** What the products cost at this location. The server decides again when it calculates the sale. */
+function useShelf(items: CatalogItem[], locationId: string) {
+  const [prices, setPrices] = useState<Map<string, string>>()
+  useEffect(() => {
+    let current = true
+    setPrices(undefined)
+    if (locationId) {
+      // Without an answer, the tiles show the normal prices.
+      api.get<{ variantId: string; price: string }[]>(`/shelf-prices?locationId=${locationId}`).then((all) => current && setPrices(new Map(all.map((p) => [p.variantId, p.price]))), () => undefined)
+    }
+    return () => {
+      current = false
+    }
+  }, [locationId])
+  return prices?.size ? items.map((item) => (prices.has(item.id) ? { ...item, price: prices.get(item.id)!, salePrice: null } : item)) : items
+}
+
 function SoldNotice({ order }: { order: Order }) {
   const change = order.payments.find((p) => p.change && p.change !== '0')?.change
   return (
@@ -75,6 +92,7 @@ export function SellPage({ repairId }: { repairId?: string }) {
   const sale = useSafeSubmit<SellBody, Order>('sale', '/counter-sales', { isPersonal: hasCardCode })
   const [locationId, setLocationId] = useState('')
   const shift = useShift(locationId, sale.error)
+  const shelf = useShelf(catalog.forSale, locationId)
   const [cart, setCart] = useState<Cart>(emptyCart)
   const [isScanning, setIsScanning] = useState(false)
   const [quote, setQuote] = useState<Quote>()
@@ -217,7 +235,7 @@ export function SellPage({ repairId }: { repairId?: string }) {
                 {tabs.isUsed && !openRepair && <TabBar tabs={tabs} table={table} onChoose={choose} />}
                 {table === undefined && !openRepair && <HeldSales locationId={locationId} cart={cart} onChange={changeCart} find={catalog.find} payment={payment} buyer={buyer} onBuyer={setBuyer} code={code} onCode={setCode} onSwap={() => setConfirmed([])} isScanning={isScanning} />}
                 <CartPicker cart={cart} onChange={changeCart} onScanning={setIsScanning} catalog={catalog} levels={levels.data} locationId={locationId} />
-                <ProductTiles items={catalog.forSale} cart={cart} onChoose={(item) => changeCart((now) => addToCart(now, item))} />
+                <ProductTiles items={shelf} cart={cart} onChoose={(item) => changeCart((now) => addToCart(now, item))} />
               </>
             )}
           </div>

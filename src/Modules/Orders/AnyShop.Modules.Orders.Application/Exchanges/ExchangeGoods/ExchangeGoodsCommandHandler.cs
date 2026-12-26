@@ -49,6 +49,8 @@ internal sealed class ExchangeGoodsCommandHandler(
             return CustomerErrors.PayFirst;
         }
 
+        // The same person pays the same prices (rule 2.18).
+        sale = sale with { CustomerId = oldOrder.CustomerId };
         var taken = await desk.TakeBackAsync(oldOrder, command.Id, items, command.AllowLate, fingerprint, sale.VariantIds, ct, command.LocationId);
         if (!taken.IsSuccess)
         {

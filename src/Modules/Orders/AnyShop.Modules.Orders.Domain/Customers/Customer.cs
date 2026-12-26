@@ -21,19 +21,22 @@ public sealed class Customer
 
     /// <summary>How much this person may owe at most. Zero means paying at once.</summary>
     public decimal CreditLimit { get; private set; }
+
+    /// <summary>Whose prices they pay (rule 2.18). Empty for the normal ones.</summary>
+    public Guid? GroupId { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
 
     /// <summary>The personal details are gone, and the orders stay (rule 10.2).</summary>
     public DateTimeOffset? RemovedAt { get; private set; }
     public Actor Actor { get; private set; } = null!;
 
-    public static Customer Create(Guid id, string name, string phone, string phoneKey, string? note, decimal creditLimit, Actor actor, DateTimeOffset now) =>
-        new() { Id = id, Name = name, Phone = phone, PhoneKey = phoneKey, Note = note, CreditLimit = creditLimit, Actor = actor, CreatedAt = now };
+    public static Customer Create(Guid id, string name, string phone, string phoneKey, string? note, decimal creditLimit, Guid? groupId, Actor actor, DateTimeOffset now) =>
+        new() { Id = id, Name = name, Phone = phone, PhoneKey = phoneKey, Note = note, CreditLimit = creditLimit, GroupId = groupId, Actor = actor, CreatedAt = now };
 
-    public void Change(string name, string phone, string phoneKey, string? note, decimal creditLimit) =>
-        (Name, Phone, PhoneKey, Note, CreditLimit) = (name, phone, phoneKey, note, creditLimit);
+    public void Change(string name, string phone, string phoneKey, string? note, decimal creditLimit, Guid? groupId) =>
+        (Name, Phone, PhoneKey, Note, CreditLimit, GroupId) = (name, phone, phoneKey, note, creditLimit, groupId);
 
-    public void Remove(DateTimeOffset now) => (Name, Phone, PhoneKey, Note, CreditLimit, RemovedAt) = ("Removed", "", "", null, 0, now);
+    public void Remove(DateTimeOffset now) => (Name, Phone, PhoneKey, Note, CreditLimit, GroupId, RemovedAt) = ("Removed", "", "", null, 0, null, now);
 }
 
 /// <summary>Money for goods that a customer took earlier. It pays the oldest orders first. Never edited.</summary>

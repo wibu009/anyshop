@@ -45,6 +45,7 @@ public static class OrdersModule
             .AddEndpoints(Presentation.AssemblyReference.Assembly)
             .AddScoped<IOrderRepository, OrderRepository>()
             .AddScoped<ICustomerRepository, CustomerRepository>()
+            .AddScoped<ICustomerGroupRepository, CustomerGroupRepository>()
             .AddScoped<IReturnRepository, ReturnRepository>()
             .AddScoped<IOnlineOrderRepository, OnlineOrderRepository>()
             .AddScoped<ISaveStep, CustomerNews>()

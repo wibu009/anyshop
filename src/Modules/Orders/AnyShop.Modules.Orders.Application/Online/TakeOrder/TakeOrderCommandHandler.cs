@@ -1,3 +1,4 @@
+using AnyShop.Modules.Orders.Domain.Online;
 using AnyShop.Common.Application;
 using AnyShop.Common.Application.Idempotency;
 using AnyShop.Common.Application.Messaging;
@@ -20,6 +21,6 @@ internal sealed class TakeOrderCommandHandler(OrderPlacer placer, ICurrentActor 
             command.Discount, reason, command.Code, command.Deposit, command.WaitsFor,
         });
         return placer.PlaceAsync(new OrderRequest(command.Id, command.Lines!, command.Delivery!.Value, command.Payment!.Value, contact, command.TrackingToken!,
-            command.ExpectedTotal!.Value, command.ConfirmedRules, fingerprint, currentActor.Get(), command.Source!.Value, new StaffSale(command.Discount), reason, command.Code, Deposit: command.Deposit, WaitsFor: command.WaitsFor), ct);
+            command.ExpectedTotal!.Value, command.ConfirmedRules, fingerprint, currentActor.Get(), command.Source!.Value, new StaffSale(command.Discount, OrderContact.KeyOf(contact.Phone)), reason, command.Code, Deposit: command.Deposit, WaitsFor: command.WaitsFor), ct);
     }
 }

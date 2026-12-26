@@ -1881,5 +1881,17 @@
   "What is wrong with it": "Tình trạng lỗi",
   "What came with it": "Đồ kèm theo",
   "What it is": "Món đồ",
-  "Removed the personal details of repair {0}": "Đã xóa thông tin cá nhân của phiếu sửa {0}"
+  "Removed the personal details of repair {0}": "Đã xóa thông tin cá nhân của phiếu sửa {0}",
+  "A group or a location does not exist any more. Reload the page.": "Nhóm hoặc địa điểm không còn nữa. Hãy tải lại trang.",
+  "A price is for a location, or for a group, a quantity or both.": "Mỗi giá dành cho một địa điểm, hoặc cho một nhóm, một số lượng, hay cả hai.",
+  "A product can have at most {0} special prices.": "Mỗi sản phẩm có tối đa {0} giá riêng.",
+  "Another group has this name already.": "Đã có nhóm khác dùng tên này.",
+  "Enter 0 to 99.99 percent.": "Nhập từ 0 đến 99,99 phần trăm.",
+  "There can be at most {0} groups.": "Chỉ có thể tạo tối đa {0} nhóm.",
+  "This group does not exist any more. Choose another one.": "Nhóm này không còn nữa. Hãy chọn nhóm khác.",
+  "Two prices are for the same case. Remove one of them.": "Có hai giá cho cùng một trường hợp. Hãy xóa một giá.",
+  "Changed the special prices of \"{0}\"": "Đã đổi giá riêng của \"{0}\"",
+  "Changed the group of customers \"{0}\"": "Đã đổi nhóm khách \"{0}\"",
+  "Removed the group of customers \"{0}\"": "Đã xóa nhóm khách \"{0}\"",
+  "Changed whose prices a customer pays": "Đã đổi nhóm giá của một khách"
 }

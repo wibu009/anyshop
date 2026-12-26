@@ -40,7 +40,7 @@ internal sealed class AddToTabCommandValidator(Currency currency) : IValidator<A
 }
 
 internal sealed class AddToTabCommandHandler(
-    ITabRepository tabs, ICatalog catalog, IAvailability availability, IInventory inventory, ISettings settings, ShopRules rules, IUnitOfWork unitOfWork, ICurrentAccess access, ICurrentActor actor, TimeProvider clock)
+    ITabRepository tabs, ICatalog catalog, IPriceList prices, IAvailability availability, IInventory inventory, ISettings settings, ShopRules rules, IUnitOfWork unitOfWork, ICurrentAccess access, ICurrentActor actor, TimeProvider clock)
     : ICommandHandler<AddToTabCommand, SaveOutcome>
 {
     public async Task<Result<SaveOutcome>> HandleAsync(AddToTabCommand command, CancellationToken ct)
@@ -100,6 +100,8 @@ internal sealed class AddToTabCommandHandler(
             return variants.Error;
         }
 
+        // What the menu says. Nobody knows yet how much the table orders in the end, or who pays.
+        var shelf = await prices.GetAsync([.. sale.Lines.Select(l => new PricedQuantity(variants.Value[l.VariantId], 0))], new PricePlace(command.LocationId), ct);
         var items = new List<PricedItem>();
         foreach (var line in sale.Lines)
         {
@@ -115,7 +117,7 @@ internal sealed class AddToTabCommandHandler(
             }
 
             var (item, unclear) = line.Choice.AddTo(new PricedItem(variant.Id, variant.ProductName, variant.Options, variant.Sku, null, null, line.Quantity!.Value,
-                variant.CounterPrice, variant.AverageCost, variant.TaxRate, null), variant);
+                shelf[variant.Id], variant.AverageCost, variant.TaxRate, null), variant);
             if (unclear is not null)
             {
                 return unclear;
