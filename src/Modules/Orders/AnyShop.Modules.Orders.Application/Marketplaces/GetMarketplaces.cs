@@ -23,7 +23,8 @@ public sealed record ConnectedMarketplace(
     Guid Id, string Provider, string Name, string Environment, decimal KeepBack, bool NeedsConsent, bool IsOpen, string? Problem, DateTimeOffset? LastContactAt, int Listings, int Unlinked, int Refused, IReadOnlyList<OrderToHelp> ToHelp);
 
 /// <param name="OrderId">Empty while it is not an order of this shop.</param>
-public sealed record OrderToHelp(string Number, string Problem, Guid? OrderId, DateTimeOffset CreatedAt);
+/// <param name="IsStuck">It is tried again by itself. Otherwise it is something to read.</param>
+public sealed record OrderToHelp(string Number, string Problem, Guid? OrderId, bool IsStuck, DateTimeOffset CreatedAt);
 
 /// <param name="Show">"unlinked", "refused", or empty for everything.</param>
 [Requires(Permission.ManageProducts, Permission.ManageOnlineOrders)]
@@ -44,7 +45,7 @@ internal sealed class GetMarketplacesQueryHandler(IReadDb db, MarketplaceAccount
         {
             var listings = db.Query<MarketplaceListing>().Where(l => l.ShopId == shop.Id && !l.IsGone);
             var toHelp = await db.Query<MarketplaceOrder>().Where(o => o.ShopId == shop.Id && o.Problem != null && !db.Query<Order>().Any(x => x.Id == o.Id && x.Status == OrderStatus.Cancelled && o.Status == MarketplaceOrderStatus.Taken))
-                .OrderByDescending(o => o.CreatedAt).Take(MostToHelp).Select(o => new OrderToHelp(o.Number, o.Problem!, o.Status == MarketplaceOrderStatus.Waiting ? null : o.Id, o.CreatedAt)).ToListAsync(ct);
+                .OrderByDescending(o => o.CreatedAt).Take(MostToHelp).Select(o => new OrderToHelp(o.Number, o.Problem!, o.Status == MarketplaceOrderStatus.Waiting ? null : o.Id, o.IsStuck, o.CreatedAt)).ToListAsync(ct);
             connected.Add(new ConnectedMarketplace(shop.Id, shop.Provider, shop.Name, shop.Environment, shop.KeepBack, shop.NeedsConsent, shop.Tokens is not null, shop.Problem, shop.LastContactAt,
                 await listings.CountAsync(ct), await listings.CountAsync(l => l.VariantId == null && !l.IsChosen, ct), await listings.CountAsync(l => l.Problem != null, ct), toHelp));
         }

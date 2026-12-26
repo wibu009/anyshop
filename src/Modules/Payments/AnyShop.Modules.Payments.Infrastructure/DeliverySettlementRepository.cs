@@ -15,5 +15,9 @@ internal sealed class DeliverySettlementRepository(AnyShopDbContext db) : IDeliv
                 && !db.Set<SettledPayment>().Any(s => s.PaymentId == p.Id))
             .ToListAsync(ct);
 
+    public async Task<IReadOnlyList<Refund>> GetOwedRefundsAsync(IReadOnlyCollection<Guid> refundIds, CancellationToken ct) =>
+        await db.Set<Refund>().AsNoTracking()
+            .Where(r => refundIds.Contains(r.Id) && r.Method == PaymentMethod.CashOnDelivery && !db.Set<SettledRefund>().Any(s => s.RefundId == r.Id)).ToListAsync(ct);
+
     public void Add(DeliverySettlement settlement) => db.Add(settlement);
 }

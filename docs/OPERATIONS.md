@@ -56,12 +56,17 @@ A message of a gateway that did not arrive is no problem: the server asks by its
 - The server asks every minute, so no address has to be entered for messages. It reads the listings every 6 hours, or at once with the button.
 - It must be allowed to call `partner.shopeemobile.com`, or `open-api.tiktokglobalshop.com` and `auth.tiktok-shops.com`. The addresses can be changed with `Marketplaces__ShopeeLive`, `Marketplaces__ShopeeSandbox`, `Marketplaces__TikTok` and `Marketplaces__TikTokTokens`.
 - The consent ends after some time, at Shopee after at most a year. The page says so, and the owner agrees again there. Nothing gets lost: orders that arrived in between come afterwards.
-- `outbox_messages` with the kind `marketplace-sync` shows the work, one row for each marketplace.
-- What AnyShop does not do: make listings, change prices, print the labels of the marketplace, or answer returns and chats there. A return of only a part of an order after it is done has to be taken back by hand, and the payout is less by that amount.
+- `outbox_messages` with the kind `marketplace-sync` shows the work, one row for each marketplace. A round takes orders, sends stock and reads the list, and ends after about two minutes. A big shop needs several rounds for its list. If the server stops in the middle of one, the next begins at most eight minutes later.
+- If the answer with new tokens gets lost, the owner has to agree again, because the old ones work only once.
+- If a request is refused although the tokens are new, the app misses a right, or the marketplace does not know the address of this server. The page shows what the marketplace says.
+- Unsent orders from before the connection are not in the stock here. Send them first, or keep back as many pieces.
+- What AnyShop does not do: make listings, change prices, print the labels of the marketplace, or answer returns and chats there. Take a return after the end of an order in on its page. The next payout is then expected to be smaller, and nobody here owes the customer.
 - TikTok Shop with several warehouses refuses the stock, because AnyShop sends one number for all.
-- A piece that a customer is still paying for is reserved at the marketplace and not here. Keep back one or two pieces if you often sell the last one.
+- A piece that a customer is still paying for is reserved at the marketplace and not here. Keep back one or two pieces if you often sell the last one. If somebody changes the stock there, it is corrected with the next list.
+- After a restored backup, press "Ask again now" for each marketplace, and agree again if the page asks for it.
+- Marketplaces hide phone numbers. If one of their customers asks to be forgotten, find the order by its number there and remove the contact on its page.
 
-**This was only tested against a simulator.** The official documentation could not be opened while it was built (December 2026), so the requests follow public clients that are made from it: `@congminh1254/shopee-sdk` 2.18.0, `tiktok-shop-api` 0.1.1 and `tiktok-shop` 2.0.0 on npm. Before the first real order, connect a test shop, and compare prices, stock and the way of one order.
+**This was only tested against a simulator.** The official documentation could not be opened while it was built (December 2026), so the requests follow public clients that are made from it: `@congminh1254/shopee-sdk` 2.18.0, `tiktok-shop-api` 0.1.1 and `tiktok-shop` 2.0.0 on npm. Before the first real order, connect a test shop, and compare prices, stock and the way of one order, above all of a bundle deal at Shopee and of a parcel that comes back from TikTok.
 
 ## Other carriers that report by themselves
 

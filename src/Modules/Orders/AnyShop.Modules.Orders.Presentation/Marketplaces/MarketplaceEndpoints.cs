@@ -22,6 +22,8 @@ internal sealed class MarketplaceEndpoints : IEndpoint
             (await handler.HandleAsync(new KeepBackCommand(id, body.KeepBack), ct)).ToNoContent());
         api.MapPost("/marketplaces/{id:guid}/read-again", async (Guid id, ICommandHandler<ReadAgainCommand, Guid> handler, CancellationToken ct) => (await handler.HandleAsync(new ReadAgainCommand(id), ct)).ToNoContent());
         api.MapPost("/marketplaces/{id:guid}/remove", async (Guid id, ICommandHandler<DisconnectMarketplaceCommand, Guid> handler, CancellationToken ct) => (await handler.HandleAsync(new DisconnectMarketplaceCommand(id), ct)).ToNoContent());
+        api.MapPost("/marketplaces/{id:guid}/orders/{number}/dismiss", async (Guid id, string number, ICommandHandler<DismissMarketplaceOrderCommand, Guid> handler, CancellationToken ct) =>
+            (await handler.HandleAsync(new DismissMarketplaceOrderCommand(id, number), ct)).ToNoContent());
         api.MapGet("/marketplaces/{id:guid}/listings", async (Guid id, string? show, string? search, IQueryHandler<GetMarketplaceListingsQuery, IReadOnlyList<ListingResponse>> handler, CancellationToken ct) =>
             (await handler.HandleAsync(new GetMarketplaceListingsQuery(id, show, search), ct)).ToOk());
         api.MapPut("/marketplaces/{id:guid}/listings/{listingId:guid}", async (Guid id, Guid listingId, LinkBody body, ICommandHandler<LinkListingCommand, Guid> handler, CancellationToken ct) =>

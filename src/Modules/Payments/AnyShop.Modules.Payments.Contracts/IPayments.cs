@@ -47,6 +47,15 @@ public interface IPayments
     /// </summary>
     Task<Result<OrderBalance>> RefundAsync(ReturnRefund refund, CancellationToken ct);
 
+    /// <summary>
+    /// Whoever collected the money for this order paid it back to the customer, such as a marketplace. It owes the shop less then.
+    /// </summary>
+    /// <returns>False if it did not collect that much. Then nothing is recorded.</returns>
+    Task<bool> RefundByCollectorAsync(Guid orderId, Guid returnId, decimal amount, CancellationToken ct);
+
+    /// <summary>Whether <see cref="RefundByCollectorAsync"/> would work.</summary>
+    Task<bool> CanCollectorRefundAsync(Guid orderId, decimal amount, CancellationToken ct);
+
     /// <summary>Where the money of a refund would go now.</summary>
     /// <param name="exchangeCredit">What pays for other goods in the same moment.</param>
     Task<RefundSplit> SplitRefundAsync(Guid orderId, decimal amount, CancellationToken ct, decimal exchangeCredit = 0);

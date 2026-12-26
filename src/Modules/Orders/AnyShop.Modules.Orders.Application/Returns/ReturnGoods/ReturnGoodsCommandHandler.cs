@@ -41,6 +41,13 @@ internal sealed class ReturnGoodsCommandHandler(IReturnRepository returns, IOrde
             return OrderErrors.RefundChanged(amount, expected, order.Currency);
         }
 
+        // The customer bought it at a marketplace and gets the money back there, and it takes that off from its payouts (rule 5.27).
+        if (order.IsOfMarketplace && await payments.RefundByCollectorAsync(order.Id, taken.Value.Id, amount, ct))
+        {
+            await debt.UpdateAsync(order, ct);
+            return SaveOutcome.Created;
+        }
+
         if (command.RefundLater)
         {
             // What a gift card paid goes back to it at once. Only the rest waits for another way (rule 6.6).

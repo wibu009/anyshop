@@ -12,6 +12,30 @@ namespace AnyShop.Api.Migrations
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.CreateTable(
+                name: "delivery_settlement_refunds",
+                columns: table => new
+                {
+                    refund_id = table.Column<Guid>(type: "uuid", nullable: false),
+                    settlement_id = table.Column<Guid>(type: "uuid", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("pk_delivery_settlement_refunds", x => x.refund_id);
+                    table.ForeignKey(
+                        name: "fk_delivery_settlement_refunds_delivery_settlements_settlement",
+                        column: x => x.settlement_id,
+                        principalTable: "delivery_settlements",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "fk_delivery_settlement_refunds_refund_refund_id",
+                        column: x => x.refund_id,
+                        principalTable: "refunds",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "marketplace_shops",
                 columns: table => new
                 {
@@ -23,10 +47,16 @@ namespace AnyShop.Api.Migrations
                     service_id = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: true),
                     app_secret = table.Column<string>(type: "text", nullable: false),
                     tokens = table.Column<string>(type: "text", nullable: true),
+                    shop_number = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: true),
+                    renewed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                     tokens_end_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                     keep_back = table.Column<decimal>(type: "numeric(28,4)", precision: 28, scale: 4, nullable: false),
                     orders_known_until = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    orders_since = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                     listings_read_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    list_began_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    list_page = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
+                    busy_until = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                     last_contact_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                     problem = table.Column<string>(type: "character varying(300)", maxLength: 300, nullable: true),
                     needs_consent = table.Column<bool>(type: "boolean", nullable: false),
@@ -53,7 +83,9 @@ namespace AnyShop.Api.Migrations
                     sent_stock = table.Column<decimal>(type: "numeric(28,4)", precision: 28, scale: 4, nullable: true),
                     sent_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                     problem = table.Column<string>(type: "character varying(300)", maxLength: 300, nullable: true),
-                    is_gone = table.Column<bool>(type: "boolean", nullable: false)
+                    seen_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    is_gone = table.Column<bool>(type: "boolean", nullable: false),
+                    is_over = table.Column<bool>(type: "boolean", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -75,6 +107,9 @@ namespace AnyShop.Api.Migrations
                     number = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
                     status = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
                     problem = table.Column<string>(type: "character varying(300)", maxLength: 300, nullable: true),
+                    is_stuck = table.Column<bool>(type: "boolean", nullable: false),
+                    tried_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    pieces = table.Column<int>(type: "integer", nullable: false),
                     created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
                 },
                 constraints: table =>
@@ -87,6 +122,11 @@ namespace AnyShop.Api.Migrations
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
                 });
+
+            migrationBuilder.CreateIndex(
+                name: "ix_delivery_settlement_refunds_settlement_id",
+                table: "delivery_settlement_refunds",
+                column: "settlement_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_marketplace_listings_shop_id_item_id_model_id",
@@ -118,13 +158,16 @@ namespace AnyShop.Api.Migrations
                 unique: true,
                 filter: "removed_at IS NULL");
 
-            // The products belong to another module.
             migrationBuilder.Sql("ALTER TABLE marketplace_listings ADD CONSTRAINT fk_marketplace_listings_variant_id FOREIGN KEY (variant_id) REFERENCES variants (id);");
+            migrationBuilder.Sql("CREATE TRIGGER append_only BEFORE UPDATE OR DELETE OR TRUNCATE ON delivery_settlement_refunds FOR EACH STATEMENT EXECUTE FUNCTION reject_change();");
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.DropTable(
+                name: "delivery_settlement_refunds");
+
             migrationBuilder.DropTable(
                 name: "marketplace_listings");
 

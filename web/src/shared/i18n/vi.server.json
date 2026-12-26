@@ -1940,5 +1940,13 @@
   "This order was cancelled here, but not at the marketplace.": "Đơn này đã huỷ ở đây, nhưng chưa huỷ trên sàn.",
   "The marketplace refused it and gave no reason.": "Sàn từ chối mà không nói lý do.",
   "Shopee did not take the stock and gave no reason.": "Shopee không nhận tồn kho và không nói lý do.",
-  "TikTok did not take the stock and gave no reason.": "TikTok không nhận tồn kho và không nói lý do."
+  "TikTok did not take the stock and gave no reason.": "TikTok không nhận tồn kho và không nói lý do.",
+  "More was paid back to customers than these payments bring. Choose more payments of the same payout.": "Số tiền đã trả lại khách nhiều hơn các khoản này. Hãy chọn thêm khoản thuộc cùng lần chi trả.",
+  "This order is not in the list any more.": "Đơn này không còn trong danh sách.",
+  "This order is in the shop already, and the last step did not work yet. Repair what the notice says, and it goes on by itself.": "Đơn này đã nằm trong cửa hàng, nhưng bước cuối chưa làm được. Hãy sửa theo thông báo, rồi nó tự chạy tiếp.",
+  "Something went wrong on this server. It goes on trying, and its log says more.": "Máy chủ này gặp lỗi. Nó vẫn tiếp tục thử, và nhật ký máy chủ có thêm chi tiết.",
+  "Something went wrong with it on this server. It is tried again, and the log of the server says more.": "Máy chủ gặp lỗi với đơn này. Nó sẽ được thử lại, và nhật ký máy chủ có thêm chi tiết.",
+  "The answer of the marketplace about it cannot be read.": "Không đọc được câu trả lời của sàn về đơn này.",
+  "Shopee does not say what this deal of several products costs. The shop asks again.": "Shopee chưa cho biết combo này giá bao nhiêu. Cửa hàng sẽ hỏi lại.",
+  "Customers took a part of this order back at the marketplace: {0} of {1} pieces are left. Send only those. When it is done, take back the others on the page of the order, so the stock and the money are right again.": "Khách đã hủy một phần đơn này trên sàn: còn {0} trong {1} món. Chỉ gửi số còn lại. Khi đơn xong, hãy nhận lại các món kia ở trang đơn hàng để kho và tiền đúng trở lại."
 }

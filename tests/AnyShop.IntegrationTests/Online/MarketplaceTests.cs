@@ -1,3 +1,4 @@
+using AnyShop.Modules.Orders.Application.Online.GetDeliveryCash;
 using System.Net;
 using System.Text.Json;
 using System.Web;
@@ -169,7 +170,7 @@ public sealed class MarketplaceTests : IAsyncLifetime
 
         // What was bought before both shops knew each other was handled by hand.
         var old = Shopee.Buy(new SimulatedLine(strange, 1, 50_000));
-        await _shop.Database.ExecuteAsync("UPDATE marketplace_shops SET created_at = now() + interval '1 day'");
+        await _shop.Database.ExecuteAsync("UPDATE marketplace_shops SET orders_since = now() + interval '1 day'");
         await SyncAsync(_shopee);
         Assert.Equal(1, await _shop.Database.QueryAsync<long>("SELECT count(*) FROM orders"));
         Assert.DoesNotContain((await StateAsync()).ToHelp, o => o.Number == old.Number);
@@ -189,6 +190,7 @@ public sealed class MarketplaceTests : IAsyncLifetime
         Assert.NotEqual(first, TikTok.Access);
 
         // It ends before its time, and the next round gets a new one.
+        _shop.Factory.Clock.Skip(TimeSpan.FromMinutes(31));
         TikTok.ForgetToken();
         await SyncAsync(_tikTok);
         await SyncAsync(_tikTok);
@@ -201,6 +203,7 @@ public sealed class MarketplaceTests : IAsyncLifetime
         Assert.False(state.NeedsConsent);
         Assert.NotNull(state.Problem);
         (TikTok.IsAway, TikTok.HasNoConsent) = (false, true);
+        _shop.Factory.Clock.Skip(TimeSpan.FromMinutes(31));
         TikTok.ForgetToken();
         await SyncAsync(_tikTok);
         await SyncAsync(_tikTok);
@@ -281,6 +284,326 @@ public sealed class MarketplaceTests : IAsyncLifetime
         await _shop.CheckBooksAsync();
     }
 
+    /// <summary>Shopee gives no price for one piece of a deal, and it can be one that nobody can divide.</summary>
+    [Fact]
+    public async Task A_deal_costs_what_the_customer_paid()
+    {
+        var listing = Shopee.Offer("Dune", _sku, 120_000);
+        await ConnectAsync("shopee");
+        await SyncAsync(_shopee);
+        Shopee.ForbiddenPath = "/payment/";
+        var bought = Shopee.Buy("Nice\0 to have", new SimulatedLine(listing, 3, 120_000, DealTotal: 100_000));
+        await SyncAsync(_shopee);
+        Assert.Contains("deal", Assert.Single((await StateAsync()).ToHelp).Problem);
+        Shopee.ForbiddenPath = null;
+        await SyncAsync(_shopee);
+        var order = await OrderAsync(bought);
+        Assert.Equal((100_000m, 3m, "Nice to have"), (order.Total, order.Lines.Sum(l => l.Quantity), order.Online!.Contact!.Note));
+        Assert.Equal((10m, 7m), await StockAsync());
+
+        // What TikTok itself gives on top still comes to the shop.
+        var other = TikTok.Offer("Dune", _sku, 120_000, isAlone: false);
+        await ConnectAsync("tiktok-shop");
+        await SyncAsync(_tikTok);
+        var cheap = TikTok.Buy(new SimulatedLine(other, 1, 110_000, PlatformDiscount: 30_000));
+        await SyncAsync(_tikTok);
+        Assert.Equal(110_000m, (await OrderAsync(cheap)).Total);
+        await _shop.CheckBooksAsync();
+    }
+
+    /// <summary>The server was away while the parcel left, so it only hears the end.</summary>
+    [Theory]
+    [InlineData("shopee")]
+    [InlineData("tiktok-shop")]
+    public async Task Goods_that_left_unseen_are_not_on_the_shelf(string provider)
+    {
+        var (market, id) = provider == "shopee" ? (Shopee, _shopee) : (TikTok, _tikTok);
+        var listing = market.Offer("Dune", _sku, 120_000, isAlone: provider == "shopee");
+        await ConnectAsync(provider);
+        await SyncAsync(id);
+        var known = market.Buy(new SimulatedLine(listing, 1, 120_000));
+        await SyncAsync(id);
+        var unknown = market.Buy(new SimulatedLine(listing, 2, 120_000));
+        foreach (var order in new[] { known, unknown })
+        {
+            market.Move(order, market.Stages[1]);
+            market.Move(order, market.Stages[^1], "Not at home");
+        }
+
+        await SyncAsync(id);
+        Assert.Equal((7m, 7m), await StockAsync());
+        Assert.Equal("Failed", Assert.Single((await OrderAsync(unknown)).Online!.Shipments).Status);
+        Assert.Equal(2, (await StateAsync()).ToHelp.Count);
+        await _shop.CheckBooksAsync();
+    }
+
+    [Fact]
+    public async Task A_part_that_the_customer_takes_back_is_said_and_settled_with_the_marketplace()
+    {
+        var listing = Shopee.Offer("Dune", _sku, 100_000);
+        await ConnectAsync("shopee");
+        await SyncAsync(_shopee);
+        var (bought, other) = (Shopee.Buy(new SimulatedLine(listing, 3, 100_000)), Shopee.Buy(new SimulatedLine(listing, 1, 100_000)));
+        await SyncAsync(_shopee);
+        bought.TakenBack = 1;
+        Shopee.Move(bought, "PROCESSED");
+        await SyncAsync(_shopee);
+        var help = Assert.Single((await StateAsync()).ToHelp);
+        Assert.Contains("2 of 3", help.Problem);
+        Assert.False(help.IsStuck);
+
+        // Somebody read it, and it does not come again.
+        Assert.Equal(HttpStatusCode.NoContent, (await _shop.PostAsync($"/api/marketplaces/{_shopee}/orders/{bought.Number}/dismiss", new { })).Status);
+        await SyncAsync(_shopee);
+        Assert.Empty((await StateAsync()).ToHelp);
+        foreach (var one in new[] { bought, other })
+        {
+            Shopee.Move(one, "COMPLETED");
+        }
+
+        await SyncAsync(_shopee);
+        var order = await OrderAsync(bought);
+        Assert.Equal((6m, 6m), await StockAsync());
+
+        // The customer got the money there, so nobody here owes it, and the next payout is smaller.
+        Assert.True((await _shop.PostAsync("/api/returns/quote", new { orderId = order.Id, lines = new[] { new { orderLineId = order.Lines[0].Id, quantity = 1, condition = "Resellable" } } })).Read<JsonElement>().GetProperty("byMarketplace").GetBoolean());
+        var back = await _shop.PostAsync("/api/returns", new { id = Guid.NewGuid(), orderId = order.Id, refundLater = true, lines = new[] { new { orderLineId = order.Lines[0].Id, quantity = 1, condition = "Resellable" } } });
+        Assert.True(back.Status == HttpStatusCode.Created, back.Body);
+        order = await _shop.GetOrderAsync(order.Id);
+        Assert.Equal((0m, "CashOnDelivery", 100_000m), (order.Owed, Assert.Single(order.Refunds).Method, order.Refunds[0].Amount));
+        Assert.Equal((7m, 7m), await StockAsync());
+        var owed = await _shop.GetAsync<List<OwedDeliveryCash>>("/api/delivery-cash");
+        Assert.Equal(300_000m, owed.Sum(o => o.Amount));
+        var refund = Assert.Single(owed, o => o.Amount < 0);
+        Assert.Equal("paid_back_more", (await _shop.PostAsync("/api/delivery-cash/settle", new { id = Guid.NewGuid(), paymentIds = new[] { refund.PaymentId }, received = 0, note = "Why" })).ErrorCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await _shop.PostAsync("/api/delivery-cash/settle", new { id = Guid.NewGuid(), paymentIds = owed.Select(o => o.PaymentId), received = 270_000, note = "Fee" })).Status);
+        Assert.Empty(await _shop.GetAsync<List<OwedDeliveryCash>>("/api/delivery-cash"));
+        await _shop.CheckBooksAsync();
+    }
+
+    [Fact]
+    public async Task What_is_not_sold_here_is_left_out()
+    {
+        var (book, foreign) = (Shopee.Offer("Dune", _sku, 100_000), Shopee.Offer("Something else", null, 50_000));
+        await ConnectAsync("shopee");
+        await SyncAsync(_shopee);
+        var found = Assert.Single(await _shop.GetAsync<List<ListingResponse>>($"/api/marketplaces/{_shopee}/listings?show=unlinked"));
+        await _shop.Owner.SendAsync(HttpMethod.Put, $"/api/marketplaces/{_shopee}/listings/{found.Id}", new { variantId = (Guid?)null });
+        Shopee.Buy(new SimulatedLine(foreign, 1, 50_000));
+        var mixed = Shopee.Buy(new SimulatedLine(foreign, 1, 50_000), new SimulatedLine(book, 2, 100_000));
+        await SyncAsync(_shopee);
+        Assert.Equal(200_000m, (await OrderAsync(mixed)).Total);
+        Assert.Empty((await StateAsync()).ToHelp);
+        Assert.Equal(1, await _shop.CountAsync("marketplace_orders", "status = 'Closed'"));
+
+        // A person can leave an order out that never fits.
+        var strange = Shopee.Offer("Another one", null, 50_000);
+        var never = Shopee.Buy(new SimulatedLine(strange, 1, 50_000));
+        await SyncAsync(_shopee);
+        Assert.True(Assert.Single((await StateAsync()).ToHelp).IsStuck);
+        Assert.Equal(HttpStatusCode.NoContent, (await _shop.PostAsync($"/api/marketplaces/{_shopee}/orders/{never.Number}/dismiss", new { })).Status);
+        await SyncAsync(_shopee);
+        Assert.Empty((await StateAsync()).ToHelp);
+        Assert.Equal(1, await _shop.CountAsync("orders"));
+    }
+
+    /// <summary>The marketplace says every step once, and the shop may not be ready for it then.</summary>
+    [Fact]
+    public async Task A_step_that_does_not_work_is_tried_until_it_does()
+    {
+        var listing = Shopee.Offer("Dune", _sku, 100_000);
+        await ConnectAsync("shopee");
+        await SyncAsync(_shopee);
+        var bought = Shopee.Buy(new SimulatedLine(listing, 2, 100_000));
+        await SyncAsync(_shopee);
+        var broken = await _shop.PostAsync("/api/stock-write-offs", new { id = Guid.NewGuid(), _shop.LocationId, reason = "Damaged", lines = new[] { new { variantId = _book, quantity = 9 } } });
+        Assert.True(broken.Status < HttpStatusCode.BadRequest, broken.Body);
+        Shopee.Move(bought, "SHIPPED");
+        await SyncAsync(_shopee);
+        var help = Assert.Single((await StateAsync()).ToHelp);
+        Assert.True(help.IsStuck);
+        Assert.Equal("still_tried", (await _shop.PostAsync($"/api/marketplaces/{_shopee}/orders/{bought.Number}/dismiss", new { })).ErrorCode);
+
+        // Long after the marketplace said it.
+        _shop.Factory.Clock.Skip(TimeSpan.FromHours(1));
+        await SyncAsync(_shopee);
+        await _shop.ReceiveAsync(_book, 5, 40_000);
+        await SyncAsync(_shopee);
+        Assert.Empty((await StateAsync()).ToHelp);
+        Assert.Equal((4m, 4m), await StockAsync());
+        Assert.Equal("OnTheWay", Assert.Single((await OrderAsync(bought)).Online!.Shipments).Status);
+        await _shop.CheckBooksAsync();
+    }
+
+    /// <summary>One bad answer must not stop everything else, and nobody asks for new tokens again and again.</summary>
+    [Theory]
+    [InlineData("shopee")]
+    [InlineData("tiktok-shop")]
+    public async Task A_missing_right_is_said_and_the_rest_goes_on(string provider)
+    {
+        var (market, id) = provider == "shopee" ? (Shopee, _shopee) : (TikTok, _tikTok);
+        var listing = market.Offer("Dune", _sku, 120_000, isAlone: provider == "shopee");
+        market.ForbiddenPath = "/product/";
+        await ConnectAsync(provider);
+        await SyncAsync(id);
+        var bought = market.Buy(new SimulatedLine(listing, 1, 120_000));
+        Assert.True(await HandleAsync(id) >= TimeSpan.FromMinutes(5));
+        var tokens = market.Access;
+        await SyncAsync(id);
+        Assert.Equal(tokens, market.Access);
+        var state = await StateAsync();
+        Assert.Equal((false, true), (state.NeedsConsent, state.Problem is not null && state.LastContactAt is not null));
+        Assert.Equal(120_000m, (await OrderAsync(bought)).Total);
+
+        market.ForbiddenPath = null;
+        await SyncAsync(id);
+        Assert.Equal((null, 9), ((await StateAsync()).Problem, listing.Stock));
+    }
+
+    [Fact]
+    public async Task One_broken_product_or_order_does_not_hide_the_others()
+    {
+        // More than one page of them, and one says nothing about its variants.
+        var many = Enumerable.Range(1, 45).Select(i => Shopee.Offer($"Thing {i}", null, 1000, isAlone: i % 5 != 0)).ToList();
+        var listing = Shopee.Offer("Dune", _sku, 120_000);
+        Shopee.BrokenNumber = many[4].ItemId;
+        await ConnectAsync("shopee");
+        await SyncAsync(_shopee);
+        Assert.Equal((45, 10), ((await StateAsync()).Listings, listing.Stock));
+        Shopee.BrokenNumber = null;
+        await _shop.PostAsync($"/api/marketplaces/{_shopee}/read-again", new { });
+        await SyncAsync(_shopee);
+        Assert.Equal(46, (await StateAsync()).Listings);
+
+        // Now it is known, and stays so when it is silent once more. What is really gone goes.
+        Shopee.BrokenNumber = many[4].ItemId;
+        Shopee.Listings.TryRemove((many[0].ItemId, many[0].ModelId), out _);
+        await _shop.PostAsync($"/api/marketplaces/{_shopee}/read-again", new { });
+        await SyncAsync(_shopee);
+        Assert.Equal(45, (await StateAsync()).Listings);
+
+        var (bad, good) = (Shopee.Buy(new SimulatedLine(listing, 1, 120_000)), Shopee.Buy(new SimulatedLine(listing, 2, 120_000)));
+        Shopee.BrokenNumber = bad.Number;
+        await SyncAsync(_shopee);
+        Assert.Equal(240_000m, (await OrderAsync(good)).Total);
+        Assert.Contains("broken", Assert.Single((await StateAsync()).ToHelp).Problem);
+        Shopee.BrokenNumber = null;
+        await SyncAsync(_shopee);
+        Assert.Equal((10m, 7m), await StockAsync());
+        Assert.Empty((await StateAsync()).ToHelp);
+    }
+
+    /// <summary>Everything else of the server waits while a round is at work, so a big shop takes several.</summary>
+    [Fact]
+    public async Task A_long_list_takes_several_rounds_and_orders_do_not_wait_for_it()
+    {
+        for (var i = 0; i < 50; i++)
+        {
+            Shopee.Offer($"Thing {i}", null, 1000, isAlone: false);
+        }
+
+        await ConnectAsync("shopee");
+        Shopee.OnRequest = () => _shop.Factory.Clock.Skip(TimeSpan.FromSeconds(6));
+        Assert.Equal(TimeSpan.FromSeconds(1), await HandleAsync(_shopee));
+        Assert.InRange((await StateAsync()).Listings, 1, 49);
+        var listing = Shopee.Offer("Dune", _sku, 120_000);
+        var bought = Shopee.Buy(new SimulatedLine(listing, 1, 120_000));
+        Assert.Equal(TimeSpan.FromSeconds(1), await HandleAsync(_shopee));
+        Assert.Equal(120_000m, (await OrderAsync(bought)).Total);
+        Assert.InRange((await StateAsync()).Listings, 1, 50);
+        for (var i = 0; i < 5; i++)
+        {
+            await SyncAsync(_shopee);
+        }
+
+        Assert.Equal((51, 9), ((await StateAsync()).Listings, listing.Stock));
+        Assert.Equal(TimeSpan.FromMinutes(1), await HandleAsync(_shopee));
+    }
+
+    [Fact]
+    public async Task The_stock_there_is_corrected()
+    {
+        var listing = Shopee.Offer("Dune", _sku, 120_000);
+        await ConnectAsync("shopee");
+        await SyncAsync(_shopee);
+        Assert.Equal(10, listing.Stock);
+        // An unpaid order there gave its piece back, or somebody typed a number.
+        listing.Stock = 11;
+        await SyncAsync(_shopee);
+        Assert.Equal(11, listing.Stock);
+        await _shop.PostAsync($"/api/marketplaces/{_shopee}/read-again", new { });
+        await SyncAsync(_shopee);
+        Assert.Equal(10, listing.Stock);
+        // Nothing is sent that is there already.
+        var asked = Shopee.Requests.Count(r => r.Contains("update_stock", StringComparison.Ordinal));
+        await _shop.PostAsync($"/api/marketplaces/{_shopee}/read-again", new { });
+        await SyncAsync(_shopee);
+        Assert.Equal(asked, Shopee.Requests.Count(r => r.Contains("update_stock", StringComparison.Ordinal)));
+
+        // Nobody can buy there what is not sold here any more, and what never belonged to this shop stays as it is.
+        var foreign = Shopee.Offer("Something else", null, 50_000);
+        foreign.Stock = 7;
+        await _shop.PostAsync($"/api/variants/{_book}/archive", new { });
+        await _shop.PostAsync($"/api/marketplaces/{_shopee}/read-again", new { });
+        await SyncAsync(_shopee);
+        Assert.Equal((0, 7), (listing.Stock, foreign.Stock));
+    }
+
+    /// <summary>The refresh token works once, so a second round with the old one would end the consent.</summary>
+    [Fact]
+    public async Task Two_rounds_do_not_use_the_same_tokens()
+    {
+        Shopee.Offer("Dune", _sku, 120_000);
+        await ConnectAsync("shopee");
+        await SyncAsync(_shopee);
+        _shop.Factory.Clock.Skip(TimeSpan.FromHours(4));
+        var pauses = await _shop.Database.OverlapAsync($"SELECT 1 FROM marketplace_shops WHERE id = '{_shopee}' FOR UPDATE", () => HandleAsync(_shopee), () => HandleAsync(_shopee));
+        Assert.Single(pauses, TimeSpan.FromSeconds(10));
+        var state = await StateAsync();
+        Assert.Equal((false, null), (state.NeedsConsent, state.Problem));
+        Assert.Equal(TimeSpan.FromMinutes(1), await HandleAsync(_shopee));
+    }
+
+    [Fact]
+    public async Task The_same_shop_goes_on_after_a_short_break()
+    {
+        var (listing, strange) = (Shopee.Offer("Dune", _sku, 120_000), Shopee.Offer("Something else", null, 50_000));
+        await ConnectAsync("shopee");
+        await SyncAsync(_shopee);
+        var (byHand, waiting) = (Shopee.Buy(new SimulatedLine(listing, 1, 120_000)), Shopee.Buy(new SimulatedLine(strange, 1, 50_000)));
+        await SyncAsync(_shopee);
+        await _shop.Owner.ConfirmAsync();
+        await _shop.PostAsync($"/api/marketplaces/{_shopee}/remove", new { });
+        var orderId = (await OrderAsync(byHand)).Id;
+        var sent = await _shop.PostAsync("/api/shipments", new { id = Guid.NewGuid(), orderId, carrier = "Fast Post" });
+        Assert.True(sent.Status < HttpStatusCode.BadRequest, sent.Body);
+        var between = Shopee.Buy(new SimulatedLine(listing, 2, 120_000));
+        _shop.Factory.Clock.Skip(TimeSpan.FromHours(3));
+
+        var next = Guid.NewGuid();
+        await ConnectAsync("shopee", next);
+        await SyncAsync(next);
+        Assert.Equal(240_000m, (await OrderAsync(between)).Total);
+        Assert.Equal(waiting.Number, Assert.Single((await StateAsync()).ToHelp).Number);
+        // It also finishes what somebody sent by hand.
+        Shopee.Move(byHand, "COMPLETED");
+        await SyncAsync(next);
+        Assert.Equal(("Completed", "Paid"), ((await OrderAsync(byHand)).Status, (await OrderAsync(byHand)).PaymentStatus));
+
+        // After a long time, only what people said about its goods still counts.
+        await _shop.Owner.ConfirmAsync();
+        await _shop.PostAsync($"/api/marketplaces/{next}/remove", new { });
+        var old = Shopee.Buy(new SimulatedLine(listing, 1, 120_000));
+        _shop.Factory.Clock.Skip(TimeSpan.FromMinutes(5));
+        await _shop.Database.ExecuteAsync("UPDATE marketplace_shops SET removed_at = removed_at - interval '2 days'");
+        var last = Guid.NewGuid();
+        await ConnectAsync("shopee", last);
+        await SyncAsync(last);
+        Assert.Equal((2, 0), ((await StateAsync()).Listings, (await StateAsync()).ToHelp.Count));
+        Assert.Equal(0, await _shop.CountAsync("marketplace_orders", $"number = '{old.Number}'"));
+        await _shop.CheckBooksAsync();
+    }
+
     private async Task<OrderResponse> BuyAndReadAsync(SimulatedListing listing)
     {
         var bought = Shopee.Buy(new SimulatedLine(listing, 1, listing.Price));
@@ -289,9 +612,9 @@ public sealed class MarketplaceTests : IAsyncLifetime
     }
 
     /// <summary>As a browser does it: the page of the marketplace sends the owner back with a code.</summary>
-    private async Task ConnectAsync(string provider)
+    private async Task ConnectAsync(string provider, Guid? newId = null)
     {
-        var (market, id) = provider == "shopee" ? (Shopee, _shopee) : (TikTok, _tikTok);
+        var (market, id) = provider == "shopee" ? (Shopee, newId ?? _shopee) : (TikTok, newId ?? _tikTok);
         await _shop.Owner.ConfirmAsync();
         var prepared = await _shop.PostAsync("/api/marketplaces", new { id, provider, environment = "Practice", appId = SimulatedMarket.AppId, serviceId = provider == "shopee" ? null : SimulatedMarket.ServiceId, appSecret = market.AppSecret });
         Assert.True(prepared.Status == HttpStatusCode.OK, prepared.Body);
@@ -314,7 +637,7 @@ public sealed class MarketplaceTests : IAsyncLifetime
 
     private async Task<ConnectedMarketplace> StateAsync() => (await _shop.GetAsync<MarketplacesResponse>("/api/marketplaces")).Connected.Single();
 
-    private async Task<OrderResponse> OrderAsync(SimulatedMarketOrder order) => await _shop.GetOrderAsync(await _shop.Database.QueryAsync<Guid>($"SELECT id FROM marketplace_orders WHERE number = '{order.Number}'"));
+    private async Task<OrderResponse> OrderAsync(SimulatedMarketOrder order) => await _shop.GetOrderAsync(await _shop.Database.QueryAsync<Guid>($"SELECT id FROM marketplace_orders WHERE number = '{order.Number}' ORDER BY created_at DESC LIMIT 1"));
 
     private async Task<(decimal OnHand, decimal Available)> StockAsync() => (await _shop.GetAsync<List<StockLevelResponse>>("/api/stock-levels")).Where(l => l.VariantId == _book).Select(l => (l.OnHand, l.OnHand - l.Reserved)).Single();
 }

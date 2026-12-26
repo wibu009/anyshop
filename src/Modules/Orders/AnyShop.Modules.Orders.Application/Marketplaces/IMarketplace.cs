@@ -74,8 +74,9 @@ public sealed record MarketTokens(string Access, string Renewal, string ShopNumb
 
 public sealed record MarketplaceAccount(MarketplaceApp App, MarketTokens Tokens);
 
+/// <param name="ShopNumber">Always the same for one shop, unlike what its requests may need.</param>
 /// <param name="ShopName">What customers see there.</param>
-public sealed record MarketGrant(MarketTokens Tokens, string ShopName);
+public sealed record MarketGrant(MarketTokens Tokens, string ShopNumber, string ShopName);
 
 /// <summary>What a marketplace said. Without a value and without a refusal, there was no answer.</summary>
 /// <param name="Refusal">Why it does not do it, in its own words.</param>
@@ -95,9 +96,11 @@ public sealed record MarketAnswer<T>(T? Value, string? Refusal, bool IsLockedOut
 }
 
 /// <param name="Next">Empty on the last page.</param>
-public sealed record MarketPage<T>(IReadOnlyList<T> Items, string? Next);
+/// <param name="Unread">Products that are there, but about which the marketplace did not say more.</param>
+public sealed record MarketPage<T>(IReadOnlyList<T> Items, string? Next, IReadOnlyCollection<string>? Unread = null);
 
-public sealed record MarketListing(string ItemId, string ModelId, string Title, string? Sku);
+/// <param name="Stock">What the marketplace offers now. Empty if it does not say.</param>
+public sealed record MarketListing(string ItemId, string ModelId, string Title, string? Sku, int? Stock);
 
 public enum MarketStage
 {
@@ -121,11 +124,15 @@ public enum MarketStage
 /// <param name="Currency">Refused if it is not the one of this shop.</param>
 /// <param name="Phone">Marketplaces often hide a part of it.</param>
 /// <param name="Reason">Why it was cancelled.</param>
+/// <param name="WasSent">The carrier had the goods, whatever happened after that.</param>
+/// <param name="Unclear">Why nobody can know now what it costs.</param>
 public sealed record MarketOrder(
-    string Number, MarketStage Stage, DateTimeOffset CreatedAt, string Currency, IReadOnlyList<MarketLine> Lines, string? BuyerName, string? Phone, string? Address, string? Note, string? TrackingCode, string? Reason);
+    string Number, MarketStage Stage, DateTimeOffset CreatedAt, string Currency, IReadOnlyList<MarketLine> Lines, string? BuyerName, string? Phone, string? Address, string? Note, string? TrackingCode, string? Reason,
+    bool WasSent = false, string? Unclear = null);
 
 /// <param name="Price">Of one piece, after what the shop itself takes off. What the marketplace takes off is its own matter.</param>
-public sealed record MarketLine(string ItemId, string ModelId, string? Sku, string Title, int Quantity, decimal Price);
+/// <param name="Total">Of all pieces, if one piece has no round price because they were sold together.</param>
+public sealed record MarketLine(string ItemId, string ModelId, string? Sku, string Title, int Quantity, decimal Price, decimal? Total = null);
 
 /// <param name="HasSimulator">Only in Development. Elsewhere, nobody can choose the practice system.</param>
 public sealed record MarketplaceRules(bool HasSimulator)

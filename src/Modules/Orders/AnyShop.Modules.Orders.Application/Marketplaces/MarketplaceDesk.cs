@@ -7,61 +7,74 @@ namespace AnyShop.Modules.Orders.Application.Marketplaces;
 /// <summary>Writes down what a marketplace said about the connection, the goods and the stock. Every step is one transaction.</summary>
 internal sealed class MarketplaceDesk(IMarketplaceRepository marketplaces, MarketplaceAccounts accounts, ICatalog catalog, IUnitOfWork unitOfWork, TimeProvider clock)
 {
-    public Task RenewAsync(Guid shopId, MarketTokens tokens, CancellationToken ct) => ChangeAsync(shopId, shop => shop.Renew(accounts.Close(shopId, tokens), tokens.EndAt), ct);
+    /// <returns>False if another round is at work.</returns>
+    public async Task<bool> BeginAsync(Guid shopId, DateTimeOffset until, CancellationToken ct)
+    {
+        var began = false;
+        await ChangeAsync(shopId, shop => began = shop.Begin(clock.GetUtcNow(), until), ct);
+        return began;
+    }
+
+    /// <param name="until">Which round it is. If it took too long, another one may be at work already.</param>
+    public Task EndAsync(Guid shopId, DateTimeOffset until, string? problem, bool isHeard, CancellationToken ct) => ChangeAsync(shopId, shop => shop.End(until, problem, isHeard ? clock.GetUtcNow() : null), ct);
+
+    public Task RenewAsync(Guid shopId, MarketTokens tokens, CancellationToken ct) => ChangeAsync(shopId, shop => shop.Renew(accounts.Close(shopId, tokens), tokens.EndAt, clock.GetUtcNow()), ct);
 
     public Task DoubtTokensAsync(Guid shopId, CancellationToken ct) => ChangeAsync(shopId, shop => shop.DoubtTokens(), ct);
 
-    public Task NoticeAsync(Guid shopId, string problem, bool isLockedOut, CancellationToken ct) => ChangeAsync(shopId, shop =>
-    {
-        if (isLockedOut)
-        {
-            shop.LockOut(problem);
-        }
-        else
-        {
-            shop.Notice(problem);
-        }
-    }, ct);
+    public Task LockOutAsync(Guid shopId, CancellationToken ct) => ChangeAsync(shopId, shop => shop.LockOut(), ct);
 
-    public Task KnowOrdersAsync(Guid shopId, DateTimeOffset until, CancellationToken ct) => ChangeAsync(shopId, shop =>
-    {
-        shop.KnowOrders(until);
-        shop.Hear(clock.GetUtcNow());
-    }, ct);
+    public Task KnowOrdersAsync(Guid shopId, DateTimeOffset until, CancellationToken ct) => ChangeAsync(shopId, shop => shop.KnowOrders(until), ct);
 
-    public Task SaveListingsAsync(Guid shopId, IReadOnlyList<MarketListing> found, CancellationToken ct) => unitOfWork.InTransactionAsync<bool>($"marketplace:{shopId}", async () =>
+    public Task MarkTriedAsync(Guid shopId, IReadOnlyCollection<string> numbers, CancellationToken ct) => marketplaces.MarkTriedAsync(shopId, numbers, clock.GetUtcNow(), ct);
+
+    public Task BeginListAsync(Guid shopId, CancellationToken ct) => ChangeAsync(shopId, shop => shop.BeginList(clock.GetUtcNow()), ct);
+
+    public Task AskForListingsAsync(Guid shopId, CancellationToken ct) => ChangeAsync(shopId, shop => shop.AskForListings(), ct);
+
+    /// <summary>One page of the list. After the last one, whatever was in none of them is gone.</summary>
+    public Task SavePageAsync(Guid shopId, MarketPage<MarketListing> page, CancellationToken ct) => unitOfWork.InTransactionAsync<bool>($"marketplace:{shopId}", async () =>
     {
-        if (await marketplaces.LockAsync(shopId, ct) is not { RemovedAt: null } shop)
+        // If somebody asked for a new list in the meantime, this page belongs to none.
+        if (await marketplaces.LockAsync(shopId, ct) is not { RemovedAt: null, ListBeganAt: { } began } shop)
         {
             return false;
         }
 
-        var known = (await marketplaces.GetListingsAsync(shopId, ct)).ToDictionary(l => (l.ItemId, l.ModelId));
+        var now = clock.GetUtcNow();
+        var unread = page.Unread ?? [];
+        var known = (await marketplaces.GetListingsAsync(shopId, [.. page.Items.Select(i => i.ItemId).Concat(unread).Distinct()], ct)).ToDictionary(l => (l.ItemId, l.ModelId));
         // The SKU is what both shops have in common. Two variants never have the same one here.
-        var variants = await catalog.FindBySkusAsync([.. found.Select(f => f.Sku).OfType<string>().Distinct()], ct);
-        foreach (var one in found.DistinctBy(f => (f.ItemId, f.ModelId)))
+        var variants = await catalog.FindBySkusAsync([.. page.Items.Select(f => f.Sku).OfType<string>().Distinct()], ct);
+        foreach (var one in page.Items.DistinctBy(f => (f.ItemId, f.ModelId)))
         {
-            if (!known.Remove((one.ItemId, one.ModelId), out var listing))
+            if (!known.TryGetValue((one.ItemId, one.ModelId), out var listing))
             {
                 marketplaces.Add(listing = MarketplaceListing.Create(shopId, one.ItemId, one.ModelId));
             }
 
-            listing.Read(one.Title, one.Sku, one.Sku is not null && variants.TryGetValue(one.Sku, out var id) ? id : null);
+            listing.Read(one.Title, one.Sku, one.Sku is not null && variants.TryGetValue(one.Sku, out var id) ? id : null, one.Stock, now);
         }
 
-        foreach (var gone in known.Values)
+        foreach (var listing in known.Values.Where(l => unread.Contains(l.ItemId)))
         {
-            gone.Disappear();
+            listing.See(now);
         }
 
-        shop.ReadListings(clock.GetUtcNow());
+        shop.ReadPage(page.Next, now);
+        if (shop.ListBeganAt is null)
+        {
+            await unitOfWork.SaveChangesAsync(ct);
+            await marketplaces.ForgetListingsAsync(shopId, began, ct);
+        }
+
         return true;
     }, ct);
 
     /// <param name="refused">The variants that the marketplace did not take, and why.</param>
     public Task SaveStockAsync(Guid shopId, string itemId, IReadOnlyDictionary<string, int> sent, IReadOnlyDictionary<string, string> refused, CancellationToken ct) => unitOfWork.InTransactionAsync<bool>($"marketplace:{shopId}", async () =>
     {
-        foreach (var listing in (await marketplaces.GetListingsAsync(shopId, ct)).Where(l => l.ItemId == itemId && sent.ContainsKey(l.ModelId)))
+        foreach (var listing in (await marketplaces.GetListingsAsync(shopId, [itemId], ct)).Where(l => sent.ContainsKey(l.ModelId)))
         {
             if (refused.TryGetValue(listing.ModelId, out var why))
             {

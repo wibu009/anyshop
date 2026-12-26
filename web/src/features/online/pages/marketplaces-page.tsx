@@ -36,7 +36,7 @@ interface Connected {
   listings: number
   unlinked: number
   refused: number
-  toHelp: { number: string; problem: string; orderId: string | null; createdAt: string }[]
+  toHelp: { number: string; problem: string; orderId: string | null; isStuck: boolean; createdAt: string }[]
 }
 
 interface Marketplaces {
@@ -231,7 +231,21 @@ function ShopCard({ shop, provider, onChanged }: { shop: Connected; provider: st
           <ul>
             {shop.toHelp.map((order) => (
               <li key={order.number}>
-                {order.orderId ? <a href={`#/orders/${order.orderId}`}>{order.number}</a> : <strong>{order.number}</strong>}: {say(order.problem)}
+                {order.orderId ? <a href={`#/orders/${order.orderId}`}>{order.number}</a> : <strong>{order.number}</strong>}: {say(order.problem)}{' '}
+                {can(user, 'ManageOnlineOrders') && !(order.isStuck && order.orderId) && (
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={busy}
+                    aria-label={order.isStuck ? t('Leave order {number} out', { number: order.number }) : t('I have read the notice about {number}', { number: order.number })}
+                    onClick={() =>
+                      (!order.isStuck || confirm(t('Leave this order out? It never becomes an order of this shop, so handle its goods and its money yourself.'))) &&
+                      void run(async () => (await api.post<void>(`/marketplaces/${shop.id}/orders/${encodeURIComponent(order.number)}/dismiss`), onChanged()))
+                    }
+                  >
+                    {order.isStuck ? t('Leave it out') : t('Done')}
+                  </button>
+                )}
               </li>
             ))}
           </ul>

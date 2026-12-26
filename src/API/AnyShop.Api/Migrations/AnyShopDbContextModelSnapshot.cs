@@ -3336,6 +3336,10 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_gone");
 
+                    b.Property<bool>("IsOver")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_over");
+
                     b.Property<string>("ItemId")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -3352,6 +3356,10 @@ namespace AnyShop.Api.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)")
                         .HasColumnName("problem");
+
+                    b.Property<DateTimeOffset>("SeenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("seen_at");
 
                     b.Property<DateTimeOffset?>("SentAt")
                         .HasColumnType("timestamp with time zone")
@@ -3404,11 +3412,19 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<bool>("IsStuck")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_stuck");
+
                     b.Property<string>("Number")
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
                         .HasColumnName("number");
+
+                    b.Property<int>("Pieces")
+                        .HasColumnType("integer")
+                        .HasColumnName("pieces");
 
                     b.Property<string>("Problem")
                         .HasMaxLength(300)
@@ -3424,6 +3440,10 @@ namespace AnyShop.Api.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("TriedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("tried_at");
 
                     b.HasKey("Id")
                         .HasName("pk_marketplace_orders");
@@ -3456,6 +3476,10 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("text")
                         .HasColumnName("app_secret");
 
+                    b.Property<DateTimeOffset?>("BusyUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("busy_until");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -3475,6 +3499,15 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_contact_at");
 
+                    b.Property<DateTimeOffset?>("ListBeganAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("list_began_at");
+
+                    b.Property<string>("ListPage")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("list_page");
+
                     b.Property<DateTimeOffset?>("ListingsReadAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("listings_read_at");
@@ -3493,6 +3526,10 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("orders_known_until");
 
+                    b.Property<DateTimeOffset>("OrdersSince")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("orders_since");
+
                     b.Property<string>("Problem")
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)")
@@ -3508,10 +3545,19 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("removed_at");
 
+                    b.Property<DateTimeOffset?>("RenewedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("renewed_at");
+
                     b.Property<string>("ServiceId")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
                         .HasColumnName("service_id");
+
+                    b.Property<string>("ShopNumber")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("shop_number");
 
                     b.Property<string>("Tokens")
                         .HasColumnType("text")
@@ -6294,6 +6340,25 @@ namespace AnyShop.Api.Migrations
                     b.ToTable("delivery_settlement_payments", (string)null);
                 });
 
+            modelBuilder.Entity("AnyShop.Modules.Payments.Domain.SettledRefund", b =>
+                {
+                    b.Property<Guid>("RefundId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("refund_id");
+
+                    b.Property<Guid>("SettlementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("settlement_id");
+
+                    b.HasKey("RefundId")
+                        .HasName("pk_delivery_settlement_refunds");
+
+                    b.HasIndex("SettlementId")
+                        .HasDatabaseName("ix_delivery_settlement_refunds_settlement_id");
+
+                    b.ToTable("delivery_settlement_refunds", (string)null);
+                });
+
             modelBuilder.Entity("AnyShop.Modules.Payments.Domain.TransferReference", b =>
                 {
                     b.Property<Guid>("PaymentId")
@@ -7465,6 +7530,23 @@ namespace AnyShop.Api.Migrations
                         .HasConstraintName("fk_delivery_settlement_payments_delivery_settlements_settlemen");
                 });
 
+            modelBuilder.Entity("AnyShop.Modules.Payments.Domain.SettledRefund", b =>
+                {
+                    b.HasOne("AnyShop.Modules.Payments.Domain.Refund", null)
+                        .WithOne()
+                        .HasForeignKey("AnyShop.Modules.Payments.Domain.SettledRefund", "RefundId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_delivery_settlement_refunds_refund_refund_id");
+
+                    b.HasOne("AnyShop.Modules.Payments.Domain.DeliverySettlement", null)
+                        .WithMany("Refunds")
+                        .HasForeignKey("SettlementId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_delivery_settlement_refunds_delivery_settlements_settlement");
+                });
+
             modelBuilder.Entity("AnyShop.Modules.Payments.Domain.TransferReference", b =>
                 {
                     b.HasOne("AnyShop.Modules.Payments.Domain.Payment", null)
@@ -7556,6 +7638,8 @@ namespace AnyShop.Api.Migrations
             modelBuilder.Entity("AnyShop.Modules.Payments.Domain.DeliverySettlement", b =>
                 {
                     b.Navigation("Payments");
+
+                    b.Navigation("Refunds");
                 });
 
             modelBuilder.Entity("AnyShop.Modules.Storefront.Domain.Media.MediaFile", b =>

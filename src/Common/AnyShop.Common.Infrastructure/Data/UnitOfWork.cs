@@ -45,8 +45,7 @@ internal sealed class UnitOfWork(AnyShopDbContext db, IEnumerable<ISaveStep> ste
         if (!result.IsSuccess)
         {
             // Disposing the transaction undoes what was saved so far. Forget the unsaved rest too.
-            db.ChangeTracker.Clear();
-            news.Count = 0;
+            Forget();
             return result;
         }
 
@@ -55,6 +54,12 @@ internal sealed class UnitOfWork(AnyShopDbContext db, IEnumerable<ISaveStep> ste
         await transaction.CommitAsync(CancellationToken.None);
         TellLanes();
         return result;
+    }
+
+    public void Forget()
+    {
+        db.ChangeTracker.Clear();
+        news.Count = 0;
     }
 
     private void TellLanes()

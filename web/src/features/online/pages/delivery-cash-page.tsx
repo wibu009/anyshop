@@ -5,7 +5,7 @@ import type { CashShiftSummary } from '../../payments/types'
 import { useLoad } from '../../../shared/hooks/use-load'
 import { useSafeSubmit } from '../../../shared/hooks/use-safe-submit'
 import { formatMoney, formatTime, shopCurrency } from '../../../shared/lib/format'
-import { addAmounts } from '../../../shared/lib/amounts'
+import { addSigned } from '../../../shared/lib/amounts'
 import { ActorName } from '../../../shared/ui/actor-name'
 import { ErrorBox } from '../../../shared/ui/error-box'
 import { Field, fieldError } from '../../../shared/ui/field'
@@ -38,7 +38,7 @@ export function DeliveryCashPage() {
   const shifts = open.data?.filter((s) => !isOwn || places.has(s.locationId)) ?? []
   // Cash in a wrong drawer makes two counts wrong, so the page only chooses if there is no doubt.
   const place = chosenPlace ?? (!isOwn ? 'bank' : places.size === 1 && shifts.length === 1 ? shifts[0]!.id : '')
-  const expected = addAmounts(payments.map((p) => p.amount))
+  const expected = addSigned(payments.map((p) => p.amount))
   const done = () => {
     setChosen([])
     setReceived('')
@@ -98,7 +98,10 @@ export function DeliveryCashPage() {
                       {p.paidOutAt && <div className="state" data-tone="good">{t('It says it paid this out {time}', { time: formatTime(p.paidOutAt) })}</div>}
                       {p.carrierFee && <div className="muted">{t('Its fee: {amount}', { amount: formatMoney(p.carrierFee, p.currency) })}</div>}
                     </td>
-                    <td>{formatTime(p.collectedAt)}</td>
+                    <td>
+                      {formatTime(p.collectedAt)}
+                      {p.amount.startsWith('-') && <div className="muted">{t('Paid back to the customer')}</div>}
+                    </td>
                     <td className="number">{formatMoney(p.amount, p.currency)}</td>
                   </tr>
                 ))}

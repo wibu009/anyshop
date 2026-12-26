@@ -32,7 +32,7 @@ internal sealed class TikTokMarketplace(MarketHttp http, MarketplaceOptions opti
 
         var shops = await SendAsync(new MarketplaceAccount(app, tokens), HttpMethod.Get, "/authorization/202309/shops", [], null, ct);
         return shops.Value is null ? shops.As<MarketGrant>()
-            : Items(shops.Value["shops"]).FirstOrDefault() is { } shop && shop.Text("cipher") is { } cipher ? new MarketGrant(tokens with { ShopNumber = cipher }, shop.Text("name") ?? Info.Name)
+            : Items(shops.Value["shops"]).FirstOrDefault() is { } shop && shop.Text("cipher") is { } cipher ? new MarketGrant(tokens with { ShopNumber = cipher }, shop.Text("id") ?? cipher, shop.Text("name") ?? Info.Name)
             : MarketAnswer<MarketGrant>.Refused("This account has no shop at TikTok.");
     }
 
@@ -43,7 +43,7 @@ internal sealed class TikTokMarketplace(MarketHttp http, MarketplaceOptions opti
     {
         var answer = await SendAsync(account, HttpMethod.Post, "/product/202309/products/search", Paged(page), new JsonObject { ["status"] = "ACTIVATE" }, ct);
         return answer.Value is null ? answer.As<MarketPage<MarketListing>>()
-            : new MarketPage<MarketListing>([.. Items(answer.Value["products"]).SelectMany(p => Items(p["skus"]).Select(s => new MarketListing(p.Text("id")!, s.Text("id")!, NameOf(p, s), s.Text("seller_sku"))))], answer.Value.Text("next_page_token"));
+            : new MarketPage<MarketListing>([.. Items(answer.Value["products"]).SelectMany(p => Items(p["skus"]).Select(s => new MarketListing(p.Text("id")!, s.Text("id")!, NameOf(p, s), s.Text("seller_sku"), StockOf(s))))], answer.Value.Text("next_page_token"));
     }
 
     public async Task<MarketAnswer<IReadOnlyDictionary<string, string>>> SendStockAsync(MarketplaceAccount account, string itemId, IReadOnlyDictionary<string, int> stock, CancellationToken ct)
@@ -77,7 +77,8 @@ internal sealed class TikTokMarketplace(MarketHttp http, MarketplaceOptions opti
             // Every piece is a line there. What TikTok gives on top does not come from the shop, so the shop still gets it.
             [.. lines.Where(l => l.Text("display_status") != "CANCELLED" || order.Text("status") == "CANCELLED").Select(l => (Line: l, Price: (l.Number("sale_price") ?? 0) + (l.Number("platform_discount") ?? 0)))
                 .GroupBy(l => (Item: l.Line.Text("product_id")!, Model: l.Line.Text("sku_id")!, l.Price)).Select(g => new MarketLine(g.Key.Item, g.Key.Model, g.First().Line.Text("seller_sku"), g.First().Line.Text("product_name") ?? "", g.Count(), g.Key.Price))],
-            to.Text("name"), to.Text("phone_number"), to.Text("full_address"), order.Text("buyer_message"), order.Text("tracking_number") ?? lines.Select(l => l.Text("tracking_number")).FirstOrDefault(c => c is not null), order.Text("cancel_reason"));
+            to.Text("name"), to.Text("phone_number"), to.Text("full_address"), order.Text("buyer_message"), order.Text("tracking_number") ?? lines.Select(l => l.Text("tracking_number")).FirstOrDefault(c => c is not null), order.Text("cancel_reason"),
+            WasSent: order.Number("collection_time") > 0);
     }
 
     private static MarketStage StageOf(string? status) => status switch
@@ -89,6 +90,9 @@ internal sealed class TikTokMarketplace(MarketHttp http, MarketplaceOptions opti
         // UNPAID, and ON_HOLD while the customer can still change their mind.
         _ => MarketStage.NotYet,
     };
+
+    /// <summary>Several warehouses together say nothing about the one number that the shop sends.</summary>
+    private static int? StockOf(JsonNode sku) => Items(sku["inventory"]).ToList() is [var only] ? (int?)only.Number("quantity") : null;
 
     private static string NameOf(JsonNode product, JsonNode sku) => string.Join(", ", Items(sku["sales_attributes"]).Select(a => a.Text("value_name")).Prepend(product.Text("title")).OfType<string>());
 

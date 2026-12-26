@@ -16,6 +16,9 @@ internal sealed class ShopeeMarketplace(MarketHttp http, MarketplaceOptions opti
     private const string Root = "/api/v2";
     private const int PageSize = 50;
 
+    /// <summary>Shopee needs one more request for every product with variants, so a page stays short.</summary>
+    private const int ProductsAtOnce = 20;
+
     public MarketplaceInfo Info { get; } = new(MarketplaceKeys.Shopee, "Shopee",
         "Make an app at open.shopee.com, under \"App List\". Its page shows the partner ID and the partner key.", ServiceHelp: null);
 
@@ -36,7 +39,7 @@ internal sealed class ShopeeMarketplace(MarketHttp http, MarketplaceOptions opti
 
         // Only this answer has its values outside of "response".
         var info = await GetAsync(new MarketplaceAccount(app, tokens), "/shop/get_shop_info", [], ct);
-        return info.Value is null ? info.As<MarketGrant>() : new MarketGrant(tokens, info.Value.Text("shop_name") ?? Info.Name);
+        return info.Value is null ? info.As<MarketGrant>() : new MarketGrant(tokens, shopNumber!, info.Value.Text("shop_name") ?? Info.Name);
     }
 
     public Task<MarketAnswer<MarketTokens>> RenewAsync(MarketplaceApp app, MarketTokens tokens, CancellationToken ct) =>
@@ -44,7 +47,7 @@ internal sealed class ShopeeMarketplace(MarketHttp http, MarketplaceOptions opti
 
     public async Task<MarketAnswer<MarketPage<MarketListing>>> GetListingsAsync(MarketplaceAccount account, string? page, CancellationToken ct)
     {
-        var list = await GetAsync(account, "/product/get_item_list", [("offset", page ?? "0"), ("page_size", PageSize.ToString(CultureInfo.InvariantCulture)), ("item_status", "NORMAL")], ct);
+        var list = await GetAsync(account, "/product/get_item_list", [("offset", page ?? "0"), ("page_size", ProductsAtOnce.ToString(CultureInfo.InvariantCulture)), ("item_status", "NORMAL")], ct);
         if (list.Value is null)
         {
             return list.As<MarketPage<MarketListing>>();
@@ -63,27 +66,37 @@ internal sealed class ShopeeMarketplace(MarketHttp http, MarketplaceOptions opti
             return details.As<MarketPage<MarketListing>>();
         }
 
-        var listings = new List<MarketListing>();
+        var (listings, unread) = (new List<MarketListing>(), new List<string>());
         foreach (var item in Items(details.Value["item_list"]))
         {
             var (id, name) = (item.Text("item_id")!, item.Text("item_name") ?? "");
             if (!item.IsTrue("has_model"))
             {
-                listings.Add(new MarketListing(id, "0", name, item.Text("item_sku")));
+                listings.Add(new MarketListing(id, "0", name, item.Text("item_sku"), StockOf(item)));
                 continue;
             }
 
             var models = await GetAsync(account, "/product/get_model_list", [("item_id", id)], ct);
-            if (models.Value is null)
+            if (models.Value is null && (models.Refusal is null || models.IsLockedOut))
             {
                 return models.As<MarketPage<MarketListing>>();
             }
 
-            listings.AddRange(Items(models.Value["model"]).Select(m => new MarketListing(id, m.Text("model_id")!, m.Text("model_name") is { } model ? $"{name}, {model}" : name, m.Text("model_sku"))));
+            if (models.Value is null)
+            {
+                // One product must not hide all others.
+                unread.Add(id);
+                continue;
+            }
+
+            listings.AddRange(Items(models.Value["model"]).Select(m => new MarketListing(id, m.Text("model_id")!, m.Text("model_name") is { } model ? $"{name}, {model}" : name, m.Text("model_sku"), StockOf(m))));
         }
 
-        return new MarketPage<MarketListing>(listings, next);
+        return new MarketPage<MarketListing>(listings, next, unread);
     }
+
+    /// <summary>What the shop itself offers. Several warehouses together say nothing about the one number that it sends.</summary>
+    private static int? StockOf(JsonNode item) => Items(item["stock_info_v2"]?["seller_stock"]).ToList() is [var only] ? (int?)only.Number("stock") : null;
 
     public async Task<MarketAnswer<IReadOnlyDictionary<string, string>>> SendStockAsync(MarketplaceAccount account, string itemId, IReadOnlyDictionary<string, int> stock, CancellationToken ct)
     {
@@ -120,8 +133,56 @@ internal sealed class ShopeeMarketplace(MarketHttp http, MarketplaceOptions opti
     public async Task<MarketAnswer<IReadOnlyList<MarketOrder>>> GetOrdersAsync(MarketplaceAccount account, IReadOnlyCollection<string> numbers, CancellationToken ct)
     {
         var answer = await GetAsync(account, "/order/get_order_detail",
-            [("order_sn_list", string.Join(',', numbers)), ("response_optional_fields", "item_list,recipient_address,buyer_username,message_to_seller,cancel_reason,buyer_cancel_reason")], ct);
-        return answer.Value is null ? answer.As<IReadOnlyList<MarketOrder>>() : new MarketAnswer<IReadOnlyList<MarketOrder>>([.. Items(answer.Value["order_list"]).Select(Read)], null);
+            [("order_sn_list", string.Join(',', numbers)), ("response_optional_fields", "item_list,recipient_address,buyer_username,message_to_seller,cancel_reason,buyer_cancel_reason,pickup_done_time")], ct);
+        if (answer.Value is null)
+        {
+            return answer.As<IReadOnlyList<MarketOrder>>();
+        }
+
+        var orders = new List<MarketOrder>();
+        foreach (var node in Items(answer.Value["order_list"]))
+        {
+            var order = Read(node);
+            if (order.Stage is not (MarketStage.NotYet or MarketStage.Cancelled) && Items(node["item_list"]).Any(IsBundleDeal))
+            {
+                var prices = await GetAsync(account, "/payment/get_escrow_detail", [("order_sn", order.Number)], ct);
+                // The same tokens have just worked, so a clear no is about this question and not about them.
+                if (prices is { Value: null, Refusal: null })
+                {
+                    return prices.As<IReadOnlyList<MarketOrder>>();
+                }
+
+                order = WithRealPrices(order, node, prices.Value?["order_income"]?["items"]);
+            }
+
+            orders.Add(order);
+        }
+
+        return orders;
+    }
+
+    /// <summary>"Two for 150,000" has no price of its own for one piece: Shopee says 0, or the price without the deal.</summary>
+    private static bool IsBundleDeal(JsonNode item) => item.Text("promotion_type") == "bundle_deal" || Items(item["promotion_list"]).Any(p => p.Text("promotion_type") == "bundle_deal");
+
+    /// <summary>The page about the money says what all pieces of a line cost together.</summary>
+    private static MarketOrder WithRealPrices(MarketOrder order, JsonNode node, JsonNode? paid)
+    {
+        var items = Items(paid).ToList();
+        var lines = new List<MarketLine>();
+        foreach (var group in Items(node["item_list"]).GroupBy(i => (Item: i.Text("item_id")!, Model: i.Text("model_id") ?? "0")))
+        {
+            var same = items.Where(i => i.Text("item_id") == group.Key.Item && (i.Text("model_id") ?? "0") == group.Key.Model).ToList();
+            var (bought, left) = (group.Sum(i => i.Number("model_quantity_purchased") ?? 0), order.Lines.Where(l => (l.ItemId, l.ModelId) == group.Key).ToList());
+            if (same.Count == 0 || bought <= 0 || same.Any(i => i.Number("discounted_price") is null))
+            {
+                return order with { Unclear = "Shopee does not say what this deal of several products costs. The shop asks again." };
+            }
+
+            var pieces = left.Sum(l => l.Quantity);
+            lines.Add(left[0] with { Quantity = pieces, Price = 0, Total = same.Sum(i => i.Number("discounted_price")!.Value) * pieces / bought });
+        }
+
+        return order with { Lines = lines };
     }
 
     private static MarketOrder Read(JsonNode order)
@@ -129,9 +190,12 @@ internal sealed class ShopeeMarketplace(MarketHttp http, MarketplaceOptions opti
         var to = order["recipient_address"];
         return new MarketOrder(order.Text("order_sn")!, StageOf(order.Text("order_status")), DateTimeOffset.FromUnixTimeSeconds((long)(order.Number("create_time") ?? 0)), order.Text("currency") ?? "",
             // What the customer or the shop took out of the order again is not sent any more.
-            [.. Items(order["item_list"]).Select(i => new MarketLine(i.Text("item_id")!, i.Text("model_id") ?? "0", i.Text("model_sku") ?? i.Text("item_sku"), i.Text("item_name") ?? "",
+            [.. Items(order["item_list"]).Select(i => new MarketLine(i.Text("item_id")!, i.Text("model_id") ?? "0",
+                // The number of the whole product says nothing about one of its variants.
+                i.Text("model_sku") ?? (i.Text("model_id") is null or "0" ? i.Text("item_sku") : null), i.Text("item_name") ?? "",
                 (int)((i.Number("model_quantity_purchased") ?? 0) - (i.Number("cancelled_qty") ?? 0)), i.Number("model_discounted_price") ?? i.Number("model_original_price") ?? 0))],
-            to.Text("name") ?? order.Text("buyer_username"), to.Text("phone"), to.Text("full_address"), order.Text("message_to_seller"), TrackingCode: null, order.Text("cancel_reason") ?? order.Text("buyer_cancel_reason"));
+            to.Text("name") ?? order.Text("buyer_username"), to.Text("phone"), to.Text("full_address"), order.Text("message_to_seller"), TrackingCode: null, order.Text("cancel_reason") ?? order.Text("buyer_cancel_reason"),
+            WasSent: order.Number("pickup_done_time") > 0);
     }
 
     private static MarketStage StageOf(string? status) => status switch

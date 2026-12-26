@@ -51,12 +51,24 @@ internal static class MarketApi
             ["item_list"] = Array(query["item_id_list"].ToString().Split(','), id =>
             {
                 var models = market.Listings.Values.Where(l => l.ItemId == id).ToList();
-                return new JsonObject { ["item_id"] = long.Parse(id, CultureInfo.InvariantCulture), ["item_name"] = models[0].Title, ["item_sku"] = models[0].ModelId == "0" ? models[0].Sku : "", ["has_model"] = models[0].ModelId != "0" };
+                return new JsonObject { ["item_id"] = long.Parse(id, CultureInfo.InvariantCulture), ["item_name"] = models[0].Title, ["item_sku"] = models[0].ModelId == "0" ? models[0].Sku : "", ["has_model"] = models[0].ModelId != "0", ["stock_info_v2"] = Stock(models[0]) };
             }),
         }));
         Get("/product/get_model_list", (query, market) => Shopee(new JsonObject
         {
-            ["model"] = Array(market.Listings.Values.Where(l => l.ItemId == query["item_id"]), l => new JsonObject { ["model_id"] = long.Parse(l.ModelId, CultureInfo.InvariantCulture), ["model_name"] = l.Title, ["model_sku"] = l.Sku }),
+            ["model"] = Array(market.Listings.Values.Where(l => l.ItemId == query["item_id"]), l => new JsonObject { ["model_id"] = long.Parse(l.ModelId, CultureInfo.InvariantCulture), ["model_name"] = l.Title, ["model_sku"] = l.Sku, ["stock_info_v2"] = Stock(l) }),
+        }), "item_id");
+        Get("/payment/get_escrow_detail", (query, market) => Shopee(new JsonObject
+        {
+            ["order_sn"] = query["order_sn"].ToString(),
+            ["order_income"] = new JsonObject
+            {
+                ["items"] = Array(market.Orders[query["order_sn"]!].Lines, l => new JsonObject
+                {
+                    ["item_id"] = long.Parse(l.Listing.ItemId, CultureInfo.InvariantCulture), ["model_id"] = long.Parse(l.Listing.ModelId, CultureInfo.InvariantCulture),
+                    ["quantity_purchased"] = l.Quantity, ["discounted_price"] = l.DealTotal ?? (l.Price * l.Quantity), ["activity_type"] = l.DealTotal is null ? "" : "bundle_deal",
+                }),
+            },
         }));
         Get("/order/get_order_list", (query, market) =>
         {
@@ -69,17 +81,18 @@ internal static class MarketApi
             ["order_list"] = Array(query["order_sn_list"].ToString().Split(',').Select(n => market.Orders.GetValueOrDefault(n)).OfType<SimulatedMarketOrder>(), o => new JsonObject
             {
                 ["order_sn"] = o.Number, ["region"] = "VN", ["currency"] = o.Currency, ["order_status"] = o.Status, ["create_time"] = o.CreatedAt.ToUnixTimeSeconds(), ["update_time"] = o.UpdatedAt.ToUnixTimeSeconds(),
-                ["message_to_seller"] = "Please pack it well", ["cancel_reason"] = o.CancelReason ?? "",
+                ["message_to_seller"] = o.Note, ["cancel_reason"] = o.CancelReason ?? "", ["pickup_done_time"] = o.CollectedAt?.ToUnixTimeSeconds() ?? 0,
                 ["recipient_address"] = new JsonObject { ["name"] = "H****a", ["phone"] = "******17", ["full_address"] = "****** Phường Sài Gòn, Hồ Chí Minh" },
                 ["item_list"] = Array(o.Lines, l => new JsonObject
                 {
                     ["item_id"] = long.Parse(l.Listing.ItemId, CultureInfo.InvariantCulture), ["item_name"] = l.Listing.Title, ["item_sku"] = l.Listing.ModelId == "0" ? l.Listing.Sku : "",
                     ["model_id"] = long.Parse(l.Listing.ModelId, CultureInfo.InvariantCulture), ["model_sku"] = l.Listing.ModelId == "0" ? "" : l.Listing.Sku, ["model_quantity_purchased"] = l.Quantity,
+                    ["cancelled_qty"] = l == o.Lines[0] ? o.TakenBack : 0, ["promotion_type"] = l.DealTotal is null ? "" : "bundle_deal",
                     // As a number with a decimal place, which is how it comes.
-                    ["model_original_price"] = l.Listing.Price, ["model_discounted_price"] = JsonNode.Parse($"{l.Price.ToString(CultureInfo.InvariantCulture)}.0"),
+                    ["model_original_price"] = l.Listing.Price, ["model_discounted_price"] = JsonNode.Parse($"{(l.DealTotal is null ? l.Price : 0).ToString(CultureInfo.InvariantCulture)}.0"),
                 }),
             }),
-        }));
+        }), "order_sn_list");
         api.MapPost("/product/update_stock", async (HttpContext context, SimulatedMarkets all) =>
         {
             if (Refuse(context, all.Shopee, IsShopee(context, all.Shopee, needsToken: true)) is { } no)
@@ -104,13 +117,20 @@ internal static class MarketApi
             return Results.Json(Shopee(new JsonObject { ["failure_list"] = failures }));
         });
 
-        void Get(string path, Func<IQueryCollection, SimulatedMarket, JsonObject> answer) => api.MapGet(path, (HttpContext context, SimulatedMarkets all) =>
-            Refuse(context, all.Shopee, IsShopee(context, all.Shopee, needsToken: true)) ?? Results.Json(answer(context.Request.Query, all.Shopee)));
+        void Get(string path, Func<IQueryCollection, SimulatedMarket, JsonObject> answer, string? numbers = null) => api.MapGet(path, (HttpContext context, SimulatedMarkets all) =>
+            Refuse(context, all.Shopee, IsShopee(context, all.Shopee, needsToken: true))
+            ?? (numbers is not null && all.Shopee.BrokenNumber is { } broken && context.Request.Query[numbers].ToString().Split(',').Contains(broken) ? ShopeeError("error_param", "Wrong parameters, detail: this one is broken.")
+                : Results.Json(answer(context.Request.Query, all.Shopee))));
+
+        static JsonObject Stock(SimulatedListing listing) => new() { ["seller_stock"] = new JsonArray(new JsonObject { ["location_id"] = "", ["stock"] = listing.Stock }) };
 
         static IResult? Refuse(HttpContext context, SimulatedMarket market, bool isRight)
         {
             market.Requests.Enqueue(context.Request.Path);
-            return market.IsAway ? Results.StatusCode(502) : isRight ? null : ShopeeError("invalid_acceess_token", "Invalid access_token, please have a check.", 403);
+            market.OnRequest?.Invoke();
+            return market.IsAway ? Results.StatusCode(502)
+                : market.ForbiddenPath is { } no && context.Request.Path.Value!.Contains(no, StringComparison.Ordinal) ? ShopeeError("error_permission", "No permission to current api.", 403)
+                : isRight ? null : ShopeeError("invalid_acceess_token", "Invalid access_token, please have a check.", 403);
         }
     }
 
@@ -146,7 +166,7 @@ internal static class MarketApi
         app.MapGet("/authorization/202309/shops", (HttpContext context, SimulatedMarkets all) => AnswerAsync(context, all.TikTok, _ => new JsonObject { ["shops"] = new JsonArray(new JsonObject { ["id"] = "7001", ["name"] = all.TikTok.ShopName, ["region"] = "VN", ["cipher"] = Cipher }) }, needsShop: false));
         app.MapPost("/product/202309/products/search", (HttpContext context, SimulatedMarkets all) => AnswerAsync(context, all.TikTok, _ => new JsonObject
         {
-            ["products"] = Array(all.TikTok.Listings.Values.GroupBy(l => l.ItemId), g => new JsonObject { ["id"] = g.Key, ["title"] = g.First().Title, ["status"] = "ACTIVATE", ["skus"] = Array(g, l => new JsonObject { ["id"] = l.ModelId, ["seller_sku"] = l.Sku ?? "" }) }),
+            ["products"] = Array(all.TikTok.Listings.Values.GroupBy(l => l.ItemId), g => new JsonObject { ["id"] = g.Key, ["title"] = g.First().Title, ["status"] = "ACTIVATE", ["skus"] = Array(g, l => new JsonObject { ["id"] = l.ModelId, ["seller_sku"] = l.Sku ?? "", ["inventory"] = new JsonArray(new JsonObject { ["warehouse_id"] = "1", ["quantity"] = l.Stock }) }) }),
             ["next_page_token"] = "",
         }));
         app.MapPost("/order/202309/orders/search", (HttpContext context, SimulatedMarkets all) => AnswerAsync(context, all.TikTok, body => new JsonObject
@@ -157,14 +177,18 @@ internal static class MarketApi
         {
             ["orders"] = Array(context.Request.Query["ids"].ToString().Split(',').Select(n => all.TikTok.Orders.GetValueOrDefault(n)).OfType<SimulatedMarketOrder>(), o => new JsonObject
             {
-                ["id"] = o.Number, ["status"] = o.Status, ["create_time"] = o.CreatedAt.ToUnixTimeSeconds(), ["update_time"] = o.UpdatedAt.ToUnixTimeSeconds(), ["buyer_message"] = "", ["cancel_reason"] = o.CancelReason ?? "",
+                ["id"] = o.Number, ["status"] = o.Status, ["create_time"] = o.CreatedAt.ToUnixTimeSeconds(), ["update_time"] = o.UpdatedAt.ToUnixTimeSeconds(), ["buyer_message"] = "", ["collection_time"] = o.CollectedAt?.ToUnixTimeSeconds() ?? 0, ["cancel_reason"] = o.CancelReason ?? "",
                 ["tracking_number"] = o.Status == all.TikTok.Stages[0] ? "" : "TT123", ["payment"] = new JsonObject { ["currency"] = o.Currency },
                 ["recipient_address"] = new JsonObject { ["name"] = "H*** N***", ["phone_number"] = "(+84)91*****17", ["full_address"] = "Vietnam, Hồ Chí Minh, Phường Sài Gòn, ***" },
                 // Every piece is a line of its own there.
-                ["line_items"] = Array(o.Lines.SelectMany(l => Enumerable.Repeat(l, l.Quantity)), l => new JsonObject
+                ["line_items"] = Array(o.Lines.SelectMany(l => Enumerable.Repeat(l, l.Quantity)).Select((l, i) => (Line: l, IsTakenBack: i < o.TakenBack)), x =>
+                {
+                    var (l, isTakenBack) = x;
+                    return new JsonObject
                 {
                     ["id"] = Guid.NewGuid().ToString("N"), ["product_id"] = l.Listing.ItemId, ["sku_id"] = l.Listing.ModelId, ["seller_sku"] = l.Listing.Sku ?? "", ["product_name"] = l.Listing.Title, ["currency"] = o.Currency,
-                    ["sale_price"] = (l.Price - l.PlatformDiscount).ToString(CultureInfo.InvariantCulture), ["platform_discount"] = l.PlatformDiscount.ToString(CultureInfo.InvariantCulture), ["display_status"] = o.Status,
+                    ["sale_price"] = (l.Price - l.PlatformDiscount).ToString(CultureInfo.InvariantCulture), ["platform_discount"] = l.PlatformDiscount.ToString(CultureInfo.InvariantCulture), ["display_status"] = isTakenBack ? "CANCELLED" : o.Status,
+                    };
                 }),
             }),
         }));
@@ -192,9 +216,15 @@ internal static class MarketApi
     private static async Task<IResult> AnswerAsync(HttpContext context, SimulatedMarket market, Func<JsonObject, JsonObject> answer, bool needsShop = true)
     {
         market.Requests.Enqueue(context.Request.Path);
+        market.OnRequest?.Invoke();
         if (market.IsAway)
         {
             return Results.StatusCode(502);
+        }
+
+        if (market.ForbiddenPath is { } no && context.Request.Path.Value!.Contains(no, StringComparison.Ordinal))
+        {
+            return TikTokError(105005, "Access denied, please check the scope of the app.");
         }
 
         using var reader = new StreamReader(context.Request.Body);

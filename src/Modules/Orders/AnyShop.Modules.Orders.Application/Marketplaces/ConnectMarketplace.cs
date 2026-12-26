@@ -63,8 +63,17 @@ public sealed record DisconnectMarketplaceCommand(Guid Id) : ICommand<Guid>, ITr
     string ITransactionalCommand.LockKey => $"marketplace:{Id}";
 }
 
+/// <summary>Somebody read a notice about an order, or decides that an order which does not fit stays outside of this shop.</summary>
+[Requires(Permission.ManageOnlineOrders)]
+public sealed record DismissMarketplaceOrderCommand(Guid ShopId, string Number) : ICommand<Guid>, ITransactionalCommand
+{
+    string ITransactionalCommand.LockKey => MarketplaceOrders.KeyOf(ShopId, Number);
+}
+
 internal static class MarketplaceErrors
 {
+    public static readonly Error OrderNotFound = Error.NotFound("This order is not in the list any more.");
+    public static readonly Error StillTried = Error.Conflict("still_tried", "This order is in the shop already, and the last step did not work yet. Repair what the notice says, and it goes on by itself.");
     public static readonly Error Unknown = Error.NotFound("AnyShop does not know this marketplace.");
     public static readonly Error NotConnected = Error.NotFound("This marketplace is not connected any more.");
     public static readonly Error NoKey = Error.Conflict("no_secret_key", "The server has no key for secrets yet, so it cannot keep this one. docs/OPERATIONS.md says how to set it.");
@@ -106,13 +115,20 @@ internal sealed class PrepareMarketplaceCommandHandler(MarketplaceAccounts accou
             return error;
         }
 
+        var app = new MarketplaceApp(command.Environment!.Value, appId, serviceId, secret);
         return await unitOfWork.InTransactionAsync<string>("marketplaces", async () =>
         {
             if (await db.Query<MarketplaceShop>().FirstOrDefaultAsync(s => s.Id == command.Id || (s.Provider == marketplace.Info.Key && s.RemovedAt == null), ct) is { } existing)
             {
-                if (existing.Tokens is not null || existing.Id == command.Id)
+                if (existing.Tokens is not null || existing.RemovedAt is not null)
                 {
                     return MarketplaceErrors.Connected(marketplace.Info.Name);
+                }
+
+                if (existing.Id == command.Id)
+                {
+                    // The answer got lost. The page of consent is the same, unless something else was entered now.
+                    return accounts.OpenApp(existing) == app ? PageOf(app) : RequestFingerprint.Reused;
                 }
 
                 // The owner never came back from the page of the marketplace, for example because the key was wrong.
@@ -122,8 +138,10 @@ internal sealed class PrepareMarketplaceCommandHandler(MarketplaceAccounts accou
 
             marketplaces.Add(MarketplaceShop.Prepare(command.Id, marketplace.Info.Key, marketplace.Info.Name, command.Environment!.Value.ToString(), appId, serviceId, accounts.Close(command.Id, secret), clock.GetUtcNow()));
             audit.Record(new AuditEvent("marketplace.prepared", "Marketplace", command.Id.ToString(), $"Entered the key of an app for the marketplace \"{marketplace.Info.Name}\" ({command.Environment})"));
-            return marketplace.GetConsentPage(new MarketplaceApp(command.Environment!.Value, appId, serviceId, secret), links.Marketplace(command.Id), command.Id.ToString()).AbsoluteUri;
+            return PageOf(app);
         }, ct);
+
+        string PageOf(MarketplaceApp app) => marketplace.GetConsentPage(app, links.Marketplace(command.Id), command.Id.ToString()).AbsoluteUri;
     }
 
     private static bool IsPlain(string text) => text.All(c => c is > ' ' and <= '~');
@@ -136,8 +154,11 @@ internal sealed class AskForConsentCommandHandler(MarketplaceAccounts accounts, 
             ? marketplace.GetConsentPage(app, links.Marketplace(shop.Id), shop.Id.ToString()).AbsoluteUri : MarketplaceErrors.NotConnected;
 }
 
-internal sealed class OpenMarketplaceCommandHandler(MarketplaceAccounts accounts, IMarketplaceRepository marketplaces, IReadDb db, IOutbox outbox, IUnitOfWork unitOfWork, IAuditLog audit) : ICommandHandler<OpenMarketplaceCommand, Guid>
+internal sealed class OpenMarketplaceCommandHandler(MarketplaceAccounts accounts, IMarketplaceRepository marketplaces, IReadDb db, IOutbox outbox, IUnitOfWork unitOfWork, IAuditLog audit, TimeProvider clock) : ICommandHandler<OpenMarketplaceCommand, Guid>
 {
+    /// <summary>Connected again within this time, a shop goes on where it stopped (rule 5.27).</summary>
+    private static readonly TimeSpan Interruption = TimeSpan.FromDays(1);
+
     public async Task<Result<Guid>> HandleAsync(OpenMarketplaceCommand command, CancellationToken ct)
     {
         var checks = new InputChecks();
@@ -165,7 +186,7 @@ internal sealed class OpenMarketplaceCommandHandler(MarketplaceAccounts accounts
             return opened.Refusal is { } why ? MarketplaceErrors.Refused(why) : MarketplaceErrors.NoAnswer;
         }
 
-        if (accounts.OpenTokens(known) is { } before && before.ShopNumber != grant.Tokens.ShopNumber)
+        if (known.ShopNumber is not null && known.ShopNumber != grant.ShopNumber)
         {
             // Its listings and orders are of another shop.
             return Error.Conflict("other_marketplace_shop", "You agreed for another shop than before. Disconnect the marketplace first to use that one.");
@@ -179,10 +200,22 @@ internal sealed class OpenMarketplaceCommandHandler(MarketplaceAccounts accounts
             }
 
             var isNew = shop.Tokens is null;
-            shop.Open(grant.ShopName, accounts.Close(shop.Id, grant.Tokens), grant.Tokens.EndAt);
-            shop.ReadListings(null);
+            shop.Open(grant.ShopName, grant.ShopNumber, accounts.Close(shop.Id, grant.Tokens), grant.Tokens.EndAt);
+            // Somebody may have changed the stock there in the meantime.
+            shop.AskForListings();
             if (isNew)
             {
+                if (await marketplaces.FindRemovedAsync(shop, ct) is { } before)
+                {
+                    // What people said about its goods still counts. Its orders go on too, if nobody had the time to handle them by hand.
+                    var isSoon = before.RemovedAt > clock.GetUtcNow() - Interruption;
+                    await marketplaces.MoveAsync(before.Id, shop.Id, alsoOrders: isSoon, ct);
+                    if (isSoon)
+                    {
+                        shop.GoOn(before);
+                    }
+                }
+
                 outbox.Add(MarketplaceWork.Sync, shop.Id);
             }
             else
@@ -263,7 +296,7 @@ internal sealed class ReadAgainCommandHandler(IMarketplaceRepository marketplace
             return MarketplaceErrors.NotConnected;
         }
 
-        shop.ReadListings(null);
+        shop.AskForListings();
         await outbox.WakeAsync(MarketplaceWork.Sync, shop.Id, ct);
         return shop.Id;
     }
@@ -280,5 +313,29 @@ internal sealed class DisconnectMarketplaceCommandHandler(IMarketplaceRepository
         }
 
         return command.Id;
+    }
+}
+
+internal sealed class DismissMarketplaceOrderCommandHandler(IMarketplaceRepository marketplaces, IAuditLog audit) : ICommandHandler<DismissMarketplaceOrderCommand, Guid>
+{
+    public async Task<Result<Guid>> HandleAsync(DismissMarketplaceOrderCommand command, CancellationToken ct)
+    {
+        if (await marketplaces.FindOrderAsync(command.ShopId, command.Number, ct) is not { } order)
+        {
+            return MarketplaceErrors.OrderNotFound;
+        }
+
+        if (order.Status == MarketplaceOrderStatus.Waiting)
+        {
+            order.Close();
+            audit.Record(new AuditEvent("marketplace.left_out", "MarketplaceOrder", order.Id.ToString(), $"Left the order {order.Number} of a marketplace out of this shop"));
+        }
+        else if (order.IsStuck)
+        {
+            return MarketplaceErrors.StillTried;
+        }
+
+        order.Notice(null);
+        return order.Id;
     }
 }

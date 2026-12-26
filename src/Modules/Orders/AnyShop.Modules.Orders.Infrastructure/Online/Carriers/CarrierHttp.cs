@@ -115,8 +115,9 @@ internal static class CarrierJson
     /// <summary>Vietnam has no summer time.</summary>
     private static readonly TimeSpan Vietnam = TimeSpan.FromHours(7);
 
+    /// <summary>Without the one letter that a database cannot keep.</summary>
     public static string? Text(this JsonNode? node, string key) => node is JsonObject o && o[key] is JsonValue value
-        ? value.GetValueKind() == JsonValueKind.String ? value.GetValue<string>().Trim() is { Length: > 0 } text ? text : null : value.ToJsonString()
+        ? value.GetValueKind() == JsonValueKind.String ? value.GetValue<string>().Replace("\0", "").Trim() is { Length: > 0 } text ? text : null : value.ToJsonString()
         : null;
 
     public static decimal? Number(this JsonNode? node, string key) =>

@@ -353,6 +353,9 @@ public sealed class Order
     /// <summary>Free text may name the customer (rule 10.2).</summary>
     public void ForgetReasons() => (CancelReason, DiscountReason, LineNotes) = (null, null, null);
 
+    /// <summary>The customer bought it at a marketplace and paid there (rule 5.27).</summary>
+    public bool IsOfMarketplace => Source is OrderSource.Shopee or OrderSource.TikTokShop;
+
     /// <summary>The guests of a table pay with it, before it is saved (rule 5.22).</summary>
     public void Settles(Guid tabId) => TabId = tabId;
 

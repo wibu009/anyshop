@@ -24,6 +24,7 @@ internal sealed class QuoteReturnQueryHandler(IReadDb db, ReturnDesk desk, IPaym
         }
 
         var refund = await desk.GetRefundAsync(order, goodsReturn.Value, ct);
-        return new ReturnQuoteResponse(order.Currency, refund, Math.Min(order.Due, goodsReturn.Value.Amount - refund), (await payments.SplitRefundAsync(order.Id, refund, ct)).GiftCards);
+        return new ReturnQuoteResponse(order.Currency, refund, Math.Min(order.Due, goodsReturn.Value.Amount - refund), (await payments.SplitRefundAsync(order.Id, refund, ct)).GiftCards,
+            order.IsOfMarketplace && await payments.CanCollectorRefundAsync(order.Id, refund, ct));
     }
 }

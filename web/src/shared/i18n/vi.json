@@ -2740,5 +2740,12 @@
   "A shop at a marketplace sells the same pieces as this one. What you sell here is gone there within a minute, and orders from there appear under \"Online orders\" by themselves. You pack them and print the label at the marketplace. Prices and descriptions stay as they are there.": "Gian hàng trên sàn bán cùng số hàng với shop này. Bán ở đây thì trong một phút sàn cũng trừ, và đơn trên sàn tự hiện ở \"Đơn online\". Bạn đóng gói và in nhãn trên sàn. Giá và mô tả trên sàn giữ nguyên.",
   "The server has no key for secrets yet, so it cannot keep the key of a marketplace. docs/OPERATIONS.md says how to set it.": "Máy chủ chưa có khoá bảo mật nên chưa giữ được khoá của sàn. docs/OPERATIONS.md chỉ cách đặt.",
   "Only the owner can connect a marketplace.": "Chỉ chủ shop mới nối được sàn.",
-  "the marketplace takes the money": "sàn thu tiền"
+  "the marketplace takes the money": "sàn thu tiền",
+  "Goods are taken back. The marketplace pays the customer back.": "Đã nhận lại hàng. Sàn trả lại tiền cho khách.",
+  "The marketplace pays {refund} back to the customer and takes it off from what it owes the shop.": "Sàn trả {refund} cho khách và trừ vào số tiền sàn còn nợ cửa hàng.",
+  "Paid back to the customer": "Đã trả lại khách",
+  "Leave order {number} out": "Bỏ qua đơn {number}",
+  "I have read the notice about {number}": "Tôi đã đọc thông báo về đơn {number}",
+  "Leave this order out? It never becomes an order of this shop, so handle its goods and its money yourself.": "Bỏ qua đơn này? Nó sẽ không thành đơn của cửa hàng, nên bạn phải tự lo hàng và tiền của nó.",
+  "Leave it out": "Bỏ qua"
 }
