@@ -2,6 +2,8 @@ import { isDivided, signOf, type Unit } from '../../shared/lib/units'
 import { useState } from 'react'
 import { Icon } from './icon'
 import { ProductPicture } from './picture'
+import { Stars } from './stars'
+import { WishButton } from './wish-button'
 import { addToCart } from '../cart'
 import { rememberProduct } from '../known-products'
 import { Link } from '../router'
@@ -80,9 +82,11 @@ export function ProductCard({ product }: { product: ProductSummary }) {
         <span className="card-text">
           {theme.showType === true && <span className="kind">{product.kind}</span>}
           <span className="name">{product.name}</span>
+          {product.rating && <Stars average={product.rating.average} count={product.rating.count} />}
           <PriceRange price={product.price} priceTo={product.priceTo} regularPrice={product.regularPrice} unit={product.unit} />
         </span>
       </Link>
+      <WishButton productId={product.id} name={product.name} />
       {theme.quickAdd === true && <QuickAdd product={product} />}
     </article>
   )

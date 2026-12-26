@@ -1,3 +1,4 @@
+using AnyShop.Modules.Orders.Application.Accounts;
 using System.Globalization;
 using System.Text.Json.Serialization;
 using AnyShop.Api.Extensions;
@@ -79,7 +80,8 @@ builder.Services
     .AddCatalogModule()
     .AddInventoryModule(new InventorySettings(identity.AiAgentAccounts ? ["Main shop", AiAgentAccounts.LocationName] : ["Main shop"]))
     .AddPaymentsModule(vnpay, webUrl)
-    .AddOrdersModule(webUrl, carriers)
+    .AddOrdersModule(webUrl, carriers, allowHttpCookies: builder.Environment.IsDevelopment(),
+        new SampleCustomer(AiAgentAccounts.CustomerEmail, identity.AiAgentAccounts ? AiAgentAccounts.CustomerCode : null))
     .AddAccountingModule(invoices)
     // After inventory, because the sample staff account needs a location.
     .AddIdentityModule(identity, builder.Configuration.GetSection("Mail").Get<MailSettings>() ?? new MailSettings(), webUrl,

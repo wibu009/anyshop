@@ -87,6 +87,11 @@ internal sealed class HeadEndpoints : IEndpoint
                 data["description"] = head.Description;
             }
 
+            if (product.Rating is { } rating)
+            {
+                data["aggregateRating"] = new JsonObject { ["@type"] = "AggregateRating", ["ratingValue"] = DecimalText.Format(rating.Average), ["reviewCount"] = rating.Count };
+            }
+
             if (picture is not null)
             {
                 data["image"] = picture;

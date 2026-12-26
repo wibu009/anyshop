@@ -4,6 +4,7 @@ import { renderSVG } from 'uqr'
 import { NotFound } from './not-found'
 import { knownOrders, rememberOrder, startPayment } from '../orders'
 import { Follow } from '../components/follow'
+import { WriteReviews } from '../components/reviews'
 import { Link } from '../router'
 import type { Stage, TrackedOrder } from '../types'
 import { useTitle } from '../use-title'
@@ -165,6 +166,7 @@ export function OrderPage({ token }: { token: string }) {
               </li>
             ))}
           </ul>
+          <WriteReviews order={order} token={token} onSaved={() => setTurn((n) => n + 1)} />
           {order.returnableUntil && <p className="muted">{t('You can bring the goods back until {returnableUntil}.', { returnableUntil: formatTime(order.returnableUntil) })}</p>}
         </div>
         <aside className="panel">
@@ -211,6 +213,21 @@ export function OrderPage({ token }: { token: string }) {
           <p className="muted">
             {t('For {contactName}, {contactPhone}. Keep the address of this page: it always shows how far your order is.', { contactName: order.contactName, contactPhone: order.contactPhone })}
           </p>
+          {order.isClaimable && (
+            <button
+              type="button"
+              className="plain"
+              disabled={cancelling.busy}
+              onClick={() =>
+                void cancelling.run(async () => {
+                  await api.post<void>('/web-shop/account/claim', { token })
+                  setTurn((n) => n + 1)
+                })
+              }
+            >
+              {t('Put it into my account')}
+            </button>
+          )}
           {order.canCancel && (
             <button
               type="button"

@@ -18,6 +18,13 @@ public static class SimulatorApp
         builder.Services.AddSingleton(simulator ?? new Simulator());
         builder.Services.AddSingleton(invoices ?? new SimulatedInvoices());
         builder.Services.AddHttpClient();
+        var mailPort = builder.Configuration.GetValue<int?>("MailPort");
+        if (mailPort is not null)
+        {
+            builder.Services.AddSingleton(services => ActivatorUtilities.CreateInstance<SimulatedMailbox>(services, mailPort.Value));
+            builder.Services.AddHostedService(services => services.GetRequiredService<SimulatedMailbox>());
+        }
+
         var app = builder.Build();
         app.Use(async (context, next) =>
         {
@@ -59,6 +66,13 @@ public static class SimulatorApp
         MapGhtk(app);
         InvoiceApi.Map(app);
         MapPage(app);
+        if (mailPort is not null)
+        {
+            // The newest first.
+            app.MapGet("/mails", (SimulatedMailbox mailbox) => mailbox.Mails.Reverse());
+            app.MapGet("/mailbox", (SimulatedMailbox mailbox) => Page($"<h1>Practice mailbox</h1><p>Nothing here ever reached anybody.</p>{string.Concat(mailbox.Mails.Reverse().Select(m => $"<h2>{WebUtility.HtmlEncode(m.Subject)}</h2><p>To {WebUtility.HtmlEncode(m.Recipient)}</p><pre style=\"white-space:pre-wrap\">{WebUtility.HtmlEncode(m.Body)}</pre>"))}"));
+        }
+
         return app;
     }
 

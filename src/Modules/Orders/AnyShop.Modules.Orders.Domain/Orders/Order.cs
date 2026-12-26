@@ -99,6 +99,12 @@ public sealed class Order
     /// <summary>The same for a link that somebody got with the order number and the phone number. It can look, but not cancel.</summary>
     public string? FoundTrackingHash { get; private set; }
 
+    /// <summary>The account of the customer in the web shop, if they were signed in or took the order there later (rule 10.12).</summary>
+    public Guid? AccountId { get; private set; }
+
+    /// <summary>The hash of a third secret, which opens the page from the account. It can do as much as the first one.</summary>
+    public string? AccountTrackingHash { get; private set; }
+
     /// <summary>A carrier has the goods. They left the stock, but the customer does not have them yet.</summary>
     public bool IsOnTheWay { get; private set; }
 
@@ -330,6 +336,10 @@ public sealed class Order
 
     /// <summary>Adds a second link, for someone who knows the number and the phone number. The first link stays valid.</summary>
     public void AllowFinding(string hash) => FoundTrackingHash = hash;
+
+    public void BelongTo(Guid? accountId) => AccountId = accountId;
+
+    public void OpenFromAccount(string hash) => AccountTrackingHash = hash;
 
     /// <summary>Free text may name the customer (rule 10.2).</summary>
     public void ForgetReasons() => (CancelReason, DiscountReason, LineNotes) = (null, null, null);

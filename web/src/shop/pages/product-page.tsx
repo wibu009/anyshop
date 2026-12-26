@@ -18,6 +18,9 @@ import { describeExtras, missingExtras, priceWith } from '../../shared/lib/extra
 import { formatDate, formatNumber } from '../../shared/lib/format'
 import { ExtrasFields } from '../../shared/ui/extras-fields'
 import { t } from '../../shared/i18n/t'
+import { Reviews } from '../components/reviews'
+import { Stars } from '../components/stars'
+import { WishButton } from '../components/wish-button'
 
 const few = 3
 
@@ -201,7 +204,15 @@ export function ProductPage({ slug }: { slug: string }) {
             <Link href={`/products?kind=${product.kindKey}`}>{product.kind}</Link>
           </p>
           <h1>{product.name}</h1>
+          {product.rating && (
+            <p>
+              <a href="#reviews" onClick={(e) => (e.preventDefault(), document.getElementById('reviews')?.scrollIntoView({ behavior: 'smooth' }))}>
+                <Stars average={product.rating.average} count={product.rating.count} />
+              </a>
+            </p>
+          )}
           <BuyForm key={product.slug} product={product} />
+          <WishButton productId={product.id} name={product.name} hasText />
           {product.description && (
             <div className="prose">
               <RichText text={product.description} />
@@ -220,6 +231,7 @@ export function ProductPage({ slug }: { slug: string }) {
         </div>
       </div>
       <div className="inner">
+        {product.rating && <Reviews key={product.id} productId={product.id} />}
         <GoesWith variantIds={product.variants.map((v) => v.id)} kind={product.kindKey} hide={[product.slug]} />
       </div>
     </>

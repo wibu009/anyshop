@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AnyShop.Modules.Catalog.Application.Shop;
 
-internal sealed class ShownGoods(IReadDb db, SalePrices sales, IAvailability availability) : IShownGoods
+internal sealed class ShownGoods(IReadDb db, SalePrices sales, IAvailability availability, ShownRatings ratings) : IShownGoods
 {
     private IQueryable<Product> Shown => db.Query<Product>().Where(p => p.IsOnline && p.Slug != null && p.Variants.Any(v => !v.IsArchived));
 
@@ -28,7 +28,7 @@ internal sealed class ShownGoods(IReadDb db, SalePrices sales, IAvailability ava
         var prices = product.Variants.ConvertAll(v => sale.InWebShop(v.Price, product.Key, product.Id));
         var left = await availability.GetAsync(product.Variants.ConvertAll(v => v.Id), ct);
         return new ShownProduct(slug, product.Name, product.Description, product.ImageIds.Count > 0 ? product.ImageIds[0] : null, prices.Min(), prices.Max(), left.Values.Any(q => q > 0),
-            !left.Values.Any(q => q > 0) && (await availability.GetPreordersAsync(product.Variants.ConvertAll(v => v.Id), ct)).Count > 0);
+            !left.Values.Any(q => q > 0) && (await availability.GetPreordersAsync(product.Variants.ConvertAll(v => v.Id), ct)).Count > 0, (await ratings.GetAsync([product.Id], ct)).GetValueOrDefault(product.Id));
     }
 
     public Task<string?> FindCategoryAsync(string slug, CancellationToken ct) => ShownCategories.Where(c => c.Slug == slug).Select(c => (string?)c.Name).SingleOrDefaultAsync(ct);

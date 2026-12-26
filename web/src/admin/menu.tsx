@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Sign } from './sign'
 import { can } from '../features/account/user-context'
 import type { User } from '../features/account/types'
-import { hasRepairs, takesGiftCards, usesMakingList, usesTableCodes } from '../shared/lib/format'
+import { hasRepairs, takesGiftCards, usesMakingList, usesReviews, usesTableCodes } from '../shared/lib/format'
 import { t } from '../shared/i18n/t'
 
 type Entry = [key: string, label: string, isShown: (user: User) => boolean]
@@ -42,6 +42,7 @@ const sections: Section[] = [
     entries: [
       ['new-order', t('Write down an order'), (u) => can(u, 'ManageOnlineOrders')],
       ['online-orders', t('Online orders'), (u) => can(u, 'ManageOnlineOrders', 'ConfirmPayments', 'ApproveRefunds')],
+      ['reviews', t('Reviews'), (u) => usesReviews() && can(u, 'ManageProducts')],
       ['deliveries', t('My deliveries'), (u) => can(u, 'Deliver')],
       ['delivery-cash', t('Money from carriers'), (u) => can(u, 'ConfirmPayments')],
       ['carriers', t('Carriers'), isOwnerInPerson],

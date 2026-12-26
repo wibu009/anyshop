@@ -18,6 +18,8 @@ export interface Shop {
   takesRepairs?: boolean
   /** Also after the shop stopped taking them, as long as it still has something of a customer. */
   hasRepairs?: boolean
+  usesAccounts?: boolean
+  usesReviews?: boolean
 }
 
 let shop: Shop = { name: '', currency: '', currencyDecimals: 2, numberFormat: '1,234.56', currencyDisplay: 'Code' }
@@ -36,6 +38,9 @@ export const sellsGiftCards = () => shop.sellsGiftCards === true
 export const takesGiftCards = () => shop.takesGiftCards === true
 export const takesRepairs = () => shop.takesRepairs === true
 export const hasRepairs = () => shop.hasRepairs === true
+/** Customers can sign in to the web shop. */
+export const hasAccounts = () => shop.usesAccounts === true
+export const usesReviews = () => shop.usesReviews === true
 export const shopName = () => shop.name || 'AnyShop'
 /** Undefined for the time zone of this device. */
 export const shopTimeZone = () => shop.timeZone

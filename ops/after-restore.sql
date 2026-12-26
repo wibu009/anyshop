@@ -19,6 +19,10 @@ BEGIN
   IF to_regclass('invoices') IS NOT NULL THEN
     UPDATE invoices SET tried_at = now() WHERE status = 'Waiting';
   END IF;
+  -- A customer may have signed out since.
+  IF to_regclass('shop_account_sessions') IS NOT NULL THEN
+    DELETE FROM shop_account_sessions;
+  END IF;
   -- The numbers of transactions belong to the old database server. The copy of the audit log looks again.
   IF to_regclass('audit_copy') IS NOT NULL THEN
     UPDATE audit_copy SET next_entry_id = NULL, next_after = NULL;

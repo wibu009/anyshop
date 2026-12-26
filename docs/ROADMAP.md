@@ -374,8 +374,10 @@ A customer writes a message or calls, and somebody of the shop makes the order.
 
 ## Milestone 40: Accounts of customers
 
-- [ ] Sign-in for customers, with their orders, addresses, wish list and points
-- [ ] Reviews by people who bought the product, approved by the shop
+- [x] Sign-in for customers, with their orders, addresses, wish list and points
+- [x] Reviews by people who bought the product, approved by the shop
+
+**Acceptance check:** a visitor puts a mug on the wish list, signs in with the code from an email and orders the mug. On another device, the same address brings back the order, the address and the wish list. At the counter, the customer shows a code, and from then on the account has the points and prices of that person. When the mug has arrived, the customer writes a review, somebody of the shop reads it, and only then does the web shop show it with its stars.
 
 ## Milestone 41: Marketplaces
 

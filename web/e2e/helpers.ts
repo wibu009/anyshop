@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { expect, type Browser, type Page } from '@playwright/test'
-import { owner } from '../playwright.config'
+import { carriers, owner } from '../playwright.config'
 
 // The AI account does everything it is allowed to do. Its public credentials have one source: the server code.
 const accounts = readFileSync(
@@ -157,4 +157,16 @@ export async function openWebShop(browser: Browser) {
   }
   await page.context().close()
   return shopName
+}
+
+/** Waits for a message to this address with these words in it. The simulator takes them all, and nothing leaves the computer. */
+export async function mailTo(page: Page, address: string, words: string) {
+  let found: string | undefined
+  await expect(async () => {
+    const mails = (await (await page.request.get(`${carriers}/mails`)).json()) as { recipient: string; subject: string; body: string }[]
+    const mail = mails.find((m) => m.recipient === address && `${m.subject}\n${m.body}`.includes(words))
+    expect(mail).toBeDefined()
+    found = `${mail!.subject}\n${mail!.body}`
+  }).toPass({ timeout: 20_000 })
+  return found!
 }

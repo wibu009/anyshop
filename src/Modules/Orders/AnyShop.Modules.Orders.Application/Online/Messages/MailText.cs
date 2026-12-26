@@ -23,13 +23,16 @@ internal static class MailText
         [OrderNews.Refunded] = ("Money back for order {number}", "We paid money back for order {number}. Until now you got back {refunded}."),
     };
 
+    internal const string CodeSubject = "{code} is your code for {shop}";
+    internal const string CodeLine = "Your code for {shop}: {code}";
+    internal const string CodeNote = "It works for ten minutes. If you did not ask for it, somebody mistyped their address, and you can ignore this message. Never tell the code to anybody.";
     internal const string Total = "Total: {total}";
     internal const string Carrier = "Carrier: {carrier}, {code}";
     internal const string OwnLink = "Follow your order here. Whoever has this link can see the order, and cancel it until it is paid or sent: {link}";
     internal const string FindLink = "Follow your order with its number and your phone number: {link}";
     internal const string Reason = "You get this message because somebody ordered at {shop} with this address.";
 
-    internal static IEnumerable<string> All => [.. English.Values.SelectMany(t => new[] { t.Subject, t.Body }), Total, Carrier, OwnLink, FindLink, Reason];
+    internal static IEnumerable<string> All => [.. English.Values.SelectMany(t => new[] { t.Subject, t.Body }), Total, Carrier, OwnLink, FindLink, Reason, CodeSubject, CodeLine, CodeNote];
 
     internal static readonly IReadOnlyDictionary<string, string> Vietnamese = Load();
 

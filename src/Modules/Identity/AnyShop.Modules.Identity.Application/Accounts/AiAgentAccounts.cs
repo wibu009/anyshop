@@ -16,6 +16,10 @@ public static class AiAgentAccounts
     public const string StaffEmail = "ai.staff@anyshop.local";
     public const string StaffPassword = "local-ai-staff-only";
 
+    /// <summary>A customer of the web shop. No message goes there, and this code always works.</summary>
+    public const string CustomerEmail = "ai.customer@anyshop.local";
+    public const string CustomerCode = "246810";
+
     /// <summary>The role of the staff account.</summary>
     public const string StaffRole = "Cashier";
 

@@ -5,6 +5,8 @@ import { CartPage } from './pages/cart-page'
 import { CheckoutPage } from './pages/checkout-page'
 import { ContentPage } from './pages/content-page'
 import { NotFound } from './pages/not-found'
+import { AccountPage } from './pages/account-page'
+import { WishesPage } from './pages/wishes-page'
 import { OrderPage } from './pages/order-page'
 import { RepairPage } from './pages/repair-page'
 import { PaidPage } from './pages/paid-page'
@@ -20,6 +22,7 @@ import { loadFonts, themeAttributes, themeStyle } from './theme'
 import type { Category, Front, Kind } from './types'
 import { api, ApiError } from '../shared/api/client'
 import { setShopFormat } from '../shared/lib/format'
+import { loadAccount } from './account'
 import { ErrorBoundary } from '../shared/ui/error-boundary'
 import { t } from '../shared/i18n/t'
 import { language } from '../shared/i18n/language'
@@ -37,7 +40,8 @@ function NoOrders() {
 
 function Page() {
   // With an event, prices begin and end. What is on the screen loads again then.
-  const during = String(useShop().front.eventEndsAt)
+  const { front } = useShop()
+  const during = String(front.eventEndsAt)
   const { pathname, hash } = useLocation()
   const [name = '', item, ...rest] = pathname.split('/').filter(Boolean).map((part) => {
     try {
@@ -62,6 +66,10 @@ function Page() {
       return isSharedDraft ? <NoOrders /> : <CheckoutPage />
     case 'track':
       return <TrackPage />
+    case 'account':
+      return isSharedDraft || !front.hasAccounts ? <NotFound /> : <AccountPage />
+    case 'wishes':
+      return isSharedDraft || !front.hasAccounts ? <NotFound /> : <WishesPage />
     case 'repair':
       return <RepairPage key={hash} token={hash.slice(1)} />
     case 'order':
@@ -72,7 +80,7 @@ function Page() {
 }
 
 /** The staff also take orders while the web shop is closed, and their customers follow them. A café can have codes on its tables without a web shop. */
-const isAboutOrder = (pathname: string) => /^\/(order|track|paid|table|repair)(\/|$)/.test(pathname)
+const isAboutOrder = (pathname: string) => /^\/(order|track|paid|table|repair|account)(\/|$)/.test(pathname)
 
 /** Six hours. Longer timers are not exact, and a shop that was published in the meantime also shows up. */
 const longest = 6 * 3_600_000
@@ -133,6 +141,12 @@ export function App() {
     if (!isPreview && !isSharedDraft) paintPage(String(theme.page))
   }, [theme])
 
+  const hasAccounts = state?.front.hasAccounts && !isPreview && !isSharedDraft
+  useEffect(() => {
+    // Without an answer, everybody can still order.
+    if (hasAccounts) loadAccount().catch(() => undefined)
+  }, [hasAccounts])
+
   const isOutside = state?.front.isOnlyForOrders && !isAboutOrder(pathname)
   if (error || isOutside) {
     const isClosed = isOutside || (error instanceof ApiError && error.status === 404)
@@ -163,7 +177,7 @@ export function App() {
           </Shell>
         )}
         {/* Not where people compare, fill in and pay. */}
-        {!['/products', '/product', '/cart', '/checkout', '/order', '/repair', '/paid', '/track', '/table'].some((path) => pathname === path || pathname.startsWith(`${path}/`)) && <Falling what={String(theme.falling)} />}
+        {!['/products', '/product', '/cart', '/checkout', '/order', '/repair', '/account', '/paid', '/track', '/table'].some((path) => pathname === path || pathname.startsWith(`${path}/`)) && <Falling what={String(theme.falling)} />}
       </ShopContext>
     </div>
   )

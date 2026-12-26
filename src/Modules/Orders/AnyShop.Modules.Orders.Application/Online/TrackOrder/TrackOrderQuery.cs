@@ -23,7 +23,12 @@ public sealed record TrackedOrderResponse(
     decimal AmountPaid, decimal AmountRefunded, decimal AmountDue, DateTimeOffset CreatedAt, DateTimeOffset? PayBefore, DateTimeOffset? ReturnableUntil,
     string? CancelReason, bool CanCancel, string ContactName, string ContactPhone, TransferInstructions? Transfer, TrackedShipment? Shipment,
     IReadOnlyList<TrackedLine> Lines, OnlinePaymentState? Online, ExpectedDays? Arrives, bool IsLate, IReadOnlyList<JourneyStep> Journey, PickupPlace? PickupAt,
-    decimal Deposit, decimal DueNow, DateOnly? WaitsFor);
+    decimal Deposit, decimal DueNow, DateOnly? WaitsFor, IReadOnlyList<ToReview> ToReview, bool IsClaimable);
+
+/// <summary>A product of the order that the customer can write about, and what they wrote.</summary>
+/// <param name="Rating">Empty if there is no review yet.</param>
+/// <param name="Status">Waiting, Approved or Rejected.</param>
+public sealed record ToReview(Guid ProductId, string Name, int? Rating, string? Text, string? WrittenBy, string? Status);
 
 /// <summary>Only while the customer can still pay online.</summary>
 /// <param name="Gateway">Null if the shop turned it off in the meantime.</param>

@@ -7,12 +7,47 @@ import { can, useUser } from '../../account/user-context'
 import { api } from '../../../shared/api/client'
 import { useAction } from '../../../shared/hooks/use-action'
 import { useLoad } from '../../../shared/hooks/use-load'
-import { formatMoney, formatNumber, formatTime, shopCurrency } from '../../../shared/lib/format'
+import { formatMoney, formatNumber, formatTime, hasAccounts, shopCurrency } from '../../../shared/lib/format'
 import { ActorName } from '../../../shared/ui/actor-name'
 import { ErrorBox } from '../../../shared/ui/error-box'
 import { Field, fieldError } from '../../../shared/ui/field'
 import { t } from '../../../shared/i18n/t'
 import { say } from '../../../shared/i18n/say'
+
+/** The customer shows a code from the web shop, so both are the same person for sure. */
+function WebAccount({ id, email, onDone }: { id: string; email: string | null; onDone: () => Promise<void> }) {
+  const user = useUser()
+  const [code, setCode] = useState('')
+  const { busy, error, run } = useAction()
+  return (
+    <div className="card">
+      <h2>{t('Account in the web shop')}</h2>
+      {email ? (
+        <>
+          <p>{t('Connected with {email}. The customer sees points, purchases and group prices there.', { email })}</p>
+          {can(user, 'ManageCustomers') && (
+            <button type="button" className="secondary" disabled={busy} onClick={() => confirm(t('Disconnect the account from this customer?')) && void run(async () => (await api.post<void>(`/customers/${id}/account/remove`, {}), onDone()))}>
+              {t('Disconnect')}
+            </button>
+          )}
+        </>
+      ) : (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            void run(async () => (await api.post<void>(`/customers/${id}/account`, { code }), onDone()))
+          }}
+        >
+          <Field label={t('The code that the customer shows you')} error={fieldError(error, 'code')}>
+            <input value={code} onChange={(e) => setCode(e.target.value)} required maxLength={12} autoComplete="off" />
+          </Field>
+          <button disabled={busy}>{t('Connect')}</button>
+        </form>
+      )}
+      <ErrorBox error={error} />
+    </div>
+  )
+}
 
 function Forget({ id, onDone }: { id: string; onDone: () => Promise<void> }) {
   const { busy, error, run, dialog } = useSensitiveAction()
@@ -165,6 +200,7 @@ export function CustomerPage({ id }: { id: string }) {
         </>
       )}
       {(data.pointMoves.length > 0 || data.usesPoints) && <Points id={id} data={data} onDone={reload} />}
+      {!data.isRemoved && (data.accountEmail || hasAccounts()) && <WebAccount id={id} email={data.accountEmail} onDone={reload} />}
       {!data.isRemoved && !data.isMasked && (
         <div className="card">
           <h2>{t('Change this customer')}</h2>

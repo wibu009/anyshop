@@ -117,6 +117,11 @@ export function Shell({ children }: { children: ReactNode }) {
             {!front.isOnlyForOrders && <SearchForm />}
             {theme.textTools === true && <TextTools />}
             <BrightnessButton />
+            {front.hasAccounts && (
+              <Link className="cart-link" href="/account" aria-label={t('My account')}>
+                <Icon name="person" />
+              </Link>
+            )}
             {!front.isOnlyForOrders && <CartLink />}
           </div>
         </div>

@@ -1,6 +1,7 @@
 using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain;
+using AnyShop.Modules.Catalog.Contracts;
 
 namespace AnyShop.Modules.Catalog.Application.Shop.GetShopProducts;
 
@@ -13,7 +14,7 @@ namespace AnyShop.Modules.Catalog.Application.Shop.GetShopProducts;
 /// <param name="VariantIds">Only the products with these variants, in this order if they are not sorted otherwise.</param>
 [Public]
 public sealed record GetShopProductsQuery(string? Search, string? Kind, IReadOnlyList<string> Filters, ShopSort Sort, bool InStockOnly, bool OnSaleOnly, int Page, int Size,
-    List<Guid>? VariantIds = null, string? Category = null)
+    List<Guid>? VariantIds = null, string? Category = null, List<Guid>? ProductIds = null)
     : IQuery<ShopProductsResponse>;
 
 public enum ShopSort
@@ -31,4 +32,4 @@ public sealed record ShopProductsResponse(int Total, IReadOnlyList<ShopProductSu
 /// <param name="IsPreorder">Nothing is left, but customers can order it before the goods are there.</param>
 /// <param name="VariantId">Only if there is nothing to choose, so the product can go into the cart at once.</param>
 public sealed record ShopProductSummary(
-    string Slug, string Name, string Kind, decimal Price, decimal PriceTo, decimal? RegularPrice, bool IsInStock, Guid? VariantId, IReadOnlyList<Guid> ImageIds, UnitOfMeasure Unit, bool IsPreorder);
+    Guid Id, string Slug, string Name, string Kind, decimal Price, decimal PriceTo, decimal? RegularPrice, bool IsInStock, Guid? VariantId, IReadOnlyList<Guid> ImageIds, UnitOfMeasure Unit, bool IsPreorder, ProductRating? Rating);

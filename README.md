@@ -92,6 +92,20 @@ dotnet run --project tests/AnyShop.CarrierSimulator --urls http://localhost:5095
 
 Then choose "Practice" on the page **Carriers**. The token is `practice-token`. On http://localhost:5095 you play the driver: pick a parcel up, bring it, fail, or lose it.
 
+### Send emails
+
+The same simulator is a mail server that sends nothing on. With it you can try the messages to customers and their accounts in the web shop. Start it with one more argument, and the shop with these settings:
+
+```bash
+dotnet run --project tests/AnyShop.CarrierSimulator --urls http://localhost:5095 --MailPort 5097
+```
+
+```bash
+Mail__Host=localhost Mail__Port=5097 Mail__UseTls=false Mail__From=shop@example.test dotnet run --project src/API/AnyShop.Api
+```
+
+http://localhost:5095/mailbox shows every message.
+
 ### Write electronic invoices
 
 The same simulator plays the invoices of Viettel. On the page **Invoices**, choose "Practice" and sign in as `0100109106-215` with `practice-password`. A company with the tax code `9999999999` is refused.
@@ -114,7 +128,7 @@ Warnings must reach you outside the shop, so the server needs a mail account. Se
 
 Without these settings, messages only show up on the page "Security", and customers get none.
 
-Customers who leave an email address with their order get messages about it from the same account. On the page "Shop settings", under "Messages to customers", the owner chooses the language and which messages go out. The page of an order shows what was sent.
+Customers who leave an email address with their order get messages about it from the same account. On the page "Shop settings", under "Messages to customers", the owner chooses the language and which messages go out. The page of an order shows what was sent. The same mail server sends the codes with which customers sign in to the web shop, if the owner turns that on under "Customers can sign in".
 
 Backups, restoring them, and what to do after losing every device: [docs/OPERATIONS.md](docs/OPERATIONS.md).
 

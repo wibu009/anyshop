@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { owner } from '../playwright.config'
-import { addDevice, addFixedDevice, open, openAsOwner, openShift, sandbox, signIn, staffAgent } from './helpers'
+import { addDevice, addFixedDevice, open, openAsOwner, openShift, sandbox, signIn, staffAgent, mailTo } from './helpers'
 
 // The milestone 4 acceptance check in docs/ROADMAP.md, as far as people see it. The attacks themselves are in the
 // server tests, in the folder Identity.
@@ -121,7 +121,8 @@ test('a new passkey for the owner waits, and stopping it signs everyone out', as
   await expect(page.getByText('This change waits until')).toBeVisible()
 
   await open(page, 'Security')
-  await expect(page.getByText('The server has no mail settings')).toBeVisible()
+  // The message about it has the link that stops it, for an owner who cannot sign in any more.
+  expect(await mailTo(page, owner.email, 'Unknown phone')).toContain('/#/cancel-change/')
   await expect(page.getByRole('button', { name: 'Change limit' })).toBeDisabled()
   await expect(page.getByText('Add the passkey "Unknown phone"').first()).toBeVisible()
   page.on('dialog', (question) => void question.accept())

@@ -1,3 +1,4 @@
+using AnyShop.Modules.Orders.Domain.Reviews;
 using AnyShop.Common.Application.Messaging;
 using AnyShop.Common.Domain.Results;
 using AnyShop.Modules.Accounting.Contracts;
@@ -15,7 +16,7 @@ internal sealed class RemoveContactCommandHandler(ContactRemover remover) : ICom
 }
 
 /// <summary>Removes what an order says about its customer.</summary>
-internal sealed class ContactRemover(OnlineDesk desk, IOnlineOrderRepository online, ITransferRefunds refunds, ITabRepository tabs, IInvoices invoices, IAuditLog audit, TimeProvider clock)
+internal sealed class ContactRemover(OnlineDesk desk, IOnlineOrderRepository online, ITransferRefunds refunds, ITabRepository tabs, IReviewRepository reviews, IInvoices invoices, IAuditLog audit, TimeProvider clock)
 {
     private static readonly Error StillOpen = Error.Conflict("order_open", "This order is still open, so the shop needs the details. Finish or cancel it first.");
 
@@ -71,7 +72,13 @@ internal sealed class ContactRemover(OnlineDesk desk, IOnlineOrderRepository onl
             step.Forget();
         }
 
+        foreach (var review in await reviews.GetOfOrderAsync(orderId, ct))
+        {
+            review.Forget();
+        }
+
         order.Value.ForgetReasons();
+        order.Value.BelongTo(null);
         tab?.Forget();
 
         await refunds.ForgetCustomerAsync(orderId, ct);

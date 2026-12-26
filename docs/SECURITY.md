@@ -55,7 +55,16 @@ The most valuable target is where the money goes.
 
 ## Stolen customer account
 
-There are no customer accounts yet. An order is opened by a link with a random secret, of which the server keeps only a hash. If the customer left an email address, the secret also waits encrypted until the first message has left, and it is in that message. A customer who mistypes the address sends the link to somebody else, who can then see the order with a masked phone number, and cancel it until it is paid or sent. The secret is in the part of the address that browsers do not send, so it is not in any server log. The link of a repair (rule 7.12) works in the same way. Its page shows neither a name nor a phone number, and whoever has it can say yes or no to the price.
+A customer can have an account in the web shop (rule 10.12). It is apart from the staff: another table, another cookie, and no permission at all. There is no password that somebody could steal or use twice. A code of six digits goes to the email address, and whoever reads those messages is the owner of the account.
+
+- The server keeps hashes of the code and of the secret in the cookie. A new sign-in always makes a new secret, and signing out ends it on the server. Scripts cannot read the cookie, and other sites cannot send it.
+- A code works once and for ten minutes. After five wrong ones from a network, or 30 from everywhere, the address waits ten minutes. An address gets at most five codes in an hour, and a network asks for at most 20.
+- The answer is the same whether an address has an account or not.
+- A thief who reads the mailbox sees orders, addresses and points, and can cancel an order until it is paid or sent. They cannot pay with anything, because the shop keeps no card. Points only work at the counter.
+- An account becomes one with a customer of the counter only with a code that the customer shows there. A phone number is not enough, because it is on every parcel.
+- On a shared computer, signing out also forgets the orders and the address in the browser.
+
+Without an account, an order is opened by a link with a random secret, of which the server keeps only a hash. If the customer left an email address, the secret also waits encrypted until the first message has left, and it is in that message. A customer who mistypes the address sends the link to somebody else, who can then see the order with a masked phone number, and cancel it until it is paid or sent. The secret is in the part of the address that browsers do not send, so it is not in any server log. The link of a repair (rule 7.12) works in the same way. Its page shows neither a name nor a phone number, and whoever has it can say yes or no to the price.
 
 - Card numbers are never stored or handled by AnyShop.
 - Changing an email address or spending points requires confirmation.

@@ -12,6 +12,8 @@ export interface KnownOrder {
 }
 
 const ordersKey = 'anyshop.orders'
+/** What somebody typed at the checkout, until the tab closes. */
+export const contactKey = 'anyshop.contact'
 const pendingPrefix = 'anyshop.pending-order.'
 
 export const knownOrders = () => readStored<KnownOrder[]>(local, ordersKey) ?? []
@@ -20,6 +22,9 @@ export function rememberOrder(token: string, order: TrackedOrder) {
   const others = knownOrders().filter((o) => o.number !== order.number)
   store(local, ordersKey, [{ token, number: order.number, placedAt: order.createdAt }, ...others].slice(0, 20))
 }
+
+/** Whoever signs out may have used the computer of somebody else. */
+export const forgetOrders = (numbers: string[]) => store(local, ordersKey, knownOrders().filter((o) => !numbers.includes(o.number)))
 
 /** Where the customer continues at the payment gateway. */
 export const startPayment = (token: string) => api.post<string>('/web-shop/orders/pay', { token })
