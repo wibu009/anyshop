@@ -79,7 +79,7 @@ test('resellers, large orders and another location have their own prices', async
 
   // The label for this shelf says what the counter asks for.
   await page.goto(`/admin/#/labels/${product.variants[0]!.id}~1`)
-  const label = page.getByRole('region', { name: 'AnyShop' })
+  const label = page.locator('.labels')
   const choice = page.getByLabel('Prices of')
   if (await choice.waitFor({ timeout: 5_000 }).then(() => true, () => false)) await choice.selectOption({ label: sandbox })
   await expect(label).toContainText('120,000')
