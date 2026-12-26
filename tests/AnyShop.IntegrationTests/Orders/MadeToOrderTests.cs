@@ -86,7 +86,7 @@ public sealed class MadeToOrderTests : IAsyncLifetime
         await _shop.AddTypeAsync("drink", Type("None"));
         await _shop.SellOkAsync(_coffee, total: 30_000);
         var draft = await _shop.Owner.CreateDraftAsync(new Change("productTypes", "drink", Type("Quantity")));
-        Assert.Contains("sold without stock", Assert.Single(draft.Problems).Message);
+        Assert.Contains("were sold already", Assert.Single(draft.Problems).Message);
     }
 
     /// <summary>Otherwise a coffee could be sold without stock while its type begins to count.</summary>
