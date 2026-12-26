@@ -228,19 +228,19 @@ function useSession(page: string) {
   const [error, setError] = useState<unknown>()
   const [isConnected, setIsConnected] = useState(true)
   // A late answer from before the connection was lost must not say that it is there.
-  const latest = useRef(0)
+  const losses = useRef(0)
   const reload = useCallback(async () => {
-    const turn = ++latest.current
+    const before = losses.current
     try {
       const found = await api.get<User>('/auth/me', connectionCheck)
-      if (turn !== latest.current) return
+      if (before !== losses.current) return
       // Whoever worked in this tab before may have left details of customers.
       forgetPersonalRequests(found.id)
       setUser(found)
       setError(undefined)
       setIsConnected(true)
     } catch (e) {
-      if (turn !== latest.current) return
+      if (e instanceof NoAnswerError) losses.current++
       setIsConnected(!(e instanceof NoAnswerError))
       throw e
     }
