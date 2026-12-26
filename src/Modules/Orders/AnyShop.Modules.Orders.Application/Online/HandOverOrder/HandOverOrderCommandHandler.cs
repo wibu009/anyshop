@@ -21,7 +21,7 @@ internal sealed class HandOverOrderCommandHandler(OnlineDesk desk, CounterPaymen
             return error;
         }
 
-        var locked = await desk.LockAsync(command.OrderId, ct);
+        var locked = await desk.LockOwnAsync(command.OrderId, ct);
         if (!locked.IsSuccess)
         {
             return locked.Error;

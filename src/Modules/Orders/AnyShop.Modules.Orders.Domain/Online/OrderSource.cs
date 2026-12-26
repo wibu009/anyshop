@@ -9,7 +9,12 @@ public enum OrderSource
     Zalo,
     Facebook,
     Instagram,
+    /// <summary>A message on TikTok, and not its shop.</summary>
     TikTok,
     InPerson,
     Other,
+
+    /// <summary>These two come from a marketplace by themselves (rule 5.27).</summary>
+    Shopee,
+    TikTokShop,
 }

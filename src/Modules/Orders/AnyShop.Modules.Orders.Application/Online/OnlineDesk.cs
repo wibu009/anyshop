@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore;
+using AnyShop.Modules.Orders.Domain.Marketplaces;
 using System.Collections.ObjectModel;
 using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Data;
@@ -15,7 +17,7 @@ namespace AnyShop.Modules.Orders.Application.Online;
 /// <summary>The steps that several commands for online orders have in common.</summary>
 internal sealed class OnlineDesk(
     IOrderRepository orders, IOnlineOrderRepository online, ICatalog catalog, IInventory inventory, IPayments payments, OrderDebt debt, IUnitOfWork unitOfWork, ICurrentAccess access,
-    TimeProvider clock)
+    IReadDb db, TimeProvider clock)
 {
     /// <summary>Locks an online order that the current account may work on.</summary>
     public async Task<Result<Order>> LockAsync(Guid orderId, CancellationToken ct)
@@ -23,6 +25,17 @@ internal sealed class OnlineDesk(
         var order = await LockAnyAsync(orderId, ct);
         return !order.IsSuccess || order.Value.Channel == OrderChannel.Online ? order : OnlineOrderErrors.NotOnline;
     }
+
+    /// <summary>For what people decide here. An order of a connected marketplace is decided there, and changes here by itself.</summary>
+    public async Task<Result<Order>> LockOwnAsync(Guid orderId, CancellationToken ct)
+    {
+        var order = await LockAsync(orderId, ct);
+        return order.IsSuccess && await IsFollowedAsync(orderId, ct) ? OnlineOrderErrors.OfMarketplace : order;
+    }
+
+    /// <summary>A connected marketplace says what happens with this order (rule 5.27).</summary>
+    public Task<bool> IsFollowedAsync(Guid orderId, CancellationToken ct) =>
+        db.Query<MarketplaceOrder>().AnyAsync(o => o.Id == orderId && o.Status == MarketplaceOrderStatus.Taken && db.Query<MarketplaceShop>().Any(s => s.Id == o.ShopId && s.RemovedAt == null), ct);
 
     /// <summary>Also a counter sale. The shop can owe money for both, and pays it back in the same way.</summary>
     public async Task<Result<Order>> LockAnyAsync(Guid orderId, CancellationToken ct) =>

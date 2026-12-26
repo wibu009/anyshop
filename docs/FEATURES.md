@@ -24,5 +24,5 @@ This is the full picture, not a to-do list for one release. The [roadmap](ROADMA
 | AI workers | | Reorder suggestions, design of the web shop, product descriptions, reply drafts, unusual order alerts | |
 | Languages | English and Vietnamese, light and dark |
 | Reports | Revenue, gross profit, stock, shift totals, books for the accountant, expenses | Slow-moving stock, spreadsheet export | |
-| Integrations | | E-invoices of Viettel | Other providers of e-invoices, marketplaces, messaging, accounting |
+| Integrations | | E-invoices of Viettel, Shopee and TikTok Shop | Other providers of e-invoices, other marketplaces, messaging, accounting |
 | Operations | Backup, restore, import, export | | |

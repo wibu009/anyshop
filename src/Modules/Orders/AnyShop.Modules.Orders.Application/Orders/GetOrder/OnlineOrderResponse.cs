@@ -16,7 +16,12 @@ public sealed record OnlineOrderResponse(
     string Delivery, string Payment, decimal DeliveryFee, DateTimeOffset? PayBefore, DateTimeOffset? ConfirmBefore, bool IsOnTheWay, decimal Due,
     DateTimeOffset? CancelledAt, string? CancelReason, ContactResponse Contact, IReadOnlyList<ShipmentResponse> Shipments,
     IReadOnlyList<GatewayPaymentInfo> GatewayPayments, IReadOnlyList<GatewayRefundResponse> GatewayRefunds,
-    ExpectedDays? Arrives, bool IsLate, IReadOnlyList<JourneyStep> Journey, IReadOnlyList<BookingResponse> Bookings, bool IsBooked, string Source, IReadOnlyList<MessageResponse> Messages, decimal Deposit, bool IsDepositPaid, DateOnly? WaitsFor, bool MissesGoods, decimal DueNow);
+    ExpectedDays? Arrives, bool IsLate, IReadOnlyList<JourneyStep> Journey, IReadOnlyList<BookingResponse> Bookings, bool IsBooked, string Source, IReadOnlyList<MessageResponse> Messages, decimal Deposit, bool IsDepositPaid, DateOnly? WaitsFor, bool MissesGoods, decimal DueNow, FollowedOrder? Marketplace);
+
+/// <summary>An order that a marketplace follows. People do nothing with it here.</summary>
+/// <param name="Number">What the marketplace calls it.</param>
+/// <param name="IsFollowed">False after the marketplace was disconnected, or when everything is done.</param>
+public sealed record FollowedOrder(string Name, string Number, bool IsFollowed, string? Problem);
 
 /// <summary>What the shop told the customer by email.</summary>
 public sealed record MessageResponse(Guid Id, string News, string Status, string? Problem, DateTimeOffset CreatedAt, DateTimeOffset? ClosedAt);

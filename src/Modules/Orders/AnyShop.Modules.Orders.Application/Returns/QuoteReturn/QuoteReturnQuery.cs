@@ -11,4 +11,5 @@ public sealed record QuoteReturnQuery(Guid OrderId, List<ReturnLineInput>? Lines
 
 /// <param name="ToGiftCards">The part of the amount that goes back to the gift cards that paid.</param>
 /// <param name="LessDue">What the customer has to pay less for this order, because the goods come back.</param>
-public sealed record ReturnQuoteResponse(string Currency, decimal Amount, decimal LessDue, IReadOnlyList<GiftCardShare> ToGiftCards);
+/// <param name="ByMarketplace">The customer gets the money there, so nobody here pays anything back.</param>
+public sealed record ReturnQuoteResponse(string Currency, decimal Amount, decimal LessDue, IReadOnlyList<GiftCardShare> ToGiftCards, bool ByMarketplace);

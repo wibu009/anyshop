@@ -129,7 +129,7 @@ internal sealed class BookCarrierCommandHandler(OnlineDesk desk, IOnlineOrderRep
             return AccessErrors.NotAllowed;
         }
 
-        var locked = await desk.LockAsync(command.OrderId, ct);
+        var locked = await desk.LockOwnAsync(command.OrderId, ct);
         if (!locked.IsSuccess)
         {
             return locked.Error;

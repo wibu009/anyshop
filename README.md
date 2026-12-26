@@ -92,6 +92,10 @@ dotnet run --project tests/AnyShop.CarrierSimulator --urls http://localhost:5095
 
 Then choose "Practice" on the page **Carriers**. The token is `practice-token`. On http://localhost:5095 you play the driver: pick a parcel up, bring it, fail, or lose it.
 
+### Sell at a marketplace
+
+The same simulator plays Shopee and TikTok Shop. On the page **Marketplaces**, choose "Practice" and enter the numbers and keys from http://localhost:5095/markets. There you offer something, buy it, and send, finish or cancel the order.
+
 ### Send emails
 
 The same simulator is a mail server that sends nothing on. With it you can try the messages to customers and their accounts in the web shop. Start it with one more argument, and the shop with these settings:

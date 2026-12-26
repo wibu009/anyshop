@@ -46,6 +46,7 @@ const sections: Section[] = [
       ['deliveries', t('My deliveries'), (u) => can(u, 'Deliver')],
       ['delivery-cash', t('Money from carriers'), (u) => can(u, 'ConfirmPayments')],
       ['carriers', t('Carriers'), isOwnerInPerson],
+      ['marketplaces', t('Marketplaces'), (u) => can(u, 'ManageProducts', 'ManageOnlineOrders')],
     ],
   },
   {

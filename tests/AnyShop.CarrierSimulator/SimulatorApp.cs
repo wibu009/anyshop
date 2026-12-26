@@ -12,11 +12,12 @@ public static class SimulatorApp
         ["ghtk"] = [("3", "Picked up"), ("7", "Came in vain"), ("4", "Out for delivery"), ("5", "Delivered"), ("10", "Delayed"), ("9", "Nobody at home"), ("20", "Comes back"), ("21", "Back in the shop"), ("13", "Lost"), ("-1", "Cancelled")],
     };
 
-    public static WebApplication Build(string[] args, Simulator? simulator = null, SimulatedInvoices? invoices = null)
+    public static WebApplication Build(string[] args, Simulator? simulator = null, SimulatedInvoices? invoices = null, SimulatedMarkets? markets = null)
     {
         var builder = WebApplication.CreateSlimBuilder(args);
         builder.Services.AddSingleton(simulator ?? new Simulator());
         builder.Services.AddSingleton(invoices ?? new SimulatedInvoices());
+        builder.Services.AddSingleton(markets ?? new SimulatedMarkets());
         builder.Services.AddHttpClient();
         var mailPort = builder.Configuration.GetValue<int?>("MailPort");
         if (mailPort is not null)
@@ -65,6 +66,7 @@ public static class SimulatorApp
         MapGhn(app);
         MapGhtk(app);
         InvoiceApi.Map(app);
+        MarketApi.Map(app);
         MapPage(app);
         if (mailPort is not null)
         {

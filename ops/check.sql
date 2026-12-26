@@ -99,7 +99,7 @@ BEGIN
         UNION ALL
         SELECT 'payouts of carriers that do not match their payments', count(*) FROM delivery_settlements s
             WHERE s.expected <> (SELECT coalesce(sum(p.amount), 0) FROM delivery_settlement_payments x JOIN payments p ON p.id = x.payment_id
-                WHERE x.settlement_id = s.id)
+                WHERE x.settlement_id = s.id) - (SELECT coalesce(sum(r.amount), 0) FROM delivery_settlement_refunds x JOIN refunds r ON r.id = x.refund_id WHERE x.settlement_id = s.id)
         UNION ALL
         SELECT 'orders that wait for a carrier without a pick-up, or the other way round', count(*) FROM orders o
             WHERE o.is_booked <> EXISTS (SELECT 1 FROM carrier_bookings b WHERE b.order_id = o.id AND b.status IN ('Waiting', 'Booked', 'Cancelling'))
@@ -136,10 +136,10 @@ BEGIN
                 'orders', 'stock_reservations', 'refund_requests', 'shipments', 'order_contacts',
                 'gateway_setups', 'gateway_payments', 'gateway_refunds', 'offline_tills', 'offline_sales', 'stock_transfers', 'delivery_steps', 'carrier_bookings', 'tabs', 'tab_lines', 'invoices', 'invoice_accounts', 'repairs', 'repair_steps')
         UNION ALL
-        SELECT 'missing locks on finished records', 20 - count(*) FROM pg_trigger
+        SELECT 'missing locks on finished records', 21 - count(*) FROM pg_trigger
             WHERE tgname IN ('append_only', 'only_before_issue', 'only_late_cost') AND tgenabled = 'O' AND tgrelid::regclass::text IN ('invoices',
                 'stock_movements', 'payments', 'refunds', 'order_lines', 'returns', 'return_lines', 'audit_entries', 'configuration_versions',
-                'delivery_settlements', 'delivery_settlement_payments', 'money_moves', 'supplier_returns', 'supplier_return_lines', 'customer_payments', 'product_imports', 'tab_rounds', 'tab_removals', 'repair_parts')
+                'delivery_settlements', 'delivery_settlement_payments', 'delivery_settlement_refunds', 'money_moves', 'supplier_returns', 'supplier_return_lines', 'customer_payments', 'product_imports', 'tab_rounds', 'tab_removals', 'repair_parts')
     ) checks WHERE wrong <> 0;
     IF problem IS NOT NULL THEN
         RAISE EXCEPTION 'The books are not correct: %', problem;

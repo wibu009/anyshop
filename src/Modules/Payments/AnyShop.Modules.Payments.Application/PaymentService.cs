@@ -235,6 +235,23 @@ internal sealed class PaymentService(
         return new OrderBalance(account.Paid, account.Refunded);
     }
 
+    public async Task<bool> RefundByCollectorAsync(Guid orderId, Guid returnId, decimal amount, CancellationToken ct)
+    {
+        var account = await payments.LockAccountAsync(orderId, ct);
+        if (!await CanCollectorRefundAsync(orderId, amount, ct) || account.Refund(returnId, PaymentMethod.CashOnDelivery, amount, cashShiftId: null, currentActor.Get(), clock.GetUtcNow()) is not { IsSuccess: true } refund)
+        {
+            return false;
+        }
+
+        payments.Add(refund.Value);
+        await unitOfWork.SaveChangesAsync(ct);
+        return true;
+    }
+
+    public async Task<bool> CanCollectorRefundAsync(Guid orderId, decimal amount, CancellationToken ct) =>
+        amount > 0 && amount <= await db.Query<Payment>().Where(p => p.OrderId == orderId && p.Method == PaymentMethod.CashOnDelivery).SumAsync(p => p.Amount, ct)
+            - await db.Query<Refund>().Where(r => r.OrderId == orderId && r.Method == PaymentMethod.CashOnDelivery).SumAsync(r => r.Amount, ct);
+
     public async Task<RefundSplit> SplitRefundAsync(Guid orderId, decimal amount, CancellationToken ct, decimal exchangeCredit = 0)
     {
         var pool = (await giftCards.GetBoundAsync(orderId, ct)).ToList();

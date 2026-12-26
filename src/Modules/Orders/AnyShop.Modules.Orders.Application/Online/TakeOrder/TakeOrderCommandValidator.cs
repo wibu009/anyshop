@@ -15,7 +15,7 @@ internal sealed class TakeOrderCommandValidator(Currency currency) : IValidator<
         CartLine.Validate(command.Lines, checks);
         checks.That(command.Delivery is not null, "delivery", "Choose how the customer gets the order.");
         checks.That(command.Payment is not null, "payment", "Choose how the customer pays.");
-        checks.That(command.Source is not null and not OrderSource.Web && Enum.IsDefined(command.Source.Value), "source", "Choose where the order came from.");
+        checks.That(command.Source is not null and not (OrderSource.Web or OrderSource.Shopee or OrderSource.TikTokShop) && Enum.IsDefined(command.Source.Value), "source", "Choose where the order came from.");
         checks.That(command.ExpectedTotal is not null, "expectedTotal", "The total shown to the customer is required.");
         currency.CheckUnitAmount(checks, command.Deposit ?? 0, "deposit", "The deposit");
         CouponAsk.Check(checks, command.Code);

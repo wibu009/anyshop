@@ -14,6 +14,9 @@ public interface IUnitOfWork
     /// </summary>
     Task<Result<T>> InTransactionAsync<T>(string lockKey, Func<Task<Result<T>>> work, CancellationToken ct);
 
+    /// <summary>For work that does one thing after the other. What was loaded or not saved before does not count any more.</summary>
+    void Forget();
+
     /// <summary>Makes work with the same key take turns until the current transaction ends.</summary>
     Task LockAsync(string lockKey, CancellationToken ct);
 }

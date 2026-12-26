@@ -1,3 +1,4 @@
+using AnyShop.Modules.Orders.Domain.Marketplaces;
 using AnyShop.Modules.Inventory.Contracts;
 using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Data;
@@ -53,6 +54,7 @@ internal sealed class OnlineOrderReader(
             bookings.ConvertAll(b => new BookingResponse(b.Booking.Id, b.Link.Name, b.Link.Environment != nameof(CarrierEnvironment.Live), b.Booking.Status.ToString(), b.Booking.Stage.ToString(), b.Booking.TrackingCode,
                 b.Booking.ToCollect, b.Booking.Fee, b.Booking.Problem, b.Booking.NeedsLook, b.Booking.ShipmentId, b.Booking.PaidOutAt, b.Booking.CreatedAt, names[b.Booking.Actor])), order.IsBooked, order.Source!.Value.ToString(),
             await db.Query<CustomerMessage>().Where(m => m.OrderId == order.Id).OrderBy(m => m.CreatedAt).ThenBy(m => m.Id)
-                .Select(m => new MessageResponse(m.Id, m.News.ToString(), m.Status.ToString(), m.Problem, m.CreatedAt, m.ClosedAt)).ToListAsync(ct), order.Deposit, order.IsDepositPaid, missesGoods ? order.WaitsFor : null, missesGoods, due > 0 ? Math.Max(0, due - (order.Total - order.InAdvance)) : 0);
+                .Select(m => new MessageResponse(m.Id, m.News.ToString(), m.Status.ToString(), m.Problem, m.CreatedAt, m.ClosedAt)).ToListAsync(ct), order.Deposit, order.IsDepositPaid, missesGoods ? order.WaitsFor : null, missesGoods, due > 0 ? Math.Max(0, due - (order.Total - order.InAdvance)) : 0,
+            await db.Query<MarketplaceOrder>().Where(o => o.Id == order.Id).Join(db.Query<MarketplaceShop>(), o => o.ShopId, s => s.Id, (o, s) => new FollowedOrder(s.Name, o.Number, o.Status == MarketplaceOrderStatus.Taken && s.RemovedAt == null, o.Problem)).SingleOrDefaultAsync(ct));
     }
 }

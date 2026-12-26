@@ -1,3 +1,6 @@
+using AnyShop.Modules.Orders.Infrastructure.Marketplaces;
+using AnyShop.Modules.Orders.Domain.Marketplaces;
+using AnyShop.Modules.Orders.Application.Marketplaces;
 using AnyShop.Modules.Orders.Infrastructure.Reviews;
 using AnyShop.Modules.Orders.Infrastructure.Accounts;
 using AnyShop.Modules.Orders.Domain.Reviews;
@@ -34,13 +37,21 @@ namespace AnyShop.Modules.Orders.Infrastructure;
 
 public static class OrdersModule
 {
-    public static IServiceCollection AddOrdersModule(this IServiceCollection services, Uri webUrl, CarrierOptions carriers, bool allowHttpCookies, SampleCustomer sampleCustomer)
+    public static IServiceCollection AddOrdersModule(this IServiceCollection services, Uri webUrl, CarrierOptions carriers, MarketplaceOptions marketplaces, bool allowHttpCookies, SampleCustomer sampleCustomer)
     {
+        services.AddHttpClient<MarketHttp>(http => (http.Timeout, http.MaxResponseContentBufferSize) = (TimeSpan.FromSeconds(20), MarketHttp.MostBytes))
+            // An address that is not in the configuration of the server is never called, also not by a redirect.
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
         services.AddHttpClient<CarrierHttp>(http => (http.Timeout, http.MaxResponseContentBufferSize) = (TimeSpan.FromSeconds(20), CarrierHttp.MostBytes))
             // An address that is not in the configuration of the server is never called, also not by a redirect.
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
         return services
             .AddSingleton(carriers)
+            .AddSingleton(marketplaces)
+            .AddSingleton(new MarketplaceRules(marketplaces.Simulator is not null))
+            .AddScoped<IMarketplace, ShopeeMarketplace>()
+            .AddScoped<IMarketplace, TikTokMarketplace>()
+            .AddScoped<IMarketplaceRepository, MarketplaceRepository>()
             .AddSingleton(new CarrierRules(carriers.Simulator is not null))
             .AddSingleton<GhnPlaces>()
             .AddScoped<ICarrier, GhnCarrier>()

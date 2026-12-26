@@ -24,7 +24,7 @@ internal sealed class RecordTransferCommandHandler(OnlineDesk desk, IPayments pa
             return error;
         }
 
-        var order = await desk.LockAsync(command.OrderId, ct);
+        var order = await desk.LockOwnAsync(command.OrderId, ct);
         if (!order.IsSuccess)
         {
             return order.Error;

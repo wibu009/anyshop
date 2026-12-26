@@ -81,6 +81,7 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
   const [refund, setRefund] = useState<string>()
   const [lessDue, setLessDue] = useState('0')
   const [toCards, setToCards] = useState<CardShare[]>([])
+  const [byMarketplace, setByMarketplace] = useState(false)
   const [quote, setQuote] = useState<ExchangeQuote>()
   const pays = quote !== undefined && !quote.difference.startsWith('-') && quote.difference !== '0'
   const payment = useCounterPayment(pays ? quote.difference : undefined, true)
@@ -108,12 +109,13 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
         }, fail)
       } else if (!isExchange) {
         api
-          .post<{ amount: string; lessDue: string; toGiftCards: CardShare[] }>('/returns/quote', { orderId: order.id, lines: returnedLines })
+          .post<{ amount: string; lessDue: string; toGiftCards: CardShare[]; byMarketplace: boolean }>('/returns/quote', { orderId: order.id, lines: returnedLines })
           .then((q) => {
             if (!current) return
             setRefund(q.amount)
             setLessDue(q.lessDue)
             setToCards(q.toGiftCards)
+            setByMarketplace(q.byMarketplace)
           }, fail)
       }
     }
@@ -134,10 +136,12 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
   const isOnlyCards = !isExchange && refund !== undefined && Number(refund) > 0 && toCards.length > 0 && addAmounts(toCards.map((c) => c.amount)) === refund
   // The goods only make the debt smaller, so no money moves.
   const isOnlyDebt = !isExchange && refund === '0' && lessDue !== '0'
+  // The marketplace pays the customer back, and the shop gets less from it.
+  const isPaidThere = !isExchange && byMarketplace
   const returned = (saved: Order) => {
     reset()
     const points = saved.points ? ` ${t('The points of the customer changed too: they have {balance} now.', { balance: formatNumber(String(saved.points.balance)) })}` : ''
-    onSaved((isOnlyDebt ? t('Goods are taken back. The customer has to pay less now.') : isOnlyCards ? t('Goods are taken back, and the money is on the gift card again.') : refundLater ? t('Goods are taken back. The shop owes the customer the money.') : t('Goods are taken back and the cash is refunded.')) + points)
+    onSaved((isPaidThere ? t('Goods are taken back. The marketplace pays the customer back.') : isOnlyDebt ? t('Goods are taken back. The customer has to pay less now.') : isOnlyCards ? t('Goods are taken back, and the money is on the gift card again.') : refundLater ? t('Goods are taken back. The shop owes the customer the money.') : t('Goods are taken back and the cash is refunded.')) + points)
   }
   const exchanged = (newOrder: Order) => {
     reset()
@@ -265,19 +269,20 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
                   quote={quote?.sale}
                 />
               )}
-              {(order.online || isTransferred) && !isExchange && (
+              {(order.online || isTransferred) && !isExchange && !isPaidThere && (
                 <p>
                   <label>
                     <input type="checkbox" checked={refundLater} onChange={(e) => setRefundLater(e.target.checked)} />{' '}{t('Pay the money back later on this page, not in cash')}
                   </label>
                 </p>
               )}
-              {(isExchange || !refundLater) && !isOnlyDebt && !isOnlyCards && <ShiftSelect shift={shift} />}
+              {(isExchange || !refundLater) && !isOnlyDebt && !isOnlyCards && !isPaidThere && <ShiftSelect shift={shift} />}
             </>
           )}
           <ErrorBox error={quoteError ?? catalog.error ?? lastError} />
           {refund !== undefined && lessDue !== '0' && <p>{t('The customer has to pay {lessDue} less for this order.', { lessDue: formatMoney(lessDue, order.currency) })}</p>}
-          {refund !== undefined && !isOnlyDebt && <p className="total">{t('Give back: {refund}', { refund: formatMoney(refund, order.currency) })}</p>}
+          {refund !== undefined && isPaidThere && <p>{t('The marketplace pays {refund} back to the customer and takes it off from what it owes the shop.', { refund: formatMoney(refund, order.currency) })}</p>}
+          {refund !== undefined && !isOnlyDebt && !isPaidThere && <p className="total">{t('Give back: {refund}', { refund: formatMoney(refund, order.currency) })}</p>}
           {(refund !== undefined || paysBack) && toCards.map((c) => (
             <p key={c.lastFour} className="warning">
               {t('{amount} of it goes back to the gift card …{lastFour}, and not to the customer in cash.', { amount: formatMoney(c.amount, order.currency), lastFour: c.lastFour })}
@@ -296,7 +301,7 @@ export function ReturnForm({ order, onSaved }: { order: Order; onSaved: (message
             </>
           )}
           <button disabled={isExchange ? !quote || isScanning || (pays && !payment.isReady) || !isAllowed(quote.sale.rules, confirmed) : refund === undefined}>
-            {isExchange ? t('Complete exchange') : refundLater || isOnlyDebt || isOnlyCards ? t('Take the goods back') : t('Take back and refund cash')}
+            {isExchange ? t('Complete exchange') : refundLater || isOnlyDebt || isOnlyCards || isPaidThere ? t('Take the goods back') : t('Take back and refund cash')}
           </button>
         </fieldset>
       </form>

@@ -5,6 +5,8 @@ namespace AnyShop.Modules.Payments.Domain;
 
 public static class PaymentErrors
 {
+    public static readonly Error PaidBackMore = Error.Conflict("paid_back_more", "More was paid back to customers than these payments bring. Choose more payments of the same payout.");
+
     public static readonly Error RefundTooLarge = Error.Conflict(
         "refund_too_large", "This refund is more than the money that is left from the order's payments.");
 
