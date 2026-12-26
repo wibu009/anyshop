@@ -1,3 +1,4 @@
+using AnyShop.Modules.Orders.Domain.Customers;
 using AnyShop.Common.Infrastructure.Data;
 using AnyShop.Modules.Orders.Domain.Orders;
 using AnyShop.Modules.Orders.Domain.Repairs;
@@ -13,6 +14,12 @@ internal sealed class RepairRepository(AnyShopDbContext db) : IRepairRepository
         await db.LockRowsAsync<Repair>([id], ct);
         return await db.Set<Repair>().Include(r => r.Steps).Include(r => r.Parts).AsSplitQuery().SingleOrDefaultAsync(r => r.Id == id, ct);
     }
+
+    public Task<bool> IsStepTakenAsync(Guid stepId, Guid exceptRepairId, CancellationToken ct) => db.Set<RepairStep>().AnyAsync(s => s.Id == stepId && s.RepairId != exceptRepairId, ct);
+
+    public async Task<IReadOnlyDictionary<Guid, int>> CountOpenAsync(IReadOnlyCollection<Guid> orderLineIds, CancellationToken ct) =>
+        await db.Set<Repair>().Where(r => r.ClosedAt == null && r.OrderLineId != null && orderLineIds.Contains(r.OrderLineId.Value)).GroupBy(r => r.OrderLineId!.Value)
+            .Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(g => g.Key, g => g.Count, ct);
 
     public void Add(Repair repair) => db.Add(repair);
 }
@@ -40,6 +47,7 @@ internal sealed class RepairConfigurations : IEntityTypeConfiguration<Repair>, I
         builder.HasIndex(r => r.LocationId).HasDatabaseName("ix_repairs_open").HasFilter("closed_at IS NULL");
         builder.HasIndex(r => r.CreatedAt);
         builder.HasActor(r => r.Actor);
+        builder.HasOne<Customer>().WithMany().HasForeignKey(r => r.CustomerId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<OrderLine>().WithMany().HasForeignKey(r => r.OrderLineId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Order>().WithMany().HasForeignKey(r => r.SaleId).OnDelete(DeleteBehavior.Restrict);
         builder.HasMany(r => r.Steps).WithOne().HasForeignKey(s => s.RepairId).OnDelete(DeleteBehavior.Restrict);

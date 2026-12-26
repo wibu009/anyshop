@@ -18,6 +18,16 @@ public static class RepairErrors
 
     public static readonly Error NothingToAnswer = Error.Conflict("nothing_to_answer", "The shop does not wait for an answer any more.");
 
+    public static readonly Error PriceChanged = Error.Conflict("estimate_changed", "The shop has changed the price in the meantime. Look at it, and answer again.");
+
+    public static readonly Error NotCovered = Error.InvalidField("isCovered", "This repair is not under warranty.");
+
+    public static readonly Error WhyNotCovered = Error.InvalidField("note", "Tell the customer why the warranty does not cover it.");
+
+    public static readonly Error InRepair = Error.Conflict("in_repair", "The shop has this for a repair. Give it back first, and take it back then.");
+
+    public static readonly Error HasAnotherOwner = Error.Conflict("another_owner", "The shop bought this piece back, so it does not belong to this customer any more.");
+
     public static readonly Error SaleNotFound = Error.NotFound("Nobody bought this here.");
 
     public static readonly Error CameBack = Error.Conflict("came_back", "This came back to the shop already, so it does not belong to the customer any more.");

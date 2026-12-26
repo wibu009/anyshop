@@ -36,6 +36,8 @@ public sealed class Repair
     private readonly List<RepairStep> _steps = [];
     private readonly List<RepairPart> _parts = [];
 
+    private static readonly Error RequestReused = Error.Conflict("request_id_reused", "This ID was already used for a request with different content. Nothing new was saved.");
+
     private Repair()
     {
     }
@@ -50,6 +52,9 @@ public sealed class Repair
     public string PhoneKey { get; private set; } = null!;
     public string Item { get; private set; } = null!;
     public string? Serial { get; private set; }
+
+    /// <summary>Whom the shop knew with this phone number when they brought it. The number can change later (rule 10.10).</summary>
+    public Guid? CustomerId { get; private set; }
 
     /// <summary>The sale of it, if the shop sold it.</summary>
     public Guid? OrderLineId { get; private set; }
@@ -77,27 +82,28 @@ public sealed class Repair
     /// <summary>What the shop used at its own cost. What the customer pays for is in the sale.</summary>
     public IReadOnlyCollection<RepairPart> Parts => _parts;
 
-    public static Repair TakeIn(Guid id, string number, Guid locationId, RepairIntake intake, Actor actor, string fingerprint, DateTimeOffset now)
+    public static Repair TakeIn(Guid id, string number, Guid locationId, Guid? customerId, RepairIntake intake, Actor actor, string fingerprint, DateTimeOffset now)
     {
         var repair = new Repair
         {
-            Id = id, Number = number, LocationId = locationId, CustomerName = intake.CustomerName, Phone = intake.Phone, PhoneKey = intake.PhoneKey, Item = intake.Item, Serial = intake.Serial,
+            Id = id, Number = number, LocationId = locationId, CustomerId = customerId, CustomerName = intake.CustomerName, Phone = intake.Phone, PhoneKey = intake.PhoneKey, Item = intake.Item, Serial = intake.Serial,
             OrderLineId = intake.OrderLineId, IsUnderWarranty = intake.IsUnderWarranty, Fault = intake.Fault, Accessories = intake.Accessories, Estimate = intake.Estimate, PromisedOn = intake.PromisedOn,
             TrackingHash = intake.TrackingHash, Actor = actor, Fingerprint = fingerprint, CreatedAt = now,
         };
-        repair._steps.Add(RepairStep.Create(id, id, RepairStatus.Received, null, actor, now));
+        repair._steps.Add(RepairStep.Create(Guid.CreateVersion7(), repair, null, actor, now));
         return repair;
     }
 
-    /// <summary>Somebody works on it, or waits for something.</summary>
+    /// <summary>Somebody works on it, or waits for something. Everything is what counts from now on.</summary>
     /// <param name="stepId">Chosen by the client, so a repeated request changes nothing.</param>
     /// <param name="note">The customer reads it.</param>
-    /// <param name="estimate">A new price. Empty leaves the one from before.</param>
-    public Result Move(Guid stepId, RepairStatus status, string? note, decimal? estimate, DateOnly? promisedOn, Actor actor, DateTimeOffset now)
+    /// <param name="estimate">What it costs, as far as somebody can say now. Empty for not known.</param>
+    /// <param name="isCovered">False if the warranty does not cover it after all. The customer pays then, and has to know why.</param>
+    public Result Move(Guid stepId, RepairStatus status, string? note, decimal? estimate, DateOnly? promisedOn, bool isCovered, Actor actor, DateTimeOffset now)
     {
-        if (_steps.Any(s => s.Id == stepId))
+        if (_steps.Find(s => s.Id == stepId) is { } known)
         {
-            return Result.Success;
+            return known.IsSame(status, note, estimate, promisedOn, isCovered) ? Result.Success : RequestReused;
         }
 
         if (ClosedAt is not null)
@@ -110,13 +116,24 @@ public sealed class Repair
             return RepairErrors.NotAStep;
         }
 
-        (Status, Estimate, PromisedOn) = (status, estimate ?? Estimate, promisedOn ?? PromisedOn);
-        _steps.Add(RepairStep.Create(stepId, Id, status, note, actor, now));
+        if (isCovered && !IsUnderWarranty)
+        {
+            return RepairErrors.NotCovered;
+        }
+
+        if (!isCovered && IsUnderWarranty && note is null)
+        {
+            return RepairErrors.WhyNotCovered;
+        }
+
+        (Status, Estimate, PromisedOn, IsUnderWarranty) = (status, isCovered ? null : estimate, promisedOn, isCovered);
+        _steps.Add(RepairStep.Create(stepId, this, note, actor, now));
         return Result.Success;
     }
 
     /// <summary>The customer agrees with the price, or does not.</summary>
-    public Result Answer(bool agrees, DateTimeOffset now)
+    /// <param name="estimate">The price that was on the screen. The shop may have changed it in the meantime.</param>
+    public Result Answer(bool agrees, decimal? estimate, DateTimeOffset now)
     {
         var answer = agrees ? RepairStatus.Working : RepairStatus.Declined;
         if (Status == answer && _steps.OrderBy(s => s.At).Last().Actor == Actor.Customer)
@@ -124,7 +141,9 @@ public sealed class Repair
             return Result.Success;
         }
 
-        return Status != RepairStatus.WaitingForCustomer ? RepairErrors.NothingToAnswer : Move(Guid.CreateVersion7(), answer, null, null, null, Actor.Customer, now);
+        return Status != RepairStatus.WaitingForCustomer ? RepairErrors.NothingToAnswer
+            : agrees && estimate != Estimate ? RepairErrors.PriceChanged
+            : Move(Guid.CreateVersion7(), answer, null, Estimate, PromisedOn, IsUnderWarranty, Actor.Customer, now);
     }
 
     public void Use(IEnumerable<RepairPart> parts) => _parts.AddRange(parts);
@@ -134,9 +153,9 @@ public sealed class Repair
     /// <param name="reason">Why it costs nothing without a warranty, or why it is not repaired.</param>
     public Result Close(Guid stepId, bool isRepaired, Guid? saleId, string? reason, Actor actor, DateTimeOffset now)
     {
-        if (_steps.Any(s => s.Id == stepId))
+        if (_steps.Find(s => s.Id == stepId) is { } known)
         {
-            return Result.Success;
+            return known.Status == (isRepaired ? RepairStatus.HandedOver : RepairStatus.GivenBack) && known.Note == reason ? Result.Success : RequestReused;
         }
 
         if (ClosedAt is not null)
@@ -150,7 +169,7 @@ public sealed class Repair
         }
 
         (Status, SaleId, ClosedAt) = (isRepaired ? RepairStatus.HandedOver : RepairStatus.GivenBack, saleId, now);
-        _steps.Add(RepairStep.Create(stepId, Id, Status, reason, actor, now));
+        _steps.Add(RepairStep.Create(stepId, this, reason, actor, now));
         return Result.Success;
     }
 
@@ -197,8 +216,16 @@ public sealed class RepairStep
     public DateTimeOffset At { get; private set; }
     public Actor Actor { get; private set; } = null!;
 
-    internal static RepairStep Create(Guid id, Guid repairId, RepairStatus status, string? note, Actor actor, DateTimeOffset now) =>
-        new() { Id = id, RepairId = repairId, Status = status, Note = note, Actor = actor, At = now };
+    /// <summary>What the shop said then, so everybody can see later what the customer agreed to.</summary>
+    public decimal? Estimate { get; private set; }
+    public DateOnly? PromisedOn { get; private set; }
+    public bool IsUnderWarranty { get; private set; }
+
+    internal static RepairStep Create(Guid id, Repair repair, string? note, Actor actor, DateTimeOffset now) =>
+        new() { Id = id, RepairId = repair.Id, Status = repair.Status, Note = note, Estimate = repair.Estimate, PromisedOn = repair.PromisedOn, IsUnderWarranty = repair.IsUnderWarranty, Actor = actor, At = now };
+
+    internal bool IsSame(RepairStatus status, string? note, decimal? estimate, DateOnly? promisedOn, bool isCovered) =>
+        (Status, Note, Estimate, PromisedOn, IsUnderWarranty) == (status, note, isCovered ? null : estimate, promisedOn, isCovered);
 
     /// <summary>People write names and numbers into it.</summary>
     internal void Forget() => Note = null;

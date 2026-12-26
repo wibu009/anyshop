@@ -1,3 +1,4 @@
+using AnyShop.Modules.Orders.Domain.Repairs;
 using AnyShop.Common.Application;
 using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Data;
@@ -19,7 +20,7 @@ namespace AnyShop.Modules.Orders.Application.Returns;
 
 /// <summary>The steps that a return and an exchange have in common.</summary>
 internal sealed class ReturnDesk(
-    IReturnRepository returns, PointsDesk points, IOfflineRepository offline, ICatalog catalog, IInventory inventory, IPayments payments, IAuditLog audit, ICurrentAccess access,
+    IReturnRepository returns, IRepairRepository repairs, PointsDesk points, IOfflineRepository offline, ICatalog catalog, IInventory inventory, IPayments payments, IAuditLog audit, ICurrentAccess access,
     IReadDb db, IUnitOfWork unitOfWork, ICurrentActor currentActor, Currency currency,
     TimeProvider clock)
 {
@@ -96,6 +97,17 @@ internal sealed class ReturnDesk(
             {
                 After = new { order.ReturnableUntil, goodsReturn.Amount },
             });
+        }
+
+        // The customer cannot give back what the shop has for a repair. Of two equal lamps, the other one can come back.
+        var here = await repairs.CountOpenAsync([.. goodsReturn.Lines.Select(l => l.OrderLineId).Distinct()], ct);
+        if (here.Count > 0)
+        {
+            var cameBack = await returns.GetReturnedQuantitiesAsync(order.Id, ct);
+            if (order.Lines.Any(l => here.TryGetValue(l.Id, out var count) && l.Quantity - cameBack.GetValueOrDefault(l.Id) - goodsReturn.Lines.Where(r => r.OrderLineId == l.Id).Sum(r => r.Quantity) < count))
+            {
+                return RepairErrors.InRepair;
+            }
         }
 
         returns.Add(goodsReturn);

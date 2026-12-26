@@ -19,7 +19,7 @@ internal sealed class RepairEndpoints : IEndpoint
         api.MapGet("/repairs/{id:guid}", async (Guid id, IQueryHandler<GetRepairQuery, RepairResponse> handler, CancellationToken ct) => (await handler.HandleAsync(new GetRepairQuery(id), ct)).ToOk());
         api.MapPost("/repairs", async (TakeInRepairCommand command, ICommandHandler<TakeInRepairCommand, SaveOutcome> handler, CancellationToken ct) => (await handler.HandleAsync(command, ct)).ToNoContent());
         api.MapPost("/repairs/{id:guid}/steps", async (Guid id, StepBody body, ICommandHandler<MoveRepairCommand, Guid> handler, CancellationToken ct) =>
-            (await handler.HandleAsync(new MoveRepairCommand(id, body.Id, body.Status, body.Note, body.Estimate, body.PromisedOn), ct)).ToNoContent());
+            (await handler.HandleAsync(new MoveRepairCommand(id, body.Id, body.Status, body.Note, body.Estimate, body.PromisedOn, body.IsUnderWarranty), ct)).ToNoContent());
         api.MapPost("/repairs/{id:guid}/parts", async (Guid id, PartsBody body, ICommandHandler<UseForRepairCommand, Guid> handler, CancellationToken ct) =>
             (await handler.HandleAsync(new UseForRepairCommand(id, body.Id, body.Goods), ct)).ToNoContent());
         api.MapPost("/repairs/{id:guid}/close", async (Guid id, CloseBody body, ICommandHandler<CloseRepairCommand, Guid> handler, CancellationToken ct) =>
@@ -30,7 +30,7 @@ internal sealed class RepairEndpoints : IEndpoint
     }
 
     /// <param name="Status">A name of the domain, which this layer does not know.</param>
-    private sealed record StepBody(Guid Id, string? Status, string? Note, decimal? Estimate, DateOnly? PromisedOn);
+    private sealed record StepBody(Guid Id, string? Status, string? Note, decimal? Estimate, DateOnly? PromisedOn, bool IsUnderWarranty = false);
 
     private sealed record PartsBody(Guid Id, List<UsedGoods>? Goods);
 

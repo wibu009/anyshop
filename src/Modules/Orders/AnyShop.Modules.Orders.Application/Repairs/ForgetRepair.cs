@@ -1,3 +1,4 @@
+using AnyShop.Modules.Orders.Domain.Customers;
 using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Data;
 using AnyShop.Common.Application.Messaging;
@@ -46,9 +47,9 @@ internal sealed class RepairForgetter(IRepairRepository repairs, IReadDb db, IAu
     }
 
     /// <summary>All repairs of somebody who wants to be forgotten (rule 10.10).</summary>
-    public async Task<Result> ForgetAllAsync(string phoneKey, CancellationToken ct)
+    public async Task<Result> ForgetAllAsync(Customer customer, CancellationToken ct)
     {
-        foreach (var id in await db.Query<Repair>().Where(r => r.PhoneKey == phoneKey && r.RemovedAt == null).OrderBy(r => r.Id).Select(r => r.Id).ToListAsync(ct))
+        foreach (var id in await db.Query<Repair>().Where(r => (r.CustomerId == customer.Id || r.PhoneKey == customer.PhoneKey) && r.RemovedAt == null).OrderBy(r => r.Id).Select(r => r.Id).ToListAsync(ct))
         {
             var forgotten = Forget((await repairs.LockAsync(id, ct))!);
             if (!forgotten.IsSuccess)

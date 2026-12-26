@@ -35,7 +35,7 @@ export interface Repair {
   isMasked: boolean
   isRemoved: boolean
   actor: Actor
-  steps: { id: string; status: RepairStatus; note: string | null; at: string; actor: Actor }[]
+  steps: { id: string; status: RepairStatus; note: string | null; estimate: Decimal | null; at: string; actor: Actor }[]
   parts: { id: string; variantId: string; name: string; serial: string | null; quantity: Decimal; unit: Unit }[]
 }
 

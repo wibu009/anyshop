@@ -19,7 +19,7 @@ interface TrackedRepair {
   promisedOn: string | null
   createdAt: string
   canAnswer: boolean
-  steps: { status: Status; note: string | null; at: string }[]
+  steps: { status: Status; note: string | null; at: string; estimate: string | null }[]
   place: { name: string; address: string }
 }
 
@@ -51,8 +51,12 @@ export function RepairPage({ token }: { token: string }) {
   const [title, text] = messages[repair.status]
   const answer = (agrees: boolean) =>
     void answering.run(async () => {
-      await api.post<void>('/web-shop/repairs/answer', { token, agrees })
-      await load()
+      try {
+        await api.post<void>('/web-shop/repairs/answer', { token, agrees, ...(repair.estimate && { estimate: repair.estimate }) })
+      } finally {
+        // After a refusal, the page shows what has changed.
+        await load()
+      }
     })
   const isOver = ['HandedOver', 'GivenBack'].includes(repair.status)
   return (
@@ -83,6 +87,7 @@ export function RepairPage({ token }: { token: string }) {
               <li key={step.at + i} aria-current={i === 0 ? 'step' : undefined}>
                 <strong>{messages[step.status][0]}</strong>
                 <small className="muted">{formatTime(step.at)}</small>
+                {step.estimate && <span>{t('About {amount}', { amount: formatMoney(step.estimate, repair.currency) })}</span>}
                 {step.note && <p className="lines">{step.note}</p>}
               </li>
             ))}

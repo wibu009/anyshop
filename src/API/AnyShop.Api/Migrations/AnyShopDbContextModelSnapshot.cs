@@ -4208,6 +4208,10 @@ namespace AnyShop.Api.Migrations
                         .HasDatabaseName("ix_order_lines_serial")
                         .HasFilter("serial IS NOT NULL");
 
+                    b.HasIndex("WarrantyMonths")
+                        .HasDatabaseName("ix_order_lines_warranty_months")
+                        .HasFilter("warranty_months > 0");
+
                     b.ToTable("order_lines", (string)null);
                 });
 
@@ -4229,6 +4233,10 @@ namespace AnyShop.Api.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CustomerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_id");
 
                     b.Property<string>("CustomerName")
                         .IsRequired()
@@ -4343,6 +4351,9 @@ namespace AnyShop.Api.Migrations
                     b.HasIndex("CreatedAt")
                         .HasDatabaseName("ix_repairs_created_at");
 
+                    b.HasIndex("CustomerId")
+                        .HasDatabaseName("ix_repairs_customer_id");
+
                     b.HasIndex("LocationId")
                         .HasDatabaseName("ix_repairs_open")
                         .HasFilter("closed_at IS NULL");
@@ -4426,10 +4437,23 @@ namespace AnyShop.Api.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("at");
 
+                    b.Property<decimal?>("Estimate")
+                        .HasPrecision(28, 4)
+                        .HasColumnType("numeric(28,4)")
+                        .HasColumnName("estimate");
+
+                    b.Property<bool>("IsUnderWarranty")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_under_warranty");
+
                     b.Property<string>("Note")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("note");
+
+                    b.Property<DateOnly?>("PromisedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("promised_on");
 
                     b.Property<Guid>("RepairId")
                         .HasColumnType("uuid")
@@ -6646,6 +6670,12 @@ namespace AnyShop.Api.Migrations
 
             modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Repairs.Repair", b =>
                 {
+                    b.HasOne("AnyShop.Modules.Orders.Domain.Customers.Customer", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_repairs_customers_customer_id");
+
                     b.HasOne("AnyShop.Modules.Orders.Domain.Orders.OrderLine", null)
                         .WithMany()
                         .HasForeignKey("OrderLineId")

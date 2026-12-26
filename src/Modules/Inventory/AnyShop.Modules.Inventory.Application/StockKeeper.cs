@@ -19,15 +19,16 @@ internal sealed class StockKeeper(IStockRepository stock, ICatalog catalog, Batc
     /// <param name="unitStatus">What pieces with a serial number become.</param>
     /// <param name="leaveReserved">Do not touch goods that online orders hold.</param>
     /// <param name="actor">Who did it, if it is not the one who sent the request.</param>
+    /// <param name="onlyGood">Nothing that has expired, as for a sale.</param>
     public async Task<Result> TakeOutAsync(
         MovementReason reason, Guid sourceId, Guid locationId, IReadOnlyCollection<StockLine> lines, UnitStatus unitStatus,
-        bool leaveReserved, CancellationToken ct, Actor? actor = null)
+        bool leaveReserved, CancellationToken ct, Actor? actor = null, bool onlyGood = false)
     {
         lines = OnlyStocked(lines);
         var levels = await GetLevelsAsync(lines, ct);
         var units = await GetUnitsAsync(lines, ct);
         var shelf = await batches.OpenAsync(lines, ct, locationId);
-        var isSale = reason == MovementReason.Sale;
+        var isSale = onlyGood || reason == MovementReason.Sale;
         foreach (var line in lines)
         {
             if (line.UnitId is { } unitId && !units[unitId].TryLeave(locationId, unitStatus, unitStatus == UnitStatus.Sold ? sourceId : null))

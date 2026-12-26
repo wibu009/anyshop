@@ -1,3 +1,4 @@
+using AnyShop.Common.Application.Idempotency;
 using AnyShop.Common.Application;
 using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Messaging;
@@ -12,9 +13,11 @@ namespace AnyShop.Modules.Orders.Application.Repairs;
 /// <summary>Says how far a repair is. The customer sees it on the page of the link.</summary>
 /// <param name="StepId">Chosen by the client, so a repeated request changes nothing.</param>
 /// <param name="Note">The customer reads it.</param>
-/// <param name="Estimate">What it will cost, if somebody knows more now.</param>
+/// <param name="Estimate">What it costs, as far as somebody can say now. Empty for not known: what counted before does not stay.</param>
+/// <param name="PromisedOn">In the same way.</param>
+/// <param name="IsUnderWarranty">False if the warranty does not cover it after all. Then the note says why. It never becomes true again.</param>
 [Requires(Permission.RepairGoods)]
-public sealed record MoveRepairCommand(Guid Id, Guid StepId, string? Status, string? Note, decimal? Estimate, DateOnly? PromisedOn) : ICommand<Guid>, ITransactionalCommand
+public sealed record MoveRepairCommand(Guid Id, Guid StepId, string? Status, string? Note, decimal? Estimate, DateOnly? PromisedOn, bool IsUnderWarranty) : ICommand<Guid>, ITransactionalCommand
 {
     string ITransactionalCommand.LockKey => $"repair:{Id}";
 }
@@ -60,7 +63,7 @@ internal sealed class RepairDesk(IRepairRepository repairs, ICurrentAccess acces
     }
 }
 
-internal sealed class MoveRepairCommandHandler(RepairDesk desk, ICurrentActor actor, Currency currency, TimeProvider clock) : ICommandHandler<MoveRepairCommand, Guid>
+internal sealed class MoveRepairCommandHandler(RepairDesk desk, IRepairRepository repairs, ICurrentActor actor, Currency currency, TimeProvider clock) : ICommandHandler<MoveRepairCommand, Guid>
 {
     public async Task<Result<Guid>> HandleAsync(MoveRepairCommand command, CancellationToken ct)
     {
@@ -81,7 +84,12 @@ internal sealed class MoveRepairCommandHandler(RepairDesk desk, ICurrentActor ac
             return repair.Error;
         }
 
-        var moved = repair.Value.Move(command.StepId, Enum.Parse<RepairStatus>(command.Status!), note, command.Estimate, command.PromisedOn, actor.Get(), clock.GetUtcNow());
+        if (await repairs.IsStepTakenAsync(command.StepId, command.Id, ct))
+        {
+            return RequestFingerprint.Reused;
+        }
+
+        var moved = repair.Value.Move(command.StepId, Enum.Parse<RepairStatus>(command.Status!), note, command.Estimate == 0 ? null : command.Estimate, command.PromisedOn, command.IsUnderWarranty, actor.Get(), clock.GetUtcNow());
         return moved.IsSuccess ? command.Id : moved.Error;
     }
 }
@@ -119,12 +127,7 @@ internal sealed class UseForRepairCommandHandler(RepairDesk desk, IRepairStock s
             return repair.Error;
         }
 
-        if (repair.Value.Parts.Any(p => p.WriteOffId == command.UseId))
-        {
-            return command.Id;
-        }
-
-        if (repair.Value.ClosedAt is not null)
+        if (repair.Value.ClosedAt is not null && repair.Value.Parts.All(p => p.WriteOffId != command.UseId))
         {
             return RepairErrors.Closed;
         }
@@ -135,13 +138,18 @@ internal sealed class UseForRepairCommandHandler(RepairDesk desk, IRepairStock s
             return used.Error;
         }
 
+        if (used.Value is not { } taken)
+        {
+            return command.Id;
+        }
+
         var serials = goods.Where(g => g.Serial is not null).GroupBy(g => g.VariantId).ToDictionary(g => g.Key, g => new Queue<string>(g.Select(x => SerialNumber.Clean(x.Serial!))));
-        repair.Value.Use(used.Value.Select(l => RepairPart.Create(command.Id, command.UseId, l.Variant.Id, l.Variant.Label, l.UnitId is null ? null : serials[l.Variant.Id].Dequeue(), l.Quantity, l.Variant.Unit)));
+        repair.Value.Use(taken.Select(l => RepairPart.Create(command.Id, command.UseId, l.Variant.Id, l.Variant.Label, l.UnitId is null ? null : serials[l.Variant.Id].Dequeue(), l.Quantity, l.Variant.Unit)));
         return command.Id;
     }
 }
 
-internal sealed class CloseRepairCommandHandler(RepairDesk desk, ICurrentActor actor, TimeProvider clock) : ICommandHandler<CloseRepairCommand, Guid>
+internal sealed class CloseRepairCommandHandler(RepairDesk desk, IRepairRepository repairs, ICurrentActor actor, TimeProvider clock) : ICommandHandler<CloseRepairCommand, Guid>
 {
     public async Task<Result<Guid>> HandleAsync(CloseRepairCommand command, CancellationToken ct)
     {
@@ -162,6 +170,11 @@ internal sealed class CloseRepairCommandHandler(RepairDesk desk, ICurrentActor a
         if (command.IsRepaired && !repair.Value.IsUnderWarranty && reason is null)
         {
             return RepairErrors.WhyFree;
+        }
+
+        if (await repairs.IsStepTakenAsync(command.StepId, command.Id, ct))
+        {
+            return RequestFingerprint.Reused;
         }
 
         var closed = repair.Value.Close(command.StepId, command.IsRepaired, saleId: null, reason, actor.Get(), clock.GetUtcNow());

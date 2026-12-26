@@ -12,7 +12,7 @@ namespace AnyShop.Modules.Inventory.Application.WriteOffs;
 /// <summary>Takes goods out of the stock that nobody buys, for whatever reason.</summary>
 internal sealed class WriteOffDesk(IWriteOffRepository writeOffs, StockKeeper keeper, IInventory inventory, ICatalog catalog, ICurrentActor currentActor, TimeProvider clock)
 {
-    /// <param name="alsoReserved">Also what online orders hold.</param>
+    /// <param name="alsoReserved">Also what online orders hold and what has expired. Somebody throws it away, and does not use it.</param>
     /// <returns>What left, with its names.</returns>
     public async Task<Result<IReadOnlyList<StockLine>>> WriteOffAsync(
         Guid id, Guid locationId, WriteOffReason reason, string? note, IReadOnlyCollection<WriteOffLine> asked, string fingerprint, CancellationToken ct, bool alsoReserved)
@@ -63,7 +63,7 @@ internal sealed class WriteOffDesk(IWriteOffRepository writeOffs, StockKeeper ke
             stockLines.Select(l => StockWriteOffLine.Create(l.Variant.Id, l.UnitId, l.Quantity, l.UnitCost)), currentActor.Get(), fingerprint,
             clock.GetUtcNow()));
         var taken = await keeper.TakeOutAsync(MovementReason.WriteOff, id, locationId, stockLines,
-            reason == WriteOffReason.Lost ? UnitStatus.Lost : UnitStatus.Damaged, leaveReserved: !alsoReserved, ct);
+            reason == WriteOffReason.Lost ? UnitStatus.Lost : UnitStatus.Damaged, leaveReserved: !alsoReserved, ct, onlyGood: !alsoReserved);
         return taken.IsSuccess ? Result.From<IReadOnlyList<StockLine>>(stockLines) : taken.Error;
     }
 }

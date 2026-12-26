@@ -2563,11 +2563,8 @@
   "The customer can agree or say no on the page of the link.": "Khách có thể đồng ý hoặc từ chối trên trang theo dõi.",
   "The customer does not want it": "Khách không muốn sửa",
   "The customer expects {amount}.": "Khách được báo khoảng {amount}.",
-  "The customer has {item} back already. Sell something else on the page \"Sell\".": "Khách đã nhận lại {item}. Hãy bán món khác ở trang \"Bán hàng\".",
   "The customer picks it up": "Khách đến lấy",
-  "The shop does not take in repairs any more. What is still here can be finished.": "Cửa hàng không nhận sửa chữa nữa. Những món còn ở đây vẫn xử lý được.",
   "The shop repairs it for free": "Cửa hàng sửa miễn phí",
-  "The shop repairs it for free. Its warranty is over, so the customer pays": "Cửa hàng sửa miễn phí. Món này hết bảo hành nên khách phải trả tiền",
   "They leave the stock at the cost of the shop. What the customer pays for belongs into the sale instead.": "Linh kiện xuất kho do cửa hàng chịu. Phần khách trả tiền thì thêm vào đơn bán.",
   "This sale pays for repair {number}: {item}. Add the parts and the work that the customer pays for.": "Đơn này thanh toán cho phiếu sửa {number}: {item}. Hãy thêm linh kiện và tiền công mà khách phải trả.",
   "Use parts from the stock that the customer does not pay for": "Dùng linh kiện trong kho mà khách không phải trả",
@@ -2598,5 +2595,10 @@
   "You have it back": "Bạn đã nhận lại",
   "parts": "xuất linh kiện",
   "repair": "phiếu sửa",
-  "{quantity}, sold {day} with order {number}": "{quantity}, bán ngày {day} theo đơn {number}"
+  "{quantity}, sold {day} with order {number}": "{quantity}, bán ngày {day} theo đơn {number}",
+  "(not possible, it has no warranty any more)": "(không được, món này không còn bảo hành)",
+  "Repair {number} is done, and the customer has {item} back. This page sells normally again.": "Phiếu sửa {number} đã xong, khách đã nhận lại {item}. Trang này bán hàng bình thường trở lại.",
+  "The shop only takes in what is under warranty. The owner can turn on other repairs in the shop settings.": "Cửa hàng chỉ nhận món còn bảo hành. Chủ cửa hàng có thể bật nhận sửa chữa trong phần cài đặt.",
+  "The warranty does not cover it after all. Say why below": "Lỗi này không thuộc diện bảo hành. Ghi lý do bên dưới",
+  "Why the warranty does not cover it": "Vì sao không được bảo hành"
 }

@@ -1,3 +1,4 @@
+using AnyShop.Modules.Orders.Domain.Customers;
 using AnyShop.Common.Application;
 using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Data;
@@ -32,7 +33,7 @@ public sealed record TakeInRepairCommand(
 }
 
 internal sealed class TakeInRepairCommandHandler(
-    IRepairRepository repairs, IOrderRepository orders, IInventory inventory, IReadDb db, IUnitOfWork unitOfWork, ISettings settings, ICurrentActor actor, Currency currency, TimeProvider clock) : ICommandHandler<TakeInRepairCommand, SaveOutcome>
+    IRepairRepository repairs, IOrderRepository orders, IInventory inventory, IRepairStock stock, IReadDb db, ISettings settings, ICurrentActor actor, Currency currency, TimeProvider clock) : ICommandHandler<TakeInRepairCommand, SaveOutcome>
 {
     public async Task<Result<SaveOutcome>> HandleAsync(TakeInRepairCommand command, CancellationToken ct)
     {
@@ -61,7 +62,8 @@ internal sealed class TakeInRepairCommandHandler(
             return RequestFingerprint.Compare(existing.Fingerprint, fingerprint);
         }
 
-        if (!await settings.GetAsync(ShopFormat.UsesRepairs, ct))
+        // What the shop promised with a sale stays, whatever it does now (rule 9.1).
+        if (!command.IsUnderWarranty && !await settings.GetAsync(ShopFormat.UsesRepairs, ct))
         {
             return RepairErrors.Off;
         }
@@ -75,8 +77,13 @@ internal sealed class TakeInRepairCommandHandler(
         var now = clock.GetUtcNow();
         if (command.OrderLineId is { } lineId)
         {
-            // Two people cannot take in the same piece.
-            await unitOfWork.LockAsync($"repair-of:{lineId}", ct);
+            // Two people cannot take in the same piece, and nobody gets money back for it in the same moment.
+            if (await db.Query<Order>().Where(o => o.Lines.Any(l => l.Id == lineId)).Select(o => (Guid?)o.Id).SingleOrDefaultAsync(ct) is not { } orderId)
+            {
+                return RepairErrors.SaleNotFound;
+            }
+
+            await orders.LockAsync(orderId, ct);
             var sold = await CheckSaleAsync(lineId, command.IsUnderWarranty, now, ct);
             if (!sold.IsSuccess)
             {
@@ -86,8 +93,10 @@ internal sealed class TakeInRepairCommandHandler(
             (item, serial) = (sold.Value.Item, sold.Value.Serial ?? serial);
         }
 
-        repairs.Add(Repair.TakeIn(command.Id, await orders.NextNumberAsync("R", ct), command.LocationId,
-            new RepairIntake(name, phone, OrderContact.KeyOf(phone), item!, serial, command.OrderLineId, command.IsUnderWarranty, fault, accessories, command.Estimate, command.PromisedOn, tracking),
+        var key = OrderContact.KeyOf(phone);
+        var customerId = await db.Query<Customer>().Where(c => c.PhoneKey == key && c.RemovedAt == null).Select(c => (Guid?)c.Id).SingleOrDefaultAsync(ct);
+        repairs.Add(Repair.TakeIn(command.Id, await orders.NextNumberAsync("R", ct), command.LocationId, customerId,
+            new RepairIntake(name, phone, key, item!, serial, command.OrderLineId, command.IsUnderWarranty, fault, accessories, command.IsUnderWarranty || command.Estimate == 0 ? null : command.Estimate, command.PromisedOn, tracking),
             actor.Get(), fingerprint, now));
         return SaveOutcome.Created;
     }
@@ -95,7 +104,7 @@ internal sealed class TakeInRepairCommandHandler(
     private async Task<Result<(string Item, string? Serial)>> CheckSaleAsync(Guid lineId, bool isUnderWarranty, DateTimeOffset now, CancellationToken ct)
     {
         var sold = await db.Query<Order>().Where(o => o.HandedOverAt != null).SelectMany(o => o.Lines, (o, l) => new { o.HandedOverAt, Line = l }).Where(x => x.Line.Id == lineId)
-            .Select(x => new { x.HandedOverAt, x.Line, Returned = db.Query<ReturnLine>().Where(r => r.OrderLineId == lineId).Sum(r => r.Quantity) }).SingleOrDefaultAsync(ct);
+            .Select(x => new { x.HandedOverAt, x.Line, x.Line.OrderId, Returned = db.Query<ReturnLine>().Where(r => r.OrderLineId == lineId).Sum(r => r.Quantity) }).SingleOrDefaultAsync(ct);
         if (sold is null)
         {
             return RepairErrors.SaleNotFound;
@@ -104,6 +113,11 @@ internal sealed class TakeInRepairCommandHandler(
         if (sold.Returned >= sold.Line.Quantity)
         {
             return RepairErrors.CameBack;
+        }
+
+        if (sold.Line.UnitId is { } unitId && (await stock.GetStillSoldAsync([(unitId, sold.OrderId)], ct)).Count == 0)
+        {
+            return RepairErrors.HasAnotherOwner;
         }
 
         // Of two equal lamps, both can be broken. A piece with a serial number is only one.

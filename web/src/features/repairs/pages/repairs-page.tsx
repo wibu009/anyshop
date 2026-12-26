@@ -52,7 +52,7 @@ function SoldList({ found, onTake }: { found: SoldThing[]; onTake?: (thing: Sold
             {thing.hasComeBack ? t('Came back to the shop') : thing.until === null ? t('No warranty') : thing.isUnderWarranty ? t('Warranty until {day}', { day: formatDate(thing.until) }) : t('Warranty ended {day}', { day: formatDate(thing.until) })}
           </span>
           {thing.repairNumber && <span className="muted">{t('Here already: {number}', { number: thing.repairNumber })}</span>}
-          {onTake && !thing.hasComeBack && (
+          {onTake && !thing.hasComeBack && (thing.isUnderWarranty || takesRepairs()) && (
             <button type="button" className="secondary" onClick={() => onTake(thing)}>
               {t('Take in {name}', { name: thing.productName })}
             </button>
@@ -107,8 +107,8 @@ function Intake({ thing, onForget }: { thing?: SoldThing; onForget: () => void }
             </button>
           </p>
           <label className="check">
-            <input type="checkbox" checked={isFree} disabled={!thing.isUnderWarranty} onChange={(e) => setIsFree(e.target.checked)} />{' '}
-            {thing.isUnderWarranty ? t('The shop repairs it for free') : t('The shop repairs it for free. Its warranty is over, so the customer pays')}
+            <input type="checkbox" checked={isFree} disabled={!thing.isUnderWarranty || !takesRepairs()} onChange={(e) => setIsFree(e.target.checked)} />{' '}
+            {t('The shop repairs it for free')}{!thing.isUnderWarranty && <span className="muted"> {t('(not possible, it has no warranty any more)')}</span>}
           </label>
         </>
       ) : (
@@ -158,7 +158,7 @@ export function RepairsPage() {
   const [thing, setThing] = useState<SoldThing>()
   const lookUp = useAction()
   const { data, error } = useLoad<RepairSummary[]>(`/repairs?open=${!isAll}&text=${encodeURIComponent(search)}`)
-  const repairs = can(user, 'RepairGoods') && takesRepairs()
+  const repairs = can(user, 'RepairGoods')
   return (
     <>
       <h1>{t('Repairs')}</h1>
@@ -178,8 +178,9 @@ export function RepairsPage() {
       </form>
       <ErrorBox error={lookUp.error} />
       {found && <SoldList found={found} onTake={repairs ? (next) => { setThing(next); setFound(undefined) } : undefined} />}
-      {repairs && <Intake key={thing?.orderLineId ?? ''} thing={thing} onForget={() => setThing(undefined)} />}
-      {!takesRepairs() && <p className="notice">{t('The shop does not take in repairs any more. What is still here can be finished.')}</p>}
+      {/* What the shop promised with a sale stays, also after it stopped taking repairs. */}
+      {repairs && (takesRepairs() || thing) && <Intake key={thing?.orderLineId ?? ''} thing={thing} onForget={() => setThing(undefined)} />}
+      {!takesRepairs() && <p className="notice">{t('The shop only takes in what is under warranty. The owner can turn on other repairs in the shop settings.')}</p>}
       <h2>{isAll ? t('All repairs') : t('Still here')}</h2>
       <form
         className="tools"

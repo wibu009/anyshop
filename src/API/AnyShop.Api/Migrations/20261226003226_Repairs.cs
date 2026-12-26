@@ -37,6 +37,7 @@ namespace AnyShop.Api.Migrations
                     phone_key = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
                     item = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
                     serial = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
+                    customer_id = table.Column<Guid>(type: "uuid", nullable: true),
                     order_line_id = table.Column<Guid>(type: "uuid", nullable: true),
                     is_under_warranty = table.Column<bool>(type: "boolean", nullable: false),
                     fault = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: false),
@@ -57,6 +58,12 @@ namespace AnyShop.Api.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("pk_repairs", x => x.id);
+                    table.ForeignKey(
+                        name: "fk_repairs_customers_customer_id",
+                        column: x => x.customer_id,
+                        principalTable: "customers",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "fk_repairs_order_lines_order_line_id",
                         column: x => x.order_line_id,
@@ -104,6 +111,9 @@ namespace AnyShop.Api.Migrations
                     status = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
                     note = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
                     at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    estimate = table.Column<decimal>(type: "numeric(28,4)", precision: 28, scale: 4, nullable: true),
+                    promised_on = table.Column<DateOnly>(type: "date", nullable: true),
+                    is_under_warranty = table.Column<bool>(type: "boolean", nullable: false),
                     actor_id = table.Column<Guid>(type: "uuid", nullable: false),
                     actor_on_behalf_of_id = table.Column<Guid>(type: "uuid", nullable: true),
                     actor_type = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false)
@@ -126,6 +136,12 @@ namespace AnyShop.Api.Migrations
                 filter: "serial IS NOT NULL");
 
             migrationBuilder.CreateIndex(
+                name: "ix_order_lines_warranty_months",
+                table: "order_lines",
+                column: "warranty_months",
+                filter: "warranty_months > 0");
+
+            migrationBuilder.CreateIndex(
                 name: "ix_repair_parts_repair_id",
                 table: "repair_parts",
                 column: "repair_id");
@@ -139,6 +155,11 @@ namespace AnyShop.Api.Migrations
                 name: "ix_repairs_created_at",
                 table: "repairs",
                 column: "created_at");
+
+            migrationBuilder.CreateIndex(
+                name: "ix_repairs_customer_id",
+                table: "repairs",
+                column: "customer_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_repairs_number",
@@ -199,6 +220,10 @@ namespace AnyShop.Api.Migrations
 
             migrationBuilder.DropIndex(
                 name: "ix_order_lines_serial",
+                table: "order_lines");
+
+            migrationBuilder.DropIndex(
+                name: "ix_order_lines_warranty_months",
                 table: "order_lines");
 
             migrationBuilder.DropColumn(

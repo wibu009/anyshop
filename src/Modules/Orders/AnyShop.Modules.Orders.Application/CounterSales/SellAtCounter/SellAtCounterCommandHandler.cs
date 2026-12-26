@@ -14,7 +14,7 @@ namespace AnyShop.Modules.Orders.Application.CounterSales.SellAtCounter;
 
 /// <summary>Saves the order, its payment and its stock movements together, or nothing at all.</summary>
 internal sealed class SellAtCounterCommandHandler(
-    PointsDesk points, IOrderRepository orders, CounterSeller seller, ICatalog catalog, IInventory inventory, CustomerDesk customers, CounterPayments payments, TabDesk tabs, RepairDesk repairs, Currency currency)
+    PointsDesk points, IOrderRepository orders, CounterSeller seller, ICatalog catalog, IInventory inventory, CustomerDesk customers, CounterPayments payments, TabDesk tabs, RepairDesk repairs, IRepairRepository repairRepository, Currency currency)
     : ICommandHandler<SellAtCounterCommand, SaveOutcome>
 {
     public async Task<Result<SaveOutcome>> HandleAsync(SellAtCounterCommand command, CancellationToken ct)
@@ -49,6 +49,11 @@ internal sealed class SellAtCounterCommandHandler(
             if (!ready.IsSuccess)
             {
                 return ready.Error;
+            }
+
+            if (await repairRepository.IsStepTakenAsync(command.Id, repairId, ct))
+            {
+                return RequestFingerprint.Reused;
             }
 
             repair = ready.Value;

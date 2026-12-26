@@ -22,11 +22,13 @@ public sealed record TrackRepairQuery(string? Token) : IQuery<TrackedRepair>;
 public sealed record TrackedRepair(
     string Number, string Item, string Status, bool IsUnderWarranty, string Currency, decimal? Estimate, DateOnly? PromisedOn, DateTimeOffset CreatedAt, bool CanAnswer, IReadOnlyList<TrackedStep> Steps, PickupPlace Place);
 
-public sealed record TrackedStep(string Status, string? Note, DateTimeOffset At);
+/// <param name="Estimate">What the shop said then, if it is not free.</param>
+public sealed record TrackedStep(string Status, string? Note, DateTimeOffset At, decimal? Estimate);
 
 /// <summary>The customer agrees with the price, or does not want the repair any more. Safe to repeat.</summary>
+/// <param name="Estimate">The price that the customer saw.</param>
 [Public]
-public sealed record AnswerRepairCommand(string? Token, bool Agrees) : ICommand<string>, ITransactionalCommand
+public sealed record AnswerRepairCommand(string? Token, bool Agrees, decimal? Estimate = null) : ICommand<string>, ITransactionalCommand
 {
     string ITransactionalCommand.LockKey => $"repair-answer:{(TrackingToken.IsValid(Token) ? TrackingToken.Hash(Token!) : "")}";
 }
@@ -42,8 +44,8 @@ internal sealed class TrackRepairQueryHandler(IReadDb db, IInventory inventory, 
         }
 
         var place = await inventory.GetPlaceAsync(repair.LocationId, ct);
-        return new TrackedRepair(repair.Number, repair.Item, repair.Status.ToString(), repair.IsUnderWarranty, currency.Code, repair.IsUnderWarranty ? null : repair.Estimate, repair.PromisedOn, repair.CreatedAt,
-            repair.Status == RepairStatus.WaitingForCustomer, [.. repair.Steps.OrderBy(s => s.At).Select(s => new TrackedStep(s.Status.ToString(), s.Note, s.At))], new PickupPlace(place.Name, place.Address));
+        return new TrackedRepair(repair.Number, repair.Item, repair.Status.ToString(), repair.IsUnderWarranty, currency.Code, repair.Estimate, repair.PromisedOn, repair.CreatedAt,
+            repair.Status == RepairStatus.WaitingForCustomer, [.. repair.Steps.OrderBy(s => s.At).Select(s => new TrackedStep(s.Status.ToString(), s.Note, s.At, s.Estimate))], new PickupPlace(place.Name, place.Address));
     }
 }
 
@@ -57,7 +59,7 @@ internal sealed class AnswerRepairCommandHandler(IReadDb db, IRepairRepository r
             return RepairErrors.NotFound;
         }
 
-        var answered = (await repairs.LockAsync(id, ct))!.Answer(command.Agrees, clock.GetUtcNow());
+        var answered = (await repairs.LockAsync(id, ct))!.Answer(command.Agrees, command.Estimate, clock.GetUtcNow());
         return answered.IsSuccess ? "" : answered.Error;
     }
 }

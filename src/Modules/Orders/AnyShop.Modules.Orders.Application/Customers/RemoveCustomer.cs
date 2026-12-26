@@ -46,7 +46,7 @@ internal sealed class RemoveCustomerCommandHandler(ICustomerRepository customers
             }
         }
 
-        var forgotten = await repairs.ForgetAllAsync(customer.PhoneKey, ct);
+        var forgotten = await repairs.ForgetAllAsync(customer, ct);
         if (!forgotten.IsSuccess)
         {
             return forgotten.Error;

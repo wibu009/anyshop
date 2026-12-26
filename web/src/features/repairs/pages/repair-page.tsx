@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { linkOf, rememberLink } from '../links'
 import { RepairSlip } from '../repair-slip'
 import { statusNames, tones, type Repair, type RepairStatus } from '../types'
@@ -32,16 +32,20 @@ function StepForm({ repair, onChanged }: Props) {
   const [note, setNote] = useState('')
   const [price, setPrice] = useState(estimate ?? '')
   const [day, setDay] = useState(promisedOn ?? '')
-  const [stepId, setStepId] = useState(() => crypto.randomUUID())
+  const [isCovered, setIsCovered] = useState(isUnderWarranty)
+  // The same step again has the same ID, and another one a new ID, also after an answer that got lost.
+  const sent = useRef({ text: '', id: '' })
   const { busy, error, run } = useAction()
   return (
     <form
       className="card"
       onSubmit={(e) => {
         e.preventDefault()
+        const step = { status: to, isUnderWarranty: isCovered, ...(note.trim() && { note: note.trim() }), ...(price.trim() && !isCovered && { estimate: price }), ...(day && { promisedOn: day }) }
+        const text = JSON.stringify(step)
+        if (sent.current.text !== text) sent.current = { text, id: crypto.randomUUID() }
         void run(async () => {
-          await api.post<void>(`/repairs/${id}/steps`, { id: stepId, status: to, ...(note.trim() && { note }), ...(price.trim() && !isUnderWarranty && { estimate: price }), ...(day && { promisedOn: day }) })
-          setStepId(crypto.randomUUID())
+          await api.post<void>(`/repairs/${id}/steps`, { id: sent.current.id, ...step })
           onChanged()
         })
       }}
@@ -56,7 +60,12 @@ function StepForm({ repair, onChanged }: Props) {
           ))}
         </select>
       </Field>
-      {!isUnderWarranty && (
+      {isUnderWarranty && (
+        <label className="check">
+          <input type="checkbox" checked={!isCovered} onChange={(e) => setIsCovered(!e.target.checked)} />{' '}{t('The warranty does not cover it after all. Say why below')}
+        </label>
+      )}
+      {!isCovered && (
         <Field label={t('About what it costs (optional)')} error={fieldError(error, 'estimate')}>
           <MoneyInput value={price} onChange={setPrice} />
         </Field>
@@ -64,8 +73,8 @@ function StepForm({ repair, onChanged }: Props) {
       <Field label={t('Promised for (optional)')} error={fieldError(error, 'promisedOn')}>
         <input type="date" value={day} onChange={(e) => setDay(e.target.value)} />
       </Field>
-      <Field label={t('Words for the customer (optional)')} error={fieldError(error, 'note')}>
-        <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={500} />
+      <Field label={isUnderWarranty && !isCovered ? t('Why the warranty does not cover it') : t('Words for the customer (optional)')} error={fieldError(error, 'note')}>
+        <textarea required={isUnderWarranty && !isCovered} value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={500} />
       </Field>
       {to === 'WaitingForCustomer' && <p className="muted">{t('The customer can agree or say no on the page of the link.')}</p>}
       <button disabled={busy}>{t('Save the step')}</button>
@@ -118,27 +127,21 @@ function PartsForm({ repair, onChanged }: Props) {
 }
 
 function CloseForm({ repair, onChanged }: Props) {
-  const user = useUser()
   const { id, status, isUnderWarranty } = repair.summary
   const [reason, setReason] = useState('')
-  const [stepId] = useState(() => crypto.randomUUID())
+  const sent = useRef({ text: '', id: '' })
   const { busy, error, run } = useAction()
   const isReady = status === 'Ready'
   const close = (isRepaired: boolean) =>
     void run(async () => {
-      await api.post<void>(`/repairs/${id}/close`, { id: stepId, isRepaired, ...(reason.trim() && { reason }) })
+      const text = `${isRepaired} ${reason.trim()}`
+      if (sent.current.text !== text) sent.current = { text, id: crypto.randomUUID() }
+      await api.post<void>(`/repairs/${id}/close`, { id: sent.current.id, isRepaired, ...(reason.trim() && { reason }) })
       onChanged()
     })
   return (
     <section className="card">
       <h3>{t('The customer picks it up')}</h3>
-      {isReady && !isUnderWarranty && can(user, 'Sell') && (
-        <p>
-          <a className="button" href={`#/sell/${id}`}>
-            {t('Take the money and hand it over')}
-          </a>
-        </p>
-      )}
       <Field label={isReady && isUnderWarranty ? t('Words for the customer (optional)') : isReady ? t('Why it costs nothing') : t('Why it goes back without a repair (optional)')} error={fieldError(error, 'reason')}>
         <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
       </Field>
@@ -289,6 +292,14 @@ export function RepairPage({ id }: { id: string }) {
             </>
           )}
         </dl>
+        {/* Also for a cashier who repairs nothing. */}
+        {summary.status === 'Ready' && !summary.isUnderWarranty && can(user, 'Sell') && (
+          <p>
+            <a className="button" href={`#/sell/${id}`}>
+              {t('Take the money and hand it over')}
+            </a>
+          </p>
+        )}
         {works && <Slip key={id} repair={repair} />}
         {works && (
           <div className="columns">
@@ -317,6 +328,7 @@ export function RepairPage({ id }: { id: string }) {
               <div className="muted">
                 {formatTime(step.at)}, <ActorName actor={step.actor} />
               </div>
+              {step.estimate && <div>{t('About {amount}', { amount: formatMoney(step.estimate, shopCurrency()) })}</div>}
               {step.note && <p className="lines">{step.note}</p>}
             </li>
           ))}

@@ -15,8 +15,9 @@ using Microsoft.EntityFrameworkCore;
 namespace AnyShop.Modules.Orders.Application.Repairs;
 
 /// <summary>What somebody at the counter bought here, and whether it is still under warranty.</summary>
+/// <remarks>With a phone number, whoever does not work where it was sold only finds what is under warranty. The rest is nobody's business.</remarks>
 /// <param name="Text">A serial number, the number of an order, or a complete phone number.</param>
-[Requires(Permission.RepairGoods, Permission.Sell, Permission.TakeReturns)]
+[Requires(Permission.RepairGoods, Permission.Sell)]
 public sealed record FindWarrantyQuery(string? Text) : IQuery<IReadOnlyList<SoldThing>>;
 
 /// <param name="Until">The last day of the warranty. Empty if it was sold without one.</param>
@@ -26,7 +27,7 @@ public sealed record SoldThing(
     Guid OrderLineId, Guid OrderId, string OrderNumber, string ProductName, string Options, string? Serial, decimal Quantity, UnitOfMeasure Unit, DateTimeOffset SoldAt, DateOnly? Until, bool IsUnderWarranty, bool HasComeBack,
     string? RepairNumber);
 
-internal sealed class FindWarrantyQueryHandler(IReadDb db, ISettings settings, TimeProvider clock) : IQueryHandler<FindWarrantyQuery, IReadOnlyList<SoldThing>>
+internal sealed class FindWarrantyQueryHandler(IReadDb db, IRepairStock stock, ICurrentAccess access, ISettings settings, TimeProvider clock) : IQueryHandler<FindWarrantyQuery, IReadOnlyList<SoldThing>>
 {
     private const int Most = 100;
 
@@ -58,15 +59,18 @@ internal sealed class FindWarrantyQueryHandler(IReadDb db, ISettings settings, T
             .OrderByDescending(x => x.Order.HandedOverAt).ThenBy(x => x.Line.Position).Take(Most)
             .Select(x => new
             {
-                x.Line, x.Order.Number, x.Order.HandedOverAt, Returned = db.Query<ReturnLine>().Where(r => r.OrderLineId == x.Line.Id).Sum(r => r.Quantity),
+                x.Line, x.Order.Number, x.Order.LocationId, x.Order.HandedOverAt, Returned = db.Query<ReturnLine>().Where(r => r.OrderLineId == x.Line.Id).Sum(r => r.Quantity),
                 Repair = db.Query<Repair>().Where(r => r.OrderLineId == x.Line.Id && r.ClosedAt == null).Select(r => r.Number).FirstOrDefault(),
             }).ToListAsync(ct);
         var calendar = await BusinessCalendar.LoadAsync(settings, ct);
         var today = calendar.DayOf(clock.GetUtcNow());
-        return Result.From<IReadOnlyList<SoldThing>>(found.ConvertAll(x =>
+        var pieces = found.Where(x => x.Line.UnitId is not null).Select(x => (x.Line.UnitId!.Value, x.Line.OrderId)).ToList();
+        var stillSold = await stock.GetStillSoldAsync(pieces, ct);
+        var things = found.ConvertAll(x =>
         {
             var until = Warranty.EndOf(calendar, x.HandedOverAt, x.Line.WarrantyMonths);
-            return new SoldThing(x.Line.Id, x.Line.OrderId, x.Number, x.Line.ProductName, x.Line.Options, x.Line.Serial, x.Line.Quantity, x.Line.Unit, x.HandedOverAt!.Value, until, until >= today, x.Returned >= x.Line.Quantity, x.Repair);
-        }));
+            return (x.LocationId, Thing: new SoldThing(x.Line.Id, x.Line.OrderId, x.Number, x.Line.ProductName, x.Line.Options, x.Line.Serial, x.Line.Quantity, x.Line.Unit, x.HandedOverAt!.Value, until, until >= today, x.Returned >= x.Line.Quantity || (x.Line.UnitId is { } unit && !stillSold.Contains((unit, x.Line.OrderId))), x.Repair));
+        });
+        return Result.From<IReadOnlyList<SoldThing>>([.. things.Where(t => t.Thing.OrderNumber == upper || t.Thing.Serial == serial || access.Get().CanUse(t.LocationId) || t.Thing is { IsUnderWarranty: true, HasComeBack: false }).Select(t => t.Thing)]);
     }
 }

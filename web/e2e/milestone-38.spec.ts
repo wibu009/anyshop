@@ -20,6 +20,8 @@ test('a phone is repaired for free, and a laptop for money', async ({ page, brow
   }
   const turn = async (value: 'true' | 'false') => {
     await open(boss, 'Shop settings')
+    // The set-up for a phone shop turns them on as well.
+    if ((await boss.getByLabel(/^Repairs/).inputValue()) === value) return
     await boss.getByLabel(/^Repairs/).selectOption(value)
     await boss.getByRole('button', { name: 'Save as draft' }).click()
     await approveAndPublish(boss)
@@ -111,14 +113,16 @@ test('a phone is repaired for free, and a laptop for money', async ({ page, brow
   await page.getByRole('searchbox', { name: 'Find a product to tap' }).fill(work)
   await page.getByRole('button', { name: work }).first().click()
   await page.getByRole('button', { name: 'Take cash and complete sale' }).click()
+  await expect(page.getByText(/^Sold\. Order C-/)).toBeVisible()
+  await page.getByRole('link', { name: /^R-/ }).click()
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Handed over')
   await expect(page.getByRole('link', { name: /^C-/ })).toBeVisible()
 
-  // Nothing is here any more, so the page goes away with the setting.
+  // The warranty of the phone goes on, so the page stays. It only takes in what is under warranty.
   await turn('false')
   await boss.context().close()
   await page.reload()
-  await open(page, 'Orders')
-  await expect(page.getByRole('heading', { name: 'Orders', level: 1 })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Repairs' })).toHaveCount(0)
+  await open(page, 'Repairs')
+  await expect(page.getByText(/^The shop only takes in what is under warranty/)).toBeVisible()
+  await expect(intake).toHaveCount(0)
 })

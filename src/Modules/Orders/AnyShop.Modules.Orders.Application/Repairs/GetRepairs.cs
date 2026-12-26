@@ -33,7 +33,7 @@ public sealed record RepairResponse(
     RepairSummary Summary, string Fault, string? Accessories, Guid? OrderId, string? OrderNumber, Guid? SaleId, string? SaleNumber, DateTimeOffset? ClosedAt, bool IsMasked, bool IsRemoved, ActorResponse Actor,
     IReadOnlyList<RepairStepResponse> Steps, IReadOnlyList<RepairPartResponse> Parts);
 
-public sealed record RepairStepResponse(Guid Id, string Status, string? Note, DateTimeOffset At, ActorResponse Actor);
+public sealed record RepairStepResponse(Guid Id, string Status, string? Note, decimal? Estimate, DateTimeOffset At, ActorResponse Actor);
 
 public sealed record RepairPartResponse(Guid Id, Guid VariantId, string Name, string? Serial, decimal Quantity, UnitOfMeasure Unit);
 
@@ -73,7 +73,7 @@ internal sealed class GetRepairQueryHandler(IReadDb db, ISettings settings, IAct
         var names = await actorNames.LoadAsync(repair.Steps.Select(s => s.Actor).Append(repair.Actor), ct);
         return new RepairResponse(repair.Summarize((await BusinessCalendar.LoadAsync(settings, ct)).DayOf(clock.GetUtcNow()), reader), repair.Fault, repair.Accessories, sold?.Id, sold?.Number, repair.SaleId, sale, repair.ClosedAt,
             !reader.Has(Permission.ViewContacts), repair.RemovedAt is not null, names[repair.Actor],
-            [.. repair.Steps.OrderBy(s => s.At).Select(s => new RepairStepResponse(s.Id, s.Status.ToString(), s.Note, s.At, names[s.Actor]))],
+            [.. repair.Steps.OrderBy(s => s.At).Select(s => new RepairStepResponse(s.Id, s.Status.ToString(), s.Note, s.Estimate, s.At, names[s.Actor]))],
             [.. repair.Parts.Select(p => new RepairPartResponse(p.Id, p.VariantId, p.Name, p.Serial, p.Quantity, p.Unit))]);
     }
 }

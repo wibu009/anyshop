@@ -12,6 +12,7 @@ internal sealed class OrderLineConfiguration : IEntityTypeConfiguration<OrderLin
         builder.ToTable("order_lines");
         builder.Property(l => l.Id).ValueGeneratedNever();
         builder.Property(l => l.ProductName).HasMaxLength(200);
+        builder.HasIndex(l => l.WarrantyMonths).HasFilter("warranty_months > 0");
         builder.HasIndex(l => l.Serial).HasFilter("serial IS NOT NULL");
         builder.Property(l => l.Extras).HasJsonColumn();
         builder.Property(l => l.Ingredients).HasJsonColumn();
