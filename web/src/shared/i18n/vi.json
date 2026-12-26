@@ -2626,5 +2626,8 @@
   "Save the prices": "Lưu giá",
   "The normal price is {price}. A location can have its own. Of all other prices that fit, the customer pays the lowest one. {link}": "Giá thường là {price}. Mỗi địa điểm có thể có giá riêng. Trong các giá khác phù hợp, khách trả giá thấp nhất. {link}",
   "There are no groups yet. Everybody pays the same.": "Chưa có nhóm nào. Mọi khách trả cùng một giá.",
-  "any": "tùy ý"
+  "any": "tùy ý",
+  "At a location where you do not work": "Ở một chi nhánh bạn không làm việc",
+  "Prices of": "Giá của",
+  "The normal prices": "Giá thường"
 }

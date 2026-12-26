@@ -9,18 +9,27 @@ public interface IPriceList
     Task<IReadOnlyDictionary<Guid, decimal>> GetAsync(IReadOnlyCollection<PricedQuantity> lines, PricePlace place, CancellationToken ct, DateTimeOffset? at = null);
 }
 
-public sealed record PricedQuantity(VariantInfo Variant, decimal Quantity);
+public sealed record PricedQuantity(Guid VariantId, Guid ProductId, string Kind, decimal NormalPrice, decimal Quantity)
+{
+    public PricedQuantity(VariantInfo variant, decimal quantity)
+        : this(variant.Id, variant.ProductId, variant.Kind, variant.Price, quantity)
+    {
+    }
+}
 
 /// <param name="LocationId">Where the counter is. Empty for the web shop, which has the normal prices.</param>
 /// <param name="Group">Whoever buys belongs to it.</param>
 public sealed record PricePlace(Guid? LocationId, PriceGroup? Group = null);
 
-/// <param name="Percent">What the group pays less for everything that has no price of its own for it.</param>
+/// <param name="Percent">What the group pays less for everything that has no price of its own for it in this quantity.</param>
 public sealed record PriceGroup(Guid Id, decimal Percent);
 
 /// <summary>The groups of customers, which another module knows.</summary>
 public interface IPriceGroups
 {
+    /// <summary>Whoever holds it decides which groups there are. Take it before the rows that belong to a group.</summary>
+    const string LockKey = "customer-groups";
+
     Task<bool> ExistAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct);
 }
 

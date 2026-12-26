@@ -12,7 +12,8 @@ import { keepEnter } from '../scanner'
 import type { Order, Quote, SaleLine } from '../types'
 import { BuyerPicker, payNow } from '../../customers/buyer-picker'
 import type { Buyer } from '../../customers/types'
-import { useCatalog, type CatalogItem } from '../../catalog/use-catalog'
+import { useCatalog } from '../../catalog/use-catalog'
+import { useShelf } from '../../catalog/use-shelf'
 import { LocationSelect } from '../../inventory/location-select'
 import { PaidRepair } from '../../repairs/paid-repair'
 import type { Location, StockLevel } from '../../inventory/types'
@@ -54,23 +55,6 @@ interface RoundBody {
   confirmedRules?: ConfirmedRule[]
 }
 
-/** What the products cost at this location. The server decides again when it calculates the sale. */
-function useShelf(items: CatalogItem[], locationId: string) {
-  const [prices, setPrices] = useState<Map<string, string>>()
-  useEffect(() => {
-    let current = true
-    setPrices(undefined)
-    if (locationId) {
-      // Without an answer, the tiles show the normal prices.
-      api.get<{ variantId: string; price: string }[]>(`/shelf-prices?locationId=${locationId}`).then((all) => current && setPrices(new Map(all.map((p) => [p.variantId, p.price]))), () => undefined)
-    }
-    return () => {
-      current = false
-    }
-  }, [locationId])
-  return prices?.size ? items.map((item) => (prices.has(item.id) ? { ...item, price: prices.get(item.id)!, salePrice: null } : item)) : items
-}
-
 function SoldNotice({ order }: { order: Order }) {
   const change = order.payments.find((p) => p.change && p.change !== '0')?.change
   return (
@@ -92,7 +76,7 @@ export function SellPage({ repairId }: { repairId?: string }) {
   const sale = useSafeSubmit<SellBody, Order>('sale', '/counter-sales', { isPersonal: hasCardCode })
   const [locationId, setLocationId] = useState('')
   const shift = useShift(locationId, sale.error)
-  const shelf = useShelf(catalog.forSale, locationId)
+  const shelf = useShelf(catalog.forSale, locationId).items
   const [cart, setCart] = useState<Cart>(emptyCart)
   const [isScanning, setIsScanning] = useState(false)
   const [quote, setQuote] = useState<Quote>()
@@ -135,7 +119,7 @@ export function SellPage({ repairId }: { repairId?: string }) {
     setQuote(undefined)
     setQuoteError(undefined)
     if (content && locationId) {
-      api.post<Quote>('/counter-sales/quote', { locationId, ...content, ...(buyer && { customerId: buyer.id }), ...(code && { code }), ...(usedPoints > 0 && { points: usedPoints }) }).then(
+      api.post<Quote>('/counter-sales/quote', { locationId, ...content, ...(isAdding ? { isForTable: true } : { ...(buyer && { customerId: buyer.id }), ...(code && { code }), ...(usedPoints > 0 && { points: usedPoints }) }) }).then(
         (q) => current && setQuote(q),
         (e: unknown) => current && setQuoteError(e),
       )
@@ -143,7 +127,7 @@ export function SellPage({ repairId }: { repairId?: string }) {
     return () => {
       current = false
     }
-  }, [content, locationId, sale.error, code, buyer?.id, usedPoints])
+  }, [content, locationId, sale.error, code, buyer?.id, usedPoints, isAdding])
 
   const changeCart = (update: (cart: Cart) => Cart) => {
     setSold(undefined)

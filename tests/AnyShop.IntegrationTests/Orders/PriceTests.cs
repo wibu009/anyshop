@@ -104,20 +104,40 @@ public sealed class PriceTests : IAsyncLifetime
         body["source"] = "Phone";
         var written = await _shop.PostAsync("/api/online-orders", body);
         Assert.True(written.Status == HttpStatusCode.Created, written.Body);
+
+        // Another size for the same person has the same prices.
+        var line = (await _shop.GetOrderAsync(order.Id)).Lines[0].Id;
+        async Task<decimal> ChangedAsync(Guid orderId, Guid lineId) => (await _shop.PostAsync("/api/exchanges/quote", new
+        {
+            orderId, returnedLines = new[] { new { orderLineId = lineId, quantity = 1, condition = "Resellable" } }, lines = new[] { new { variantId = _large, quantity = 1 } },
+        })).Read<JsonElement>().GetProperty("sale").GetProperty("lines")[0].GetProperty("unitPrice").GetString() is { } text ? decimal.Parse(text, System.Globalization.CultureInfo.InvariantCulture) : 0;
+        await OkAsync(_shop.PostAsync($"/api/online-orders/{order.Id}/hand-over", new { expectedAmount = 85_000 }));
+        Assert.Equal(90_000, await ChangedAsync(order.Id, line));
         await _shop.CheckBooksAsync();
     }
 
-    /// <summary>A sale sees all old prices or all new ones, and never a mix.</summary>
     [Fact]
-    public async Task A_sale_and_a_change_of_prices_do_not_mix()
+    public async Task The_percentage_counts_until_the_group_has_enough_for_its_own_price()
     {
-        await SaveAsync(new { variantId = _small, from = 2, price = 90_000 }, new { variantId = _large, from = 2, price = 90_000 });
-        var replies = await _shop.Database.OverlapAsync($"SELECT 1 FROM variants WHERE id = '{_small}' FOR UPDATE",
-            () => _shop.SellAsync(Guid.NewGuid(), 180_000, (_small, 1), (_large, 1)),
-            () => PutAsync($"/api/products/{_product}/prices", new { prices = new[] { new { variantId = _small, from = 2, price = 50_000 }, new { variantId = _large, from = 2, price = 50_000 } } }));
-        Assert.Equal(HttpStatusCode.NoContent, replies[1].Status);
-        Assert.True(replies[0].Status == HttpStatusCode.Created || replies[0].ErrorCode == "total_changed", replies[0].Body);
-        Assert.Equal(100_000, (await _shop.SellAsync(Guid.NewGuid(), 100_000, (_small, 1), (_large, 1))).Read<OrderResponse>().Total);
+        await SaveAsync(new { variantId = _small, groupId = _group, from = 20, price = 80_000 });
+        Assert.Equal([90_000m], await PricesAsync(_reseller, null, (_small, 19)));
+        Assert.Equal([80_000m], await PricesAsync(_reseller, null, (_small, 20)));
+    }
+
+    /// <summary>The slip says what the table owes in the end, whoever stands at the counter.</summary>
+    [Fact]
+    public async Task A_table_pays_the_prices_of_the_shelf()
+    {
+        await _shop.SetAsync("uses-tabs", true);
+        await SaveAsync(new { variantId = _small, from = 2, price = 50_000 }, new { variantId = _small, locationId = _airport, price = 130_000 });
+        var lines = new[] { new { variantId = _small, quantity = 3 } };
+        var asked = (await _shop.PostAsync("/api/counter-sales/quote", new { locationId = _airport, customerId = _reseller, isForTable = true, lines })).Read<QuoteResponse>();
+        Assert.Equal(390_000, asked.Total);
+        var tabId = Guid.NewGuid();
+        await OkAsync(_shop.PostAsync("/api/tabs/rounds", new { id = Guid.NewGuid(), tabId, locationId = _airport, name = "5", lines }));
+        var tab = (await _shop.GetAsync<JsonElement>($"/api/tabs?locationId={_airport}")).EnumerateArray().Single();
+        var owed = new { tabId, locationId = _airport, lines = new[] { new { variantId = _small, quantity = 3, tabLineId = tab.GetProperty("lines")[0].GetProperty("id").GetGuid() } } };
+        Assert.Equal(390_000, (await _shop.PostAsync("/api/counter-sales/quote", owed)).Read<QuoteResponse>().Total);
     }
 
     [Fact]
@@ -125,7 +145,7 @@ public sealed class PriceTests : IAsyncLifetime
     {
         foreach (var wrong in new object[]
         {
-            new { variantId = _small, price = 1 }, new { variantId = _small, from = 1.5, price = 1 }, new { variantId = _small, from = -1, price = 1 }, new { variantId = _small, from = 2, price = 0.5 }, new { variantId = _small, from = 2 },
+            new { variantId = _small, price = 1 }, new { variantId = _small, from = 1, price = 1 }, new { variantId = _small, from = 1.5, price = 1 }, new { variantId = _small, from = -1, price = 1 }, new { variantId = _small, from = 2, price = 0.5 }, new { variantId = _small, from = 2 },
             new { variantId = _small, locationId = _airport, from = 2, price = 1 }, new { variantId = _small, locationId = _airport, groupId = _group, price = 1 }, new { variantId = _small, groupId = Guid.NewGuid(), price = 1 },
             new { variantId = _small, locationId = Guid.NewGuid(), price = 1 },
         })

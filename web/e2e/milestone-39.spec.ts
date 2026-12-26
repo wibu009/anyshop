@@ -65,6 +65,25 @@ test('resellers, large orders and another location have their own prices', async
   await page.getByRole('button', { name: 'Take cash and complete sale' }).click()
   await expect(page.getByRole('status').getByRole('link', { name: /^C-/ })).toBeVisible()
 
+  // An order by phone has the prices of whoever calls, as soon as the number is there.
+  await open(page, 'Write down an order')
+  await page.getByLabel('Find a product to tap').fill(shirt)
+  await page.getByRole('region', { name: 'Products to tap' }).getByRole('button', { name: shirt }).click()
+  await page.getByLabel('Where the order came from').selectOption('Phone')
+  await page.getByLabel('How the customer gets it').selectOption('Pick up')
+  await expect(page.getByRole('button', { name: /^Save the order for .*100,000/ })).toBeVisible()
+  await page.getByLabel('Name', { exact: true }).fill(customer)
+  await page.getByLabel('Phone number').fill(phone)
+  await page.getByRole('button', { name: /^Save the order for .*85,000/ }).click()
+  await expect(page.getByRole('status').getByRole('link', { name: /^W-/ })).toBeVisible()
+
+  // The label for this shelf says what the counter asks for.
+  await page.goto(`/admin/#/labels/${product.variants[0]!.id}~1`)
+  const label = page.getByRole('region', { name: 'AnyShop' })
+  const choice = page.getByLabel('Prices of')
+  if (await choice.waitFor({ timeout: 5_000 }).then(() => true, () => false)) await choice.selectOption({ label: sandbox })
+  await expect(label).toContainText('120,000')
+
   // The web shop has the normal price, and says what ten of them cost.
   const slug = ((await (await page.request.get('/api/products')).json()) as { id: string; slug: string }[]).find((p) => p.id === product.id)!.slug
   const visitor = await (await browser.newContext({ viewport: { width: 390, height: 800 } })).newPage()

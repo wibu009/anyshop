@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { CategorySelect, isIn, useCategories } from '../category-select'
 import { useCatalog, type CatalogItem } from '../use-catalog'
-import type { StockLevel } from '../../inventory/types'
+import { useShelf } from '../use-shelf'
+import type { Location, StockLevel } from '../../inventory/types'
 import { useLoad } from '../../../shared/hooks/use-load'
 import { formatMoney, shopCurrency, shopName } from '../../../shared/lib/format'
 import { local, readStored, store } from '../../../shared/lib/storage'
@@ -66,6 +67,11 @@ function Label({ item, hasName, hasPrice, hasSku }: { item: CatalogItem; hasName
 /** Labels with a barcode and the price, for the shelf or the product. The browser prints them, so any printer works. */
 export function LabelsPage({ chosen }: { chosen?: string }) {
   const catalog = useCatalog()
+  const locations = useLoad<Location[]>('/locations')
+  const [chosenLocation, setChosenLocation] = useState<string>()
+  // Somebody with one location prints for its shelves.
+  const locationId = chosenLocation ?? (locations.data?.length === 1 ? locations.data[0]!.id : '')
+  const shelf = useShelf(catalog.items, locationId)
   const categories = useCategories()
   const levels = useLoad<StockLevel[]>('/stock-levels')
   const [counts, setCounts] = useState<Record<string, string>>(() => readCounts(chosen))
@@ -80,7 +86,7 @@ export function LabelsPage({ chosen }: { chosen?: string }) {
     store(local, key, next)
   }
   const words = text.toLowerCase().split(/\s+/).filter(Boolean)
-  const items = catalog.items.filter((i) => !i.isArchived)
+  const items = shelf.items.filter((i) => !i.isArchived)
   const found = items.filter((i) => (counts[i.id] ?? '0') !== '0' || (isIn(categories.data ?? [], i.product.categoryId, categoryId) && words.every((word) => `${i.name} ${i.sku} ${i.barcode ?? ''}`.toLowerCase().includes(word))))
   const labels = items.flatMap((item) => Array.from({ length: Math.min(most, Number(counts[item.id]) || 0) }, (_, i) => ({ item, i }))).slice(0, most)
   const inStock = (id: string) => Math.max(0, Math.floor(levels.data?.filter((l) => l.variantId === id).reduce((sum, l) => sum + Number(l.onHand), 0) ?? 0))
@@ -95,7 +101,7 @@ export function LabelsPage({ chosen }: { chosen?: string }) {
       <div className="no-print">
         <h1>{t('Labels')}</h1>
         <p className="muted">{t('For products without a barcode, the label shows the SKU as bars, and the scanner finds the product by it. Print one first and scan it before you print many.')}</p>
-        <ErrorBox error={catalog.error ?? levels.error} />
+        <ErrorBox error={catalog.error ?? levels.error ?? locations.error ?? shelf.error} />
         <div className="card wide">
           <div className="row">
             <Field label={t('Paper')}>
@@ -107,6 +113,18 @@ export function LabelsPage({ chosen }: { chosen?: string }) {
                 ))}
               </select>
             </Field>
+            {locations.data && locations.data.length > 1 && (
+              <Field label={t('Prices of')}>
+                <select value={locationId} onChange={(e) => setChosenLocation(e.target.value)}>
+                  <option value="">{t('The normal prices')}</option>
+                  {locations.data.map((location) => (
+                    <option key={location.id} value={location.id}>
+                      {location.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
             {paper.sheet && (
               <Field label={t('Labels that are missing on the first sheet')}>
                 <input type="number" min={0} max={perPage - 1} value={used} onChange={(e) => setUsed(e.target.value)} placeholder="0" />
@@ -125,7 +143,7 @@ export function LabelsPage({ chosen }: { chosen?: string }) {
             </label>
           </p>
           <p>
-            <button type="button" disabled={labels.length === 0} onClick={() => window.print()}>
+            <button type="button" disabled={labels.length === 0 || (settings.hasPrice && (!locations.data || !shelf.isKnown))} onClick={() => window.print()}>
               {t('Print {count} labels', { count: labels.length })}
             </button>{' '}
             {labels.length > 0 && (

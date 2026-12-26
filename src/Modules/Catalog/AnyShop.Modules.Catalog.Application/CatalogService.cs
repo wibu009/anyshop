@@ -87,8 +87,8 @@ internal sealed class CatalogService(IProductRepository products, IReadDb db, IP
             .Select(v => new { v.Id, v.ProductId, v.OptionValues, v.Price }).ToListAsync(ct)).ToLookup(v => v.ProductId);
         var types = await db.Query<ProductType>().ToDictionaryAsync(t => t.Id, ct);
         var categories = await db.Query<Category>().ToDictionaryAsync(c => c.Id, ct);
-        var known = await GetVariantsAsync([.. variants.SelectMany(g => g).Select(v => v.Id)], ct);
-        var now = await prices.GetAsync([.. variants.SelectMany(g => g).Select(v => new PricedQuantity(known.Value[v.Id], 0))], new PricePlace(locationId), ct);
+        var kinds = products.ToDictionary(p => p.Id, p => types[p.ProductTypeId].Key);
+        var now = await prices.GetAsync([.. variants.SelectMany(g => g).Select(v => new PricedQuantity(v.Id, v.ProductId, kinds[v.ProductId], v.Price, 0))], new PricePlace(locationId), ct);
         return
         [
             // As on the shelves of the web shop, and what has no category at the end.

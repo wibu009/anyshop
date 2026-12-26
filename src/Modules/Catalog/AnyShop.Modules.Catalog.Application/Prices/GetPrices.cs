@@ -18,7 +18,7 @@ public sealed record GetSpecialPricesQuery(Guid ProductId) : IQuery<IReadOnlyLis
 public sealed record SpecialPriceResponse(Guid VariantId, Guid? LocationId, Guid? GroupId, decimal From, decimal Price);
 
 /// <summary>What is on the shelf of a location, where it is not the normal price.</summary>
-[Requires(Permission.Sell)]
+[Requires(Permission.Sell, Permission.ManageProducts, Permission.ReceiveGoods)]
 public sealed record GetShelfPricesQuery(Guid LocationId) : IQuery<IReadOnlyList<ShelfPrice>>;
 
 public sealed record ShelfPrice(Guid VariantId, decimal Price);
@@ -31,10 +31,15 @@ internal sealed class GetSpecialPricesQueryHandler(IReadDb db) : IQueryHandler<G
             .Select(p => new SpecialPriceResponse(p.VariantId, p.LocationId, p.GroupId, p.FromQuantity, p.Price)).ToListAsync(ct);
 }
 
-internal sealed class GetShelfPricesQueryHandler(IReadDb db, ICatalog catalog, IPriceList prices) : IQueryHandler<GetShelfPricesQuery, IReadOnlyList<ShelfPrice>>
+internal sealed class GetShelfPricesQueryHandler(IReadDb db, ICatalog catalog, IPriceList prices, ICurrentAccess access) : IQueryHandler<GetShelfPricesQuery, IReadOnlyList<ShelfPrice>>
 {
     public async Task<Result<IReadOnlyList<ShelfPrice>>> HandleAsync(GetShelfPricesQuery query, CancellationToken ct)
     {
+        if (!access.Get().CanUse(query.LocationId))
+        {
+            return AccessErrors.NotAllowed;
+        }
+
         var ids = await db.Query<SpecialPrice>().Where(p => p.LocationId == query.LocationId).Select(p => p.VariantId).ToListAsync(ct);
         var variants = await catalog.GetVariantsAsync(ids, ct);
         if (!variants.IsSuccess)

@@ -51,7 +51,8 @@ internal sealed class CounterSeller(
         }
 
         var asked = sale.Lines.Where(l => l.Ordered is null).ToList();
-        var now = await prices.GetAsync([.. asked.Select(l => new PricedQuantity(variants[l.VariantId], l.Quantity ?? 1))], new PricePlace(locationId, await groups.OfCustomerAsync(sale.CustomerId, ct)), ct);
+        var group = sale.IsForTable ? null : sale.Exchanged is { } exchanged ? await groups.OfOrderAsync(exchanged, ct) : await groups.OfCustomerAsync(sale.CustomerId, ct);
+        var now = await prices.GetAsync([.. asked.Select(l => new PricedQuantity(variants[l.VariantId], sale.IsForTable ? 0 : l.Quantity ?? 1))], new PricePlace(locationId, group), ct);
         var items = sale.Lines.Select(line =>
         {
             var variant = variants[line.VariantId];

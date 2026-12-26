@@ -53,7 +53,7 @@ internal sealed class GetShopProductQueryHandler(IReadDb db, IWebShop shop, IAva
                 var (price, inStock, preorder) = (sale.InWebShop(v.Price, type.Key, product.Id), available.GetValueOrDefault(v.Id), preorders.GetValueOrDefault(v.Id));
                 var left = inStock + (preorder?.Most ?? 0);
                 return new ShopVariant(v.Id, v.OptionValues, price, price < v.Price ? v.Price : null, Math.Min(most, left), left < most,
-                    [.. parts.Of(v).Select(p => new ShopPart(p.Name, p.Amount))], inStock > 0 ? null : preorder?.ExpectedOn, StepsOf(steps[v.Id], price));
+                    [.. parts.Of(v).Select(p => new ShopPart(p.Name, p.Amount))], inStock > 0 ? null : preorder?.ExpectedOn, StepsOf(steps[v.Id].Where(s => s.FromQuantity <= most * variants.Count), price));
             }), type.DescribeExtras(), type.TrackingMode == TrackingMode.None || type.Extras.Count > 0, type.Unit);
     }
 

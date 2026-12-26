@@ -50,6 +50,8 @@ function PriceEditor({ productId, items, saved, groups, locations, onSaved }: { 
   const [isSaved, setIsSaved] = useState(false)
   const { busy, error, run, dialog } = useSensitiveAction()
   const unit = items[0]!.unit
+  /** The person does not see its name, and leaves its price alone. */
+  const isElsewhere = (row: Row) => row.who.startsWith('location') && !locations.some((l) => row.who === `location ${l.id}`)
   const change = (id: number, patch: Partial<Row>) => {
     setIsSaved(false)
     setRows((all) => all.map((row) => (row.id === id ? { ...row, ...patch } : row)))
@@ -80,7 +82,7 @@ function PriceEditor({ productId, items, saved, groups, locations, onSaved }: { 
         <div className="row" key={row.id}>
           {items.length > 1 && (
             <Field label={t('Variant')}>
-              <select value={row.variantId} onChange={(e) => change(row.id, { variantId: e.target.value })}>
+              <select value={row.variantId} disabled={isElsewhere(row)} onChange={(e) => change(row.id, { variantId: e.target.value })}>
                 <option value="">{t('All variants')}</option>
                 {items.map((item) => (
                   <option key={item.id} value={item.id}>
@@ -91,13 +93,14 @@ function PriceEditor({ productId, items, saved, groups, locations, onSaved }: { 
             </Field>
           )}
           <Field label={t('For whom')}>
-            <select value={row.who} onChange={(e) => change(row.id, { who: e.target.value })}>
+            <select value={row.who} disabled={isElsewhere(row)} onChange={(e) => change(row.id, { who: e.target.value })}>
               <option value="everybody">{t('Everybody who buys more')}</option>
               {groups.map((group) => (
                 <option key={group.id} value={`group ${group.id}`}>
                   {group.name}
                 </option>
               ))}
+              {isElsewhere(row) && <option value={row.who}>{t('At a location where you do not work')}</option>}
               {locations.map((location) => (
                 <option key={location.id} value={`location ${location.id}`}>
                   {t('At the counter of {location}', { location: location.name })}
@@ -111,9 +114,9 @@ function PriceEditor({ productId, items, saved, groups, locations, onSaved }: { 
             </Field>
           )}
           <Field label={t('Price')} error={errorOf(row, 'price')}>
-            <MoneyInput value={row.price} onChange={(price) => change(row.id, { price })} required />
+            <MoneyInput value={row.price} onChange={(price) => change(row.id, { price })} required disabled={isElsewhere(row)} />
           </Field>
-          <button type="button" className="secondary" onClick={() => (setIsSaved(false), setRows((all) => all.filter((r) => r.id !== row.id)))}>
+          <button type="button" className="secondary" disabled={isElsewhere(row)} onClick={() => (setIsSaved(false), setRows((all) => all.filter((r) => r.id !== row.id)))}>
             {t('Remove')}
           </button>
         </div>

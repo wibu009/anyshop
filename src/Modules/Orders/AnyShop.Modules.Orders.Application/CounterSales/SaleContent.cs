@@ -1,3 +1,4 @@
+using AnyShop.Modules.Orders.Domain.Orders;
 using AnyShop.Common.Domain;
 using AnyShop.Modules.Inventory.Contracts;
 using AnyShop.Modules.Orders.Application.Rules;
@@ -17,6 +18,12 @@ internal sealed record SaleContent(IReadOnlyList<SaleLine> Lines, Discount? Disc
 
     /// <summary>Who buys it, if the shop knows.</summary>
     public Guid? CustomerId { get; init; }
+
+    /// <summary>A table orders it. It pays what is on the shelf, because nobody knows yet how much it orders in the end, or who pays.</summary>
+    public bool IsForTable { get; init; }
+
+    /// <summary>For an exchange: the order whose customer gets the same prices again.</summary>
+    public Order? Exchanged { get; init; }
 
     /// <summary>How many points this customer uses.</summary>
     public long Points { get; init; }

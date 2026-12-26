@@ -24,7 +24,7 @@ public sealed record SavePricesCommand(Guid ProductId, List<PriceInput>? Prices)
 /// <param name="From">Empty or 0 for any quantity.</param>
 public sealed record PriceInput(Guid VariantId, Guid? LocationId, Guid? GroupId, decimal? From, decimal? Price);
 
-internal sealed class SavePricesCommandHandler(ISpecialPriceRepository prices, IProductRepository products, IReadDb db, IPriceGroups groups, IPriceLocations locations, IAuditLog audit, Currency currency) : ICommandHandler<SavePricesCommand, Guid>
+internal sealed class SavePricesCommandHandler(ISpecialPriceRepository prices, IProductRepository products, IReadDb db, IPriceGroups groups, IPriceLocations locations, IAuditLog audit, IUnitOfWork unitOfWork, Currency currency) : ICommandHandler<SavePricesCommand, Guid>
 {
     /// <summary>A shirt in 20 variants with 5 steps for 5 groups.</summary>
     private const int Most = 500;
@@ -59,7 +59,9 @@ internal sealed class SavePricesCommandHandler(ISpecialPriceRepository prices, I
             return ProductErrors.ProductNotFound;
         }
 
-        // A sale locks its variants before it looks at the prices, so it sees all of the old ones or all of the new ones.
+        // Nobody removes a group while its prices are saved.
+        await unitOfWork.LockAsync(IPriceGroups.LockKey, ct);
+        // The new rows lock their variants in the order of the request. Sales lock them in a fixed one, so without this both could wait for each other.
         var variants = (await products.LockVariantsAsync(ids, ct)).ToDictionary(v => v.Id);
         if (!asked.All(l => variants.ContainsKey(l.VariantId)))
         {
@@ -70,6 +72,11 @@ internal sealed class SavePricesCommandHandler(ISpecialPriceRepository prices, I
         if (product.Type.Unit == UnitOfMeasure.Piece && asked.Any(l => !Quantity.IsWhole(l.From ?? 0)))
         {
             return Error.InvalidField("prices", "This is counted by pieces, so the quantity is a whole number, without dots or commas.");
+        }
+
+        if (product.Type.Unit == UnitOfMeasure.Piece && asked.Any(l => l is { LocationId: null, GroupId: null, From: < 2 }))
+        {
+            return Error.InvalidField("prices", "A price for everybody starts at two pieces. For one piece, change the normal price.");
         }
 
         if (!await groups.ExistAsync([.. asked.Select(l => l.GroupId).OfType<Guid>().Distinct()], ct) || !await locations.ExistAsync([.. asked.Select(l => l.LocationId).OfType<Guid>().Distinct()], ct))

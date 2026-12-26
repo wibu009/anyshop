@@ -1893,5 +1893,6 @@
   "Changed the special prices of \"{0}\"": "Đã đổi giá riêng của \"{0}\"",
   "Changed the group of customers \"{0}\"": "Đã đổi nhóm khách \"{0}\"",
   "Removed the group of customers \"{0}\"": "Đã xóa nhóm khách \"{0}\"",
-  "Changed whose prices a customer pays": "Đã đổi nhóm giá của một khách"
+  "Changed whose prices a customer pays": "Đã đổi nhóm giá của một khách",
+  "A price for everybody starts at two pieces. For one piece, change the normal price.": "Giá cho mọi người bắt đầu từ hai cái. Muốn đổi giá của một cái thì sửa giá thường."
 }

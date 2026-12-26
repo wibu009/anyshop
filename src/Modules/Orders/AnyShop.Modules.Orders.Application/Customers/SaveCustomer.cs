@@ -1,3 +1,4 @@
+using AnyShop.Modules.Catalog.Contracts;
 using AnyShop.Common.Application;
 using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Data;
@@ -23,7 +24,7 @@ public sealed record SaveCustomerCommand(Guid Id, string? Name, string? Phone, s
     string ITransactionalCommand.LockKey => "customers";
 }
 
-internal sealed class SaveCustomerCommandHandler(ICustomerRepository customers, PriceGroups groups, IReadDb db, IEmergency emergency, ICurrentAccess access, IAuditLog audit, Currency currency, TimeProvider clock) : ICommandHandler<SaveCustomerCommand, Guid>
+internal sealed class SaveCustomerCommandHandler(ICustomerRepository customers, PriceGroups groups, IReadDb db, IUnitOfWork unitOfWork, IEmergency emergency, ICurrentAccess access, IAuditLog audit, Currency currency, TimeProvider clock) : ICommandHandler<SaveCustomerCommand, Guid>
 {
     public async Task<Result<Guid>> HandleAsync(SaveCustomerCommand command, CancellationToken ct)
     {
@@ -45,6 +46,12 @@ internal sealed class SaveCustomerCommandHandler(ICustomerRepository customers, 
 
         var key = OrderContact.KeyOf(phone);
         var mayManage = access.Get().Has(Permission.ManageCustomers);
+        if (command.GroupId is not null)
+        {
+            // Nobody removes the group in the meantime.
+            await unitOfWork.LockAsync(IPriceGroups.LockKey, ct);
+        }
+
         var existing = await customers.LockAsync(command.Id, ct);
         if (existing is null && await customers.ExistsAsync(command.Id, ct))
         {

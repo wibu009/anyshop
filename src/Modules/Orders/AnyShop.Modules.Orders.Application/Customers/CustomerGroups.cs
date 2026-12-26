@@ -1,3 +1,5 @@
+using AnyShop.Modules.Orders.Domain.Online;
+using AnyShop.Modules.Orders.Domain.Orders;
 using AnyShop.Common.Application.Access;
 using AnyShop.Common.Application.Data;
 using AnyShop.Common.Application.Idempotency;
@@ -23,14 +25,15 @@ public sealed record CustomerGroupResponse(Guid Id, string Name, decimal Percent
 [PausedInEmergency(ExceptOwner = true)]
 public sealed record SaveCustomerGroupCommand(Guid Id, string? Name, decimal? Percent) : ICommand<Guid>, ITransactionalCommand
 {
-    string ITransactionalCommand.LockKey => "customer-groups";
+    string ITransactionalCommand.LockKey => IPriceGroups.LockKey;
 }
 
 /// <summary>Its customers pay normal prices again.</summary>
 [Requires(Permission.ManageProducts)]
+[PausedInEmergency(ExceptOwner = true)]
 public sealed record RemoveCustomerGroupCommand(Guid Id) : ICommand<Guid>, ITransactionalCommand
 {
-    string ITransactionalCommand.LockKey => "customer-groups";
+    string ITransactionalCommand.LockKey => IPriceGroups.LockKey;
 }
 
 internal sealed class GetCustomerGroupsQueryHandler(IReadDb db) : IQueryHandler<GetCustomerGroupsQuery, IReadOnlyList<CustomerGroupResponse>>
@@ -107,6 +110,10 @@ internal sealed class PriceGroups(IReadDb db) : IPriceGroups
     /// <param name="phoneKey">Only from somebody of the shop. A stranger could type the number of a reseller.</param>
     public Task<PriceGroup?> OfPhoneAsync(string? phoneKey, CancellationToken ct) => string.IsNullOrEmpty(phoneKey) ? Task.FromResult<PriceGroup?>(null)
         : FindAsync(db.Query<Customer>().Where(c => c.PhoneKey == phoneKey), ct);
+
+    /// <summary>Whoever brings something of this order back. The number of an order in the web shop proves nothing.</summary>
+    public async Task<PriceGroup?> OfOrderAsync(Order order, CancellationToken ct) => order is { Channel: OrderChannel.Online, Source: not OrderSource.Web }
+        ? await OfPhoneAsync(await db.Query<OrderContact>().Where(c => c.OrderId == order.Id && c.RemovedAt == null).Select(c => c.PhoneKey).SingleOrDefaultAsync(ct), ct) : await OfCustomerAsync(order.CustomerId, ct);
 
     private Task<PriceGroup?> FindAsync(IQueryable<Customer> customers, CancellationToken ct) =>
         customers.Where(c => c.RemovedAt == null).Join(db.Query<CustomerGroup>(), c => c.GroupId, g => g.Id, (c, g) => new PriceGroup(g.Id, g.Percent)).SingleOrDefaultAsync(ct);

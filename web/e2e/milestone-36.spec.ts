@@ -84,6 +84,8 @@ test('two batches arrive, the first to expire is sold, and the shop finds who go
   // Somebody read the box again.
   await page.getByLabel(/^Batch number, for/).fill('')
   await page.getByLabel('Show').selectOption({ label: 'All batches in stock' })
+  // The old list stays until the new one is there.
+  await expect(rows).toContainText('LATE')
   await rows.getByRole('button', { name: /^Correct/ }).click()
   await page.getByLabel('Batch number (optional)').fill('LATE-2')
   await page.getByRole('button', { name: 'Correct it everywhere' }).click()
