@@ -15,4 +15,7 @@ public sealed record WebLinks(Uri WebUrl)
     /// address. The browser still knows the secret.
     /// </summary>
     public Uri PaidOrder(string number) => new(WebUrl, $"/paid/{number}");
+
+    /// <summary>Where a marketplace sends the owner back to, with a code in the address.</summary>
+    public Uri Marketplace(Guid shopId) => new(WebUrl, $"/admin/?marketplace={shopId}");
 }

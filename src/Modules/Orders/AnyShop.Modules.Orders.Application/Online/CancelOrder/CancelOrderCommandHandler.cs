@@ -17,7 +17,7 @@ internal sealed class CancelOrderCommandHandler(OnlineDesk desk, IAuditLog audit
             return error;
         }
 
-        var order = await desk.LockAsync(command.Id, ct);
+        var order = await desk.LockOwnAsync(command.Id, ct);
         if (!order.IsSuccess)
         {
             return order.Error;

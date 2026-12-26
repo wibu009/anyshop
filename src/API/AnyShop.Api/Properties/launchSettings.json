@@ -9,6 +9,7 @@
         "SampleData__AiAgentAccounts": "true",
         "Gateways__Vnpay__Simulator": "http://localhost:5090",
         "Carriers__Simulator": "http://localhost:5095",
+        "Marketplaces__Simulator": "http://localhost:5095",
         "Invoices__Simulator": "http://localhost:5095"
       }
     }

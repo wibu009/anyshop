@@ -19,6 +19,9 @@ public interface ICatalog
     /// <summary>The active variant with this barcode, or else the one with this SKU.</summary>
     Task<VariantInfo?> FindByCodeAsync(string code, CancellationToken ct);
 
+    /// <summary>The active variants with these SKUs. Unknown ones are missing.</summary>
+    Task<IReadOnlyDictionary<string, Guid>> FindBySkusAsync(IReadOnlyCollection<string> skus, CancellationToken ct);
+
     /// <summary>Everything that the shop has ever sold, with its barcode, for a till without a connection.</summary>
     Task<IReadOnlyList<(VariantInfo Variant, string? Barcode)>> GetAllAsync(CancellationToken ct);
 

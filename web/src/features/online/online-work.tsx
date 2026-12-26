@@ -280,7 +280,7 @@ function Way(props: Props) {
       {hasCourier && found?.position && <DeliveryMapView shop={found.shop} door={found.door} position={found.position} tiles={found.tiles} label={t('Map with the order')} />}
       <Journey steps={online.journey} />
       <Messages messages={online.messages} />
-      {isOpen && can(user, 'ManageOnlineOrders') && <StepForm {...props} />}
+      {isOpen && !online.marketplace && can(user, 'ManageOnlineOrders') && <StepForm {...props} />}
     </section>
   )
 }
@@ -388,6 +388,8 @@ function ShipmentCard(props: Props & { shipment: Shipment }) {
   const { busy, error, run } = useAction()
   const report = (body: object) => void run(async () => onChanged(await api.post<Order>(`/shipments/${shipment.id}/report`, body)))
   const isOpen = shipment.closedAt === null && can(user, 'ManageOnlineOrders')
+  // The marketplace says what became of it. Only the goods come back here.
+  const isFollowed = props.online.marketplace?.isFollowed === true
   return (
     <section className="card">
       <h3>
@@ -407,7 +409,7 @@ function ShipmentCard(props: Props & { shipment: Shipment }) {
         </span>
       </p>
       {shipment.failureReason && <p>{t('Why it failed: {failureReason}', { failureReason: shipment.failureReason })}</p>}
-      {isOpen && (
+      {isOpen && !isFollowed && (
         <form
           onSubmit={(e) => {
             e.preventDefault()
@@ -422,7 +424,7 @@ function ShipmentCard(props: Props & { shipment: Shipment }) {
           <button disabled={busy}>{t('Delivered')}</button>
         </form>
       )}
-      {isOpen && shipment.status === 'OnTheWay' && (
+      {isOpen && !isFollowed && shipment.status === 'OnTheWay' && (
         <form
           onSubmit={(e) => {
             e.preventDefault()
@@ -440,11 +442,11 @@ function ShipmentCard(props: Props & { shipment: Shipment }) {
       {isOpen && shipment.status === 'Failed' && (
         <>
           {shipment.courier && <CourierSelect locationId={order.locationId} label={t('Who tries it again')} nobody={t('The same person')} value={courierId} onChange={setCourierId} error={fieldError(error, 'courierId')} />}
-          <p>
+          {!isFollowed && <p>
             <button type="button" className="secondary" disabled={busy} onClick={() => report({ report: 'TryAgain', ...(courierId && { courierId }) })}>
               {shipment.courier ? t('Try it again') : t('The carrier tries again')}
             </button>
-          </p>
+          </p>}
           <form
             onSubmit={(e) => {
               e.preventDefault()
@@ -589,7 +591,8 @@ export function OnlineWork(given: Props) {
   const isPacked = order.fulfillmentStatus !== 'Unfulfilled'
   const isOpen = order.status === 'Confirmed'
   const waitsForMoney = online.deposit !== '0' ? !online.isDepositPaid : online.payment !== 'OnReceipt' && online.due !== '0'
-  const manages = can(user, 'ManageOnlineOrders')
+  const isFollowed = online.marketplace?.isFollowed === true
+  const manages = can(user, 'ManageOnlineOrders') && !isFollowed
   const [paysNow, setPaysNow] = useState(waitsForMoney && online.payment === 'OnReceipt')
   // Money goes back the way it came. After a refusal, it can go to a bank account.
   const canUseBank = !online.gatewayPayments.some((p) => p.refundable !== '0' && !online.gatewayRefunds.some((r) => r.paymentId === p.id && r.status === 'Refused'))
@@ -602,7 +605,7 @@ export function OnlineWork(given: Props) {
         {!contact.isRemoved && (
           <>
             <dt>{t('Phone')}</dt>
-            <dd>{contact.isMasked ? contact.phone : <a href={`tel:${contact.phone}`}>{contact.phone}</a>}</dd>
+            <dd>{contact.isMasked || contact.phone.includes('*') ? contact.phone : <a href={`tel:${contact.phone}`}>{contact.phone}</a>}</dd>
           </>
         )}
         {contact.email && (
@@ -632,7 +635,7 @@ export function OnlineWork(given: Props) {
         <dt>{t('Wants')}</dt>
         <dd>
           {online.delivery === 'Pickup' ? t('To pick it up') : `${t('Delivery')}${online.deliveryFee === '0' ? '' : `, ${formatMoney(online.deliveryFee, order.currency)}`}`};{' '}
-          {{ BankTransfer: t('pays by bank transfer'), Online: t('pays online'), OnReceipt: t('pays on receipt') }[online.payment]}
+          {{ BankTransfer: t('pays by bank transfer'), Online: t('pays online'), OnReceipt: online.marketplace ? t('the marketplace takes the money') : t('pays on receipt') }[online.payment]}
         </dd>
         {isOpen && online.due !== '0' && (
           <>
@@ -668,6 +671,12 @@ export function OnlineWork(given: Props) {
         )}
       </dl>
       {contact.isMasked && !contact.isRemoved && <p className="muted">{t('Your role does not show the full contact details.')}</p>}
+      {online.marketplace && (
+        <p className="notice">
+          {t('Order {number} at {name}.', { number: online.marketplace.number, name: `${sourceNames[online.source]}, ${online.marketplace.name}` })}{' '}
+          {isFollowed && t('Pack it and print its label there. Sending, cancelling and taking back happen there too, and this page follows by itself.')} {online.marketplace.problem && say(online.marketplace.problem)}
+        </p>
+      )}
       <div className="columns">
         {online.confirmBefore && manages && <KeepCard {...props} />}
         {online.bookings.map((booking) => (

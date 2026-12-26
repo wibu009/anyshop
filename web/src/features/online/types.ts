@@ -99,6 +99,8 @@ export interface CustomerMessage {
 export interface OnlineOrder {
   messages: CustomerMessage[]
   source: string
+  /** An order that a marketplace follows, so people do nothing with it here. */
+  marketplace: { name: string; number: string; isFollowed: boolean; problem: string | null } | null
   delivery: 'Delivery' | 'Pickup'
   payment: PaymentChoice
   deliveryFee: Decimal

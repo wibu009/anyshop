@@ -18,6 +18,7 @@ using AnyShop.Modules.Identity.Infrastructure.Security;
 using AnyShop.Modules.Inventory.Application.Locations;
 using AnyShop.Modules.Inventory.Infrastructure;
 using AnyShop.Modules.Orders.Infrastructure;
+using AnyShop.Modules.Orders.Infrastructure.Marketplaces;
 using AnyShop.Modules.Orders.Infrastructure.Online.Carriers;
 using AnyShop.Modules.Payments.Infrastructure;
 using AnyShop.Modules.Payments.Infrastructure.Gateways;
@@ -68,6 +69,12 @@ if (carriers.Simulator is not null && !builder.Environment.IsDevelopment() && !b
     throw new InvalidOperationException("Carriers:Simulator plays a carrier. Nobody would ever come for a parcel, so it is allowed only in Development.");
 }
 
+var marketplaces = builder.Configuration.GetSection("Marketplaces").Get<MarketplaceOptions>() ?? new MarketplaceOptions();
+if (marketplaces.Simulator is not null && !builder.Environment.IsDevelopment() && !builder.Environment.IsEnvironment("Testing"))
+{
+    throw new InvalidOperationException("Marketplaces:Simulator plays Shopee and TikTok Shop. Its orders are not real, so it is allowed only in Development.");
+}
+
 var invoices = builder.Configuration.GetSection("Invoices").Get<InvoiceOptions>() ?? new InvoiceOptions();
 if (invoices.Simulator is not null && !builder.Environment.IsDevelopment() && !builder.Environment.IsEnvironment("Testing"))
 {
@@ -80,7 +87,7 @@ builder.Services
     .AddCatalogModule()
     .AddInventoryModule(new InventorySettings(identity.AiAgentAccounts ? ["Main shop", AiAgentAccounts.LocationName] : ["Main shop"]))
     .AddPaymentsModule(vnpay, webUrl)
-    .AddOrdersModule(webUrl, carriers, allowHttpCookies: builder.Environment.IsDevelopment(),
+    .AddOrdersModule(webUrl, carriers, marketplaces, allowHttpCookies: builder.Environment.IsDevelopment(),
         new SampleCustomer(AiAgentAccounts.CustomerEmail, identity.AiAgentAccounts ? AiAgentAccounts.CustomerCode : null))
     .AddAccountingModule(invoices)
     // After inventory, because the sample staff account needs a location.

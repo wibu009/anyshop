@@ -3322,6 +3322,216 @@ namespace AnyShop.Api.Migrations
                     b.ToTable("made_tickets", (string)null);
                 });
 
+            modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Marketplaces.MarketplaceListing", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("IsChosen")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_chosen");
+
+                    b.Property<bool>("IsGone")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_gone");
+
+                    b.Property<string>("ItemId")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("item_id");
+
+                    b.Property<string>("ModelId")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("model_id");
+
+                    b.Property<string>("Problem")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("problem");
+
+                    b.Property<DateTimeOffset?>("SentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sent_at");
+
+                    b.Property<decimal?>("SentStock")
+                        .HasPrecision(28, 4)
+                        .HasColumnType("numeric(28,4)")
+                        .HasColumnName("sent_stock");
+
+                    b.Property<Guid>("ShopId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("shop_id");
+
+                    b.Property<string>("Sku")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("sku");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("title");
+
+                    b.Property<Guid?>("VariantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("variant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_marketplace_listings");
+
+                    b.HasIndex("VariantId")
+                        .HasDatabaseName("ix_marketplace_listings_variant_id");
+
+                    b.HasIndex("ShopId", "ItemId", "ModelId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_marketplace_listings_shop_id_item_id_model_id");
+
+                    b.ToTable("marketplace_listings", (string)null);
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Marketplaces.MarketplaceOrder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("number");
+
+                    b.Property<string>("Problem")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("problem");
+
+                    b.Property<Guid>("ShopId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("shop_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_marketplace_orders");
+
+                    b.HasIndex("ShopId")
+                        .HasDatabaseName("ix_marketplace_orders_to_help")
+                        .HasFilter("problem IS NOT NULL");
+
+                    b.HasIndex("ShopId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ix_marketplace_orders_shop_id_number");
+
+                    b.ToTable("marketplace_orders", (string)null);
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Marketplaces.MarketplaceShop", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AppId")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("app_id");
+
+                    b.Property<string>("AppSecret")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("app_secret");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Environment")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("environment");
+
+                    b.Property<decimal>("KeepBack")
+                        .HasPrecision(28, 4)
+                        .HasColumnType("numeric(28,4)")
+                        .HasColumnName("keep_back");
+
+                    b.Property<DateTimeOffset?>("LastContactAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_contact_at");
+
+                    b.Property<DateTimeOffset?>("ListingsReadAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("listings_read_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<bool>("NeedsConsent")
+                        .HasColumnType("boolean")
+                        .HasColumnName("needs_consent");
+
+                    b.Property<DateTimeOffset>("OrdersKnownUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("orders_known_until");
+
+                    b.Property<string>("Problem")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("problem");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("provider");
+
+                    b.Property<DateTimeOffset?>("RemovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("removed_at");
+
+                    b.Property<string>("ServiceId")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("service_id");
+
+                    b.Property<string>("Tokens")
+                        .HasColumnType("text")
+                        .HasColumnName("tokens");
+
+                    b.Property<DateTimeOffset?>("TokensEndAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("tokens_end_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_marketplace_shops");
+
+                    b.HasIndex("Provider")
+                        .IsUnique()
+                        .HasDatabaseName("ix_marketplace_shops_provider")
+                        .HasFilter("removed_at IS NULL");
+
+                    b.ToTable("marketplace_shops", (string)null);
+                });
+
             modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Offline.OfflineSale", b =>
                 {
                     b.Property<Guid>("Id")
@@ -6879,6 +7089,26 @@ namespace AnyShop.Api.Migrations
                         .HasForeignKey("ReturnId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_point_moves_return_return_id");
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Marketplaces.MarketplaceListing", b =>
+                {
+                    b.HasOne("AnyShop.Modules.Orders.Domain.Marketplaces.MarketplaceShop", null)
+                        .WithMany()
+                        .HasForeignKey("ShopId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_marketplace_listings_marketplace_shops_shop_id");
+                });
+
+            modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Marketplaces.MarketplaceOrder", b =>
+                {
+                    b.HasOne("AnyShop.Modules.Orders.Domain.Marketplaces.MarketplaceShop", null)
+                        .WithMany()
+                        .HasForeignKey("ShopId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_marketplace_orders_marketplace_shops_shop_id");
                 });
 
             modelBuilder.Entity("AnyShop.Modules.Orders.Domain.Offline.OfflineSale", b =>

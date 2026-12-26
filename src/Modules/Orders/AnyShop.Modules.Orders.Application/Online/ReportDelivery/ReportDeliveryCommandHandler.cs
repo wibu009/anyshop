@@ -31,6 +31,11 @@ internal sealed class ReportDeliveryCommandHandler(OnlineDesk desk, DeliveryRepo
         }
 
         var (order, shipment) = locked.Value;
+        if (await desk.IsFollowedAsync(order.Id, ct))
+        {
+            return OnlineOrderErrors.OfMarketplace;
+        }
+
         if (!access.Get().Has(Permission.ManageOnlineOrders) && shipment.CourierId != access.Get().Actor.Id)
         {
             return OnlineOrderErrors.ShipmentNotFound;

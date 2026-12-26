@@ -1,3 +1,4 @@
+using AnyShop.Modules.Orders.Application.Marketplaces;
 using AnyShop.Modules.Orders.Application.Reviews;
 using AnyShop.Modules.Orders.Application.Accounts;
 using AnyShop.Modules.Catalog.Contracts;
@@ -74,6 +75,10 @@ public static class DependencyInjection
             .AddScoped<CartQuoter>()
             .AddScoped<CouponGuesses>()
             .AddScoped<DeliveryDates>()
+            .AddScoped<MarketplaceAccounts>()
+            .AddScoped<MarketplaceDesk>()
+            .AddScoped<MarketplaceOrders>()
+            .AddScoped<IOutboxHandler, MarketplaceSync>()
             .AddScoped<CarrierAccounts>()
             .AddScoped<CarrierDoor>()
             .AddScoped<DeliveryQuotes>()

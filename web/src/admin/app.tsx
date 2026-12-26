@@ -43,6 +43,7 @@ import { SendBackPage } from '../features/inventory/pages/send-back-page'
 import { SupplierPage } from '../features/inventory/pages/supplier-page'
 import { SuppliersPage } from '../features/inventory/pages/suppliers-page'
 import { CarriersPage } from '../features/online/pages/carriers-page'
+import { MarketplacesPage } from '../features/online/pages/marketplaces-page'
 import { DeliveriesPage } from '../features/online/pages/deliveries-page'
 import { LocationsPage } from '../features/inventory/pages/locations-page'
 import { TransfersPage } from '../features/inventory/pages/transfers-page'
@@ -181,6 +182,8 @@ function Page({ path, onAccountChanged }: { path: string[]; onAccountChanged: ()
       return <SendBackPage />
     case 'deliveries':
       return <DeliveriesPage />
+    case 'marketplaces':
+      return <MarketplacesPage />
     case 'carriers':
       return <CarriersPage />
     case 'transfers':

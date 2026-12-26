@@ -58,23 +58,33 @@ internal sealed class OnlineSeller(IInventory inventory, IPriceList prices, Pric
     {
         var most = await GetMostPiecesAsync(staff, ct);
         var now = await GetPricesAsync(cart, variants, staff, ct);
-        var items = new List<PricedItem>();
-        var pieces = new Dictionary<Guid, Queue<UnitInfo>>();
-        foreach (var line in cart)
+        foreach (var variant in cart.Select(l => variants[l.VariantId]))
         {
-            var (variant, quantity) = (variants[line.VariantId], line.Quantity!.Value);
             if (!IsForSale(variant, staff))
             {
                 return WebShopErrors.NotForSale(variant.Label);
             }
 
             // The same product can be in several lines, with and without a topping.
-            if (cart.Where(l => l.VariantId == variant.Id).Sum(l => l.Quantity!.Value) is var all && all > most)
+            if (cart.Where(l => l.VariantId == variant.Id).Sum(l => l.Quantity!.Value) > most)
             {
                 return WebShopErrors.TooManyPieces(variant.Label, most);
             }
+        }
 
-            var (item, unclear) = line.Choice.AddTo(new PricedItem(variant.Id, variant.ProductName, variant.Options, variant.Sku, null, null, quantity, now[variant.Id],
+        var items = await MakeItemsAsync(locationId, [.. cart.Select(l => (l, now[l.VariantId]))], variants, ct);
+        return items.IsSuccess ? await PriceAsync(items.Value, variants, staff, coupon, ct) : items.Error;
+    }
+
+    /// <summary>What is sold, at these prices, with a piece for everything that has a serial number.</summary>
+    public async Task<Result<IReadOnlyList<PricedItem>>> MakeItemsAsync(Guid locationId, IReadOnlyList<(CartLine Line, decimal Price)> cart, IReadOnlyDictionary<Guid, VariantInfo> variants, CancellationToken ct)
+    {
+        var items = new List<PricedItem>();
+        var pieces = new Dictionary<Guid, Queue<UnitInfo>>();
+        foreach (var (line, price) in cart)
+        {
+            var (variant, quantity) = (variants[line.VariantId], line.Quantity!.Value);
+            var (item, unclear) = line.Choice.AddTo(new PricedItem(variant.Id, variant.ProductName, variant.Options, variant.Sku, null, null, quantity, price,
                 variant.AverageCost, variant.TaxRate, null), variant);
             if (unclear is not null)
             {
@@ -90,6 +100,7 @@ internal sealed class OnlineSeller(IInventory inventory, IPriceList prices, Pric
             // Every piece is a line of its own, with its own cost (rule 4.2).
             if (!pieces.TryGetValue(variant.Id, out var units))
             {
+                var all = cart.Where(l => l.Line.VariantId == variant.Id).Sum(l => l.Line.Quantity!.Value);
                 var free = await inventory.FindFreeUnitsAsync(locationId, variant.Id, (int)all, ct);
                 if (free.Count < all)
                 {
@@ -106,7 +117,7 @@ internal sealed class OnlineSeller(IInventory inventory, IPriceList prices, Pric
             }
         }
 
-        return await PriceAsync(items, variants, staff, coupon, ct);
+        return items;
     }
 
     /// <summary>The same for a cart, which does not choose single pieces.</summary>

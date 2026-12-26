@@ -54,6 +54,15 @@ internal sealed class CatalogService(IProductRepository products, IReadDb db, IP
         return found.OrderByDescending(v => v.Barcode == barcode && !v.IsArchived).Select(v => ToInfo(v)).FirstOrDefault();
     }
 
+    public async Task<IReadOnlyDictionary<string, Guid>> FindBySkusAsync(IReadOnlyCollection<string> skus, CancellationToken ct)
+    {
+        // SKUs are saved in capital letters. Somebody may have typed them in another way elsewhere.
+        var asked = skus.ToLookup(s => s.Trim().ToUpperInvariant());
+        var keys = asked.Select(g => g.Key).ToList();
+        var found = await db.Query<Variant>().Where(v => keys.Contains(v.Sku) && !v.IsArchived && !v.Product.Type.IsIngredient).Select(v => new { v.Sku, v.Id }).ToListAsync(ct);
+        return found.SelectMany(v => asked[v.Sku].Distinct().Select(sku => (sku, v.Id))).ToDictionary(p => p.sku, p => p.Id);
+    }
+
     public async Task<IReadOnlyList<(VariantInfo Variant, string? Barcode)>> GetAllAsync(CancellationToken ct)
     {
         return (await Variants.OrderBy(v => v.Product.Name).ThenBy(v => v.Sku).ToListAsync(ct)).ConvertAll(v => (ToInfo(v), v.Barcode));

@@ -47,6 +47,22 @@ A message of a gateway that did not arrive is no problem: the server asks by its
 
 **This was only tested against a simulator** that answers like the documentation of both carriers in December 2026. The documentation of GHTK contradicts itself in some places, such as how to cancel a parcel and which fields of the pick-up are needed. Begin with the test system, cancel a parcel there, send one real parcel to yourself, and compare the fee, the weight, the cash and the label before you let customers use it.
 
+## Marketplaces
+
+1. Make an app at the marketplace. Shopee: open.shopee.com, "App List". TikTok Shop: partner.tiktokshop.com, "App & Service", with `https://<your shop>/admin/` as the redirect URL. Both have to approve an app before it works with a real shop.
+2. On the page **Marketplaces**, the owner enters the number and the key of the app and agrees at the marketplace. The server needs `Secrets:Key` to keep them, and `Shop:WebUrl` has to be the real address, because the marketplace sends the owner back there.
+3. Give the listings there the same SKU as here, or choose the product on the page.
+
+- The server asks every minute, so no address has to be entered for messages. It reads the listings every 6 hours, or at once with the button.
+- It must be allowed to call `partner.shopeemobile.com`, or `open-api.tiktokglobalshop.com` and `auth.tiktok-shops.com`. The addresses can be changed with `Marketplaces__ShopeeLive`, `Marketplaces__ShopeeSandbox`, `Marketplaces__TikTok` and `Marketplaces__TikTokTokens`.
+- The consent ends after some time, at Shopee after at most a year. The page says so, and the owner agrees again there. Nothing gets lost: orders that arrived in between come afterwards.
+- `outbox_messages` with the kind `marketplace-sync` shows the work, one row for each marketplace.
+- What AnyShop does not do: make listings, change prices, print the labels of the marketplace, or answer returns and chats there. A return of only a part of an order after it is done has to be taken back by hand, and the payout is less by that amount.
+- TikTok Shop with several warehouses refuses the stock, because AnyShop sends one number for all.
+- A piece that a customer is still paying for is reserved at the marketplace and not here. Keep back one or two pieces if you often sell the last one.
+
+**This was only tested against a simulator.** The official documentation could not be opened while it was built (December 2026), so the requests follow public clients that are made from it: `@congminh1254/shopee-sdk` 2.18.0, `tiktok-shop-api` 0.1.1 and `tiktok-shop` 2.0.0 on npm. Before the first real order, connect a test shop, and compare prices, stock and the way of one order.
+
 ## Other carriers that report by themselves
 
 The owner connects any other carrier on the page **Carriers**, with the same name as on the shipments and a secret of at least 24 characters. The page then shows the address for the messages. Each message is a `POST` with JSON:

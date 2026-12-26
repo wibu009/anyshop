@@ -1,6 +1,6 @@
 import { isDivided, readQuantity } from '../../../shared/lib/units'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { sourceNames } from '../sources'
+import { staffSources } from '../sources'
 import type { PaymentChoice } from '../types'
 import { Sign } from '../../../admin/sign'
 import { useUser } from '../../account/user-context'
@@ -227,7 +227,7 @@ export function NewOrderPage() {
               <Field label={t('Where the order came from')} error={fieldError(error, 'source')}>
                 <select value={source} onChange={(e) => setSource(e.target.value)} required>
                   <option value="">{t('Choose…')}</option>
-                  {Object.entries(sourceNames).filter(([key]) => key !== 'Web').map(([key, name]) => (
+                  {staffSources.map(([key, name]) => (
                     <option key={key} value={key}>
                       {name}
                     </option>

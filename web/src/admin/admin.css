@@ -110,7 +110,7 @@ main.alone .card button { width: 100%; margin-top: .25rem; }
 .card { max-width: 42rem; }
 .card.wide { max-width: none; }
 .card > h2:first-child { margin-top: 0; }
-:not(.columns) > .card + .card { margin-top: 1rem; }
+:not(.columns) > .card + :is(.card, .columns) { margin-top: 1rem; }
 .table { overflow-x: auto; background: var(--surface); border-radius: var(--round); border: 1px solid var(--line); margin-bottom: 1rem; }
 table { border-collapse: collapse; width: 100%; }
 th, td { text-align: left; padding: var(--pad) 1rem; border-bottom: 1px solid var(--line); vertical-align: top; }

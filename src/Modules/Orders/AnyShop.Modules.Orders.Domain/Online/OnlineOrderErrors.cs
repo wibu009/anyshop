@@ -4,6 +4,8 @@ namespace AnyShop.Modules.Orders.Domain.Online;
 
 public static class OnlineOrderErrors
 {
+    public static readonly Error OfMarketplace = Error.Conflict("of_marketplace", "This order belongs to a marketplace. Send it, cancel it or take it back there, and it changes here by itself.");
+
     public static readonly Error NotOnline = Error.Conflict("not_online", "This order was sold at the counter.");
 
     public static readonly Error HandedOver = Error.Conflict(

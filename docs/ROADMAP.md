@@ -381,7 +381,9 @@ A customer writes a message or calls, and somebody of the shop makes the order.
 
 ## Milestone 41: Marketplaces
 
-- [ ] Shopee and TikTok Shop: products, stock and orders, with simulators
+- [x] Shopee and TikTok Shop: products, stock and orders, with simulators
+
+**Acceptance check:** the owner agrees at the marketplace, and what has the same SKU belongs together. A sale at the counter changes the stock there. Somebody buys two things at the marketplace, one of them unknown here. The first is an order here by itself, and the second as soon as somebody says what it is. The parcel leaves, the customer keeps it, and the marketplace owes the money. An order that is cancelled there gives its goods back.
 
 ## Milestone 42: Commission and working hours
 
